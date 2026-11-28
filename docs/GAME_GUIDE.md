@@ -77,3 +77,28 @@
 - 在仓库根目录跑 `sh tv<id>/build.sh`，必须编译通过：输出的最后一行是 apk 的 `ls` 结果。
 - 逻辑复杂的游戏（棋类 AI、消除、物理碰撞），先用一段纯 Java 或 python 的模拟测试把逻辑跑一遍。
 - 不要运行 adb，不要动模拟器和电视，不要改其他游戏的目录，不要改 `tvgames`（游戏盒子），不要 commit。这些由总负责的 agent 统一做。
+
+## 9. 共享角色库和界面库（必须用）
+
+角色和界面不要再各画各的，统一用 `common/` 里的三个模板。效果见 `docs/kit/*.png`，示例代码见 `kitdemo/src/com/jack/kitdemo/KitDemoActivity.java`。
+
+- 接入：`sh common/sync-kit.sh tv<id>`，会在游戏源码目录生成 `Toon.java`、`Critter.java`、`Ui.java`。不要手改这三个文件；要改就改 `common/*.java.tmpl`，再跑 `sh common/sync-kit.sh` 同步到所有游戏。
+- **小人用 `Toon`**：正面 Q 版小人。
+  - 外观字段：`skin hair shirt pants shoes hatColor hairStyle hat skirt shorts`，改完调 `rebuild()`。
+  - 动作 `pose`：`IDLE WALK RUN JUMP FALL HAPPY SAD HURT WAVE SIT THINK SLEEP`。朝向 `face`（1 / -1）。
+  - 拿东西：`holding = true; aim = 角度; hand = new Toon.Hand(){...}`，在手的坐标系里画，+x 是手臂伸出去的方向。
+  - 每帧 `update(dt)`，画 `draw(canvas, 脚底屏幕x, 脚底屏幕y, 身高像素)`，例如 `kid.draw(c, X(px), Y(py), 220 * s)`。
+  - 事件：`land(1)` 落地压扁、`jump(1)` 起跳拉长、`hurt()` 受伤闪白、`poke()` 轻弹一下。
+- **小动物、小怪物用 `Critter`**：预设 `cat() bear() bunny() dog() fox() mouse() chick() frog() slime() monster()`，也可以改 `body belly inner accent ears tail legs shape snout whiskers beak wings`。动作用 `Toon` 的常量，用法和 `Toon` 一样。敌人也优先用 `Critter`（换颜色就行），被打败时 `hurt()` 后冒星星消失。
+- 不是人也不是动物的东西（车、飞机、坦克、方块、棋子、水果），继续自己画，但要统一风格：
+  - 深色描边 `Toon.OUTLINE`，线宽约是物体尺寸的 2%：先用 `FILL_AND_STROKE` 的描边笔画一遍，再填色。
+  - 加一层上亮下暗的明暗，再加一小块白色高光。
+- **界面用 `Ui`**：
+  - `ui.frame(s, ox, oy, w, h)` 在 `onSizeChanged` 里调用。
+  - `ui.sky(c, 上色, 下色)` 画背景，`ui.cloud(...)` 画云。
+  - HUD 胶囊：`ui.pill(c, x, y, 固定宽度, 图标, 文字, 颜色, bump)`。
+  - 卡片：`ui.beginCard(c, cardT, 宽, 高, 主题色)` 和 `ui.endCard(c)` 之间照常用虚拟坐标画内容。卡片内可以用 `ui.title`、`ui.stars`、`ui.button`、`ui.hints`。
+  - 文字：`ui.label` / `ui.center`。
+  - 粒子和飘字：`ui.fx.burst / text`，每帧调 `update(dt)` 和 `draw(c)`。
+  - 缓动函数：`Ui.outBack` 等，以及 `Ui.approach`。
+- 坐标约定：`Ui` 的 x、y 都是 1600×900 虚拟坐标；`Toon`、`Critter` 的 `draw` 收的是屏幕像素。
