@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：蓝天草地、草垛上的彩色箭靶、正中靶心的箭、旁边飘着的气球 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#90CAF9" android:pathData="M0,0h320v110h-320z" />
+    <path android:fillColor="#81C784" android:pathData="M0,100c60,-20 120,-10 160,-2c50,10 110,-14 160,-4v86h-320z" />
+    <path android:fillColor="#8BC34A" android:pathData="M0,118h320v62h-320z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M40,30a10,10 0 1,0 20,0a14,14 0 1,0 26,0a10,10 0 1,0 18,4h-64z" />
+    <path android:fillColor="#E6BE5A" android:pathData="M110,130h100v32h-100z" />
+    <path android:fillColor="#8D6746" android:pathData="M128,90l-12,44h6l12,-44zM192,90l12,44h-6l-12,-44z" />
+    <path android:fillColor="#795439" android:pathData="M160,82m-50,0a50,50 0 1,0 100,0a50,50 0 1,0 -100,0" />
+    <path android:fillColor="#FAFAFA" android:pathData="M160,82m-46,0a46,46 0 1,0 92,0a46,46 0 1,0 -92,0" />
+    <path android:fillColor="#303038" android:pathData="M160,82m-37,0a37,37 0 1,0 74,0a37,37 0 1,0 -74,0" />
+    <path android:fillColor="#29B6F6" android:pathData="M160,82m-28,0a28,28 0 1,0 56,0a28,28 0 1,0 -56,0" />
+    <path android:fillColor="#EF5350" android:pathData="M160,82m-19,0a19,19 0 1,0 38,0a19,19 0 1,0 -38,0" />
+    <path android:fillColor="#FFD54F" android:pathData="M160,82m-10,0a10,10 0 1,0 20,0a10,10 0 1,0 -20,0" />
+    <path android:fillColor="#5D4037" android:pathData="M160,80l46,28l-2,3l-46,-28z" />
+    <path android:fillColor="#EF5350" android:pathData="M200,104l14,-2l-6,10zM202,108l6,10l6,-8z" />
+    <path android:fillColor="#F06292" android:pathData="M262,58m-15,0a15,18 0 1,0 30,0a15,18 0 1,0 -30,0" />
+    <path android:fillColor="#FFCA28" android:pathData="M58,72m-13,0a13,16 0 1,0 26,0a13,16 0 1,0 -26,0" />
+    <path android:fillColor="#AAFFFFFF" android:pathData="M262,76v30h1v-30zM58,88v28h1v-28z" />
+</vector>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：俯视的小球场，木头边框、红白风车、小旗子、洞口前的小白球 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#43A047" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#388E3C" android:pathData="M18,30a14,14 0 1,0 28,0a14,14 0 1,0 -28,0zM282,150a16,16 0 1,0 32,0a16,16 0 1,0 -32,0zM290,24a12,12 0 1,0 24,0a12,12 0 1,0 -24,0z" />
+    <path android:fillColor="#8D6746" android:pathData="M30,52h260v96h-260z" />
+    <path android:fillColor="#7CCB6C" android:pathData="M38,60h244v80h-244z" />
+    <path android:fillColor="#8BD678" android:pathData="M38,60h30l60,80h-30zM128,60h30l60,80h-30zM218,60h30l34,45v35h-4z" />
+    <path android:fillColor="#E53935" android:pathData="M150,100m-9,0a9,9 0 1,0 18,0a9,9 0 1,0 -18,0" />
+    <path android:fillColor="#FAFAFA" android:pathData="M148,60h4v38h-4zM148,102h4v38h-4zM112,98h36v4h-36zM152,98h36v4h-36z" />
+    <path android:fillColor="#FFD54F" android:pathData="M150,100m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0" />
+    <path android:fillColor="#212121" android:pathData="M244,112m-9,0a9,9 0 1,0 18,0a9,9 0 1,0 -18,0" />
+    <path android:fillColor="#FAFAFA" android:pathData="M243,40h3v72h-3z" />
+    <path android:fillColor="#EF5350" android:pathData="M246,40l34,10l-34,12z" />
+    <path android:fillColor="#33000000" android:pathData="M73,106m-8,0a8,8 0 1,0 16,0a8,8 0 1,0 -16,0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M70,102m-8,0a8,8 0 1,0 16,0a8,8 0 1,0 -16,0" />
+    <path android:fillColor="#FFEB3B" android:pathData="M86,102l22,0l-6,-6M108,102l-6,6" android:strokeColor="#FFEB3B" android:strokeWidth="3" />
+</vector>
