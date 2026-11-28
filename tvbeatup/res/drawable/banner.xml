@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：玩具工厂地板上，小清洁员挥着粉色软枕头，捣蛋小机器人被敲出星星 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#D1C4E9" android:pathData="M0,0h320v110h-320z" />
+    <path android:fillColor="#B39DDB" android:pathData="M40,60a28,28 0 1,0 56,0a28,28 0 1,0 -56,0z" />
+    <path android:fillColor="#D1C4E9" android:pathData="M58,60a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z" />
+    <path android:fillColor="#FFECB3" android:pathData="M0,110h320v70h-320z" />
+    <path android:fillColor="#9575CD" android:pathData="M0,104h320v8h-320z" />
+    <path android:fillColor="#33000000" android:pathData="M70,160a26,6 0 1,0 52,0a26,6 0 1,0 -52,0zM200,160a30,6 0 1,0 60,0a30,6 0 1,0 -60,0z" />
+    <!-- 小清洁员 -->
+    <path android:fillColor="#5D4037" android:pathData="M84,140h10v20h-10zM100,140h10v20h-10z" />
+    <path android:fillColor="#FF9800" android:pathData="M80,104h34v40h-34z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M88,112h18v26h-18z" />
+    <path android:fillColor="#FFE0BD" android:pathData="M77,86a20,20 0 1,0 40,0a20,20 0 1,0 -40,0z" />
+    <path android:fillColor="#E53935" android:pathData="M77,84a20,20 0 0,1 40,0zM112,80h16v6h-16z" />
+    <path android:fillColor="#212121" android:pathData="M100,88a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z" />
+    <path android:fillColor="#FFE0BD" android:pathData="M112,112l30,-28l6,6l-30,28z" />
+    <path android:fillColor="#F8BBD0" android:pathData="M132,56h40a10,10 0 0,1 10,10v18a10,10 0 0,1 -10,10h-40a10,10 0 0,1 -10,-10v-18a10,10 0 0,1 10,-10z" />
+    <path android:fillColor="#FCE4EC" android:pathData="M136,62h20v8h-20z" />
+    <!-- 小机器人 -->
+    <path android:fillColor="#90A4AE" android:pathData="M208,110h44v44h-44z" />
+    <path android:fillColor="#78909C" android:pathData="M212,78h36v30h-36z" />
+    <path android:fillColor="#4DD0E1" android:pathData="M218,86h24v10h-24z" />
+    <path android:fillColor="#607D8B" android:pathData="M229,64h2v14h-2z" />
+    <path android:fillColor="#FF7043" android:pathData="M224,62a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+    <path android:fillColor="#546E7A" android:pathData="M214,154h12v6h-12zM234,154h12v6h-12z" />
+    <!-- 星星 -->
+    <path android:fillColor="#FFD54F" android:pathData="M196,40l5,11l12,1l-9,8l3,12l-11,-6l-11,6l3,-12l-9,-8l12,-1z" />
+    <path android:fillColor="#FFF176" android:pathData="M270,60l4,8l9,1l-7,6l2,9l-8,-5l-8,5l2,-9l-7,-6l9,-1z" />
+    <path android:fillColor="#FFD54F" android:pathData="M180,90l3,6l7,1l-5,4l1,7l-6,-4l-6,4l1,-7l-5,-4l7,-1z" />
+</vector>
