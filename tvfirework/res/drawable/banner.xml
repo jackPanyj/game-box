@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：夜空、湖边小城的剪影、绽开的烟花和它在湖里的倒影 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#141A48" android:pathData="M0,0h320v130h-320z" />
+    <path android:fillColor="#2A2A6A" android:pathData="M0,80h320v50h-320z" />
+    <path android:fillColor="#0C1030" android:pathData="M0,134h320v46h-320z" />
+    <path android:fillColor="#FFF4D6" android:pathData="M272,30a14,14 0 1,0 28,0a14,14 0 1,0 -28,0z" />
+    <path android:fillColor="#1C1F4C" android:pathData="M0,130v-34h22v-16h20v24h18v-36h22v52h16v-28h24v28h20v-46h18v46h22v-20h24v20h22v-40h20v40h22v-26h24v26h26v34z" />
+    <path android:fillColor="#0E1028" android:pathData="M0,134v-20h30v-12h26v32h20v-24h28v24h24v-16h22v16h30v-28h20v28h24v-18h26v18h28v-10h42v10z" />
+    <path android:fillColor="#FFD98A" android:pathData="M36,108h4v5h-4zM62,112h4v5h-4zM118,118h4v5h-4zM196,112h4v5h-4zM250,120h4v5h-4zM88,116h4v5h-4z" />
+    <path android:strokeColor="#FF5C8A" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M110,52l0,-26M110,52l18,-18M110,52l26,0M110,52l18,18M110,52l0,26M110,52l-18,18M110,52l-26,0M110,52l-18,-18" />
+    <path android:strokeColor="#FFD740" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M200,44l0,-22M200,44l16,-16M200,44l22,0M200,44l16,16M200,44l0,22M200,44l-16,16M200,44l-22,0M200,44l-16,-16" />
+    <path android:strokeColor="#40C4FF" android:strokeWidth="2.5" android:strokeLineCap="round"
+        android:pathData="M156,86l0,-14M156,86l10,-10M156,86l14,0M156,86l10,10M156,86l-10,10M156,86l-14,0M156,86l-10,-10" />
+    <path android:fillColor="#FFFFFF" android:pathData="M107,49h6v6h-6zM197,41h6v6h-6z" />
+    <path android:strokeColor="#66FF5C8A" android:strokeWidth="2" android:strokeLineCap="round"
+        android:pathData="M110,150v8M96,148v6M124,148v6M200,152v8M186,150v6M214,150v6" />
+</vector>

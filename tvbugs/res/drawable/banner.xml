@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：草地上的红白格子野餐布、盘子里的西瓜、爬过来的小瓢虫和软软的绿色拍子 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#8BC34A" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M40,24h240v136h-240z" />
+    <path android:fillColor="#66E53935" android:pathData="M40,24h240v17h-240zM40,58h240v17h-240zM40,92h240v17h-240zM40,126h240v17h-240z" />
+    <path android:fillColor="#66E53935" android:pathData="M40,24h17v136h-17zM74,24h17v136h-17zM108,24h17v136h-17zM142,24h17v136h-17zM176,24h17v136h-17zM210,24h17v136h-17zM244,24h17v136h-17z" />
+    <path android:fillColor="#ECEFF1" android:pathData="M110,100a50,26 0 1,0 100,0a50,26 0 1,0 -100,0z" />
+    <path android:fillColor="#43A047" android:pathData="M132,98a28,28 0 0,0 56,0z" />
+    <path android:fillColor="#EF5350" android:pathData="M137,98a23,23 0 0,0 46,0z" />
+    <path android:fillColor="#212121" android:pathData="M150,104h3v4h-3zM160,108h3v4h-3zM170,104h3v4h-3z" />
+    <path android:fillColor="#E53935" android:pathData="M54,130a18,15 0 1,0 36,0a18,15 0 1,0 -36,0z" />
+    <path android:fillColor="#212121" android:pathData="M84,130a10,10 0 1,0 20,0a10,10 0 1,0 -20,0zM62,124a3,3 0 1,0 6,0a3,3 0 1,0 -6,0zM70,136a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M92,124a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z" />
+    <path android:fillColor="#8D6E63" android:pathData="M262,98l10,-6l40,60l-10,6z" />
+    <path android:fillColor="#66BB6A" android:pathData="M218,30h52a10,10 0 0,1 10,10v48a10,10 0 0,1 -10,10h-52a10,10 0 0,1 -10,-10v-48a10,10 0 0,1 10,-10z" />
+    <path android:strokeColor="#A5D6A7" android:strokeWidth="2"
+        android:pathData="M226,32v64M238,32v64M250,32v64M262,32v64M210,46h68M210,60h68M210,74h68M210,88h68" />
+</vector>
