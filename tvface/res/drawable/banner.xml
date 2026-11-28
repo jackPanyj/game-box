@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：暖黄底色上一张搞怪的脸——绿色脸蛋、大眼珠、红鼻子、吐舌头、派对尖帽 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#FFCC80" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#40FFFFFF" android:pathData="M30,40a18,18 0 1,0 36,0a18,18 0 1,0 -36,0zM250,130a24,24 0 1,0 48,0a24,24 0 1,0 -48,0zM270,30a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z" />
+    <path android:fillColor="#8BCE80" android:pathData="M98,104a62,62 0 1,0 124,0a62,62 0 1,0 -124,0z" />
+    <path android:fillColor="#8BCE80" android:pathData="M86,104a14,14 0 1,0 28,0a14,14 0 1,0 -28,0zM206,104a14,14 0 1,0 28,0a14,14 0 1,0 -28,0z" />
+    <path android:fillColor="#AB47BC" android:pathData="M130,50l30,-48l30,48z" />
+    <path android:fillColor="#FF7043" android:pathData="M153,4a7,7 0 1,0 14,0a7,7 0 1,0 -14,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M120,90a17,17 0 1,0 34,0a17,17 0 1,0 -34,0zM166,90a17,17 0 1,0 34,0a17,17 0 1,0 -34,0z" />
+    <path android:fillColor="#212121" android:pathData="M134,96a7,7 0 1,0 14,0a7,7 0 1,0 -14,0zM172,96a7,7 0 1,0 14,0a7,7 0 1,0 -14,0z" />
+    <path android:fillColor="#E53935" android:pathData="M150,114a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z" />
+    <path android:fillColor="#8C1E28" android:pathData="M132,130q28,10 56,0q-28,24 -56,0z" />
+    <path android:fillColor="#F47296" android:pathData="M152,134h16v14a8,8 0 0,1 -16,0z" />
+    <path android:fillColor="#FFF176" android:pathData="M40,120l5,10l11,1l-8,7l2,11l-10,-6l-10,6l2,-11l-8,-7l11,-1z" />
+</vector>
