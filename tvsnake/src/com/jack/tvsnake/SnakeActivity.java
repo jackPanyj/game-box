@@ -101,6 +101,7 @@ public class SnakeActivity extends Activity {
 
     static class GameView extends View implements Choreographer.FrameCallback {
         private static final int COLS = 32, ROWS = 18;
+        private static final float W = 1600, H = 900;
         private static final int READY = 0, RUNNING = 1, PAUSED = 2, OVER = 3;
         private static final int CLASSIC = 0, OBSTACLE = 1;
         private static final String[] MODE_NAMES = {"经典模式", "障碍模式"};
@@ -112,7 +113,6 @@ public class SnakeActivity extends Activity {
         private static final int HEAD = Color.rgb(178, 255, 89);
         private static final int TAIL = Color.rgb(46, 125, 50);
         private static final int ACCENT = Color.rgb(255, 213, 79);
-        private static final int TEXT_DIM = Color.argb(170, 255, 255, 255);
 
         static final class Pop { float x, y, age, life; String s; int color; }        // 飘字（格子坐标，age < 0 表示还没出现）
         static final class Spark { float x, y, vx, vy, age, life, r; int color; }   // 吃到苹果时的小火花
@@ -134,6 +134,9 @@ public class SnakeActivity extends Activity {
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Ui ui = new Ui();
+        /** 卡片上的吉祥物：小青蛙，开始时开心、差一点时难过。 */
+        private final Critter pal = Critter.frog();
         private final RectF rect = new RectF();
         private final int[] best = new int[2];
         private final Typeface bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD);
@@ -648,6 +651,9 @@ public class SnakeActivity extends Activity {
             shownScore += (score - shownScore) * Math.min(1, dt * 10);
             if (Math.abs(score - shownScore) < 0.5f) shownScore = score;
             if (state == OVER && deathT < 50) deathT += dt;
+            pal.pose = cardKind == OVER ? (overRecord ? Toon.HAPPY : Toon.SAD) : cardKind == PAUSED ? Toon.SLEEP : Toon.HAPPY;
+            pal.lookFront = true;
+            pal.update(dt);
             // 转弯时眼睛平滑转过去
             float target = (headDirIdx() - 1) * 90f;
             float diff = ((target - visAngle) % 360 + 540) % 360 - 180;
@@ -670,15 +676,6 @@ public class SnakeActivity extends Activity {
 
         private static int withAlpha(int col, float a) {
             return (col & 0x00FFFFFF) | ((int) (Color.alpha(col) * clamp01(a)) << 24);
-        }
-
-        /** 带透明度的颜色混合。 */
-        private static int mixArgb(int a, int b, float t) {
-            return Color.argb(
-                    (int) (Color.alpha(a) + (Color.alpha(b) - Color.alpha(a)) * t),
-                    (int) (Color.red(a) + (Color.red(b) - Color.red(a)) * t),
-                    (int) (Color.green(a) + (Color.green(b) - Color.green(a)) * t),
-                    (int) (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t));
         }
 
         private static float deathPer(int n) { return Math.min(0.06f, 0.7f / Math.max(1, n)); }
@@ -726,6 +723,13 @@ public class SnakeActivity extends Activity {
                     (int) (Color.red(a) + (Color.red(b) - Color.red(a)) * t),
                     (int) (Color.green(a) + (Color.green(b) - Color.green(a)) * t),
                     (int) (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t));
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
+            float s = Math.min(w / W, h / H);
+            ui.frame(s, (w - W * s) / 2, (h - H * s) / 2, w, h);
         }
 
         @Override
@@ -787,7 +791,7 @@ public class SnakeActivity extends Activity {
 
             drawSparks(c, ox, oy, cell);
             drawPops(c, ox, oy, cell);
-            drawHud(c, w, top, bx, bw, cell);
+            drawHud(c);
 
             if (state != RUNNING) {
                 if (cardT > 0) drawCard(c, w, h, cardKind, cardT, 0);
@@ -799,6 +803,10 @@ public class SnakeActivity extends Activity {
         private void drawRock(Canvas c, float cx, float cy, float cell, float k, float a) {
             float half = cell * 0.44f * k, r = cell * 0.28f * k;
             float l = cx - half, t = cy - half, rr = cx + half, b = cy + half;
+            float o = cell * 0.05f;
+            paint.setColor(withAlpha(Toon.OUTLINE, a));                        // 深色描边
+            rect.set(l - o, t - o, rr + o, b + o);
+            c.drawRoundRect(rect, r + o, r + o, paint);
             paint.setColor(withAlpha(Color.rgb(62, 58, 72), a));               // 底部暗边
             rect.set(l, t + cell * 0.06f * k, rr, b);
             c.drawRoundRect(rect, r, r, paint);
@@ -837,6 +845,15 @@ public class SnakeActivity extends Activity {
             paint.setColor(Color.argb(45, 255, 82, 82));
             c.drawCircle(cx, cy, rad * 1.55f, paint);
             // 果身：径向渐变（先把画笔透明度恢复成不透明，否则会沿用光晕的半透明）
+            paint.setColor(Toon.OUTLINE);   // 深色描边：果柄、叶子、果身
+            paint.setStyle(Paint.Style.FILL_AND_STROKE);
+            paint.setStrokeWidth(rad * 0.16f);
+            rect.set(cx - rad * 0.07f, cy - rad * 1.25f, cx + rad * 0.07f, cy - rad * 0.75f);
+            c.drawRoundRect(rect, rad * 0.07f, rad * 0.07f, paint);
+            rect.set(cx + rad * 0.02f, cy - rad * 1.3f, cx + rad * 0.7f, cy - rad * 0.9f);
+            c.drawOval(rect, paint);
+            c.drawCircle(cx, cy + rad * 0.05f, rad, paint);
+            paint.setStyle(Paint.Style.FILL);
             paint.setColor(Color.WHITE);
             paint.setShader(new RadialGradient(cx - rad * 0.3f, cy - rad * 0.3f, rad * 1.5f,
                     Color.rgb(255, 138, 128), Color.rgb(229, 57, 53), Shader.TileMode.CLAMP));
@@ -874,6 +891,8 @@ public class SnakeActivity extends Activity {
                 if (l.age < 0.18f) k = 1 + 0.3f * easeOutBack(l.age / 0.18f);
                 else { float t = clamp01((l.age - 0.18f) / 0.37f); k = 1.3f * (1 - easeInCubic(t)); a = 1 - easeInCubic(t); }
                 float drop = 0.35f * easeInCubic(clamp01(l.age / 0.55f));
+                paint.setColor(withAlpha(Toon.OUTLINE, a));
+                c.drawCircle(ox + (l.x + 0.5f) * cell, oy + (l.y + 0.5f + drop) * cell, cell * 0.3f * k + cell * 0.06f, paint);
                 paint.setColor(withAlpha(TAIL, a));
                 c.drawCircle(ox + (l.x + 0.5f) * cell, oy + (l.y + 0.5f + drop) * cell, cell * 0.3f * k, paint);
             }
@@ -931,14 +950,20 @@ public class SnakeActivity extends Activity {
             float body = cell * 0.36f;           // 身体半径
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeCap(Paint.Cap.ROUND);
+            // 三遍：深色描边 → 身体颜色 → 上面一道亮光（和角色库同一个风格）
+            for (int pass = 0; pass < 3; pass++)
             // 从尾到头画，头压在最上面；颜色按连续位置渐变，滑动时不会一格一跳
             for (int k = n - 1; k >= 0; k--) {
                 float u = Math.min(1, (k + t) / n);
                 float s = segScale(k, n) * bulge(k);
                 if (s <= 0.01f) continue;
-                paint.setColor(withAlpha(blend(HEAD, TAIL, u), segAlpha(k, n)));
-                paint.setStrokeWidth(2 * body * (1f - 0.25f * u) * s);   // 尾巴渐细
-                float x1 = jx[k], y1 = jy[k], x2 = jx[k + 1], y2 = jy[k + 1];
+                float sw = 2 * body * (1f - 0.25f * u) * s;   // 尾巴渐细
+                float lift = 0;
+                if (pass == 0) { paint.setColor(withAlpha(Toon.OUTLINE, segAlpha(k, n))); sw += cell * 0.12f; }
+                else if (pass == 1) paint.setColor(withAlpha(blend(HEAD, TAIL, u), segAlpha(k, n)));
+                else { paint.setColor(withAlpha(Color.argb(70, 255, 255, 255), segAlpha(k, n))); sw *= 0.32f; lift = -0.12f * s; }
+                paint.setStrokeWidth(sw);
+                float x1 = jx[k], y1 = jy[k] + lift, x2 = jx[k + 1], y2 = jy[k + 1] + lift;
                 float dx = wrapD(x2 - x1, COLS), dy = wrapD(y2 - y1, ROWS);
                 float ex = x1 + dx, ey = y1 + dy;
                 seg(c, ox, oy, cell, x1, y1, ex, ey);
@@ -967,8 +992,11 @@ public class SnakeActivity extends Activity {
             float dz = dizzyLevel();
             c.rotate(visAngle + dz * 14 * (float) Math.sin(dizzyAge * 18));   // 本地 +x 就是前进方向；晕的时候左右晃
             c.scale(s * (1 - 0.5f * sq), s * (1 + sq));      // 吃到东西：横向鼓起、纵向压扁
+            paint.setColor(withAlpha(Toon.OUTLINE, a));
+            c.drawCircle(0, 0, cell * 0.52f, paint);
             paint.setColor(withAlpha(HEAD, a));
             c.drawCircle(0, 0, cell * 0.46f, paint);
+
             for (int side = -1; side <= 1; side += 2) {
                 float ex = cell * 0.14f, ey = cell * 0.19f * side;
                 if (state == OVER) {   // 撞晕了：X 眼睛
@@ -1015,154 +1043,86 @@ public class SnakeActivity extends Activity {
             return 1;
         }
 
-        private float pw(String s, float size) {
-            text.setTextSize(size);
-            return text.measureText(s) + size * 1.4f;
+        /** HUD 胶囊宽度：按最长的样子算（数字等宽），分数变化时不晃。 */
+        private float pw(String longest) {
+            ui.text.setTextSize(36);
+            return ui.text.measureText(longest) + 64 + 4 + 30;
         }
 
-        private void drawPill(Canvas c, float cx, float cy, String s, float size, int fill, int fg) {
-            pill(c, cx, cy, s, size, fill, fg, 1, 0);
-        }
-
-        /** pwFixed > 0 时用固定宽度、文字靠左，数字变化时胶囊不跟着伸缩；k 是整体缩放（弹一下用）。 */
-        private void pill(Canvas c, float cx, float cy, String s, float size, int fill, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(s) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(fill);
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(s, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-            } else {
-                text.setTextAlign(Paint.Align.CENTER);
-                c.drawText(s, cx, cy + size * 0.36f, text);
-            }
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
-        private void drawHud(Canvas c, int w, float top, float ox, float bw, float cell) {
-            float size = top * 0.36f, cy = top * 0.52f;
-            String sc = "得分 " + Math.round(shownScore), be = "最高 " + best[mode];
-            // 宽度按「最多 5 位数」固定（数字用等宽字形），分数变化时胶囊不晃
-            float wa = Math.max(pw("得分 88888", size), pw(sc, size));
-            float wb = Math.max(pw("最高 88888", size), pw(be, size));
-            int fill = Color.argb(40, 255, 255, 255);
-            pill(c, ox + wa / 2, cy, sc, size, fill, Color.WHITE, 1 + 0.08f * (float) Math.sin(scorePulse * Math.PI), wa);
-            pill(c, ox + bw - wb / 2, cy, be, size, fill, ACCENT, 1 + 0.08f * (float) Math.sin(bestPulse * Math.PI), wb);
-            if (baby) {   // 宝宝模式标记：紧跟在得分后面，固定宽度
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, ox + wa + size * 0.6f + wbb / 2, cy, bs, size, fill, Color.rgb(255, 205, 210), 1, wbb);
-            }
+        private void drawHud(Canvas c) {
+            float y = 20;
+            float wa = pw("得分 88888"), wb = pw("最高 88888");
+            ui.pill(c, 48, y, wa, "🍎", "得分 " + Math.round(shownScore), 0xFFFF7043, scorePulse);
+            ui.pill(c, 1552 - wb, y, wb, "🏆", "最高 " + best[mode], 0xFFFFB300, bestPulse);
+            if (baby) ui.pill(c, 48 + wa + 12, y, pw("宝宝模式"), "👶", "宝宝模式", 0xFFFF7FAA, 0);
             // 模式名：切换时弹一下
             float k = 0.7f + 0.3f * easeOutBack(modeT);
-            text.setTextSize(size * 0.9f);
-            text.setColor(withAlpha(TEXT_DIM, Math.min(1, modeT * 2)));
-            text.setTextAlign(Paint.Align.CENTER);
             c.save();
-            c.scale(k, k, w / 2f, cy);
-            c.drawText(MODE_NAMES[mode], w / 2f, cy + size * 0.32f, text);
+            c.scale(k, k, ui.X(800), ui.Y(y + 32));
+            ui.label(c, MODE_NAMES[mode], 800, y + 46, 38, withAlpha(Color.WHITE, Math.min(1, modeT * 2)),
+                    withAlpha(Toon.OUTLINE, Math.min(1, modeT * 2)), Paint.Align.CENTER);
             c.restore();
         }
 
-        /** t：弹出进度（easeOutBack，从下方带回弹弹上来）；out：收起进度（缩小下沉 + 淡出）。 */
+        private static final int CARD_INK = 0xFF6D5A63;
+
+        /** t：弹出进度（ui 卡片自带淡入 + 升起 + 回弹）；out：收起进度（缩小下沉 + 淡出）。 */
         private void drawCard(Canvas c, int w, int h, int kind, float t, float out) {
             float o = easeInCubic(out);
-            float vis = Math.min(1, Math.max(0, t) * 1.5f) * (1 - easeOutCubic(out));
-            paint.setColor(Color.argb((int) (110 * vis), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-
-            float e = easeOutBack(clamp01(t));
-            float cw = w * 0.46f, ch = h * (kind == PAUSED ? 0.34f : 0.56f);
-            float cx = w / 2f, cy = h * 0.52f;
-            float rad = h * 0.04f;
             int save = c.save();
-            c.translate(0, (1 - e) * h * 0.12f + o * h * 0.05f);
-            float k = (0.6f + 0.4f * e) * (1 - 0.12f * o);
-            c.scale(k, k, cx, cy);
-            if (out > 0) c.saveLayerAlpha(cx - cw / 2 - 4, cy - ch / 2 - 4, cx + cw / 2 + 4, cy + ch / 2 + h * 0.02f,
-                    (int) (255 * (1 - o)));
-            paint.setColor(Color.argb(80, 0, 0, 0));
-            rect.set(cx - cw / 2, cy - ch / 2 + h * 0.012f, cx + cw / 2, cy + ch / 2 + h * 0.012f);
-            c.drawRoundRect(rect, rad, rad, paint);
-            paint.setColor(Color.argb(238, 22, 38, 46));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-
-            float y = cy - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
+            if (out > 0) {
+                c.saveLayerAlpha(0, 0, w, h, (int) (255 * (1 - o)));
+                c.translate(0, o * h * 0.05f);
+                c.scale(1 - 0.12f * o, 1 - 0.12f * o, w / 2f, h / 2f);
+            }
+            float cw = kind == PAUSED ? 720 : 860, ch = kind == PAUSED ? 360 : 580;
+            ui.beginCard(c, Math.max(0, t) * CARD_IN, cw, ch, kind == OVER ? 0xFFFF9F43 : 0xFF8BC34A);
+            float top = H / 2 - ch / 2, cx = W / 2;
+            float hk = 1 + 0.03f * (float) Math.sin(cardAge * 4);
             if (kind == PAUSED) {
-                text.setColor(ACCENT);
-                text.setTextSize(h * 0.09f);
-                c.drawText("暂停", cx, y + ch * 0.48f, text);
-                text.setColor(TEXT_DIM);
-                text.setTextSize(h * 0.04f);
-                c.drawText("按 OK 键继续", cx, y + ch * 0.78f, text);
+                ui.title(c, "暂停", cx, top + 110, 84, 0xFF43A047);
+                pal.draw(c, ui.X(cx - 250), ui.Y(top + 150), 100 * ui.s);
+                c.save();
+                c.scale(hk, hk, ui.X(cx), ui.Y(top + 250));
+                ui.button(c, cx, top + 250, 320, 80, "按 OK 键继续", 0xFF4CAF50, 1);
+                c.restore();
             } else {
                 if (kind == READY) {
-                    text.setColor(HEAD);
-                    text.setTextSize(h * 0.10f);
-                    c.drawText("贪吃蛇", cx, y + ch * 0.24f, text);
+                    ui.title(c, "贪吃蛇", cx, top + 105, 88, 0xFF43A047);
                 } else {
-                    text.setColor(Color.WHITE);
-                    text.setTextSize(h * 0.06f);
-                    c.drawText("差一点点！", cx, y + ch * 0.17f, text);
-                    text.setColor(ACCENT);
-                    text.setTextSize(h * 0.09f);
-                    c.drawText(overScore + " 分", cx, y + ch * 0.34f, text);
+                    ui.center(c, "差一点点！", cx, top + 78, 50, Toon.OUTLINE);
+                    ui.title(c, overScore + " 分", cx, top + 150, 76, 0xFFFF7043);
                     if (overRecord) {   // 「新纪录」晚一点弹出来
                         float rk = easeOutBack(clamp01((cardAge - 0.3f) / 0.35f));
                         if (rk > 0.01f) {
-                            float px = cx + cw * 0.3f, py = y + ch * 0.13f;
+                            float px = cx + 250, py = top + 70;
                             c.save();
-                            c.rotate(-8 * rk, px, py);
-                            pill(c, px, py, "新纪录！", h * 0.028f, Color.rgb(255, 87, 34), Color.WHITE, rk, 0);
+                            c.rotate(-8 * rk, ui.X(px), ui.Y(py));
+                            c.scale(rk, rk, ui.X(px), ui.Y(py));
+                            ui.text.setTextSize(36);
+                            float rw = ui.text.measureText("新纪录！") + 44;
+                            ui.pill(c, px - rw / 2, py - 32, rw, null, "新纪录！", 0xFFFF5722, 0);
                             c.restore();
                         }
                     }
                 }
-
-                // 模式选择：两个胶囊按钮，高亮底色在两者之间平滑滑动
-                float py = y + ch * 0.50f, gap = cw * 0.25f, ps = h * 0.038f, ph = ps * 1.7f;
-                float w0 = pw(MODE_NAMES[0], ps), w1 = pw(MODE_NAMES[1], ps);
-                for (int m = 0; m < 2; m++) {
-                    float px = cx + (m == 0 ? -gap : gap), pww = m == 0 ? w0 : w1;
-                    paint.setColor(Color.argb(35, 255, 255, 255));
-                    rect.set(px - pww / 2, py - ph / 2, px + pww / 2, py + ph / 2);
-                    c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-                }
+                pal.draw(c, ui.X(cx - 330), ui.Y(top + 165), 120 * ui.s);
+                // 模式选择：两个按钮，聚焦跟着 selAnim 平滑滑过去
                 float sel = easeInOutCubic(clamp01(selAnim));
-                float sx = cx - gap + 2 * gap * sel, sw = w0 + (w1 - w0) * sel;
-                paint.setColor(Color.rgb(139, 195, 74));
-                rect.set(sx - sw / 2, py - ph / 2, sx + sw / 2, py + ph / 2);
-                c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-                text.setTextSize(ps);
                 for (int m = 0; m < 2; m++) {
-                    float px = cx + (m == 0 ? -gap : gap);
                     float near = clamp01(1 - Math.abs(sel - m));
-                    text.setColor(mixArgb(TEXT_DIM, Color.rgb(20, 40, 20), near));
-                    c.drawText(MODE_NAMES[m], px, py + ps * 0.36f, text);
+                    ui.button(c, cx + (m == 0 ? -160 : 160), top + 245, 260, 72, MODE_NAMES[m], 0xFF8BC34A, near);
                 }
-                text.setColor(TEXT_DIM);
-                text.setTextSize(h * 0.026f);
-                c.drawText("◀ ▶ 切换模式　　▲ 音乐：" + (musicOn ? "开" : "关")
-                                + "　　▼ 音效：" + (soundOn ? "开" : "关"),
-                        cx, py + h * 0.065f, text);
-
-                text.setColor(Color.WHITE);
-                text.setTextSize(h * 0.042f);
-                c.drawText(kind == READY ? "按 OK 键开始" : "按 OK 键再玩一次吧", cx, y + ch * 0.80f, text);
-                text.setColor(TEXT_DIM);
-                text.setTextSize(h * 0.028f);
-                c.drawText(mode == OBSTACLE ? (baby ? "小心石头！每吃 10 个苹果会多一块石头" : "别撞石头！每吃 5 个苹果会多一块石头")
+                c.save();
+                c.scale(hk, hk, ui.X(cx), ui.Y(top + 352));
+                ui.button(c, cx, top + 352, kind == READY ? 340 : 440, 80, kind == READY ? "按 OK 键开始" : "按 OK 键再玩一次吧", 0xFF4CAF50, 1);
+                c.restore();
+                ui.center(c, mode == OBSTACLE ? (baby ? "小心石头！每吃 10 个苹果会多一块石头" : "别撞石头！每吃 5 个苹果会多一块石头")
                                 : baby ? "方向键转弯 · 撞到边会从另一边出来" : "方向键转弯 · 撞到边会从另一边出来 · 别咬到自己",
-                        cx, y + ch * 0.91f, text);
+                        cx, top + 438, 28, CARD_INK);
+                ui.hints(c, top + ch - 50, "◀ ▶ 切换模式", "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
             }
+            ui.endCard(c);
             c.restoreToCount(save);
         }
     }

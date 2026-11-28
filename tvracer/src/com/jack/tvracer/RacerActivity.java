@@ -141,6 +141,7 @@ public class RacerActivity extends Activity {
             boolean drifting, finished, offTrack, hasPrev;
             final float[] pwx = new float[2], pwy = new float[2];
             String name;
+            Toon toon;   // 领奖台上站着的车手
         }
 
         static final class Ctl { boolean left, right, brake, throttle; }
@@ -170,6 +171,12 @@ public class RacerActivity extends Activity {
         private int skHead, skCount;
         private final Cam[] cams = {new Cam(), new Cam()};
         private final Cam shared = new Cam();
+        // 共享界面库 + 卡片上的小车手
+        private final Ui ui = new Ui();
+        private final Toon driver = makeDriver(P1_COLOR, 0);
+        private static final int[] SKINS = {0xFFFFDDC1, 0xFFF1C7A5, 0xFFFFE0CC, 0xFFD9A57E, 0xFFFFE6D5, 0xFFFFDDC1, 0xFFF1C7A5};
+        private static final int[] HAIRS = {0xFF5D4037, 0xFF212121, 0xFF3E2723, 0xFFFFB300, 0xFF8D6E63, 0xFF4E342E, 0xFF212121};
+        private static final int[] STYLES = {Toon.HAIR_SHORT, Toon.HAIR_PIGTAIL, Toon.HAIR_SPIKY, Toon.HAIR_BOB, Toon.HAIR_BUN, Toon.HAIR_SHORT, Toon.HAIR_PIGTAIL};
 
         private final Random random = new Random();
         private final SharedPreferences prefs;
@@ -203,6 +210,17 @@ public class RacerActivity extends Activity {
             for (int i = 0; i < 4; i++) tracks[i] = buildTrack(i);
             T = tracks[track];
             setFocusable(true);
+        }
+
+        /** 车手小人：赛车服 = 车的颜色，戴同色头盔。 */
+        private static Toon makeDriver(int color, int look) {
+            Toon t = new Toon();
+            t.shirt = color; t.pants = 0xFF455A64; t.shoes = 0xFF263238;
+            t.hat = Toon.HAT_HELMET; t.hatColor = color;
+            t.skin = SKINS[look % SKINS.length]; t.hair = HAIRS[look % HAIRS.length]; t.hairStyle = STYLES[look % STYLES.length];
+            t.rebuild();
+            t.lookFront = true;
+            return t;
         }
 
         // ------------------------------------------------------------ 赛道
@@ -459,6 +477,7 @@ public class RacerActivity extends Activity {
                     c.phase = random.nextFloat() * 6.28f;
                     ai++;
                 }
+                c.toon = makeDriver(c.color, slot);
                 int row = slot / 2, col = slot % 2;
                 int pr = -6 - row * 9 - col * 3;
                 int idx = ((pr % N) + N) % N;
@@ -519,6 +538,10 @@ public class RacerActivity extends Activity {
             if (music != null) music.pause();
             int bestPlace = humans[0].place;
             if (humanCount > 1) bestPlace = Math.min(bestPlace, humans[1].place);
+            for (Car c : cars) {   // 前三名站上领奖台：冠军蹦蹦跳，二三名挥手；没上台的玩家差一点点
+                c.toon.pose = c.place == 1 ? Toon.HAPPY : c.place <= 3 ? Toon.WAVE : Toon.SAD;
+                c.toon.jump(1);
+            }
             sound(bestPlace <= 3 ? Sfx.PODIUM : Sfx.CHEER);
         }
 
@@ -647,7 +670,9 @@ public class RacerActivity extends Activity {
             menuPulse = Math.max(0, menuPulse - dt * 4);
             countPulse = Math.max(0, countPulse - dt * 1.6f);
             shake = Math.max(0, shake - dt);
-            if (state == OVER) podT += dt;
+            if (state == OVER) { podT += dt; for (Car c : cars) c.toon.update(dt); }
+            driver.pose = state == PAUSE ? Toon.SIT : Toon.WAVE;
+            driver.update(dt);
             for (int i = bits.size() - 1; i >= 0; i--) {
                 Bit b = bits.get(i);
                 b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - dt * 2.5f; b.vy *= 1 - dt * 2.5f;
@@ -1058,8 +1083,6 @@ public class RacerActivity extends Activity {
         // ------------------------------------------------------------ 缓动
 
         private static float easeOutCubic(float t) { float u = 1 - t; return 1 - u * u * u; }
-        private static float easeInCubic(float t) { return t * t * t; }
-        private static float easeInOutCubic(float t) { return t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2; }
         private static float easeOutBack(float t) { float c1 = 1.70158f, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; }
         private static float clamp01(float t) { return Math.max(0, Math.min(1, t)); }
 
@@ -1074,6 +1097,7 @@ public class RacerActivity extends Activity {
             int w = getWidth(), h = getHeight();
             s = Math.max(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
             if (state == TITLE) { drawTitle(c, w, h); drawCard(c, w, h); return; }
             float shx = shake > 0 ? (random.nextFloat() - 0.5f) * 20 * shake * s : 0;
             if (mode == SPLIT && humanCount > 1) {
@@ -1160,6 +1184,10 @@ public class RacerActivity extends Activity {
             // 蜂蜜
             for (Honey h : honeys) {
                 float k = easeOutBack(clamp01(h.age / 0.3f));
+                paint.setColor(Toon.OUTLINE);
+                c.drawCircle(h.x, h.y, 37 * k, paint);
+                c.drawCircle(h.x + 22 * k, h.y + 14 * k, 19 * k, paint);
+                c.drawCircle(h.x - 20 * k, h.y + 18 * k, 16 * k, paint);
                 paint.setColor(Color.rgb(255, 160, 0));
                 c.drawCircle(h.x, h.y, 34 * k, paint);
                 c.drawCircle(h.x + 22 * k, h.y + 14 * k, 16 * k, paint);
@@ -1181,6 +1209,9 @@ public class RacerActivity extends Activity {
                 c.rotate(time * 60 % 360);
                 c.scale(k, k);
                 int hue = (int) (time * 2) % AI_COLORS.length;
+                paint.setColor(Toon.OUTLINE);
+                rect.set(-29, -29, 29, 29);
+                c.drawRoundRect(rect, 11, 11, paint);
                 paint.setColor(AI_COLORS[hue]);
                 rect.set(-26, -26, 26, 26);
                 c.drawRoundRect(rect, 9, 9, paint);
@@ -1287,8 +1318,15 @@ public class RacerActivity extends Activity {
                     paint.setColor(Color.rgb(38, 50, 56));
                     c.restore();
                 }
-            // 车身
+            // 车身（深色描边 + 上亮下暗 + 小高光）
             int dark = darker(color, 0.75f);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(-32.5f, -18.5f, 32.5f, 18.5f);
+            c.drawRoundRect(rect, 14, 14, paint);
+            rect.set(15.5f, -12.5f, 36.5f, 12.5f);
+            c.drawRoundRect(rect, 10, 10, paint);
+            rect.set(-36.5f, -23.5f, -23.5f, 23.5f);
+            c.drawRoundRect(rect, 6, 6, paint);
             paint.setColor(dark);
             rect.set(-30, -16, 30, 16);
             c.drawRoundRect(rect, 12, 12, paint);
@@ -1301,7 +1339,12 @@ public class RacerActivity extends Activity {
             c.drawRoundRect(rect, 8, 8, paint);
             rect.set(-34, -21, -26, 21);
             c.drawRoundRect(rect, 4, 4, paint);
+            paint.setColor(Color.argb(110, 255, 255, 255));
+            rect.set(-22, -12, 14, -7);
+            c.drawRoundRect(rect, 3, 3, paint);
             // 车手头盔
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(-4, 0, 13.5f, paint);
             paint.setColor(Color.WHITE);
             c.drawCircle(-4, 0, 11, paint);
             paint.setColor(Color.rgb(66, 66, 66));
@@ -1336,57 +1379,29 @@ public class RacerActivity extends Activity {
             c.restore();
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(110, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);
-            c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private static String fmtTime(float t) {
             int ds = (int) (t * 10);
             int m = ds / 600, sec = ds / 10 % 60, d = ds % 10;
             return m + ":" + (sec < 10 ? "0" : "") + sec + "." + d;
         }
 
-        /** 每个玩家自己的 HUD：名次、圈数、道具格（屏幕像素坐标，vx/vw 是这块视口）。 */
+        /** 每个玩家自己的 HUD：名次、圈数、道具格（vx/vw 是这块视口的屏幕像素，内部换算成虚拟坐标）。 */
         private void drawPlayerHud(Canvas c, Car car, float vx, float vw, float h) {
-            float size = 38 * s, cy = Y(64), gap = size * 0.45f;
-            float left = vx + 26 * s;
+            float vl = (vx - ox) / s, vwv = vw / s, vc = vl + vwv / 2;
+            float x = Math.max(26, vl + 26);
             String tag = humanCount > 1 ? car.name + " " : "";
             int place = car.finished ? car.place : car.rank;
-            String ps = tag + "第 " + place + " 名";
-            float wp = Math.max(pw(tag + "第 8 名", size), pw(ps, size));
-            pill(c, left + wp / 2, cy, ps, size, car.color, 1, wp);
+            float wp = humanCount > 1 ? 290 : 240;
+            ui.pill(c, x, 28, wp, "🏁", tag + "第 " + place + " 名", car.color, 0);
+            x += wp + 12;
             int lap = Math.max(1, Math.min(LAPS, car.lapShown + 1));
-            String ls = "圈 " + lap + "/" + LAPS;
-            float wl = pw("圈 8/8", size);
-            pill(c, left + wp + gap + wl / 2, cy, ls, size, Color.WHITE, 1, wl);
-            if (humanCount == 1) {
-                String ts = "⏱ " + fmtTime(raceT);
-                float wt = pw("⏱ 88:88.8", size);
-                pill(c, left + wp + wl + gap * 2 + wt / 2, cy, ts, size, Color.rgb(255, 224, 130), 1, wt);
-            }
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wb = pw(bs, size * 0.8f);
-                pill(c, left + wb / 2, cy + size * 1.9f, bs, size * 0.8f, Color.rgb(255, 205, 210), 1, wb);
-            }
+            ui.pill(c, x, 28, 210, "🚩", "圈 " + lap + "/" + LAPS, 0xFF42A5F5, 0);
+            x += 210 + 12;
+            if (humanCount == 1) ui.pill(c, x, 28, 260, "⏱", fmtTime(raceT), 0xFFFF9F43, 0);
+            if (baby) ui.pill(c, Math.max(26, vl + 26), 104, 260, "👶", "宝宝模式", 0xFF7E8CE0, 0);
             // 道具格
-            float bs = 96 * s, bx = vx + vw - 26 * s - bs, by = Y(24);
-            paint.setColor(Color.argb(110, 0, 0, 0));
-            rect.set(bx, by, bx + bs, by + bs);
-            c.drawRoundRect(rect, 22 * s, 22 * s, paint);
+            float bsv = 96, bxv = Math.min(W - 26, vl + vwv - 26) - bsv;
+            ui.panel(c, bxv, 24, bxv + bsv, 24 + bsv, 24, 0xFFFFF3E0);
             int show = NONE;
             float k = 1;
             if (car.itemRoll > 0) { show = 1 + (int) (time * 14) % 3; }
@@ -1396,7 +1411,7 @@ public class RacerActivity extends Activity {
             }
             if (show != NONE) {
                 c.save();
-                c.translate(bx + bs / 2, by + bs / 2);
+                c.translate(X(bxv + bsv / 2), Y(24 + bsv / 2));
                 c.scale(k * s, k * s);
                 drawItemIcon(c, show);
                 c.restore();
@@ -1404,15 +1419,19 @@ public class RacerActivity extends Activity {
             // 掉头提示
             if (car.wrongT > 1 && !car.finished) {
                 float pk = 1 + 0.08f * (float) Math.sin(time * 8);
-                pill(c, vx + vw / 2, Y(260), "↺ 掉头啦", 54 * s * pk, Color.rgb(255, 213, 79), 1, 0);
+                c.save();
+                c.scale(pk, pk, X(vc), Y(260));
+                ui.label(c, "↺ 掉头啦", vc, 280, 60, 0xFFFFD54F, Toon.OUTLINE, Paint.Align.CENTER);
+                c.restore();
             }
             // 完赛横幅
             if (car.finished && state == PLAY) {
                 float t = clamp01((raceT - car.finishT) / 0.5f);
                 float e = easeOutBack(t);
                 c.save();
-                c.scale(e, e, vx + vw / 2, Y(300));
-                pill(c, vx + vw / 2, Y(300), car.place == 1 ? "🏆 冠军！" : "第 " + car.place + " 名！", 70 * s, Color.rgb(255, 213, 79), 1, 0);
+                c.scale(e, e, X(vc), Y(300));
+                ui.panel(c, vc - 250, 250, vc + 250, 350, 50, 0xFFFFC83D);
+                ui.label(c, car.place == 1 ? "🏆 冠军！" : "第 " + car.place + " 名！", vc, 324, 64, Color.WHITE, Toon.dark(0xFFFFC83D, 0.55f), Paint.Align.CENTER);
                 c.restore();
             }
         }
@@ -1453,12 +1472,10 @@ public class RacerActivity extends Activity {
             }
             if (str == null) return;
             c.save();
-            c.scale(k, k, w / 2f, h * 0.42f);
-            text.setTextSize(200 * s);
-            text.setColor(Color.argb((int) (140 * al), 0, 0, 0));
-            c.drawText(str, w / 2f + 8 * s, h * 0.42f + 78 * s, text);
-            text.setColor((str.length() > 1 ? Color.rgb(178, 255, 89) : Color.rgb(255, 213, 79)) & 0x00FFFFFF | ((int) (255 * al) << 24));
-            c.drawText(str, w / 2f, h * 0.42f + 70 * s, text);
+            c.scale(k, k, X(W / 2), Y(H * 0.42f));
+            int a8 = (int) (255 * al) << 24;
+            ui.label(c, str, W / 2, H * 0.42f + 70, 200,
+                    (str.length() > 1 ? Color.rgb(178, 255, 89) : Color.rgb(255, 213, 79)) & 0x00FFFFFF | a8, Toon.OUTLINE & 0x00FFFFFF | a8, Paint.Align.CENTER);
             c.restore();
             // 起跑灯
             if (countT > 0) {
@@ -1510,90 +1527,64 @@ public class RacerActivity extends Activity {
         }
 
         private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.56f, ch = h * 0.66f, cx = w / 2f, cy = h * 0.52f, rad = h * 0.04f;
-            if (state == OVER) { cw = w * 0.62f; ch = h * 0.78f; cy = h * 0.5f; }
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(240, 33, 40, 66));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
-            if (state == OVER) { drawPodium(c, cx, y, cw, ch, h); c.restore(); return; }
+            float sec = Math.max(0, cardT) * 0.38f;   // cardT 0..1 = 0.38 秒
+            float cx = W / 2;
+            if (state == OVER) { drawPodium(c, sec); return; }
+            float cw = 900, ch = 600, top = H / 2 - ch / 2;
             String title, sub, sel = null, info = null, l1, hint;
-            int tc = Color.rgb(255, 213, 79);
             if (state == TITLE && menuStep == 0) {
                 title = "小车大赛"; sub = LAPS + " 圈定胜负，看谁先冲过终点！";
                 sel = MODE_NAMES[mode];
                 info = mode == SOLO ? "和 5 辆电脑小车一起比赛" : "遥控器 = 1P（黄车）· 手柄 = 2P（蓝车）";
                 l1 = "◀ ▶ 转弯 · OK / ▲ 踩油门 · ▼ 刹车";
-                hint = "按 OK 选赛道";
+                hint = "OK 选赛道";
             } else if (state == TITLE) {
                 title = "选赛道"; sub = MODE_NAMES[mode] + "　·　返回 = 换模式";
                 sel = TRACK_NAMES[track];
                 int bp = prefs.getInt("place_" + track + sfx_, 99), bt = prefs.getInt("time_" + track + sfx_, 0);
                 info = bp == 99 ? "还没有比过哦" : "最好成绩：第 " + bp + " 名" + (bt > 0 ? " · " + fmtTime(bt / 1000f) : "");
                 l1 = "高速转弯按住方向会漂移，漂得久松开小加速";
-                hint = "按 OK 开始比赛";
+                hint = "OK 开始比赛";
             } else {
                 title = "暂停"; sub = MODE_NAMES[mode] + " · " + TRACK_NAMES[track];
-                l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续";
+                l1 = "◀ 重新开始　　再按 返回 退出"; hint = "OK 继续";
             }
-            text.setColor(tc);
-            text.setTextSize(h * 0.085f);
-            c.drawText(title, cx, y + ch * 0.16f, text);
-            text.setColor(Color.rgb(255, 224, 130));
-            text.setTextSize(h * 0.036f);
-            c.drawText(sub, cx, y + ch * 0.27f, text);
+            ui.beginCard(c, sec, cw, ch, 0xFFFFC83D);
+            ui.title(c, title, cx, top + 110, 76, 0xFFFF7043);
+            ui.center(c, sub, cx, top + 172, 32, 0xFF6D5A63);
             if (sel != null) {
                 float k = 1 + 0.1f * (float) Math.sin(menuPulse * Math.PI);
                 c.save();
-                c.scale(k, k, cx, y + ch * 0.4f);
-                paint.setColor(Color.argb(60, 255, 255, 255));
-                rect.set(cx - cw * 0.34f, y + ch * 0.34f, cx + cw * 0.34f, y + ch * 0.46f);
-                c.drawRoundRect(rect, ch * 0.06f, ch * 0.06f, paint);
-                text.setColor(Color.WHITE);
-                text.setTextSize(h * 0.045f);
-                c.drawText("◀  " + sel + "  ▶", cx, y + ch * 0.42f, text);
+                c.scale(k, k, ui.X(cx), ui.Y(top + 245));
+                ui.button(c, cx, top + 245, 560, 84, "◀  " + sel + "  ▶", 0xFF42A5F5, 1);
                 c.restore();
             }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            if (info != null) c.drawText(info, cx, y + ch * 0.54f, text);
-            c.drawText(l1, cx, y + ch * (sel != null ? 0.63f : 0.45f), text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.74f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.89f, text);
-            c.restore();
+            if (info != null) ui.center(c, info, cx, top + 340, 28, Ui.INK);
+            ui.center(c, l1, cx, top + (sel != null ? 392 : 270), 28, 0xFF6D5A63);
+            ui.hints(c, top + 530, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"), hint);
+            driver.draw(c, ui.X(cx - cw / 2 + 85), ui.Y(top + ch - 28), 140 * ui.s);
+            ui.endCard(c);
         }
 
-        /** 结算：领奖台从下面一个个弹起来，前三名的小车站在上面。 */
-        private void drawPodium(Canvas c, float cx, float y, float cw, float ch, int h) {
+        /** 结算：领奖台从下面一个个弹起来，前三名的车手站在上面。 */
+        private void drawPodium(Canvas c, float sec) {
+            float cw = 990, ch = 700, cx = W / 2, y = H / 2 - ch / 2;
             Car me = humans[0];
             int best = me.place;
             if (humanCount > 1) best = Math.min(best, humans[1].place);
             String title;
             if (humanCount > 1) title = "1P 第 " + humans[0].place + " 名 · 2P 第 " + humans[1].place + " 名";
             else title = best == 1 ? "冠军！太厉害啦！" : best <= 3 ? "第 " + best + " 名，上领奖台啦！" : "第 " + best + " 名，跑完全程真棒！";
-            text.setColor(best <= 3 ? Color.rgb(255, 213, 79) : Color.WHITE);
-            text.setTextSize(h * (humanCount > 1 ? 0.06f : 0.07f));
-            c.drawText(title, cx, y + ch * 0.13f, text);
-            text.setColor(Color.rgb(255, 224, 130));
-            text.setTextSize(h * 0.034f);
+            ui.beginCard(c, sec, cw, ch, best <= 3 ? 0xFFFFC83D : 0xFF7E8CE0);
+            ui.title(c, title, cx, y + 100, humanCount > 1 ? 56 : 64, best <= 3 ? 0xFFFF7043 : 0xFF5C6BC0);
             String sub = TRACK_NAMES[track] + " · 用时 " + fmtTime(me.finished ? me.finishT : raceT) + (newRecord ? " · 新纪录！" : "");
-            c.drawText(sub, cx, y + ch * 0.21f, text);
+            ui.center(c, sub, cx, y + 155, 32, 0xFF6D5A63);
             // 前三名
             Car[] top = new Car[3];
             for (Car car : cars) if (car.place >= 1 && car.place <= 3) top[car.place - 1] = car;
-            float baseY = y + ch * 0.74f, bw = cw * 0.2f;
+            float baseY = y + ch * 0.76f, bw = cw * 0.2f;
             int[] slot = {1, 0, 2};   // 第 2、1、3 名从左到右
-            float[] hts = {ch * 0.26f, ch * 0.19f, ch * 0.14f};
+            float[] hts = {ch * 0.24f, ch * 0.17f, ch * 0.12f};
             int[] cols = {Color.rgb(255, 213, 79), Color.rgb(207, 216, 220), Color.rgb(255, 171, 145)};
             for (int si = 0; si < 3; si++) {
                 int pl = slot[si];
@@ -1602,32 +1593,28 @@ public class RacerActivity extends Activity {
                 float e = easeOutBack(tt);
                 float bx = cx + (si - 1) * bw * 1.12f;
                 float bh = hts[pl] * e;
-                paint.setColor(cols[pl]);
-                rect.set(bx - bw / 2, baseY - bh, bx + bw / 2, baseY);
-                c.drawRoundRect(rect, 12 * s, 12 * s, paint);
-                if (tt > 0.3f) {
-                    text.setColor(Color.argb(200, 60, 60, 60));
-                    text.setTextSize(h * 0.05f);
-                    c.drawText(String.valueOf(pl + 1), bx, baseY - bh + h * 0.06f, text);
-                }
+                if (bh > 1) ui.panel(c, bx - bw / 2, baseY - bh, bx + bw / 2, baseY, 14, cols[pl]);
+                if (tt > 0.3f) ui.label(c, String.valueOf(pl + 1), bx, baseY - bh + 52, 46, Color.WHITE, Toon.dark(cols[pl], 0.55f), Paint.Align.CENTER);
                 Car car = top[pl];
                 if (car != null && tt > 0.6f) {
-                    float hop = (float) Math.abs(Math.sin(podT * 4 + pl)) * (pl == 0 ? 14 : 6) * s;
                     float ap = easeOutBack(clamp01((tt - 0.6f) / 0.4f));
                     c.save();
-                    c.translate(bx, baseY - bh - 34 * s - hop);
-                    c.scale(1.5f * s * ap, 1.5f * s * ap);
-                    c.rotate(-90);
-                    drawKart(c, car.color, false, pl == 0, 0, 0);
+                    c.scale(ap, ap, ui.X(bx), ui.Y(baseY - bh));
+                    car.toon.draw(c, ui.X(bx), ui.Y(baseY - bh), 130 * ui.s);
                     c.restore();
-                    text.setTextSize(h * 0.032f);
-                    text.setColor(car.human >= 0 ? car.color : Color.WHITE);
-                    c.drawText(car.name, bx, baseY + h * 0.045f, text);
+                    ui.center(c, car.name, bx, baseY + 42, 30, car.human >= 0 ? Toon.dark(car.color, 0.75f) : Ui.INK);
                 }
             }
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.042f);
-            c.drawText("按 OK 再比一场 · 返回 = 换赛道", cx, y + ch * 0.93f, text);
+            // 没上领奖台的玩家站在旁边
+            for (int i = 0; i < humanCount; i++) {
+                Car hc = humans[i];
+                if (hc.place <= 3) continue;
+                float hx = i == 0 ? cx - cw / 2 + 95 : cx + cw / 2 - 95;
+                hc.toon.draw(c, ui.X(hx), ui.Y(baseY), 130 * ui.s);
+                ui.center(c, hc.name, hx, baseY + 42, 30, Toon.dark(hc.color, 0.75f));
+            }
+            ui.hints(c, y + ch - 60, "OK 再比一场", "返回 换赛道");
+            ui.endCard(c);
         }
     }
 }

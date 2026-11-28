@@ -91,8 +91,7 @@ public class ReversiActivity extends Activity {
         private static final int BLACK = Reversi.BLACK, WHITE = Reversi.WHITE, EMPTY = Reversi.EMPTY;
 
         static final class Fade { int cell, color; float t; }
-        static final class Bit { float x, y, vx, vy, life, max; int color; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
+
 
         private final Reversi g = new Reversi();
         private final float[] placeAge = new float[64];
@@ -101,8 +100,11 @@ public class ReversiActivity extends Activity {
         private final int[] flipped = new int[64];
         private final ArrayList<int[]> history = new ArrayList<>();   // 每一手之前的棋盘 + 轮到谁
         private final ArrayList<Fade> fades = new ArrayList<>();
-        private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final float[] focus = new float[4];
+        // 卡片上的吉祥物：左边是黑棋小朋友，右边是白棋（电脑是小狐狸，两人玩时是另一个小朋友）
+        private final Toon kidB = new Toon(), kidW = new Toon();
+        private final Critter fox = Critter.fox();
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -147,7 +149,24 @@ public class ReversiActivity extends Activity {
             java.util.Arrays.fill(placeAge, 9);
             java.util.Arrays.fill(flipT, 9);
             curX = cx(cur); curY = cy(cur);
+            kidB.shirt = 0xFF455A64; kidB.pants = 0xFF263238; kidB.hairStyle = Toon.HAIR_SPIKY; kidB.rebuild();
+            kidW.shirt = 0xFFFAFAFA; kidW.pants = 0xFF90A4AE; kidW.hairStyle = Toon.HAIR_PIGTAIL; kidW.skirt = true;
+            kidW.hair = 0xFF3E2723; kidW.shoes = 0xFFFF7FAA; kidW.rebuild();
+            kidW.face = -1; fox.face = -1;
             setFocusable(true);
+        }
+
+        /** 卡片吉祥物的动作：开始挥手、暂停想一想、结算时赢的开心输的难过。 */
+        private void updateMascots(float dt) {
+            int pb = Toon.WAVE, pw = Toon.WAVE;
+            if (state == PAUSE) { pb = Toon.THINK; pw = Toon.IDLE; }
+            else if (state == OVER) {
+                if (winner == 0) { pb = pw = Toon.HAPPY; }
+                else { pb = winner == BLACK ? Toon.HAPPY : Toon.SAD; pw = winner == WHITE ? Toon.HAPPY : Toon.SAD; }
+            }
+            kidB.pose = pb; kidW.pose = pw; fox.pose = pw;
+            kidB.update(dt); kidW.update(dt); fox.update(dt);
+            for (int i = 0; i < 4; i++) focus[i] = Ui.approach(focus[i], i == menuSel ? 1 : 0, 14, dt);
         }
 
         private boolean vsCpu() { return !(baby ? mode == 1 : mode == 3); }
@@ -162,7 +181,7 @@ public class ReversiActivity extends Activity {
             java.util.Arrays.fill(placeAge, 9);
             java.util.Arrays.fill(flipT, 9);
             for (int i : new int[]{27, 28, 35, 36}) placeAge[i] = 0;
-            history.clear(); fades.clear(); bits.clear(); pops.clear();
+            history.clear(); fades.clear(); ui.fx.clear();
             hintCell = -1; lastMove = -1; idleT = 0; thinking = false; aiToken++;
             passing = false; counting = false; winner = 0;
             shownB = 2; shownW = 2;
@@ -328,7 +347,7 @@ public class ReversiActivity extends Activity {
                 if (isOk(k)) {
                     if (repeat == 0 && !busy() && !cpuTurn()) {
                         if (g.legal(cur, g.turn)) put(cur);
-                        else { sound(Sfx.CLICK); pop(cx(cur), cy(cur) - 40, "找有小圆点的格子", Color.WHITE, 34); }
+                        else { sound(Sfx.CLICK); pop(cx(cur), cy(cur) - 40, "找有小圆点的格子", 0xFF2E7D32, 34); }
                     }
                     return true;
                 }
@@ -410,10 +429,8 @@ public class ReversiActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
-            for (Iterator<Bit> it = bits.iterator(); it.hasNext(); ) {
-                Bit b = it.next(); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 900 * dt; if (b.life <= 0) it.remove();
-            }
+            ui.fx.update(dt);
+            updateMascots(dt);
             for (Iterator<Fade> it = fades.iterator(); it.hasNext(); ) { Fade f = it.next(); f.t += dt; if (f.t >= 0.3f) it.remove(); }
             for (int i = 0; i < 64; i++) {
                 if (placeAge[i] < 9) placeAge[i] += dt;
@@ -435,10 +452,10 @@ public class ReversiActivity extends Activity {
                 shownB += (g.count(BLACK) - shownB) * Math.min(1, dt * 8);
                 shownW += (g.count(WHITE) - shownW) * Math.min(1, dt * 8);
             }
-            if (state == OVER) {
+            if (state == OVER) {   // cardT 按秒走，ui.beginCard 里做淡入 + 升起 + 回弹
                 if (overDelay > 0) overDelay -= dt;
-                else cardT = Math.min(1, cardT + dt / 0.4f);
-            } else cardT = Math.min(1, cardT + dt / 0.4f);
+                else { if (cardT <= 0) { kidB.land(1); kidW.land(1); fox.land(1); } cardT = Math.min(5, cardT + dt); }
+            } else cardT = Math.min(5, cardT + dt);
             if (state != PLAY) return;
             idleT += dt;
             if (passing) {
@@ -471,20 +488,11 @@ public class ReversiActivity extends Activity {
         }
 
         private void sparks(float x, float y, int n) {
-            int[] cols = {Color.rgb(255, 213, 79), Color.rgb(255, 138, 128), Color.rgb(129, 212, 250), Color.rgb(178, 255, 89)};
-            for (int i = 0; i < n && bits.size() < 220; i++) {
-                Bit b = new Bit();
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 180 + random.nextFloat() * 380;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 250;
-                b.max = b.life = 0.7f + random.nextFloat() * 0.5f; b.color = cols[random.nextInt(4)]; b.star = random.nextBoolean();
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, 0xFFFFD54F, n);
+            ui.fx.burst(x, y, 0, Math.max(1, n / 2), Ui.Fx.CONFETTI);
         }
 
-        private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.1f; pops.add(p);
-        }
+        private void pop(float x, float y, String s, int color, float size) { ui.fx.text(x, y, s, color, size); }
 
         // ------------------------------------------------------------ 缓动
 
@@ -500,6 +508,12 @@ public class ReversiActivity extends Activity {
         private float Y(float y) { return oy + y * s; }
         private static float cx(int i) { return BX + (i % 8 + 0.5f) * CELL; }
         private static float cy(int i) { return BY + (i / 8 + 0.5f) * CELL; }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            float s0 = Math.min(w / W, h / H);
+            ui.frame(s0, (w - W * s0) / 2, (h - H * s0) / 2, w, h);
+        }
 
         @Override
         protected void onDraw(Canvas c) {
@@ -524,30 +538,7 @@ public class ReversiActivity extends Activity {
             drawBoard(c);
             drawSide(c, true);
             drawSide(c, false);
-            for (Bit b : bits) {
-                int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
-                if (b.star) {
-                    text.setTextSize(30 * s);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", X(b.x), Y(b.y) + 10 * s, text);
-                } else {
-                    paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawCircle(X(b.x), Y(b.y), 6 * s, paint);
-                }
-            }
-            for (Pop p : pops) {
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 60 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
+            ui.fx.draw(c);
             if (passing) drawPass(c);
             drawHud(c, w, h);
             if (state != PLAY && cardT > 0) drawCard(c, w, h);
@@ -642,9 +633,14 @@ public class ReversiActivity extends Activity {
             paint.setColor(Color.argb(alpha * (70 - (int) (30 * lift)) / 255, 0, 0, 0));   // 影子，抬起来时变淡变远
             rect.set(X(x) - R * 0.95f, Y(y + 6 + 16 * lift) - R * 0.95f, X(x) + R * 0.95f, Y(y + 6 + 16 * lift) + R * 0.95f);
             c.drawOval(rect, paint);
+            // 深色描边（把正面和侧面一起包住）
+            float ow = Math.max(rx, R * 0.08f), o = Math.max(2 * s, R * 0.07f);
+            paint.setColor((Toon.OUTLINE & 0x00FFFFFF) | (alpha << 24));
+            rect.set(X - ow - o, Y - R - o, X + ow + o, Y + R + 5 * s + o);
+            c.drawOval(rect, paint);
             // 侧面（厚度）
             paint.setColor(Color.argb(alpha, 117, 117, 117));
-            rect.set(X - Math.max(rx, R * 0.08f), Y - R + 5 * s, X + Math.max(rx, R * 0.08f), Y + R + 5 * s);
+            rect.set(X - ow, Y - R + 5 * s, X + ow, Y + R + 5 * s);
             c.drawOval(rect, paint);
             if (p == BLACK) {
                 paint.setColor(Color.argb(alpha, 33, 33, 33));
@@ -677,9 +673,8 @@ public class ReversiActivity extends Activity {
             float k = 1 + 0.05f * bounce + (won ? 0.05f * (float) Math.sin(time * 5) : 0);
             c.save();
             c.scale(k, k, X(px), Y(py));
-            paint.setColor(active || won ? Color.argb(235, 255, 248, 225) : Color.argb(150, 255, 255, 255));
+            ui.panel(c, px - 165, py - 200, px + 165, py + 200, 34, active || won ? 0xFFFFF8E1 : 0xFFDCE8D4);
             rect.set(X(px - 165), Y(py - 200), X(px + 165), Y(py + 200));
-            c.drawRoundRect(rect, 34 * s, 34 * s, paint);
             if (active || won) {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(6 * s);
@@ -721,9 +716,7 @@ public class ReversiActivity extends Activity {
             float cy = 470;
             c.save();
             c.scale(Math.max(0.01f, a), Math.max(0.01f, a), X(800), Y(cy));
-            paint.setColor(Color.argb(235, 255, 248, 225));
-            rect.set(X(470), Y(cy - 70), X(1130), Y(cy + 70));
-            c.drawRoundRect(rect, 40 * s, 40 * s, paint);
+            ui.panel(c, 470, cy - 70, 1130, cy + 70, 40, 0xFFFFF8E1);
             drawDisc(c, 560, cy, 38, 1, passWho, 0);
             String who = vsCpu() ? (passWho == BLACK ? "你" : "电脑") : (passWho == BLACK ? "黑棋" : "白棋");
             text.setTextSize(44 * s);
@@ -732,65 +725,26 @@ public class ReversiActivity extends Activity {
             c.restore();
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {   // 固定宽度：文字靠左，位数变化时不挪动
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c, int w, int h) {
             if (state == TITLE) return;
-            float size = h * 0.034f, cy = h * 0.05f, left = w * 0.025f, right = w * 0.975f;
-            String b;
-            float wb;
-            if (vsCpu()) { b = "赢了 " + wins[baby ? 0 : mode] + " 局"; wb = pw("赢了 8888 局", size); }
-            else { b = "黑 " + score1 + " : " + score2 + " 白"; wb = pw("黑 888 : 888 白", size); }
-            pill(c, left + wb / 2, cy, b, size, Color.rgb(255, 213, 79), 1, wb);
-            String m = modeNames[mode];
-            float wm = pw("电脑·困难", size);
-            pill(c, right - wm / 2, cy, m, size, Color.rgb(200, 230, 201), 1, wm);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, left + wbb / 2, cy + size * 2.0f, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            if (vsCpu()) ui.pill(c, 30, 20, 330, "🏆", "赢了 " + wins[baby ? 0 : mode] + " 局", 0xFFFFA726, 0);
+            else ui.pill(c, 30, 20, 330, null, "黑 " + score1 + " : " + score2 + " 白", 0xFFFFA726, 0);
+            ui.pill(c, W - 30 - 250, 20, 250, null, modeNames[mode], 0xFF43A047, 0);
+            if (baby) ui.pill(c, 30, 96, 260, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
         private void drawCard(Canvas c, int w, int h) {
             float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.56f, ch = h * 0.58f, cx = w / 2f, cy = h * 0.5f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(242, 20, 60, 36));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
+            float cw = 1060, ch = 580, cx = W / 2, top = H / 2 - ch / 2;
             String title, sub, l1;
             String[] items;
-            int tc = Color.rgb(178, 255, 89);
+            int tc = 0xFF43A047;
             if (state == TITLE) {
                 title = "黑白棋"; sub = "夹住对方的棋子，就能把它翻过来";
                 l1 = "方向键移动 · OK 落子 · 手柄 X 悔棋";
                 items = modeNames;
             } else if (state == PAUSE) {
-                title = "休息一下"; tc = Color.rgb(255, 213, 79);
+                title = "休息一下"; tc = 0xFF7E8CE0;
                 sub = "黑 " + g.count(BLACK) + " : " + g.count(WHITE) + " 白";
                 l1 = "再按 返回 退出";
                 items = new String[]{"继续", "悔棋", "重新开始"};
@@ -800,47 +754,34 @@ public class ReversiActivity extends Activity {
                 if (winner == 0) title = "平局，都很棒！";
                 else if (vsCpu()) title = cpuWon ? "差一点点！" : "你赢啦！";
                 else title = winner == BLACK ? "黑棋赢啦！" : "白棋赢啦！";
-                tc = cpuWon ? Color.WHITE : Color.rgb(178, 255, 89);
+                tc = cpuWon ? 0xFFFF7043 : 0xFF43A047;
                 sub = "黑 " + b + " : " + wc + " 白" + (cpuWon ? " · 再来一局吧" : "");
                 l1 = "按 返回 换个玩法";
                 items = new String[]{"再来一局", "悔一步"};
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.085f);
-            c.drawText(title, cx, y + ch * 0.19f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * 0.038f);
-            c.drawText(sub, cx, y + ch * 0.32f, text);
-            float isz = h * 0.036f, gap = isz * 0.8f, total = 0;
+            ui.beginCard(c, t, cw, ch, state == PAUSE ? 0xFF7E8CE0 : 0xFF43A047);
+            // 两边的吉祥物
+            kidB.draw(c, X(cx - 410), Y(top + 210), 130 * s);
+            if (vsCpu()) fox.draw(c, X(cx + 410), Y(top + 210), 140 * s);
+            else kidW.draw(c, X(cx + 410), Y(top + 210), 130 * s);
+            ui.title(c, title, cx, top + 112, 76, tc);
+            ui.center(c, sub, cx, top + 172, 36, 0xFF8D6E63);
+            // 选项按钮：宽度按字数算，整排居中
+            float bh = 72, gap = 22, total = 0;
             float[] iw = new float[items.length];
-            for (int i = 0; i < items.length; i++) { iw[i] = pw(items[i], isz) + isz * 0.4f; total += iw[i]; }
+            ui.text.setTextSize(bh * 0.48f * s);
+            for (int i = 0; i < items.length; i++) { iw[i] = ui.text.measureText(items[i]) / s + 56; total += iw[i]; }
             total += gap * (items.length - 1);
-            float ix = cx - total / 2, iy = y + ch * 0.5f;
+            float ix = cx - total / 2, iy = top + 275;
             for (int i = 0; i < items.length; i++) {
-                boolean sel = i == menuSel;
-                float k = sel ? 0.9f + 0.18f * easeOutBack(menuT) : 0.92f;
-                float mx = ix + iw[i] / 2;
-                c.save();
-                c.scale(k, k, mx, iy);
-                paint.setColor(sel ? Color.rgb(255, 193, 7) : Color.argb(70, 255, 255, 255));
-                rect.set(ix, iy - isz * 0.95f, ix + iw[i], iy + isz * 0.95f);
-                c.drawRoundRect(rect, isz, isz, paint);
-                text.setTextSize(isz);
-                text.setColor(sel ? Color.rgb(27, 60, 30) : Color.WHITE);
-                c.drawText(items[i], mx, iy + isz * 0.36f, text);
-                c.restore();
+                ui.button(c, ix + iw[i] / 2, iy, iw[i], bh, items[i], 0xFFFFA000, focus[i]);
                 ix += iw[i] + gap;
             }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText("◀ ▶ 选择", cx, y + ch * 0.64f, text);
-            c.drawText(l1, cx, y + ch * 0.73f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.82f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.042f);
-            c.drawText("按 OK 键确定", cx, y + ch * 0.94f, text);
-            c.restore();
+            ui.center(c, l1, cx, top + 375, 30, 0xFF9E8E96);
+            ui.label(c, "按 OK 键确定", cx, top + 435, 40, 0xFF43A047, 0, Paint.Align.CENTER);
+            ui.hints(c, top + ch - 52, "◀ ▶ 选择", "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+            ui.endCard(c);
         }
+
     }
 }

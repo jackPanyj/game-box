@@ -10,7 +10,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Choreographer;
 import android.view.InputDevice;
@@ -107,8 +106,7 @@ public class RockActivity extends Activity {
         static final class Rock { int size; float x, y, vx, vy, rot, vr, born, flash; final float[] shape = new float[10]; }
         static final class Bullet { boolean on; float x, y, vx, vy, life; }
         static final class Orb { float x, y, vx, vy, life; }
-        static final class Bit { float x, y, vx, vy, life, max, size; int color; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
+        static final class Bit { float x, y, vx, vy, life, max, size; int color; }
 
         private final boolean baby = KidCare.baby();
         private final ArrayList<Rock> rocks = new ArrayList<>();
@@ -116,12 +114,14 @@ public class RockActivity extends Activity {
         private final ArrayList<Orb> orbs = new ArrayList<>();
         private final ArrayList<Bit> bits = new ArrayList<>();
         private final ArrayList<Bit> bitPool = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Critter alien = Critter.slime();   // 小飞碟里的外星小怪
+        private final Toon pilot = new Toon();          // 卡片上的小宇航员
+        private final Paint olp = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final float[] starX = new float[90], starY = new float[90], starP = new float[90], starZ = new float[90];
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final Path path = new Path();
         private Sfx sfx = new Sfx();
@@ -152,9 +152,14 @@ public class RockActivity extends Activity {
             best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            text.setFontFeatureSettings("tnum");   // 等宽数字，分数变化时不晃
-            text.setTextAlign(Paint.Align.CENTER);
+            alien.body = 0xFF9CCC65; alien.belly = 0xFFDCEDC8; alien.accent = 0xFFFF80AB; alien.rebuild();
+            alien.shadow = false; alien.lookFront = true;
+            pilot.hat = Toon.HAT_HELMET; pilot.hatColor = 0xFF29B6F6; pilot.shirt = 0xFFECEFF1; pilot.pants = 0xFFEF5350;
+            pilot.shoes = 0xFF455A64; pilot.hairStyle = Toon.HAIR_SPIKY; pilot.rebuild();
+            olp.setColor(Toon.OUTLINE);
+            olp.setStyle(Paint.Style.STROKE);
+            olp.setStrokeJoin(Paint.Join.ROUND);
+            olp.setStrokeCap(Paint.Cap.ROUND);
             for (int i = 0; i < bullets.length; i++) bullets[i] = new Bullet();
             for (int i = 0; i < starX.length; i++) {
                 starX[i] = random.nextFloat() * W; starY[i] = random.nextFloat() * H;
@@ -169,7 +174,7 @@ public class RockActivity extends Activity {
         private void newGame() {
             score = 0; shownScore = 0; lives = maxLives; popped = 0; newRecord = false;
             nextLife = baby ? 3000 : 5000;
-            rocks.clear(); orbs.clear(); bits.clear(); pops.clear();
+            rocks.clear(); orbs.clear(); bits.clear(); ui.fx.clear();
             for (Bullet b : bullets) b.on = false;
             resetShip();
             invuln = 2.0f;
@@ -224,7 +229,7 @@ public class RockActivity extends Activity {
 
         private void gameOver() {
             state = OVER;
-            cardT = -0.3f;
+            cardT = -0.12f;
             leftHeld = rightHeld = upHeld = false;
             if (score > best) { best = score; newRecord = true; prefs.edit().putInt(bestKey, best).apply(); }
             if (music != null) music.pause();
@@ -283,7 +288,7 @@ public class RockActivity extends Activity {
             }
             if (repeat > 0) return true;
             if (isOk(k)) {
-                if (state == TITLE || (state == OVER && cardT > 0.3f)) newGame();
+                if (state == TITLE || (state == OVER && cardT > 0.12f)) newGame();
                 else if (state == PAUSE) {
                     state = PLAY; lastFrame = 0; sound(Sfx.CLICK);
                     if (musicOn && music != null) music.resume();
@@ -330,7 +335,7 @@ public class RockActivity extends Activity {
                 if (m > bestD) { bestD = m; bx = x; by = y; }
             }
             warpX = bx; warpY = by; warpT = 0; warpCool = 1.2f;
-            sparkle(sx, sy, 10, Color.rgb(179, 229, 252), false);
+            sparkle(sx, sy, 10, Color.rgb(179, 229, 252));
             sound(Sfx.WARP);
         }
 
@@ -375,7 +380,11 @@ public class RockActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            for (int i = pops.size() - 1; i >= 0; i--) { Pop p = pops.get(i); p.age += dt; if (p.age >= p.life) pops.remove(i); }
+            ui.fx.update(dt);
+            alien.pose = ufoShot < 0.3f && !baby ? Toon.JUMP : Toon.IDLE;
+            alien.update(dt);
+            pilot.pose = state == TITLE ? Toon.WAVE : state == OVER ? (newRecord ? Toon.HAPPY : Toon.SAD) : Toon.IDLE;
+            pilot.update(dt);
             for (int i = bits.size() - 1; i >= 0; i--) {
                 Bit b = bits.get(i); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - Math.min(1, dt * 2); b.vy *= 1 - Math.min(1, dt * 2);
                 if (b.life <= 0) { bitPool.add(b); bits.remove(i); }
@@ -384,7 +393,7 @@ public class RockActivity extends Activity {
             scorePulse = Math.max(0, scorePulse - dt * 4);
             lifePulse = Math.max(0, lifePulse - dt * 3);
             shieldPop += dt;
-            cardT = Math.min(1, cardT + dt / 0.4f);
+            cardT += dt;   // 秒
             fireT += dt;
             shownScore += (score - shownScore) * Math.min(1, dt * 10);
             if (Math.abs(score - shownScore) < 0.5f) shownScore = score;
@@ -465,7 +474,7 @@ public class RockActivity extends Activity {
             b.vx = -dx * 260 + dy * spread + svx * 0.5f; b.vy = -dy * 260 - dx * spread + svy * 0.5f;
             b.max = b.life = 0.25f + random.nextFloat() * 0.15f;
             b.color = random.nextBoolean() ? Color.rgb(255, 213, 79) : Color.rgb(255, 138, 101);
-            b.star = false; b.size = 6;
+            b.size = 6;
             bits.add(b);
         }
 
@@ -487,8 +496,8 @@ public class RockActivity extends Activity {
                     b.on = false;
                     ufoOn = false; ufoSpawn = 16 + random.nextFloat() * 10;
                     addScore(200);
-                    sparkle(ufoX, ufoY(), 22, Color.rgb(255, 213, 79), true);
-                    pop(ufoX, ufoY() - 30, "+200 好厉害！", Color.rgb(255, 213, 79), 50);
+                    ui.fx.burst(ufoX, ufoY(), 0xFFFFD54F, 22);
+                    pop(ufoX, ufoY() - 30, "+200 好厉害！", 0xFFFFA000, 50);
                     shake = 0.15f;
                     sound(Sfx.BONUS);
                 }
@@ -500,10 +509,10 @@ public class RockActivity extends Activity {
             popped++;
             if (scoreIt) {
                 addScore(PTS[r.size]);
-                pop(r.x, r.y - RAD[r.size] * 0.6f, "+" + PTS[r.size], Color.rgb(255, 241, 118), 38 + 6 * (2 - r.size));
+                pop(r.x, r.y - RAD[r.size] * 0.6f, "+" + PTS[r.size], 0xFFFFA000, 38 + 6 * (2 - r.size));
             }
-            sparkle(r.x, r.y, 8 + 4 * (2 - r.size), ROCK_COL[r.size], false);
-            sparkle(r.x, r.y, r.size == 2 ? 10 : 5, Color.rgb(255, 241, 118), true);
+            sparkle(r.x, r.y, 8 + 4 * (2 - r.size), ROCK_COL[r.size]);
+            ui.fx.burst(r.x, r.y, 0xFFFFF176, r.size == 2 ? 10 : 5);
             sound(r.size == 0 ? Sfx.BIG : r.size == 1 ? Sfx.MID : Sfx.SMALL);
             shake = Math.max(shake, r.size == 0 ? 0.14f : 0.06f);
             if (r.size < 2) {   // 裂成两块小一号的，朝子弹的方向两边分开
@@ -525,7 +534,7 @@ public class RockActivity extends Activity {
             score += v; scorePulse = 1;
             if (score >= nextLife) {
                 nextLife += baby ? 3000 : 5000;
-                if (lives < maxLives + 2) { lives++; lifePulse = 1; pop(W - 170, 150, "+1 ❤", Color.rgb(255, 138, 128), 44); sound(Sfx.LIFE); }
+                if (lives < maxLives + 2) { lives++; lifePulse = 1; pop(W - 170, 150, "+1 ❤", 0xFFFF5C8A, 44); sound(Sfx.LIFE); }
             }
         }
 
@@ -590,35 +599,33 @@ public class RockActivity extends Activity {
                     svx = (sx - r.x) / d * 260; svy = (sy - r.y) / d * 260;
                     breakRock(rockIndex, sx - r.x, sy - r.y, false);
                 }
-                sparkle(sx, sy, 14, Color.rgb(179, 229, 252), false);
-                pop(sx, sy - 60, "泡泡保护！", Color.rgb(179, 229, 252), 44);
+                sparkle(sx, sy, 14, Color.rgb(179, 229, 252));
+                pop(sx, sy - 60, "泡泡保护！", 0xFF29B6F6, 44);
                 sound(Sfx.SHIELD);
                 return;
             }
             lives--;
             dead = true; deadT = 0; lifePulse = 1; shake = 0.35f;
-            sparkle(sx, sy, 18, Color.rgb(255, 241, 118), true);
-            sparkle(sx, sy, 12, Color.rgb(129, 212, 250), false);
-            pop(sx, sy - 60, lives > 0 ? "哎呀！" : "差一点点！", Color.WHITE, 46);
+            ui.fx.burst(sx, sy, 0xFFFFF176, 18);
+            sparkle(sx, sy, 12, Color.rgb(129, 212, 250));
+            pop(sx, sy - 60, lives > 0 ? "哎呀！" : "差一点点！", 0xFFFF5C8A, 46);
             sound(Sfx.OUCH);
             if (lives <= 0) { lives = 0; overDelay = 1.4f; }
         }
 
-        private void sparkle(float x, float y, int n, int color, boolean stars) {
+        private void sparkle(float x, float y, int n, int color) {
             for (int i = 0; i < n && bits.size() < 240; i++) {
                 Bit b = bitPool.isEmpty() ? new Bit() : bitPool.remove(bitPool.size() - 1);
                 double a = Math.PI * 2 * random.nextFloat();
                 float sp = 100 + random.nextFloat() * 300;
                 b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp;
                 b.max = b.life = 0.45f + random.nextFloat() * 0.4f; b.color = color;
-                b.star = stars; b.size = stars ? 22 + random.nextFloat() * 12 : 4 + random.nextFloat() * 5;
+                b.size = 4 + random.nextFloat() * 5;
                 bits.add(b);
             }
         }
 
-        private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.0f; pops.add(p);
-        }
+        private void pop(float x, float y, String s, int color, float size) { ui.fx.text(x, y, s, color, size); }
 
         // ------------------------------------------------------------ 缓动
 
@@ -638,6 +645,7 @@ public class RockActivity extends Activity {
             s = Math.min(w / W, h / H);
             float shx = shake > 0 ? (random.nextFloat() - 0.5f) * 22 * shake * s : 0, shy = shake > 0 ? (random.nextFloat() - 0.5f) * 22 * shake * s : 0;
             ox = (w - W * s) / 2 + shx; oy = (h - H * s) / 2 + shy;
+            ui.frame(s, ox, oy, w, h);
             if (shaderH != h) {
                 sky = new LinearGradient(0, 0, 0, h, Color.rgb(13, 27, 62), Color.rgb(49, 27, 82), Shader.TileMode.CLAMP);
                 shaderH = h;
@@ -687,33 +695,14 @@ public class RockActivity extends Activity {
             for (int i = 0, n = bits.size(); i < n; i++) {
                 Bit b = bits.get(i);
                 int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
-                if (b.star) {
-                    text.setTextSize(b.size * s);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", X(b.x), Y(b.y) + b.size * 0.35f * s, text);
-                } else {
-                    paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawCircle(X(b.x), Y(b.y), b.size * s * (0.4f + 0.6f * b.life / b.max), paint);
-                }
+                paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
+                c.drawCircle(X(b.x), Y(b.y), b.size * s * (0.4f + 0.6f * b.life / b.max), paint);
             }
             if (state == PLAY || state == PAUSE) drawShip(c);
-            for (int i = 0, n = pops.size(); i < n; i++) {   // 飘字：弹出 → 减速上浮 → 淡出
-                Pop p = pops.get(i);
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 60 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
+            ui.fx.draw(c);
             if (state == PLAY && bannerT < 1.8f) drawBanner(c);
             drawHud(c, w, h);
-            if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            if (state != PLAY && cardT > 0) drawCard(c);
         }
 
         private void drawBanner(Canvas c) {
@@ -722,11 +711,7 @@ public class RockActivity extends Activity {
             int a = (int) (255 * Math.max(0, Math.min(1, k)));
             c.save();
             c.scale(k, k, X(W / 2), Y(300));
-            text.setTextSize(80 * s);
-            text.setColor(Color.argb(a / 2, 0, 0, 0));
-            c.drawText("第 " + wave + " 波", X(W / 2) + 4 * s, Y(330) + 4 * s, text);
-            text.setColor(Color.argb(a, 255, 241, 118));
-            c.drawText("第 " + wave + " 波", X(W / 2), Y(330), text);
+            ui.label(c, "第 " + wave + " 波", W / 2, 330, 80, Color.argb(a, 255, 241, 118), Color.argb(a, 59, 42, 47), Paint.Align.CENTER);
             c.restore();
         }
 
@@ -756,6 +741,14 @@ public class RockActivity extends Activity {
             c.drawCircle(rad * 0.38f, -rad * 0.3f, rad * 0.16f, paint);
             c.drawCircle(-rad * 0.42f, rad * 0.36f, rad * 0.12f, paint);
             c.drawCircle(rad * 0.1f, rad * 0.5f, rad * 0.09f, paint);
+            c.restore();
+            // 左上一小块高光（不跟着转，光一直从上面来），最后描深色边；暗面就是上面那层错开的深色底
+            paint.setColor(Color.argb(120, 255, 255, 255));
+            c.drawCircle(-rad * 0.45f, -rad * 0.5f, rad * 0.13f, paint);
+            c.save();
+            c.rotate(r.rot);
+            olp.setStrokeWidth(Math.max(3, rad * 0.07f));
+            c.drawPath(path, olp);
             c.restore();
             // 脸不跟着转，一直朝上，小朋友看着更可爱
             float er = rad * 0.11f;
@@ -797,13 +790,16 @@ public class RockActivity extends Activity {
             paint.setColor(Color.argb(60, 255, 241, 118));   // 下面的光柱
             path.reset(); path.moveTo(-24, 12); path.lineTo(24, 12); path.lineTo(44, 70); path.lineTo(-44, 70); path.close();
             c.drawPath(path, paint);
+            olp.setStrokeWidth(3.5f);
+            c.drawCircle(0, -8, 26, olp);
             paint.setColor(Color.argb(130, 179, 229, 252));
             c.drawCircle(0, -8, 26, paint);
-            paint.setColor(Color.rgb(255, 171, 145));
-            c.drawCircle(0, -4, 13, paint);
-            paint.setColor(Color.rgb(33, 33, 33));
-            c.drawCircle(-5, -6, 3, paint);
-            c.drawCircle(5, -6, 3, paint);
+            alien.draw(c, 0, 14, 40);   // 外星小怪坐在玻璃罩里
+            paint.setColor(Color.argb(120, 255, 255, 255));
+            c.drawCircle(-11, -20, 5, paint);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(-64, -8, 64, 26);
+            c.drawOval(rect, paint);
             paint.setColor(Color.rgb(156, 204, 101));
             rect.set(-60, -4, 60, 22);
             c.drawOval(rect, paint);
@@ -867,7 +863,12 @@ public class RockActivity extends Activity {
             paint.setColor(Color.rgb(239, 83, 80));   // 两边的翅膀
             path.reset(); path.moveTo(-14, 4); path.lineTo(-30, 28); path.lineTo(-12, 22); path.close();
             path.moveTo(14, 4); path.lineTo(30, 28); path.lineTo(12, 22); path.close();
+            olp.setStrokeWidth(5);
+            c.drawPath(path, olp);
             c.drawPath(path, paint);
+            path.reset();   // 机身外面先描一圈深色边
+            path.moveTo(0, -38); path.quadTo(20, -18, 16, 22); path.lineTo(-16, 22); path.quadTo(-20, -18, 0, -38); path.close();
+            c.drawPath(path, olp);
             paint.setColor(Color.rgb(236, 239, 241));   // 机身
             path.reset();
             path.moveTo(0, -38);
@@ -883,92 +884,53 @@ public class RockActivity extends Activity {
             c.drawCircle(0, -2, 10, paint);
             paint.setColor(Color.rgb(179, 229, 252));
             c.drawCircle(-3, -5, 3, paint);
+            paint.setColor(Color.argb(45, 40, 20, 40));   // 机身右边暗面
+            path.reset(); path.moveTo(4, -20); path.quadTo(16, -6, 14, 21); path.lineTo(4, 21); path.close();
+            c.drawPath(path, paint);
+            paint.setColor(Color.argb(170, 255, 255, 255));   // 左边高光
+            rect.set(-11, -16, -7, 8);
+            c.drawRoundRect(rect, 2, 2, paint);
             paint.setColor(Color.rgb(176, 190, 197));
             rect.set(-10, 20, 10, 27);
             c.drawRoundRect(rect, 3, 3, paint);
             c.restore();
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);   // 文字靠左：位数变化时不挪动
-            c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c, int w, int h) {
             if (state == TITLE) return;
-            float size = h * 0.038f, cy = h * 0.06f, left = w * 0.03f, right = w * 0.97f;
-            String a = "得分 " + Math.round(shownScore), b = "最高 " + best, wv = "第 " + wave + " 波", lv = "❤ " + lives;
-            float wa = Math.max(pw("得分 88888", size), pw(a, size));
-            float wb = Math.max(pw("最高 88888", size), pw(b, size));
-            float ww = Math.max(pw("第 88 波", size), pw(wv, size));
-            float wl = Math.max(pw("❤ 8", size), pw(lv, size));
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(scorePulse * Math.PI), wa);
-            pill(c, left + wa + size * 0.6f + wb / 2, cy, b, size, Color.rgb(255, 213, 79), 1, wb);
-            pill(c, right - wl - size * 0.6f - ww / 2, cy, wv, size, Color.rgb(128, 203, 196), 1, ww);
-            pill(c, right - wl / 2, cy, lv, size, Color.rgb(255, 138, 128), 1 + 0.08f * (float) Math.sin(lifePulse * Math.PI), wl);
-            if (baby) {   // 宝宝模式标记：第二行靠左，固定宽度
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, left + wbb / 2, cy + size * 2.1f, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            ui.pill(c, 30, 26, 300, "⭐", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
+            ui.pill(c, 346, 26, 300, "🏆", "最高 " + best, 0xFF26A69A, 0);
+            ui.pill(c, 1116, 26, 230, "🚀", "第 " + wave + " 波", 0xFF5C6BC0, 0);
+            ui.pill(c, 1362, 26, 208, "❤", "× " + lives, 0xFFFF5C8A, lifePulse);
+            if (baby) ui.pill(c, 30, 104, 300, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
-        private void drawCard(Canvas c, int w, int h) {
+        private void drawCard(Canvas c) {
             float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.56f, ch = h * 0.58f, cx = w / 2f, cy = h * 0.5f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(238, 22, 32, 64));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            String title, sub, l1, l2 = null, hint;
-            int tc = Color.rgb(128, 203, 196);
+            int accent = state == OVER ? 0xFFFF7043 : state == PAUSE ? 0xFFFFB300 : 0xFF26A69A;
+            ui.beginCard(c, t, 940, 600, accent);
+            String title, sub, l1, l2 = null, btn;
             if (state == TITLE) {
                 title = "陨石大作战"; sub = "开着小飞船，把陨石都变成星星！";
                 l1 = "◀ ▶ 转弯 · 按住 ▲ 前进 · OK 发射";
                 l2 = baby ? "▼ 瞬间传送 · 泡泡保护罩会保护你哦" : "▼ 瞬间传送 · 小心别撞上陨石";
-                hint = "按 OK 键开始";
+                btn = "OK 开始";
             } else if (state == PAUSE) {
-                title = "暂停"; tc = Color.rgb(255, 213, 79); sub = "得分 " + score + " · 第 " + wave + " 波";
-                l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续";
+                title = "暂停"; sub = "得分 " + score + " · 第 " + wave + " 波";
+                l1 = "◀ 重新开始"; btn = "OK 继续";
             } else {
-                title = "差一点点！"; tc = Color.WHITE; sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
+                title = "差一点点！"; sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
                 l1 = "飞到第 " + wave + " 波 · 打碎了 " + popped + " 块陨石";
-                hint = "真棒！按 OK 再来一次吧";
+                btn = "OK 再来一次";
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.09f);
-            c.drawText(title, cx, y + ch * 0.2f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * (state == OVER ? 0.06f : 0.042f));
-            c.drawText(sub, cx, y + ch * 0.36f, text);
-            text.setTextSize(h * 0.031f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * 0.5f, text);
-            if (l2 != null) c.drawText(l2, cx, y + ch * 0.59f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.71f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.87f, text);
-            c.restore();
+            ui.title(c, title, 800, 262, 80, accent);
+            ui.title(c, sub, 800, 350, state == OVER ? 52 : 40, 0xFFFF8A3D);
+            ui.center(c, l1, 800, 440, 32, 0xFF6D5A63);
+            if (l2 != null) ui.center(c, l2, 800, 485, 30, 0xFF8D7B83);
+            ui.button(c, 800, 600, 320, 84, btn, accent, 1);
+            ui.hints(c, 700, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"), "返回 退出");
+            pilot.draw(c, X(420), Y(705), 180 * s);
+            ui.endCard(c);
         }
     }
 }

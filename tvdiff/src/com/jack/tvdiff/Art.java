@@ -34,6 +34,27 @@ final class Art {
     }
 
     private static final Path P = new Path(), Q = new Path();
+
+    /** 描边那一遍：所有形状用深色、再胖一圈画，第二遍正常画在上面，只留下外轮廓（统一的 Toon 描边风格）。 */
+    static boolean outlinePass;
+    static final float OUT_W = 4.8f;
+    private static void fillStyle(Paint p) {
+        if (outlinePass) { p.setStyle(Paint.Style.FILL_AND_STROKE); p.setStrokeWidth(OUT_W); p.setStrokeJoin(Paint.Join.ROUND); }
+        else p.setStyle(Paint.Style.FILL);
+    }
+    private static void strokeW(Paint p, float w) { p.setStrokeWidth(outlinePass ? w + OUT_W : w); }
+
+    // 小动物用共享角色库（不画进描边那一遍，Critter 自带描边）
+    private static final Critter KCAT = Critter.cat(), KDOG = Critter.dog(), KFROG = Critter.frog(), KCHICK = Critter.chick(), KDUCK = Critter.chick();
+    static {
+        KCHICK.shape = Critter.SHAPE_TWO; KCHICK.wings = false; KCHICK.rebuild();   // 两段身体：左右翻过来看得出来
+        KDUCK.shape = Critter.SHAPE_TWO; KDUCK.wings = false; KDUCK.ears = Critter.EAR_NONE; KDUCK.rebuild();
+    }
+    private static void critter(Canvas c, Critter k, int col, float foot, float size) {
+        if (outlinePass) return;
+        k.body = col; k.belly = light(col, 0.6f); k.rebuild();
+        k.draw(c, 0, foot, size);
+    }
     private static final RectF R = new RectF();
 
     static int shade(int c, float f) {
@@ -51,9 +72,9 @@ final class Art {
         P.reset(); P.moveTo(x1, y1); P.lineTo(x2, y2); P.lineTo(x3, y3); P.close(); c.drawPath(P, p);
     }
     private static void line(Canvas c, Paint p, float x1, float y1, float x2, float y2, float w) {
-        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(w); p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStyle(Paint.Style.STROKE); strokeW(p, w); p.setStrokeCap(Paint.Cap.ROUND);
         c.drawLine(x1, y1, x2, y2, p);
-        p.setStyle(Paint.Style.FILL);
+        fillStyle(p);
     }
     private static void eye(Canvas c, Paint p, float x, float y, float r) {
         p.setColor(0xFF263238); c.drawCircle(x, y, r, p);
@@ -78,7 +99,7 @@ final class Art {
     }
 
     static void draw(Canvas c, Paint p, int type, int col) {
-        p.setStyle(Paint.Style.FILL);
+        fillStyle(p);
         int dark = shade(col, 0.72f), lite = light(col, 0.45f);
         switch (type) {
             case TREE:
@@ -108,9 +129,9 @@ final class Art {
                 p.setColor(col); c.drawCircle(0, 0, 30, p);
                 eye(c, p, -10, -5, 4); eye(c, p, 10, -5, 4);
                 p.setColor(0xFFFF8A65); c.drawCircle(-18, 6, 5, p); c.drawCircle(18, 6, 5, p);
-                p.setColor(0xFF6D4C41); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3);
+                p.setColor(0xFF6D4C41); p.setStyle(Paint.Style.STROKE); strokeW(p, 3);
                 R.set(-10, -2, 10, 14); c.drawArc(R, 20, 140, false, p);
-                p.setStyle(Paint.Style.FILL);
+                fillStyle(p);
                 break;
             case CLOUD:
                 p.setColor(shade(col, 0.9f)); rr(c, p, -44, 4, 46, 26, 12);
@@ -128,30 +149,10 @@ final class Art {
                 p.setColor(Color.WHITE); c.drawRect(16, 6, 18, 26, p); c.drawRect(6, 15, 28, 17, p);
                 break;
             case CAT:
-                p.setColor(col);
-                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(9); p.setStrokeCap(Paint.Cap.ROUND);
-                P.reset(); P.moveTo(-26, 18); P.quadTo(-52, 10, -42, -18); c.drawPath(P, p);
-                p.setStyle(Paint.Style.FILL);
-                oval(c, p, -34, -2, 22, 38);
-                rr(c, p, -26, 26, -16, 46, 5); rr(c, p, 6, 26, 16, 46, 5);
-                tri(c, p, 8, -22, 12, -44, 24, -26); tri(c, p, 30, -26, 42, -44, 44, -20);
-                c.drawCircle(26, -10, 20, p);
-                p.setColor(lite); oval(c, p, -16, 8, 10, 32);
-                eye(c, p, 20, -12, 3.5f); eye(c, p, 34, -12, 3.5f);
-                p.setColor(0xFFF06292); tri(c, p, 25, -4, 31, -4, 28, 0);
+                critter(c, KCAT, col, 46, 112);
                 break;
             case DOG:
-                p.setColor(col);
-                line(c, p, -30, 8, -44, -14, 8);
-                p.setColor(col);
-                oval(c, p, -36, -2, 20, 34);
-                rr(c, p, -28, 22, -18, 46, 5); rr(c, p, 4, 22, 14, 46, 5);
-                c.drawCircle(22, -8, 19, p);
-                p.setColor(lite); oval(c, p, 26, -6, 48, 10);
-                p.setColor(dark); oval(c, p, 4, -22, 18, 6);
-                eye(c, p, 26, -14, 3.5f);
-                p.setColor(0xFF263238); c.drawCircle(46, -2, 4.5f, p);
-                p.setColor(0xFFE53935); rr(c, p, 6, 6, 26, 12, 3);
+                critter(c, KDOG, col, 46, 112);
                 break;
             case BIRD:
                 p.setColor(dark); tri(c, p, -18, 0, -44, -12, -40, 12);
@@ -167,9 +168,9 @@ final class Art {
                 p.setColor(col); oval(c, p, -32, -20, 28, 20);
                 p.setColor(lite); oval(c, p, -14, -14, 0, 14);
                 eye(c, p, 14, -4, 4.5f);
-                p.setColor(dark); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.5f);
+                p.setColor(dark); p.setStyle(Paint.Style.STROKE); strokeW(p, 2.5f);
                 R.set(14, 2, 26, 12); c.drawArc(R, 90, 90, false, p);
-                p.setStyle(Paint.Style.FILL);
+                fillStyle(p);
                 break;
             case STAR:
                 starPath(P, 0, 4, 46, 0.48f);
@@ -178,9 +179,9 @@ final class Art {
                 p.setColor(lite); c.drawCircle(-8, -6, 5, p);
                 break;
             case BALLOON:
-                p.setColor(0xFF616161); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2);
+                p.setColor(0xFF616161); p.setStyle(Paint.Style.STROKE); strokeW(p, 2);
                 P.reset(); P.moveTo(0, 12); P.cubicTo(-10, 24, 16, 34, 8, 50); c.drawPath(P, p);
-                p.setStyle(Paint.Style.FILL);
+                fillStyle(p);
                 p.setColor(col); oval(c, p, -24, -48, 24, 10); tri(c, p, -5, 14, 5, 14, 0, 6);
                 p.setColor(lite); oval(c, p, -14, -38, -6, -22);
                 break;
@@ -199,11 +200,13 @@ final class Art {
                 p.setColor(lite); oval(c, p, -24, -10, -12, 6);
                 break;
             case CUP:
-                p.setColor(dark); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(8);
+                p.setColor(dark); p.setStyle(Paint.Style.STROKE); strokeW(p, 8);
                 R.set(10, -10, 38, 18); c.drawArc(R, -90, 180, false, p);
-                p.setColor(0x88B0BEC5); p.setStrokeWidth(3);
-                P.reset(); P.moveTo(-10, -26); P.quadTo(-2, -36, -10, -46); P.moveTo(4, -26); P.quadTo(12, -36, 4, -46); c.drawPath(P, p);
-                p.setStyle(Paint.Style.FILL);
+                if (!outlinePass) {
+                    p.setColor(0x88B0BEC5); strokeW(p, 3);
+                    P.reset(); P.moveTo(-10, -26); P.quadTo(-2, -36, -10, -46); P.moveTo(4, -26); P.quadTo(12, -36, 4, -46); c.drawPath(P, p);
+                }
+                fillStyle(p);
                 p.setColor(col); rr(c, p, -28, -20, 20, 30, 10);
                 p.setColor(Color.WHITE); c.drawCircle(-4, 6, 8, p);
                 p.setColor(col); c.drawCircle(-4, 6, 4, p);
@@ -238,14 +241,14 @@ final class Art {
                 break;
             case PLANET:
                 c.save(); c.rotate(-18);
-                p.setColor(light(col, 0.6f)); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(6);
+                p.setColor(light(col, 0.6f)); p.setStyle(Paint.Style.STROKE); strokeW(p, 6);
                 R.set(-50, -12, 50, 12); c.drawArc(R, 180, 180, false, p);
-                p.setStyle(Paint.Style.FILL);
+                fillStyle(p);
                 p.setColor(col); c.drawCircle(0, 0, 28, p);
                 p.setColor(dark); oval(c, p, -18, -10, 4, -2); oval(c, p, 4, 8, 20, 14);
-                p.setColor(light(col, 0.6f)); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(6);
+                p.setColor(light(col, 0.6f)); p.setStyle(Paint.Style.STROKE); strokeW(p, 6);
                 c.drawArc(R, 0, 180, false, p);
-                p.setStyle(Paint.Style.FILL);
+                fillStyle(p);
                 c.restore();
                 p.setColor(Color.WHITE); c.drawCircle(-10, -14, 4, p);
                 break;
@@ -283,12 +286,7 @@ final class Art {
                 p.setColor(0xFF263238); rr(c, p, -34, 40, -24, 46, 2); rr(c, p, 6, 40, 16, 46, 2);
                 break;
             case CHICK:
-                p.setColor(0xFFFF8F00); line(c, p, -6, 26, -8, 38, 3); line(c, p, 6, 26, 8, 38, 3);
-                p.setColor(col); c.drawCircle(-2, 8, 24, p); c.drawCircle(14, -16, 16, p);
-                p.setColor(dark); oval(c, p, -18, 0, 4, 16);
-                p.setColor(0xFFFF8F00); tri(c, p, 28, -20, 40, -14, 28, -10);
-                eye(c, p, 18, -19, 3);
-                p.setColor(0xFFFFAB91); c.drawCircle(12, -8, 3.5f, p);
+                critter(c, KCHICK, col, 40, 96);
                 break;
             case SNOWMAN:
                 p.setColor(0xFF6D4C41); line(c, p, -18, 6, -42, -16, 3.5f); line(c, p, 18, 10, 40, 22, 3.5f);
@@ -329,20 +327,20 @@ final class Art {
                 line(c, p, 32, 16, 38, -8, 3); line(c, p, 40, 18, 48, -4, 3);
                 p.setColor(0xFF263238); c.drawCircle(38, -8, 3.5f, p); c.drawCircle(48, -4, 3.5f, p);
                 p.setColor(col); c.drawCircle(-4, -2, 28, p);
-                p.setColor(dark); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4);
+                p.setColor(dark); p.setStyle(Paint.Style.STROKE); strokeW(p, 4);
                 P.reset(); P.moveTo(-4, -2);
                 for (int i = 1; i <= 24; i++) {
                     double a = i * 0.45, rr = i * 1.05;
                     P.lineTo(-4 + (float) (Math.cos(a) * rr), -2 + (float) (Math.sin(a) * rr));
                 }
                 c.drawPath(P, p);
-                p.setStyle(Paint.Style.FILL);
+                fillStyle(p);
                 break;
             case UMBRELLA:
                 c.save(); c.rotate(14);
-                p.setColor(0xFF6D4C41); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(5); p.setStrokeCap(Paint.Cap.ROUND);
+                p.setColor(0xFF6D4C41); p.setStyle(Paint.Style.STROKE); strokeW(p, 5); p.setStrokeCap(Paint.Cap.ROUND);
                 P.reset(); P.moveTo(0, -30); P.lineTo(0, 34); P.quadTo(0, 44, 10, 44); P.quadTo(18, 44, 18, 36); c.drawPath(P, p);
-                p.setStyle(Paint.Style.FILL);
+                fillStyle(p);
                 p.setColor(col); R.set(-48, -46, 48, 10); c.drawArc(R, 180, 180, true, p);
                 p.setColor(lite);
                 P.reset(); P.moveTo(0, -18); P.quadTo(-12, -36, 0, -46); P.quadTo(12, -36, 0, -18); P.close(); c.drawPath(P, p);
@@ -357,16 +355,12 @@ final class Art {
                 p.setColor(lite); tri(c, p, -4, -30, 0, -40, 6, -28);
                 break;
             case DUCK:
-                p.setColor(col); oval(c, p, -40, -6, 26, 30); c.drawCircle(18, -18, 16, p);
-                tri(c, p, -40, 6, -50, -10, -30, 0);
-                p.setColor(shade(col, 0.85f)); oval(c, p, -26, 0, 6, 18);
-                p.setColor(0xFFFF8F00); oval(c, p, 28, -18, 48, -8);
-                eye(c, p, 22, -22, 3);
+                critter(c, KDUCK, col, 36, 100);
                 break;
             case KITE:
-                p.setColor(0xFF616161); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2);
+                p.setColor(0xFF616161); p.setStyle(Paint.Style.STROKE); strokeW(p, 2);
                 P.reset(); P.moveTo(0, 30); P.cubicTo(-8, 40, -24, 30, -30, 46); c.drawPath(P, p);
-                p.setStyle(Paint.Style.FILL);
+                fillStyle(p);
                 p.setColor(0xFFE53935); tri(c, p, -10, 36, -18, 30, -16, 42); tri(c, p, -26, 38, -32, 32, -34, 44);
                 p.setColor(col); P.reset(); P.moveTo(0, -42); P.lineTo(28, -6); P.lineTo(0, 30); P.lineTo(-28, -6); P.close(); c.drawPath(P, p);
                 p.setColor(lite); tri(c, p, 0, -42, 28, -6, 0, -6); tri(c, p, 0, -6, -28, -6, 0, 30);
@@ -384,9 +378,9 @@ final class Art {
                 break;
             case TEAPOT:
                 p.setColor(col);
-                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(7);
+                p.setStyle(Paint.Style.STROKE); strokeW(p, 7);
                 R.set(-46, -16, -18, 14); c.drawArc(R, 90, 180, false, p);
-                p.setStyle(Paint.Style.FILL);
+                fillStyle(p);
                 P.reset(); P.moveTo(22, 4); P.lineTo(46, -20); P.lineTo(50, -16); P.lineTo(30, 18); P.close(); c.drawPath(P, p);
                 oval(c, p, -32, -24, 34, 32);
                 p.setColor(dark); rr(c, p, -16, -32, 18, -22, 4); c.drawCircle(1, -36, 5, p);
@@ -400,15 +394,7 @@ final class Art {
                 c.restore();
                 break;
             case FROG:
-                p.setColor(dark); oval(c, p, -46, 18, -14, 34); oval(c, p, 14, 18, 46, 34);
-                p.setColor(col); oval(c, p, -38, -14, 38, 32);
-                c.drawCircle(-18, -18, 14, p); c.drawCircle(18, -18, 14, p);
-                p.setColor(Color.WHITE); c.drawCircle(-18, -20, 9, p); c.drawCircle(18, -20, 9, p);
-                eye(c, p, -17, -20, 5); eye(c, p, 19, -20, 5);
-                p.setColor(dark); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3.5f);
-                R.set(-18, -6, 18, 12); c.drawArc(R, 20, 140, false, p);
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFFFF8A80); c.drawCircle(-24, 4, 5, p); c.drawCircle(24, 4, 5, p);
+                critter(c, KFROG, col, 38, 92);
                 break;
             case PINE:
                 p.setColor(0xFF6D4C41); c.drawRect(-8, 30, 8, 50, p);
@@ -425,7 +411,7 @@ final class Art {
             case LAMP:
                 p.setColor(0xFF607D8B); rr(c, p, -30, 38, 6, 46, 4);
                 line(c, p, -12, 40, -20, 2, 5); line(c, p, -20, 2, 10, -24, 5);
-                p.setColor(0x55FFF59D); tri(c, p, 12, -18, 40, 30, 50, 6);
+                if (!outlinePass) { p.setColor(0x55FFF59D); tri(c, p, 12, -18, 40, 30, 50, 6); }
                 p.setColor(col); P.reset(); P.moveTo(2, -36); P.lineTo(26, -36); P.lineTo(44, -8); P.lineTo(18, -8); P.close();
                 c.save(); c.rotate(28, 18, -22); c.drawPath(P, p); c.restore();
                 break;

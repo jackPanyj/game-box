@@ -100,14 +100,17 @@ public class PicrossActivity extends Activity {
         private static final int FILL_MODE = 0, MARK_MODE = 1, BABY_COLS = 6;
 
         static final class Bit { float x, y, vx, vy, rot, vr, life; int color; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
 
         private final int[][] rowsOf = new int[4][];     // 每种大小有哪些题
         private final int[] sizeOf = new int[COUNT];
         private final boolean[] solved = new boolean[COUNT];
         private final float[] thumbK = new float[COUNT];
         private final ArrayList<Bit> confetti = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        /** 吉祥物：戴小毛线帽的小画家，在旁边陪着涂格子。 */
+        private final Toon kid = new Toon();
+        private float reactT = 9;
+        private boolean reactHappy;
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -155,6 +158,9 @@ public class PicrossActivity extends Activity {
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
+            kid.skin = 0xFFFFE0CC; kid.hair = 0xFF5D4037; kid.shirt = 0xFFFFCA28; kid.pants = 0xFF5C6BC0; kid.shoes = 0xFFFF7043;
+            kid.hairStyle = Toon.HAIR_BOB; kid.hat = Toon.HAT_BEANIE; kid.hatColor = 0xFF7E57C2; kid.skirt = true;
+            kid.rebuild();
             int[] cnt = new int[4];
             for (int i = 0; i < COUNT; i++) {
                 sizeOf[i] = Puzzles.ART[i].length;
@@ -216,7 +222,7 @@ public class PicrossActivity extends Activity {
             dispX = cx; dispY = cy;
             okHeld = false; xHeld = false; dragVal = -1;
             wrongT = 9; enterT = 0;
-            confetti.clear(); pops.clear();
+            confetti.clear(); ui.fx.clear();
             state = PLAY;
             prefs.edit().putInt("sel" + sfxKey, id).apply();
             sound(Sfx.OPEN);
@@ -277,7 +283,13 @@ public class PicrossActivity extends Activity {
             boolean all = true;
             for (int k = 0; k < n && all; k++) if (!rowOk[k] || !colOk[k]) all = false;
             if (all) { win(); return; }
-            if (ding) sound(Sfx.LINE);
+            if (ding) { sound(Sfx.LINE); react(true); }
+        }
+
+        /** 吉祥物的小反应：对上一行就开心一下，涂错就难过一下。 */
+        private void react(boolean happy) {
+            reactT = 0; reactHappy = happy;
+            if (happy) kid.jump(1); else kid.hurt();
         }
 
         private void win() {
@@ -314,7 +326,7 @@ public class PicrossActivity extends Activity {
         private void sound(int id) { if (soundOn && sfx != null) sfx.play(id); }
 
         private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.0f; pops.add(p);
+            ui.fx.text(x, y, s, color, size);
         }
 
         // ------------------------------------------------------------ 涂格
@@ -325,6 +337,7 @@ public class PicrossActivity extends Activity {
                 st[i] = 2; popT[i] = 0;
                 wrongCell = i; wrongT = 0;
                 dragVal = -1;
+                react(false);
                 sound(Sfx.WRONG);
                 save();
                 return;
@@ -511,7 +524,17 @@ public class PicrossActivity extends Activity {
             enterT = Math.min(1, enterT + dt / 0.45f);
             lockShakeT += dt;
             wrongT += dt;
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
+            ui.fx.update(dt);
+            reactT += dt;
+            int pose;
+            if (state == GALLERY) pose = Toon.WAVE;
+            else if (state == PAUSE) pose = Toon.SIT;
+            else if (state == DONE) pose = Toon.HAPPY;
+            else if (reactT < 1.1f) pose = reactHappy ? Toon.HAPPY : Toon.SAD;
+            else pose = Toon.THINK;
+            kid.pose = pose;
+            kid.face = -1;
+            kid.update(dt);
             for (Iterator<Bit> it = confetti.iterator(); it.hasNext(); ) {
                 Bit b = it.next(); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 60 * dt; b.rot += b.vr * dt;
                 if (b.life <= 0 || b.y > H + 40) it.remove();
@@ -554,7 +577,7 @@ public class PicrossActivity extends Activity {
                 b.color = colorOf("RYGBPVOC".charAt(random.nextInt(8)));
                 confetti.add(b);
             }
-            pop(gridX + n * cs / 2, gridY - 30, Puzzles.EMOJI[puz] + " " + Puzzles.NAMES[puz], Color.WHITE, 64);
+            pop(gridX + n * cs / 2, gridY - 30, Puzzles.EMOJI[puz] + " " + Puzzles.NAMES[puz], 0xFF5E35B1, 64);
             sound(Sfx.WIN);
         }
 
@@ -601,15 +624,21 @@ public class PicrossActivity extends Activity {
 
         // ------------------------------------------------------------ 绘制
 
-        private float s, ox, oy;
+        private float s = 1, ox, oy;
         private float X(float x) { return ox + x * s; }
         private float Y(float y) { return oy + y * s; }
 
         @Override
-        protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
             if (bgH != h) {
                 bg = new LinearGradient(0, 0, 0, h, Color.rgb(179, 157, 219), Color.rgb(178, 235, 242), Shader.TileMode.CLAMP);
                 bgH = h;
@@ -641,20 +670,8 @@ public class PicrossActivity extends Activity {
                 c.drawRect(rect, paint);
                 c.restore();
             }
-            for (Pop p : pops) {   // 飘字：弹出 → 减速上浮 → 淡出
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 60 * easeOutCubic(t);
-                float a = t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f;
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 120), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor(alpha(p.color, a));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
-            if (state == PAUSE) drawPauseCard(c, w, h);
+            ui.fx.draw(c);
+            if (state == PAUSE) drawPauseCard(c);
             if (state == DONE && doneT >= CARD_AT) drawDoneCard(c);
         }
 
@@ -662,28 +679,20 @@ public class PicrossActivity extends Activity {
 
         private void drawGallery(Canvas c) {
             float e = easeOutCubic(galleryT);
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(64 * s);
-            text.setColor(Color.argb(90, 0, 0, 0));
-            c.drawText("填格画", X(64 + 3), Y(96 + 3), text);
-            text.setColor(Color.WHITE);
-            c.drawText("填格画", X(64), Y(96), text);
+            ui.label(c, "填格画", 64, 96, 64, 0xFF5E35B1, Color.WHITE, Paint.Align.LEFT);
             // 标题旁边的小示范：一行格子依次涂上
             for (int i = 0; i < 5; i++) {
                 float p = clamp01(((time * 1.2f) % 3f) - i * 0.25f);
                 float k = p > 0 ? easeOutBack(Math.min(1, p * 3)) : 0;
                 rect.set(X(300 + i * 46), Y(52), X(300 + i * 46 + 40), Y(92));
-                paint.setColor(Color.argb(120, 255, 255, 255));
+                paint.setColor(Color.argb(150, 255, 255, 255));
                 c.drawRoundRect(rect, 6 * s, 6 * s, paint);
                 if (k > 0 && i != 2) {
                     float m = 20 * (1 - k);
-                    rect.set(X(300 + i * 46 + m), Y(52 + m), X(300 + i * 46 + 40 - m), Y(92 - m));
-                    paint.setColor(INK);
-                    c.drawRoundRect(rect, 6 * s, 6 * s, paint);
+                    inkCell(c, 300 + i * 46 + m, 52 + m, 300 + i * 46 + 40 - m, 92 - m, 6);
                 }
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            if (baby) pill(c, X(1440), Y(76), "👶 宝宝模式", 30 * s, Color.rgb(255, 205, 210), 1, 0);
+            if (baby) ui.pill(c, 1270, 44, pw("宝宝模式"), "👶", "宝宝模式", 0xFFFF7FAA, 0);
 
             if (baby) {   // 宝宝模式：只有 5×5，排成两行大卡片
                 float ts = 190, step = 220;
@@ -696,12 +705,13 @@ public class PicrossActivity extends Activity {
                 }
             } else {
                 float rowH = 172, top = 160, ts = 104, step = 122;
+                float wl = 150;
                 for (int r = 0; r < rowCount(); r++) {
                     float y = top + r * rowH;
                     float slide = (1 - e) * 80 * (r + 1);
-                    // 行首：大小标记
-                    pill(c, X(112 - slide), Y(y + ts / 2), SIZES[r] + "×" + SIZES[r], 34 * s,
-                            r == selRow ? HL : Color.WHITE, 1, pw("15×15", 34 * s));
+                    // 行首：大小标记（固定宽度）
+                    ui.pill(c, 112 - slide - wl / 2, y + ts / 2 - 32, wl, null, SIZES[r] + "×" + SIZES[r],
+                            r == selRow ? 0xFFFF9F43 : 0xFF9E8FD0, 0);
                     for (int k = 0; k < rowsOf[r].length; k++) {
                         int id = rowsOf[r][k];
                         float x = 216 + k * step + ts / 2 + slide;
@@ -711,9 +721,25 @@ public class PicrossActivity extends Activity {
                     }
                 }
             }
-            text.setTextSize(28 * s);
-            text.setColor(Color.argb(200, 255, 255, 255));
-            c.drawText("◀ ▶ ▲ ▼ 选图　　OK 开始", X(800), Y(870), text);
+            kid.draw(c, X(1480), Y(850), 230 * s);
+            ui.label(c, "◀ ▶ ▲ ▼ 选图　　OK 开始", 800, 872, 30, Color.WHITE, 0xFF5E35B1, Paint.Align.CENTER);
+        }
+
+        /** 涂好的格子：深色描边 + 上亮下暗 + 一小块高光。 */
+        private void inkCell(Canvas c, float l, float t, float r, float b, float rad) {
+            float o = Math.max(1.2f, (r - l) * 0.06f);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(X(l - o), Y(t - o), X(r + o), Y(b + o));
+            c.drawRoundRect(rect, (rad + o) * s, (rad + o) * s, paint);
+            paint.setColor(INK);
+            rect.set(X(l), Y(t), X(r), Y(b));
+            c.drawRoundRect(rect, rad * s, rad * s, paint);
+            paint.setColor(Toon.dark(INK, 0.78f));
+            rect.set(X(l), Y(t + (b - t) * 0.58f), X(r), Y(b));
+            c.drawRoundRect(rect, rad * s, rad * s, paint);
+            paint.setColor(Color.argb(90, 255, 255, 255));
+            rect.set(X(l + (r - l) * 0.16f), Y(t + (b - t) * 0.14f), X(l + (r - l) * 0.45f), Y(t + (b - t) * 0.3f));
+            c.drawRoundRect(rect, 3 * s, 3 * s, paint);
         }
 
         private void drawThumb(Canvas c, int id, float x, float y, float ts, float k, boolean on, boolean open) {
@@ -721,9 +747,17 @@ public class PicrossActivity extends Activity {
             c.scale(k, k, X(x), Y(y));
             float half = ts / 2;
             rect.set(X(x - half), Y(y - half), X(x + half), Y(y + half));
-            paint.setColor(Color.argb(60, 0, 0, 0));
-            c.save(); c.translate(0, 5 * s); c.drawRoundRect(rect, 14 * s, 14 * s, paint); c.restore();
+            paint.setColor(Color.argb(60, 40, 20, 60));
+            c.save(); c.translate(0, 7 * s); c.drawRoundRect(rect, 14 * s, 14 * s, paint); c.restore();
+            float o = 3.5f * s;
+            paint.setColor(Toon.OUTLINE);
+            rect.set(X(x - half) - o, Y(y - half) - o, X(x + half) + o, Y(y + half) + o);
+            c.drawRoundRect(rect, 14 * s + o, 14 * s + o, paint);
+            rect.set(X(x - half), Y(y - half), X(x + half), Y(y + half));
             paint.setColor(open ? Color.rgb(255, 253, 245) : Color.rgb(207, 216, 220));
+            c.drawRoundRect(rect, 14 * s, 14 * s, paint);
+            paint.setColor(open ? Color.rgb(240, 234, 222) : Color.rgb(185, 196, 201));
+            rect.set(X(x - half), Y(y + half * 0.45f), X(x + half), Y(y + half));
             c.drawRoundRect(rect, 14 * s, 14 * s, paint);
             int sz = sizeOf[id];
             float inner = ts - 18, cell = inner / sz, gx = x - inner / 2, gy = y - inner / 2;
@@ -735,23 +769,25 @@ public class PicrossActivity extends Activity {
                         paint.setColor(colorOf(ch));
                         c.drawRect(X(gx + col * cell), Y(gy + r * cell), X(gx + (col + 1) * cell) + 0.5f, Y(gy + (r + 1) * cell) + 0.5f, paint);
                     }
-                text.setTextSize(ts * 0.22f * s);
-                c.drawText("⭐", X(x + half - 10), Y(y - half + 18), text);
+                ui.star(c, x + half - 12, y - half + 12, ts * 0.11f, true, 0);
             } else if (open) {
                 text.setTextSize(ts * 0.5f * s);
                 text.setColor(Color.rgb(159, 168, 218));
                 c.drawText("?", X(x), Y(y + ts * 0.18f), text);
             } else {
                 text.setTextSize(ts * 0.36f * s);
-                text.setColor(Color.argb(160, 255, 255, 255));
+                text.setColor(Color.argb(200, 255, 255, 255));
                 c.drawText("🔒", X(x), Y(y + ts * 0.13f), text);
             }
             if (on) {
                 paint.setStyle(Paint.Style.STROKE);
+                rect.set(X(x - half - 9), Y(y - half - 9), X(x + half + 9), Y(y + half + 9));
+                paint.setStrokeWidth(10 * s);
+                paint.setColor(Toon.OUTLINE);
+                c.drawRoundRect(rect, 20 * s, 20 * s, paint);
                 paint.setStrokeWidth(6 * s);
-                paint.setColor(Color.argb((int) (200 + 55 * Math.sin(time * 6)), 255, 213, 79));
-                rect.set(X(x - half - 6), Y(y - half - 6), X(x + half + 6), Y(y + half + 6));
-                c.drawRoundRect(rect, 18 * s, 18 * s, paint);
+                paint.setColor(Color.rgb(255, (int) (190 + 30 * Math.sin(time * 6)), 60));
+                c.drawRoundRect(rect, 20 * s, 20 * s, paint);
                 paint.setStyle(Paint.Style.FILL);
             }
             c.restore();
@@ -884,12 +920,7 @@ public class PicrossActivity extends Activity {
             if (st[i] == 1) {
                 float k = 0.55f + 0.45f * easeOutBack(pt);
                 float half = (cs / 2 - pad) * k;
-                paint.setColor(INK);
-                rect.set(X(x + cs / 2 - half), Y(y + cs / 2 - half), X(x + cs / 2 + half), Y(y + cs / 2 + half));
-                c.drawRoundRect(rect, cs * 0.14f * s, cs * 0.14f * s, paint);
-                paint.setColor(Color.argb(50, 255, 255, 255));
-                rect.set(X(x + cs / 2 - half * 0.7f), Y(y + cs / 2 - half * 0.75f), X(x + cs / 2 - half * 0.2f), Y(y + cs / 2 - half * 0.5f));
-                c.drawRoundRect(rect, 3 * s, 3 * s, paint);
+                inkCell(c, x + cs / 2 - half, y + cs / 2 - half, x + cs / 2 + half, y + cs / 2 + half, cs * 0.14f);
             } else if (st[i] == 2) {
                 float k = easeOutBack(pt);
                 float m = cs * 0.28f * k;
@@ -934,9 +965,7 @@ public class PicrossActivity extends Activity {
             float px = 1215, pwid = 340, py = 140;
             // 小预览：已经涂的格子
             float box = 260, cell = box / n, bx = px + (pwid - box) / 2, byy = py + 20;
-            rect.set(X(bx - 14), Y(byy - 14), X(bx + box + 14), Y(byy + box + 14));
-            paint.setColor(Color.argb(200, 255, 255, 255));
-            c.drawRoundRect(rect, 18 * s, 18 * s, paint);
+            ui.panel(c, bx - 14, byy - 14, bx + box + 14, byy + box + 14, 18, Color.argb(235, 255, 255, 255));
             for (int i = 0; i < n * n; i++) {
                 int r = i / n, col = i % n;
                 int color;
@@ -957,150 +986,109 @@ public class PicrossActivity extends Activity {
             legend(c, px + 20, ly, "OK", 0);
             legend(c, px + 20, ly + 86, "长按", 1);
             legend(c, px + 20, ly + 172, "按住+移动", 2);
+            kid.draw(c, X(px + pwid - 40), Y(886), 150 * s);
         }
 
         private void legend(Canvas c, float x, float y, String key, int kind) {
-            text.setTextSize(30 * s);
-            float kw = pw(key, 30 * s) / s;
-            rect.set(X(x), Y(y - 30), X(x + kw), Y(y + 30));
-            paint.setColor(Color.argb(200, 255, 255, 255));
-            c.drawRoundRect(rect, 30 * s, 30 * s, paint);
-            text.setColor(Color.rgb(69, 90, 100));
-            c.drawText(key, X(x + kw / 2), Y(y + 11), text);
+            ui.text.setTextSize(30);
+            float kw = ui.text.measureText(key) + 42;
+            ui.panel(c, x, y - 28, x + kw, y + 28, 28, Color.WHITE);
+            ui.center(c, key, x + kw / 2, y + 11, 30, Color.rgb(69, 90, 100));
             float ix = x + kw + 50;
             if (kind == 0) {
-                paint.setColor(INK);
-                rect.set(X(ix - 26), Y(y - 26), X(ix + 26), Y(y + 26));
-                c.drawRoundRect(rect, 8 * s, 8 * s, paint);
+                inkCell(c, ix - 26, y - 26, ix + 26, y + 26, 8);
             } else if (kind == 1) {
-                paint.setColor(Color.rgb(84, 110, 122));
-                paint.setStrokeWidth(7 * s);
                 paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setColor(Toon.OUTLINE);
+                paint.setStrokeWidth(12 * s);
+                c.drawLine(X(ix - 18), Y(y - 18), X(ix + 18), Y(y + 18), paint);
+                c.drawLine(X(ix + 18), Y(y - 18), X(ix - 18), Y(y + 18), paint);
+                paint.setColor(Color.rgb(176, 190, 197));
+                paint.setStrokeWidth(7 * s);
                 c.drawLine(X(ix - 18), Y(y - 18), X(ix + 18), Y(y + 18), paint);
                 c.drawLine(X(ix + 18), Y(y - 18), X(ix - 18), Y(y + 18), paint);
                 paint.setStrokeCap(Paint.Cap.BUTT);
-                text.setTextSize(24 * s);
-                text.setColor(Color.argb(200, 69, 90, 100));
-                c.drawText("/ 手柄 X", X(ix + 100), Y(y + 9), text);
+                ui.center(c, "/ 手柄 X", ix + 100, y + 9, 24, Color.rgb(69, 90, 100));
             } else {
                 // 一排依次涂上的小方块，示范按住 OK 连着涂
                 for (int i = 0; i < 3; i++) {
                     float p = clamp01(((time * 1.5f) % 3f) - i * 0.4f);
                     float k = p > 0 ? easeOutBack(Math.min(1, p * 3)) : 0;
                     float cxp = ix - 20 + i * 44;
-                    paint.setColor(Color.argb(90, 255, 255, 255));
+                    paint.setColor(Color.argb(130, 255, 255, 255));
                     rect.set(X(cxp - 19), Y(y - 19), X(cxp + 19), Y(y + 19));
                     c.drawRoundRect(rect, 6 * s, 6 * s, paint);
-                    if (k > 0) {
-                        paint.setColor(INK);
-                        rect.set(X(cxp - 19 * k), Y(y - 19 * k), X(cxp + 19 * k), Y(y + 19 * k));
-                        c.drawRoundRect(rect, 6 * s, 6 * s, paint);
-                    }
+                    if (k > 0) inkCell(c, cxp - 19 * k, y - 19 * k, cxp + 19 * k, y + 19 * k, 6);
                 }
             }
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(80, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {   // 固定宽度：文字靠左，位数变化时不挪动
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
+        /** HUD 胶囊宽度：按最长的样子算，数字变了也不晃。 */
+        private float pw(String longest) {
+            ui.text.setTextSize(36);
+            return ui.text.measureText(longest) + 64 + 4 + 30;
         }
 
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c) {
-            float size = 32 * s, cy0 = Y(58), left = X(40);
+            float y = 26, x = 30, gap = 12;
             int row = rowIndex(n), idx = 0;
             for (int k = 0; k < rowsOf[row].length; k++) if (rowsOf[row][k] == puz) idx = k + 1;
-            String a = "🧩 " + n + "×" + n, b = "第 " + idx + " 张";
-            float wa = Math.max(pw("🧩 15×15", size), pw(a, size)), wb = Math.max(pw("第 88 张", size), pw(b, size));
-            pill(c, left + wa / 2, cy0, a, size, Color.WHITE, 1, wa);
-            pill(c, left + wa + size * 0.6f + wb / 2, cy0, b, size, HL, 1, wb);
+            float wa = pw("15×15"), wb = pw("第 88 张"), wd = pw("88/88");
+            ui.pill(c, x, y, wa, "🧩", n + "×" + n, 0xFF7E57C2, 0);
+            x += wa + gap;
+            ui.pill(c, x, y, wb, "🎨", "第 " + idx + " 张", 0xFFFF9F43, 0);
+            x += wb + gap;
             int okLines = 0;
             for (int i = 0; i < n; i++) { if (rowOk[i]) okLines++; if (colOk[i]) okLines++; }
-            String d = "✔ " + okLines + "/" + (2 * n);
-            float wd = Math.max(pw("✔ 88/88", size), pw(d, size));
-            pill(c, left + wa + wb + size * 1.2f + wd / 2, cy0, d, size, Color.rgb(200, 230, 201), 1, wd);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, X(1560) - wbb / 2, cy0, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            ui.pill(c, x, y, wd, "✔", okLines + "/" + (2 * n), 0xFF4CAF50, 0);
+            if (baby) { float wbb = pw("宝宝模式"); ui.pill(c, 1570 - wbb, y, wbb, "👶", "宝宝模式", 0xFFFF7FAA, 0); }
         }
 
         // ---------------- 卡片
 
-        private void cardFrame(Canvas c, float cx, float cy, float cw, float ch, float t, boolean dim) {
-            if (dim) {
-                paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-                c.drawRect(0, 0, getWidth(), getHeight(), paint);
-            }
-            float e = easeOutBack(t);
-            c.translate(0, (1 - e) * 110 * s);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(242, 49, 27, 146));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, 36 * s, 36 * s, paint);
-        }
-
-        private void drawPauseCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            float cx = X(800), cy = Y(450), cw = 760 * s, ch = 480 * s;
+        private void drawPauseCard(Canvas c) {
+            float ch = 520, top = H / 2 - ch / 2;
+            ui.beginCard(c, Math.max(0, cardT) * 0.4f, 820, ch, 0xFF7E57C2);
+            ui.title(c, "休息一下", 800, top + 105, 76, 0xFF7E57C2);
+            kid.draw(c, X(800), Y(top + 292), 150 * s);
+            float hk = 1 + 0.03f * (float) Math.sin(time * 4);
             c.save();
-            cardFrame(c, cx, cy, cw, ch, t, true);
-            float top = cy - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(HL);
-            text.setTextSize(78 * s);
-            c.drawText("⏸ 休息一下", cx, top + 110 * s, text);
-            text.setTextSize(34 * s);
-            text.setColor(Color.WHITE);
-            c.drawText("OK  继续", cx, top + 200 * s, text);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText("◀  重新开始", cx, top + 260 * s, text);
-            c.drawText("▲ 🎵 " + (musicOn ? "开" : "关") + "　　▼ 🔊 " + (soundOn ? "开" : "关"), cx, top + 330 * s, text);
-            text.setTextSize(28 * s);
-            text.setColor(Color.argb(170, 255, 255, 255));
-            c.drawText("返回  选图", cx, top + 410 * s, text);
+            c.scale(hk, hk, X(800), Y(top + ch - 135));
+            ui.button(c, 800, top + ch - 135, 300, 80, "OK  继续", 0xFF4CAF50, 1);
             c.restore();
+            ui.hints(c, top + ch - 48, "◀ 重新开始", "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"), "返回 选图");
+            ui.endCard(c);
         }
 
+        /** 完成卡片放在图的右边（不挡住刚揭晓的画），动画和 ui 卡片一样：淡入 + 升起 + 回弹放大。 */
         private void drawDoneCard(Canvas c) {
-            float t = Math.max(0, cardT);
-            float cx = X(1385), cy = Y(560), cw = 330 * s, ch = 520 * s;
+            float t = clamp01(Math.max(0, cardT));
+            float cx = 1385, cy = 560, cw = 330, ch = 520;
+            float e = Ui.outBack(t), k = 0.6f + 0.4f * e, rise = (1 - Ui.outCubic(t)) * 110;
             c.save();
-            cardFrame(c, cx, cy, cw, ch, t, false);
-            float top = cy - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
+            c.translate(0, rise * s);
+            c.scale(k, k, X(cx), Y(cy));
+            float top = cy - ch / 2, l = cx - cw / 2;
+            ui.panel(c, l, top, l + cw, top + ch, 40, Color.WHITE);
+            ui.p.setColor(0xFFFFCA28);
+            ui.rf.set(X(l), Y(top), X(l + cw), Y(top + 24));
+            c.save();
+            c.clipRect(ui.rf);
+            ui.rf.set(X(l), Y(top), X(l + cw), Y(top + 90));
+            c.drawRoundRect(ui.rf, 40 * s, 40 * s, ui.p);
+            c.restore();
+            kid.draw(c, X(cx + 96), Y(top + 4), 140 * s);   // 小画家站在卡片顶上欢呼
             float bounce = 1 + 0.06f * (float) Math.sin(time * 4);
             c.save();
-            c.scale(bounce, bounce, cx, top + 120 * s);
+            c.scale(bounce, bounce, X(cx), Y(top + 120));
             text.setTextSize(110 * s);
             text.setColor(Color.WHITE);
-            c.drawText(Puzzles.EMOJI[puz], cx, top + 160 * s, text);
+            c.drawText(Puzzles.EMOJI[puz], X(cx), Y(top + 160), text);
             c.restore();
-            text.setTextSize(50 * s);
-            text.setColor(HL);
-            c.drawText(Puzzles.NAMES[puz], cx, top + 250 * s, text);
-            text.setTextSize(40 * s);
-            text.setColor(Color.WHITE);
-            c.drawText("完成啦！", cx, top + 320 * s, text);
-            text.setTextSize(32 * s);
-            c.drawText("OK  下一张 ▶", cx, top + 410 * s, text);
-            text.setTextSize(26 * s);
-            text.setColor(Color.argb(170, 255, 255, 255));
-            c.drawText("返回  选图", cx, top + 470 * s, text);
+            ui.center(c, Puzzles.NAMES[puz], cx, top + 248, 48, 0xFF5E35B1);
+            ui.title(c, "完成啦！", cx, top + 318, 44, 0xFFFF7043);
+            ui.button(c, cx, top + 400, 270, 72, "OK 下一张 ▶", 0xFF4CAF50, 1);
+            ui.center(c, "返回  选图", cx, top + 476, 26, 0xFF6D5A63);
             c.restore();
         }
     }

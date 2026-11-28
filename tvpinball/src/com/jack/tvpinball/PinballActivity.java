@@ -102,12 +102,11 @@ public class PinballActivity extends Activity {
         private static final float[] RAMP = {450, 425, 500, 300, 512, 180, 452, 92, 300, 52, 150, 88, 80, 200, 54, 400, 48, 600, 48, 700};
         private static final float RAMP_TIME = 1.4f;
 
-        static final class Bit { float x, y, vx, vy, life, max; int color; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
 
         private Table table;
-        private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Toon kid = new Toon();   // 卡片上的吉祥物小朋友
+        private final Paint ol = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -142,6 +141,10 @@ public class PinballActivity extends Activity {
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            ol.setColor(Toon.OUTLINE);
+            ol.setStrokeJoin(Paint.Join.ROUND);
+            kid.shirt = 0xFF7E57C2; kid.pants = 0xFF37474F; kid.hat = Toon.HAT_CAP; kid.hatColor = 0xFFFFCA28; kid.shorts = true;
+            kid.rebuild();
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             for (int i = 1; i < rampLen.length; i++) {
@@ -165,7 +168,7 @@ public class PinballActivity extends Activity {
             table = new Table();
             table.listener = this;
             table.gravity = baby ? 750 : 1100;
-            bits.clear(); pops.clear();
+            ui.fx.clear();
             score = 0; shownScore = 0; mult = 1; ballsLeft = 3; drained = 0; pendingMulti = 0;
             bumperHits = 0; rampShots = 0; saves = 0; newRecord = false;
             for (int i = 0; i < 3; i++) { lit[i] = false; targetDrop[i] = 0; }
@@ -452,10 +455,8 @@ public class PinballActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
-            for (Iterator<Bit> it = bits.iterator(); it.hasNext(); ) {
-                Bit b = it.next(); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 900 * dt; if (b.life <= 0) it.remove();
-            }
+            ui.fx.update(dt);
+            kid.update(dt);
             shake = Math.max(0, shake - dt);
             scorePulse = Math.max(0, scorePulse - dt * 4);
             multPulse = Math.max(0, multPulse - dt * 2.5f);
@@ -640,21 +641,15 @@ public class PinballActivity extends Activity {
             if (n > 1) shake = 0.2f;
         }
 
+        /** 台面坐标里的火花，换算到虚拟画布再交给 ui.fx。 */
         private void sparks(float x, float y, int n, int color) {
-            for (int i = 0; i < n && bits.size() < 160; i++) {
-                Bit b = new Bit();
-                double a = Math.PI * 2 * random.nextFloat();
-                float sp = 120 + random.nextFloat() * 300;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 100;
-                b.max = b.life = 0.4f + random.nextFloat() * 0.35f; b.color = color; b.star = i % 3 == 0;
-                bits.add(b);
-            }
+            ui.fx.burst(TX + x * TS, TY + y * TS, color, n);
         }
 
         private void popT(float lx, float ly, String s, int color, float size) { pop(TX + lx * TS, TY + ly * TS, s, color, size); }
 
         private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.1f; pops.add(p);
+            ui.fx.text(x, y, s, color, size);
         }
 
         // ------------------------------------------------------------ 缓动
@@ -676,6 +671,7 @@ public class PinballActivity extends Activity {
             s = Math.min(w / W, h / H);
             float shx = shake > 0 ? (random.nextFloat() - 0.5f) * 30 * shake : 0, shy = shake > 0 ? (random.nextFloat() - 0.5f) * 20 * shake : 0;
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
             if (shaderH != h) {
                 bg = new LinearGradient(0, 0, 0, h, Color.rgb(40, 26, 84), Color.rgb(14, 30, 66), Shader.TileMode.CLAMP);
                 felt = new LinearGradient(0, 0, 0, Table.H, Color.rgb(30, 90, 170), Color.rgb(20, 130, 150), Shader.TileMode.CLAMP);
@@ -700,19 +696,7 @@ public class PinballActivity extends Activity {
             drawTable(c);
             c.restore();
 
-            for (Pop p : pops) {   // 飘字：弹出 → 减速上浮 → 淡出
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 60 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.6f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
+            ui.fx.draw(c);
             if (state != TITLE) drawHud(c);
             if (state != PLAY && cardT > 0) drawCard(c, w, h);
         }
@@ -874,10 +858,15 @@ public class PinballActivity extends Activity {
                 paint.setColor(Color.argb(80, 0, 0, 0));
                 c.drawCircle(b.x + 4, b.y + 6, b.r + 4, paint);
                 int[] cols = {Color.rgb(255, 112, 67), Color.rgb(171, 71, 188), Color.rgb(38, 166, 154)};
+                c.drawCircle(b.x, b.y, b.r + 8, ol);   // 深色描边
                 paint.setColor(cols[i]);
                 c.drawCircle(b.x, b.y, b.r + 4, paint);
+                paint.setColor(Color.argb(60, 40, 20, 40));   // 下半边暗一点
+                c.drawArc(b.x - b.r - 4, b.y - b.r - 4, b.x + b.r + 4, b.y + b.r + 4, 10, 160, false, paint);
                 paint.setColor(blend(Color.rgb(255, 236, 179), Color.WHITE, f));
                 c.drawCircle(b.x, b.y, b.r - 6, paint);
+                paint.setColor(Color.argb(170, 255, 255, 255));   // 小高光
+                c.drawCircle(b.x - b.r * 0.45f, b.y - b.r * 0.55f, b.r * 0.16f, paint);
                 text.setTextSize(28);
                 text.setColor(cols[i]);
                 c.drawText("★", b.x, b.y + 10, text);
@@ -888,6 +877,7 @@ public class PinballActivity extends Activity {
                 float k = easeOutBack(Math.min(1, postAnim));
                 paint.setColor(Color.argb((int) (90 * postAnim), 255, 205, 210));
                 c.drawCircle(table.post.x, table.post.y, (table.post.r + 10) * k, paint);
+                c.drawCircle(table.post.x, table.post.y, table.post.r * k + 3.5f, ol);
                 paint.setColor(Color.rgb(255, 128, 171));
                 c.drawCircle(table.post.x, table.post.y, table.post.r * k, paint);
                 paint.setColor(Color.WHITE);
@@ -945,18 +935,6 @@ public class PinballActivity extends Activity {
                 c.drawText("多球", 450, 488, text);
             }
             for (Table.Ball b : table.balls) if (b.live && b.ride) drawBall(c, b);
-            // 火花
-            for (Bit b : bits) {
-                int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
-                if (b.star) {
-                    text.setTextSize(24);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", b.x, b.y + 8, text);
-                } else {
-                    paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawCircle(b.x, b.y, 5, paint);
-                }
-            }
             if (tiltLockT > 0) {
                 text.setTextSize(64);
                 text.setColor(Color.argb((int) (200 + 55 * Math.sin(time * 10)), 255, 138, 128));
@@ -977,10 +955,27 @@ public class PinballActivity extends Activity {
             paint.setColor(Color.argb(70, 0, 0, 0));
             c.save(); c.translate(4, 6); c.drawPath(path, paint); c.drawCircle(f.px, f.py, f.rb, paint); c.restore();
             int col = f.enabled ? blend(Color.rgb(255, 238, 88), Color.WHITE, flash) : Color.rgb(158, 158, 158);
+            // 深色描边：先胖一圈画轮廓
+            ol.setStyle(Paint.Style.FILL_AND_STROKE);
+            ol.setStrokeWidth(7);
+            c.drawPath(path, ol);
+            ol.setStyle(Paint.Style.FILL);
+            c.drawCircle(f.px, f.py, f.rb + 3.5f, ol);
+            c.drawCircle(tx, ty, f.rt + 3.5f, ol);
             paint.setColor(col);
             c.drawPath(path, paint);
             c.drawCircle(f.px, f.py, f.rb, paint);
             c.drawCircle(tx, ty, f.rt, paint);
+            // 上亮下暗：沿挡板一侧压一条暗边、另一侧一条亮边
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(4);
+            paint.setColor(Color.argb(55, 60, 30, 0));
+            c.drawLine(f.px - nx * f.rb * 0.55f, f.py - ny * f.rb * 0.55f, tx - nx * f.rt * 0.55f, ty - ny * f.rt * 0.55f, paint);
+            paint.setColor(Color.argb(150, 255, 255, 255));
+            c.drawLine(f.px + nx * f.rb * 0.5f, f.py + ny * f.rb * 0.5f, f.px + nx * f.rb * 0.5f + dx * 0.4f, f.py + ny * f.rb * 0.5f + dy * 0.4f, paint);
+            paint.setStrokeCap(Paint.Cap.BUTT);
+            paint.setStyle(Paint.Style.FILL);
             paint.setColor(Color.rgb(255, 143, 0));
             c.drawCircle(f.px, f.py, 5, paint);
         }
@@ -997,6 +992,7 @@ public class PinballActivity extends Activity {
             float lift = b.ride ? 1.15f : 1;   // 在坡道上看起来离得近一点
             paint.setColor(Color.argb(80, 0, 0, 0));
             c.drawCircle(b.x + 4, b.y + 5, r * lift, paint);
+            c.drawCircle(b.x, b.y, r * lift + 3, ol);
             paint.setColor(Color.rgb(207, 216, 220));
             c.drawCircle(b.x, b.y, r * lift, paint);
             paint.setColor(Color.rgb(236, 239, 241));
@@ -1016,39 +1012,16 @@ public class PinballActivity extends Activity {
                     (int) (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t));
         }
 
-        private void pill(Canvas c, float x, float cy, String str, float size, int fg, float k, float pw) {
-            text.setTextSize(size);
-            float ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, x + pw / 2, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(x, cy - ph / 2, x + pw, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);   // 固定宽度 + 靠左：数字变化时不晃
-            c.drawText(str, x + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c) {
-            float size = 34 * s, x = X(60);
-            String sc = "得分 " + Math.round(shownScore), bs = "最高 " + best, ms = "倍数 ×" + mult;
-            float wid = Math.max(pw("得分 8888888", size), pw(sc, size));
-            pill(c, x, Y(70), sc, size, Color.WHITE, 1 + 0.06f * (float) Math.sin(scorePulse * Math.PI), wid);
-            pill(c, x, Y(140), bs, size, Color.rgb(255, 213, 79), 1, wid);
-            pill(c, x, Y(210), ms, size, Color.rgb(178, 255, 89), 1 + 0.08f * (float) Math.sin(multPulse * Math.PI), pw("倍数 ×8", size));
+            ui.pill(c, 50, 38, 390, "⭐", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
+            ui.pill(c, 50, 108, 390, "🏆", "最高 " + best, 0xFFFFB300, 0);
+            ui.pill(c, 50, 178, 230, null, "倍数 ×" + mult, 0xFF7CB342, multPulse);
             // 剩下的球
-            text.setTextSize(size);
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setColor(Color.WHITE);
-            c.drawText("球", x + size * 0.2f, Y(292), text);
-            text.setTextAlign(Paint.Align.CENTER);
+            ui.label(c, "球", 64, 292, 34, Color.WHITE, Toon.OUTLINE, Paint.Align.LEFT);
             for (int i = 0; i < 3; i++) {
                 float bx = X(150 + i * 54), by = Y(280);
                 boolean has = i < ballsLeft;
+                if (has) c.drawCircle(bx, by, 21 * s, ol);
                 paint.setColor(has ? Color.rgb(207, 216, 220) : Color.argb(60, 255, 255, 255));
                 c.drawCircle(bx, by, 18 * s, paint);
                 if (has) { paint.setColor(Color.WHITE); c.drawCircle(bx - 5 * s, by - 6 * s, 5 * s, paint); }
@@ -1058,15 +1031,17 @@ public class PinballActivity extends Activity {
                 float lx = X(120 + i * 110), ly = Y(420);
                 boolean on = lit[i] || (litDoneT > 0 && ((int) (litDoneT * 10)) % 2 == 0);
                 float k = 1 + 0.15f * (float) Math.sin(Math.min(1, laneFlash[i]) * Math.PI);
+                if (on) c.drawCircle(lx, ly, (44 * k + 4) * s, ol);
                 paint.setColor(on ? Color.rgb(255, 213, 79) : Color.argb(50, 255, 255, 255));
                 c.drawCircle(lx, ly, 44 * s * k, paint);
+                if (on) { paint.setColor(Color.argb(140, 255, 255, 255)); c.drawCircle(lx - 16 * s * k, ly - 20 * s * k, 7 * s * k, paint); }
                 text.setTextSize(56 * s * k);
                 text.setColor(on ? Color.rgb(90, 50, 0) : Color.argb(120, 255, 255, 255));
                 c.drawText(LETTERS[i], lx, ly + 20 * s * k, text);
             }
-            if (saveT > 0) pill(c, x, Y(530), "🛡 保护 " + (int) Math.ceil(saveT) + " 秒", size, Color.rgb(178, 255, 89), 1, pw("🛡 保护 88 秒", size));
-            if (rampLit) pill(c, x, Y(600), "坡道 → 多球", size, Color.rgb(129, 212, 250), 1 + 0.05f * (float) Math.sin(time * 6), pw("坡道 → 多球", size));
-            if (baby) pill(c, x, Y(820), "👶 宝宝模式", size, Color.rgb(255, 205, 210), 1, pw("👶 宝宝模式", size));
+            if (saveT > 0) ui.pill(c, 50, 498, 330, "🛡", "保护 " + (int) Math.ceil(saveT) + " 秒", 0xFF7CB342, 0);
+            if (rampLit) ui.pill(c, 50, 568, 330, null, "坡道 → 多球", 0xFF29B6F6, 0.5f + 0.5f * (float) Math.sin(time * 6));
+            if (baby) ui.pill(c, 50, 788, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
             // 右边：按键示意
             float rx = X(1130), ks = 30 * s;
             drawKey(c, rx, Y(120), "◀", leftHeld, ks); drawKey(c, rx + 70 * s, Y(120), "▶", rightHeld, ks);
@@ -1097,6 +1072,7 @@ public class PinballActivity extends Activity {
             float r = size * 0.95f, dy = down ? 3 * s : 0;
             paint.setColor(Color.argb(110, 0, 0, 0));
             c.drawCircle(x + r, cy + 4 * s, r, paint);
+            c.drawCircle(x + r, cy + dy, r + 3 * s, ol);
             paint.setColor(down ? Color.rgb(255, 213, 79) : Color.rgb(236, 239, 241));
             c.drawCircle(x + r, cy + dy, r, paint);
             text.setTextSize(size * 0.9f);
@@ -1113,48 +1089,40 @@ public class PinballActivity extends Activity {
         }
 
         private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.56f, ch = h * 0.6f, cx = w / 2f, cy = h * 0.5f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(242, 34, 30, 70));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
+            ui.beginCard(c, cardT * 0.4f, 920, 540, 0xFF7E57C2);
             String title, sub, l1, l2 = null, hint;
-            int tc = Color.rgb(255, 213, 79);
+            int tc = 0xFF7E57C2, pose;
             if (state == TITLE) {
                 title = "弹珠台"; sub = "◀ ▶ 拍挡板，别让球掉下去";
                 l1 = "▼ 或 OK 按住拉弹簧，松手发射 · ▲ 摇一摇台子";
                 l2 = baby ? "撞星星柱子、点亮 F U N！中间有小柱子帮你挡球" : "撞星星柱子、点亮 F U N、打倒粉色靶子再冲坡道开多球！";
                 hint = "按 OK 键开始";
+                pose = Toon.WAVE;
             } else if (state == PAUSE) {
-                title = "暂停"; sub = "得分 " + score + " · 还有 " + ballsLeft + " 个球";
+                title = "暂停"; tc = 0xFFFFA000; sub = "得分 " + score + " · 还有 " + ballsLeft + " 个球";
                 l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续";
+                pose = Toon.SIT;
             } else {
-                title = "玩得真棒！"; tc = Color.WHITE; sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
+                title = "玩得真棒！"; tc = 0xFFFF7043; sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
                 l1 = "撞柱子 " + bumperHits + " 次 · 冲坡道 " + rampShots + " 次 · 倍数 ×" + mult;
                 hint = "按 OK 再玩一次";
+                // 破纪录 / 分数不错就开心；离纪录差一点点就难过一下
+                pose = !newRecord && best > 0 && score >= best * 0.7f ? Toon.SAD : Toon.HAPPY;
             }
-            text.setColor(tc);
-            text.setTextSize(h * 0.09f);
-            c.drawText(title, cx, y + ch * 0.2f, text);
-            text.setColor(Color.rgb(129, 212, 250));
-            text.setTextSize(h * (state == OVER ? 0.06f : 0.042f));
-            c.drawText(sub, cx, y + ch * 0.35f, text);
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * 0.48f, text);
-            if (l2 != null) c.drawText(l2, cx, y + ch * 0.57f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.7f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.87f, text);
+            ui.title(c, title, 800, 285, 80, tc);
+            ui.center(c, sub, 800, state == OVER ? 375 : 362, state == OVER ? 52 : 38, 0xFF29B6F6);
+            ui.center(c, l1, 800, l2 == null ? 440 : 425, 28, 0xFF6D5A63);
+            if (l2 != null) ui.center(c, l2, 800, 470, 27, 0xFF6D5A63);
+            ui.hints(c, 560, "▲ 音乐：" + (musicOn ? "开" : "关"), "▼ 音效：" + (soundOn ? "开" : "关"));
+            float pulse = 1 + 0.04f * (float) Math.sin(time * 4);
+            c.save(); c.scale(pulse, pulse, X(800), Y(645));
+            ui.title(c, hint, 800, 660, 44, tc);
             c.restore();
+            kid.pose = pose;
+            kid.face = -1;
+            kid.draw(c, X(1150), Y(350), 150 * s);
+            ui.endCard(c);
         }
     }
 }
+

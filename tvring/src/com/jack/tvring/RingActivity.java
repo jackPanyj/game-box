@@ -102,14 +102,13 @@ public class RingActivity extends Activity {
 
         static final class Peg { float x, z, hitT = 9, ringT = 9; int prize = -1, row, ringColor; boolean ringed; }
         static final class Flyer { int prize, slot; float x0, y0, t; }
-        static final class Bit { float x, y, vx, vy, life, max, size; int color; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
 
         private final ArrayList<Peg> pegs = new ArrayList<>();
         private final Peg[] order = new Peg[11];
         private final ArrayList<Flyer> flyers = new ArrayList<>();
-        private final ArrayList<Bit> bits = new ArrayList<>(), freeBits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Toon kid = new Toon(), mascot = new Toon();
+        private final float[] selF = new float[2];
         private final ArrayList<Integer> won = new ArrayList<>();
         private final int[] collection = new int[PRIZE.length];
         private final Random random = new Random();
@@ -149,6 +148,13 @@ public class RingActivity extends Activity {
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             emo.setTextAlign(Paint.Align.CENTER);
+            kid.hair = 0xFF4E342E; kid.shirt = 0xFF26A69A; kid.pants = 0xFF5C6BC0; kid.shoes = 0xFFFF7043;
+            kid.hairStyle = Toon.HAIR_SPIKY; kid.hat = Toon.HAT_CAP; kid.hatColor = 0xFFFFCA28;
+            kid.rebuild();
+            mascot.hair = 0xFF3E2723; mascot.shirt = 0xFFFF7FAA; mascot.pants = 0xFF8E6CEF; mascot.shoes = 0xFFFFFFFF;
+            mascot.hairStyle = Toon.HAIR_BOB; mascot.skirt = true;
+            mascot.rebuild();
+            mascot.lookFront = true;
             setupPegs();
             setFocusable(true);
         }
@@ -174,9 +180,8 @@ public class RingActivity extends Activity {
 
         private void startRound() {
             setupPegs();
-            flyers.clear(); won.clear(); pops.clear();
-            for (Bit b : bits) freeBits.add(b);
-            bits.clear();
+            flyers.clear(); won.clear();
+            ui.fx.clear();
             ringsLeft = ringsPerRound; newRecord = false; newKinds = 0;
             nextRing();
             state = PLAY;
@@ -307,6 +312,7 @@ public class RingActivity extends Activity {
                 dirX = dx / len; dirZ = dz / len;
             }
             phase = FLY; phaseT = 0; wonDone = false;
+            kid.jump(1);
             sound(Sfx.THROW);
         }
 
@@ -367,12 +373,9 @@ public class RingActivity extends Activity {
             lockPulse = Math.max(0, lockPulse - dt * 3);
             gotPulse = Math.max(0, gotPulse - dt * 3);
             ringsPulse = Math.max(0, ringsPulse - dt * 3);
-            for (int i = pops.size() - 1; i >= 0; i--) { Pop p = pops.get(i); p.age += dt; if (p.age >= p.life) pops.remove(i); }
-            for (int i = bits.size() - 1; i >= 0; i--) {
-                Bit b = bits.get(i);
-                b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 800 * dt;
-                if (b.life <= 0) { bits.remove(i); freeBits.add(b); }
-            }
+            ui.fx.update(dt);
+            for (int i = 0; i < 2; i++) selF[i] = Ui.approach(selF[i], i == titleSel ? 1 : 0, 14, dt);
+            updateKids(dt);
             for (Peg p : pegs) { p.hitT += dt; p.ringT += dt; }
             for (int i = flyers.size() - 1; i >= 0; i--) { Flyer f = flyers.get(i); f.t += dt; }
             if (state != PLAY) return;
@@ -401,24 +404,36 @@ public class RingActivity extends Activity {
             }
         }
 
-        private Bit bit() {
-            Bit b = freeBits.isEmpty() ? new Bit() : freeBits.remove(freeBits.size() - 1);
-            bits.add(b);
-            return b;
+        /** 柜台前的小朋友跟着每一投做表情；卡片上的吉祥物开心或难过。 */
+        private void updateKids(float dt) {
+            int pose = Toon.IDLE;
+            if (state == PLAY || state == PAUSE) {
+                switch (phase) {
+                    case POWER: pose = Toon.THINK; break;
+                    case FLY: pose = Toon.WAVE; break;
+                    case LAND:
+                        if (outcome == RINGER || outcome == LUCKY) pose = wonDone ? Toon.HAPPY : Toon.THINK;
+                        else pose = outcome == RIM ? Toon.THINK : Toon.SAD;
+                        break;
+                    case DONE: pose = won.isEmpty() ? Toon.SAD : Toon.HAPPY; break;
+                }
+            }
+            if (pose == Toon.HAPPY && kid.pose != Toon.HAPPY) kid.land(1);
+            kid.pose = pose;
+            kid.face = 1;
+            kid.update(dt);
+            int mp = state == TITLE ? Toon.WAVE : state == PAUSE ? Toon.IDLE : won.isEmpty() ? Toon.SAD : Toon.HAPPY;
+            if (mp != mascot.pose) mascot.land(1);
+            mascot.pose = mp;
+            mascot.update(dt);
         }
 
         private void star(float x, float y) {
-            if (bits.size() > 200) return;
-            Bit b = bit();
-            double a = -Math.PI * random.nextFloat();
-            float sp = 220 + random.nextFloat() * 380;
-            b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp;
-            b.max = b.life = 0.6f + random.nextFloat() * 0.4f; b.size = 24 + random.nextFloat() * 14;
-            b.color = random.nextBoolean() ? Color.rgb(255, 213, 79) : Color.rgb(255, 255, 255);
+            ui.fx.burst(x, y, random.nextBoolean() ? Color.rgb(255, 213, 79) : Color.rgb(255, 255, 255), 1);
         }
 
         private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.1f; pops.add(p);
+            ui.fx.text(x, y, s, color == Color.WHITE ? 0xFFFF9F43 : color, size);
         }
 
         // ------------------------------------------------------------ 缓动
@@ -444,7 +459,15 @@ public class RingActivity extends Activity {
 
         // ------------------------------------------------------------ 绘制
 
-        private float s, ox, oy;
+        private float s = 1, ox, oy;
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            s = Math.max(w / W, h / H);
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
+
         private float X(float x) { return ox + x * s; }
         private float Y(float y) { return oy + y * s; }
 
@@ -457,8 +480,6 @@ public class RingActivity extends Activity {
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
-            s = Math.max(w / W, h / H);
-            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
             if (shaderH != h) {
                 sky = new LinearGradient(0, 0, 0, Y(300), Color.rgb(26, 35, 126), Color.rgb(92, 107, 192), Shader.TileMode.CLAMP);
                 tent = new LinearGradient(0, Y(170), 0, Y(560), Color.rgb(123, 31, 162), Color.rgb(74, 20, 140), Shader.TileMode.CLAMP);
@@ -502,26 +523,9 @@ public class RingActivity extends Activity {
                 drawWaitingRing(c);
             }
             drawShelfStrip(c);
-            for (Bit b : bits) {
-                int a = (int) (255 * Math.min(1, b.life / b.max * 2f));
-                text.setTextSize(b.size * s);
-                text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                c.drawText("★", X(b.x), Y(b.y) + b.size * s * 0.35f, text);
-            }
+            if (state != TITLE) kid.draw(c, X(250), Y(898), 210 * s);
             for (Flyer f : flyers) drawFlyer(c, f);
-            for (Pop p : pops) {
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 70 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
+            ui.fx.draw(c);
             if (state == PLAY || state == PAUSE) drawHud(c, w, h);
             if ((state == TITLE || state == PAUSE || state == OVER) && cardT > 0) drawCard(c, w, h);
         }
@@ -576,11 +580,19 @@ public class RingActivity extends Activity {
             if (p.ringed) drawRingOnPeg(c, p, true);
             c.save();
             c.rotate(wig, X(bx), Y(by));
+            float o = 3 * k * s;
+            paint.setColor(Toon.OUTLINE);
+            rect.set(X(bx - 7 * k) - o, Y(by - ph) - o, X(bx + 7 * k) + o, Y(by) + o);
+            c.drawRoundRect(rect, 6 * k * s + o, 6 * k * s + o, paint);
             paint.setColor(Color.rgb(255, 248, 225));
             rect.set(X(bx - 7 * k), Y(by - ph), X(bx + 7 * k), Y(by));
             c.drawRoundRect(rect, 6 * k * s, 6 * k * s, paint);
             paint.setColor(Color.rgb(229, 57, 53));
             for (int i = 0; i < 3; i++) c.drawRect(X(bx - 7 * k), Y(by - ph + (10 + i * 24) * k), X(bx + 7 * k), Y(by - ph + (20 + i * 24) * k), paint);
+            paint.setColor(Color.argb(60, 40, 20, 40));   // 右半边暗一点
+            c.drawRect(X(bx + 1.5f * k), Y(by - ph + 4 * k), X(bx + 7 * k), Y(by), paint);
+            paint.setColor(Color.argb(170, 255, 255, 255));
+            c.drawRect(X(bx - 5 * k), Y(by - ph + 5 * k), X(bx - 2.5f * k), Y(by - ph + 30 * k), paint);
             if (p.prize >= 0) {
                 float bob = (float) Math.sin(time * 2.4f + p.x * 5) * 3 * k;
                 emoji(c, PRIZE[p.prize], bx, by - ph - 40 * k + bob, 78 * k, 255);
@@ -601,6 +613,9 @@ public class RingActivity extends Activity {
             float cx = sx(p.x, p.z), cy = sy(p.z) - 8 * k;
             rect.set(X(cx - rr), Y(cy - ry), X(cx + rr), Y(cy + ry));
             paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(19 * k * s);
+            paint.setColor(Toon.OUTLINE);
+            c.drawArc(rect, back ? 180 : 0, 180, false, paint);
             paint.setStrokeWidth(13 * k * s);
             paint.setColor(p.ringColor);
             c.drawArc(rect, back ? 180 : 0, 180, false, paint);
@@ -694,9 +709,15 @@ public class RingActivity extends Activity {
             c.rotate(tilt, X(cx), Y(cy));
             rect.set(X(cx - rr), Y(cy - ry), X(cx + rr), Y(cy + ry));
             paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(19 * k * s);
+            paint.setColor((Toon.OUTLINE & 0x00FFFFFF) | (alpha << 24));
+            c.drawOval(rect, paint);
             paint.setStrokeWidth(13 * k * s);
             paint.setColor((col & 0x00FFFFFF) | (alpha << 24));
             c.drawOval(rect, paint);
+            paint.setStrokeWidth(5 * k * s);   // 下半边暗一点
+            paint.setColor(Color.argb(alpha / 4, 40, 20, 40));
+            c.drawArc(rect, 30, 120, false, paint);
             paint.setStrokeWidth(4 * k * s);
             paint.setColor(Color.argb(alpha / 2, 255, 255, 255));
             c.drawArc(rect, 200, 120, false, paint);
@@ -721,6 +742,9 @@ public class RingActivity extends Activity {
                 float y = 850 - i * 14;
                 rect.set(X(70), Y(y - 12), X(190), Y(y + 12));
                 paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(13 * s);
+                paint.setColor(Toon.OUTLINE);
+                c.drawOval(rect, paint);
                 paint.setStrokeWidth(9 * s);
                 paint.setColor(col);
                 c.drawOval(rect, paint);
@@ -742,12 +766,15 @@ public class RingActivity extends Activity {
             float ax = sx(x, -0.1f), ay = sy(-0.1f) + 40;
             c.save();
             c.scale(k, k, X(ax), Y(ay));
-            paint.setColor(phase == AIM ? Color.rgb(255, 235, 59) : Color.rgb(178, 255, 89));
             path.reset();
             path.moveTo(X(ax), Y(ay - 34));
             path.lineTo(X(ax - 30), Y(ay + 10));
             path.lineTo(X(ax + 30), Y(ay + 10));
             path.close();
+            ui.stroke.setStrokeWidth(7 * s);
+            ui.stroke.setColor(Toon.OUTLINE);
+            c.drawPath(path, ui.stroke);
+            paint.setColor(phase == AIM ? Color.rgb(255, 235, 59) : Color.rgb(178, 255, 89));
             c.drawPath(path, paint);
             c.restore();
             if (phase == POWER) {
@@ -772,16 +799,12 @@ public class RingActivity extends Activity {
                 paint.setColor(Color.rgb(255, (int) (235 - 150 * f), 59));
                 rect.set(X(bx - 16), Y(bot - (bot - top) * f), X(bx + 16), Y(bot));
                 c.drawRoundRect(rect, 16 * s, 16 * s, paint);
-                text.setTextSize(28 * s);
-                text.setColor(Color.WHITE);
-                c.drawText("远", X(bx), Y(top - 22), text);
-                c.drawText("近", X(bx), Y(bot + 48), text);
+                ui.label(c, "远", bx, top - 22, 30, Color.WHITE, Toon.OUTLINE, Paint.Align.CENTER);
+                ui.label(c, "近", bx, bot + 48, 30, Color.WHITE, Toon.OUTLINE, Paint.Align.CENTER);
             }
             // 提示字
-            text.setTextSize(34 * s);
-            text.setColor(Color.WHITE);
             String tip = phase == AIM ? "按 OK 定方向" : "按 OK 扔出去！";
-            c.drawText(tip, X(800), Y(890), text);
+            ui.label(c, tip, 800, 888, 36, Color.WHITE, Toon.OUTLINE, Paint.Align.CENTER);
         }
 
         private float slotX(int i) { return 1060 + i * 42; }
@@ -792,6 +815,9 @@ public class RingActivity extends Activity {
             paint.setColor(Color.argb(110, 0, 0, 0));
             rect.set(X(1030), Y(100), X(1570), Y(170));
             c.drawRoundRect(rect, 20 * s, 20 * s, paint);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(X(1027), Y(157), X(1573), Y(177));
+            c.drawRoundRect(rect, 8 * s, 8 * s, paint);
             paint.setColor(Color.rgb(161, 98, 60));
             rect.set(X(1030), Y(160), X(1570), Y(174));
             c.drawRoundRect(rect, 6 * s, 6 * s, paint);
@@ -821,13 +847,9 @@ public class RingActivity extends Activity {
             float e = easeOutBack(clamp01(shelfT / 0.4f));
             c.save();
             c.scale(e, e, X(800), Y(110));
-            text.setTextSize(70 * s);
-            text.setColor(Color.rgb(255, 235, 59));
-            c.drawText("我的奖品架", X(800), Y(130), text);
+            ui.label(c, "我的奖品架", 800, 130, 70, Color.rgb(255, 235, 59), Toon.OUTLINE, Paint.Align.CENTER);
             c.restore();
-            text.setTextSize(34 * s);
-            text.setColor(Color.WHITE);
-            c.drawText("已经收集 " + kinds + " / " + PRIZE.length + " 种，一共 " + total + " 个", X(800), Y(190), text);
+            ui.label(c, "已经收集 " + kinds + " / " + PRIZE.length + " 种，一共 " + total + " 个", 800, 190, 34, Color.WHITE, Toon.OUTLINE, Paint.Align.CENTER);
             for (int r = 0; r < 3; r++) {
                 float y = 330 + r * 190;
                 paint.setColor(Color.rgb(161, 98, 60));
@@ -845,9 +867,7 @@ public class RingActivity extends Activity {
                     if (collection[idx] > 0) {
                         float bob = (float) Math.sin(time * 2 + idx) * 4;
                         emoji(c, PRIZE[idx], x, y + bob, 96, 255);
-                        text.setTextSize(28 * s);
-                        text.setColor(Color.rgb(255, 213, 79));
-                        c.drawText(PRIZE_NAME[idx] + " ×" + collection[idx], X(x), Y(y + 128), text);
+                        ui.label(c, PRIZE_NAME[idx] + " ×" + collection[idx], x, y + 128, 28, Color.rgb(255, 213, 79), Toon.OUTLINE, Paint.Align.CENTER);
                     } else {
                         paint.setColor(Color.argb(90, 0, 0, 0));
                         c.drawCircle(X(x), Y(y), 46 * s, paint);
@@ -860,104 +880,69 @@ public class RingActivity extends Activity {
                     c.restore();
                 }
             }
-            text.setTextSize(34 * s);
-            text.setColor(Color.WHITE);
-            c.drawText("按 OK 或 返回 回去", X(800), Y(880), text);
+            ui.label(c, "按 OK 或 返回 回去", 800, 880, 34, Color.WHITE, Toon.OUTLINE, Paint.Align.CENTER);
         }
 
         // ---- HUD ----
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(110, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);
-            c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c, int w, int h) {
-            float size = h * 0.036f, cy = h * 0.06f, left = w * 0.03f, gap = size * 0.6f;
-            String a = "第 " + round + " 轮", b = "套中 " + won.size(), d = "剩 " + ringsLeft + " 个圈", e = "最高 " + best;
-            float wa = pw("第 88 轮", size), wb = pw("套中 88", size), wd = pw("剩 88 个圈", size), we = pw("最高 88", size);
-            float x = left;
-            pill(c, x + wa / 2, cy, a, size, Color.WHITE, 1, wa); x += wa + gap;
-            pill(c, x + wb / 2, cy, b, size, Color.rgb(178, 255, 89), 1 + 0.08f * (float) Math.sin(gotPulse * Math.PI), wb); x += wb + gap;
-            pill(c, x + wd / 2, cy, d, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(ringsPulse * Math.PI), wd); x += wd + gap;
-            pill(c, x + we / 2, cy, e, size, Color.rgb(255, 213, 79), 1, we);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, left + wbb / 2, cy + size * 2.0f, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            ui.pill(c, 30, 24, 210, null, "第 " + round + " 轮", 0xFF7E8CE0, 0);
+            ui.pill(c, 254, 24, 240, "🎯", "套中 " + won.size(), 0xFF4CAF50, gotPulse);
+            ui.pill(c, 508, 24, 270, "⭕", "剩 " + ringsLeft + " 个圈", 0xFFFF7043, ringsPulse);
+            ui.pill(c, 792, 24, 230, "🏆", "最高 " + best, 0xFFFFB300, 0);
+            if (baby) ui.pill(c, 30, 104, 280, "👶", "宝宝模式", 0xFFFF5C8A, 0);
         }
 
         private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.56f, ch = h * 0.6f, cx = w / 2f, cy = h * 0.5f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(242, 49, 27, 100));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            String title, sub, l1, l2 = null, hint;
-            int tc = Color.rgb(255, 235, 59);
+            float ct = Math.max(0, cardT) * 0.38f;   // cardT 是 0..1 的进度，换回秒
+            String title, sub, l1, l2 = null;
+            int accent = 0xFFAB47BC;
             if (state == TITLE) {
-                title = "套圈圈";
-                sub = titleSel == 0 ? "◀　开始套圈　▶" : "◀　我的奖品架　▶";
+                title = "套圈圈"; sub = null;
                 l1 = "第一下 OK 定方向，第二下 OK 定远近";
                 l2 = "套住木桩就能赢走奖品，越远越稀有！";
-                hint = titleSel == 0 ? "按 OK 开始" : "按 OK 去看看";
             } else if (state == PAUSE) {
-                title = "暂停"; sub = "套中 " + won.size() + " 个 · 还剩 " + ringsLeft + " 个圈";
-                l1 = "◀ 重新开始这一轮　　再按 返回 退出"; hint = "按 OK 继续";
+                title = "暂停"; sub = "套中 " + won.size() + " 个 · 还剩 " + ringsLeft + " 个圈"; accent = 0xFF7E8CE0;
+                l1 = null;
             } else {
                 int n = won.size();
                 title = n == 0 ? "差一点点！" : "套中 " + n + " 个，真棒！";
-                tc = n == 0 ? Color.rgb(255, 204, 128) : Color.rgb(178, 255, 89);
+                accent = n == 0 ? 0xFF42A5F5 : 0xFF66BB6A;
                 sub = n == 0 ? "再来一轮吧" : (newRecord ? "新纪录！" : "最高 " + best + " 个");
                 l1 = n == 0 ? "看准虚影圈罩住木桩再按 OK" : (newKinds > 0 ? "收集到 " + newKinds + " 种新奖品！" : "奖品都放进奖品架啦");
-                hint = "按 OK 下一轮";
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.085f);
-            c.drawText(title, cx, y + ch * 0.2f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * 0.042f);
-            c.drawText(sub, cx, y + ch * 0.35f, text);
-            if (state == OVER && !won.isEmpty()) {   // 这一轮的奖品排一排
-                int n = won.size();
-                float gapX = Math.min(70, 560f / n) * s;
-                float x0 = cx - (n - 1) * gapX / 2;
-                for (int i = 0; i < n; i++) {
-                    float k = easeOutBack(clamp01((overT - 0.35f - i * 0.06f) / 0.3f));
-                    emo.setTextSize(h * 0.06f * Math.max(0, k));
-                    emo.setAlpha(255);
-                    c.drawText(PRIZE[won.get(i)], x0 + i * gapX, y + ch * 0.47f, emo);
+            ui.beginCard(c, ct, 920, 600, accent);
+            ui.title(c, title, 800, 252, 72, Toon.dark(accent, 0.8f));
+            mascot.draw(c, X(430), Y(590), 140 * s);
+            if (state == TITLE) {
+                ui.button(c, 800 - 190, 360, 330, 90, "开始套圈", 0xFFFF7043, selF[0]);
+                ui.button(c, 800 + 190, 360, 330, 90, "我的奖品架", 0xFFAB47BC, selF[1]);
+                ui.center(c, l1, 800, 465, 30, 0xFF6D5A63);
+                ui.center(c, l2, 800, 512, 30, 0xFF6D5A63);
+            } else {
+                ui.center(c, sub, 800, 340, 40, Ui.INK);
+                if (state == OVER && !won.isEmpty()) {   // 这一轮的奖品排一排
+                    int n = won.size();
+                    float gapX = Math.min(70, 560f / n);
+                    float x0 = 800 - (n - 1) * gapX / 2;
+                    for (int i = 0; i < n; i++) {
+                        float k = Ui.outBack(clamp01((overT - 0.35f - i * 0.06f) / 0.3f));
+                        if (k > 0.01f) emoji(c, PRIZE[won.get(i)], x0 + i * gapX, 432, 56 * k, 255);
+                    }
                 }
+                if (l1 != null) ui.center(c, l1, 800, 520, 30, 0xFF6D5A63);
             }
-            text.setTextSize(h * 0.032f);
-            text.setColor(Color.argb(225, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * (state == OVER ? 0.58f : 0.5f), text);
-            if (l2 != null) c.drawText(l2, cx, y + ch * 0.6f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.72f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.88f, text);
-            c.restore();
+            String mus = "▲ 音乐 " + (musicOn ? "开" : "关"), sfxs = "▼ 音效 " + (soundOn ? "开" : "关");
+            if (state == TITLE) {
+                ui.hints(c, 625, "◀ ▶ 选择", mus, sfxs);
+                ui.hints(c, 688, titleSel == 0 ? "OK 开始" : "OK 去看看");
+            } else if (state == PAUSE) {
+                ui.hints(c, 625, "◀ 重新开始这一轮", "返回 退出");
+                ui.hints(c, 688, mus, sfxs, "OK 继续");
+            } else {
+                ui.hints(c, 625, mus, sfxs, "返回 回到开始");
+                ui.hints(c, 688, "OK 下一轮");
+            }
+            ui.endCard(c);
         }
     }
 }

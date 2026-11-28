@@ -5,10 +5,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -19,7 +17,6 @@ import android.view.WindowManager;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.Random;
 
 /**
@@ -103,7 +100,6 @@ public class Game2048Activity extends Activity {
         private static final int MAX_UNDO = 5;
 
         static final class Slide { int value, fr, fc, tr, tc; }
-        static final class Pop { float age, life; String s; }                      // 「+N」飘字
 
         private int[][] grid = new int[N][N];
         private final boolean[][] merged = new boolean[N][N];
@@ -116,6 +112,7 @@ public class Game2048Activity extends Activity {
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint textOl = new Paint(Paint.ANTI_ALIAS_FLAG);   // 白色数字的深色描边
         private final RectF rect = new RectF();
 
         private Sfx sfx = new Sfx();
@@ -127,13 +124,14 @@ public class Game2048Activity extends Activity {
         private boolean keepPlaying;      // 拼出 2048 后选择继续
         private boolean restored;         // 刚恢复存档，显示一下提示
         private long restoredAt;
-        private Shader bg;
-        private int bgH = -1;
 
         // ---- 动画 ----
         private boolean frameScheduled, introPending;
         private long lastFrame;
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Toon kid = new Toon();                 // 卡片上的吉祥物
+        private final Critter cat = Critter.cat();
+        private float s = 1, ox, oy, fxT = 9;               // fxT：距离上次飘字/粒子的秒数
         private float cardT, cardAge, outT = 1, undoT = 1, scorePulse, bestPulse, shownScore;
         private int cardKind = TITLE, cardScore;
         private boolean cardCanUndo;
@@ -145,8 +143,17 @@ public class Game2048Activity extends Activity {
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            text.setFontFeatureSettings("tnum");   // 等宽数字：分数变化时 HUD 不晃
+            text.setFontFeatureSettings("tnum");   // 等宽数字
+            textOl.setTypeface(text.getTypeface());
+            textOl.setFontFeatureSettings("tnum");
+            textOl.setStyle(Paint.Style.STROKE);
+            textOl.setStrokeJoin(Paint.Join.ROUND);
+            textOl.setTextAlign(Paint.Align.CENTER);
             setFocusable(true);
+            kid.hairStyle = Toon.HAIR_PIGTAIL; kid.skirt = true;
+            kid.hair = 0xFF4E342E; kid.shirt = 0xFFFF8A65; kid.pants = 0xFF7E57C2; kid.shoes = 0xFFFFFFFF;
+            kid.rebuild();
+            kid.pose = Toon.WAVE; cat.pose = Toon.HAPPY; cat.face = -1;
             clearSpawn();
             if (loadSave()) {
                 state = PLAY;
@@ -202,13 +209,15 @@ public class Game2048Activity extends Activity {
 
         private boolean busy() {
             long now = SystemClock.uptimeMillis();
-            return (animStart != 0 && now - animStart < 1200) || !pops.isEmpty() || shownScore != score
-                    || scorePulse > 0 || bestPulse > 0 || (state != PLAY && cardT < 1) || outT < 1 || undoT < 1
+            return (animStart != 0 && now - animStart < 1200) || fxT < 1.3f || shownScore != score
+                    || scorePulse > 0 || bestPulse > 0 || state != PLAY || outT < 1 || undoT < 1
                     || (restored && now - restoredAt < 2900);
         }
 
         private void update(float dt) {
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
+            ui.fx.update(dt);
+            fxT += dt;
+            if (state != PLAY || outT < 1) { kid.update(dt); cat.update(dt); }
             shownScore += (score - shownScore) * Math.min(1, dt * 10);
             if (Math.abs(score - shownScore) < 0.5f) shownScore = score;
             scorePulse = Math.max(0, scorePulse - dt * 4);
@@ -229,6 +238,16 @@ public class Game2048Activity extends Activity {
             cardScore = score;
             cardCanUndo = !undo.isEmpty();
             outT = 1;
+            // 吉祥物：开始挥手，菜单想一想，拼出 2048 开心，差一点难过
+            switch (kind) {
+                case TITLE: kid.pose = Toon.WAVE; cat.pose = Toon.HAPPY; break;
+                case MENU: kid.pose = Toon.THINK; cat.pose = Toon.IDLE; break;
+                case WIN:
+                    kid.pose = Toon.HAPPY; cat.pose = Toon.HAPPY; kid.jump(1); cat.jump(1);
+                    ui.fx.burst(800, 300, 0, 30, Ui.Fx.CONFETTI); fxT = 0;
+                    break;
+                default: kid.pose = Toon.SAD; cat.pose = Toon.SAD; break;
+            }
         }
 
         /** 卡片收起（缩小下沉 + 淡出）。 */
@@ -295,7 +314,7 @@ public class Game2048Activity extends Activity {
             addRandom(80);          // 第二块晚一点弹出来
             animStart = SystemClock.uptimeMillis();
             shownScore = 0;
-            pops.clear();
+            ui.fx.clear();
             undoT = 1;
             restored = false;
             state = PLAY;
@@ -383,9 +402,8 @@ public class Game2048Activity extends Activity {
             restored = false;
             undoT = 1;
             if (gained > 0) {
-                Pop p = new Pop();
-                p.s = "+" + gained; p.life = 0.8f;
-                pops.add(p);
+                ui.fx.text(190, 150, "+" + gained, 0xFF43A047, 44);
+                fxT = 0;
                 scorePulse = 1;
             }
 
@@ -601,36 +619,58 @@ public class Game2048Activity extends Activity {
         private float cellX(float c) { return boardX + gap + c * (cell + gap); }
         private float cellY(float r) { return boardY + gap + r * (cell + gap); }
 
+        /** 方块：深色描边 + 底部暗边 + 顶部亮条 + 左上小高光。 */
         private void drawTile(Canvas canvas, float x, float y, float size, int v, float a) {
-            float rad = size * 0.12f;
-            paint.setColor(Color.argb((int) (70 * a), 0, 0, 0));
-            rect.set(x, y + size * 0.04f, x + size, y + size + size * 0.04f);
+            float rad = size * 0.14f, o = Math.max(2, size * 0.028f);
+            int col = tileColor(v);
+            paint.setColor(withAlpha(Color.argb(60, 30, 20, 40), a));
+            rect.set(x, y + size * 0.06f, x + size, y + size * 1.06f);
             canvas.drawRoundRect(rect, rad, rad, paint);
-            paint.setColor(withAlpha(tileColor(v), a));
+            paint.setColor(withAlpha(Toon.OUTLINE, a));
+            rect.set(x - o, y - o, x + size + o, y + size + o);
+            canvas.drawRoundRect(rect, rad + o, rad + o, paint);
+            paint.setColor(withAlpha(Toon.dark(col, 0.8f), a));
             rect.set(x, y, x + size, y + size);
             canvas.drawRoundRect(rect, rad, rad, paint);
+            paint.setColor(withAlpha(col, a));
+            rect.set(x, y, x + size, y + size * 0.9f);
+            canvas.drawRoundRect(rect, rad, rad, paint);
+            paint.setColor(withAlpha(Toon.light(col, 0.4f), a));
+            rect.set(x + size * 0.12f, y + size * 0.06f, x + size * 0.88f, y + size * 0.17f);
+            canvas.drawRoundRect(rect, size * 0.055f, size * 0.055f, paint);
+            paint.setColor(withAlpha(Color.argb(210, 255, 255, 255), a));
+            canvas.drawCircle(x + size * 0.15f, y + size * 0.27f, size * 0.045f, paint);
             String s = String.valueOf(v);
             float ts = s.length() <= 2 ? 0.46f : s.length() == 3 ? 0.38f : s.length() == 4 ? 0.30f : 0.24f;
+            float tx = x + size / 2, ty = y + size * 0.45f + size * ts * 0.36f;
+            int fg = textColor(v);
+            if (fg == Color.WHITE) {
+                textOl.setTextSize(size * ts);
+                textOl.setStrokeWidth(size * ts * 0.16f);
+                textOl.setColor(withAlpha(Toon.dark(col, 0.55f), a));
+                canvas.drawText(s, tx, ty, textOl);
+            }
             text.setTextSize(size * ts);
-            text.setColor(withAlpha(textColor(v), a));
+            text.setColor(withAlpha(fg, a));
             text.setTextAlign(Paint.Align.CENTER);
-            canvas.drawText(s, x + size / 2, y + size / 2 + size * ts * 0.36f, text);
+            canvas.drawText(s, tx, ty, text);
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            s = Math.min(w / Ui.W, h / Ui.H);
+            ox = (w - Ui.W * s) / 2; oy = (h - Ui.H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
         }
 
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
             long now = SystemClock.uptimeMillis();
-            if (bgH != h) {
-                bg = new LinearGradient(0, 0, 0, h,
-                        new int[]{Color.rgb(15, 32, 39), Color.rgb(32, 58, 67), Color.rgb(44, 83, 100)},
-                        null, Shader.TileMode.CLAMP);
-                bgH = h;
-            }
-            paint.setColor(Color.WHITE);   // 防止上一帧残留的半透明颜色让背景变暗
-            paint.setShader(bg);
-            c.drawRect(0, 0, w, h, paint);
-            paint.setShader(null);
+            ui.sky(c, 0xFF8FD3FF, 0xFFE6F6FF);
+            ui.cloud(c, 160, 300, 200, 190);
+            ui.cloud(c, 1440, 560, 220, 170);
+            ui.cloud(c, 1380, 220, 150, 150);
 
             float side = Math.min(w * 0.9f, h * 0.78f);
             boardX = (w - side) / 2;
@@ -638,14 +678,28 @@ public class Game2048Activity extends Activity {
             gap = side * 0.03f;
             cell = (side - gap * (N + 1)) / N;
 
-            paint.setColor(Color.argb(34, 255, 255, 255));
+            // 棋盘：厚阴影 + 深色描边 + 木色底 + 顶部高光，空格子是凹下去的浅色
+            float br = side * 0.045f, bo = Math.max(3, side * 0.008f);
+            paint.setColor(Color.argb(60, 30, 20, 40));
+            rect.set(boardX, boardY + side * 0.018f, boardX + side, boardY + side * 1.018f);
+            c.drawRoundRect(rect, br, br, paint);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(boardX - bo, boardY - bo, boardX + side + bo, boardY + side + bo);
+            c.drawRoundRect(rect, br + bo, br + bo, paint);
+            paint.setColor(0xFFBCA48E);
             rect.set(boardX, boardY, boardX + side, boardY + side);
-            c.drawRoundRect(rect, side * 0.04f, side * 0.04f, paint);
-            paint.setColor(Color.argb(22, 255, 255, 255));
+            c.drawRoundRect(rect, br, br, paint);
+            paint.setColor(Color.argb(70, 255, 255, 255));
+            rect.set(boardX + br, boardY + side * 0.008f, boardX + side - br, boardY + side * 0.008f + gap * 0.45f);
+            c.drawRoundRect(rect, gap * 0.25f, gap * 0.25f, paint);
             for (int r = 0; r < N; r++)
                 for (int col = 0; col < N; col++) {
+                    paint.setColor(0xFFA88F79);
                     rect.set(cellX(col), cellY(r), cellX(col) + cell, cellY(r) + cell);
-                    c.drawRoundRect(rect, cell * 0.12f, cell * 0.12f, paint);
+                    c.drawRoundRect(rect, cell * 0.14f, cell * 0.14f, paint);
+                    paint.setColor(0xFFD7C6B5);
+                    rect.set(cellX(col), cellY(r) + cell * 0.05f, cellX(col) + cell, cellY(r) + cell);
+                    c.drawRoundRect(rect, cell * 0.14f, cell * 0.14f, paint);
                 }
 
             float el = animStart == 0 || introPending ? (introPending ? -1 : 1e9f) : now - animStart;
@@ -682,6 +736,7 @@ public class Game2048Activity extends Activity {
             }
 
             drawHud(c, w, h, now);
+            ui.fx.draw(c);
             if (state != PLAY) {
                 if (cardT > 0) drawCard(c, w, h, cardKind, cardT, 0);
             } else if (outT < 1 && cardT > 0) {
@@ -689,57 +744,11 @@ public class Game2048Activity extends Activity {
             }
         }
 
-        private float pw(String s, float size) {
-            text.setTextSize(size);
-            return text.measureText(s) + size * 1.4f;
-        }
-
-        /** pwFixed > 0 时用固定宽度、文字靠左，数字变化时胶囊不跟着伸缩；k 是整体缩放（弹一下用）。 */
-        private void pill(Canvas c, float cx, float cy, String s, float size, int fill, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(s) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(fill);
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(s, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-            } else {
-                text.setTextAlign(Paint.Align.CENTER);
-                c.drawText(s, cx, cy + size * 0.36f, text);
-            }
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
         private void drawHud(Canvas c, int w, int h, long now) {
-            float size = h * 0.04f, cy = h * 0.075f;
-            String sc = "得分 " + Math.round(shownScore), be = "最高 " + best;
-            // 宽度按「最多 5 位数」固定（数字用等宽字形），分数滚动时胶囊不晃
-            float wa = Math.max(pw("得分 88888", size), pw(sc, size));
-            float wb = Math.max(pw("最高 88888", size), pw(be, size));
-            float left = w * 0.04f, right = w * 0.96f;
-            int fill = Color.argb(40, 255, 255, 255);
-            pill(c, left + wa / 2, cy, sc, size, fill, Color.WHITE, 1 + 0.08f * (float) Math.sin(scorePulse * Math.PI), wa);
-            pill(c, right - wb / 2, cy, be, size, fill, Color.rgb(255, 213, 79), 1 + 0.08f * (float) Math.sin(bestPulse * Math.PI), wb);
-            // 本步得分：弹出 → 减速上浮 → 淡出
-            text.setTextAlign(Paint.Align.CENTER);
-            for (Pop p : pops) {
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float x = left + wa / 2, y = cy + size * 2.2f - easeOutCubic(t) * size * 1.6f;
-                float a = t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f;
-                text.setTextSize(size * 0.9f);
-                text.setColor(withAlpha(Color.rgb(178, 255, 89), a));
-                c.save();
-                c.scale(k, k, x, y);
-                c.drawText(p.s, x, y, text);
-                c.restore();
-            }
+            // 胶囊宽度按「最多 5 位数」固定，数字等宽靠左，分数滚动时不晃
+            ui.pill(c, 40, 26, 320, "⭐", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
+            ui.pill(c, 1240, 26, 320, "🏆", "最高 " + best, 0xFFFFB300, bestPulse);
             // 中间的提示：「已恢复上一局」显示一会儿后淡出，换成操作说明淡入
-            text.setTextSize(size * 0.75f);
             long rt = now - restoredAt;
             String hint;
             float ha;
@@ -750,74 +759,55 @@ public class Game2048Activity extends Activity {
                 hint = "方向键移动 · OK 撤销" + (undo.isEmpty() ? "" : "（还能撤 " + undo.size() + " 步）") + " · 返回 菜单";
                 ha = restored ? clamp01((rt - 2500) / 300f) : 1;
             }
-            text.setColor(withAlpha(Color.argb(170, 255, 255, 255), ha));
-            c.drawText(hint, w / 2f, cy + size * 0.3f, text);
+            ui.label(c, hint, 800, 70, 30, withAlpha(Ui.INK, ha), withAlpha(Color.WHITE, ha), Paint.Align.CENTER);
         }
 
-        /** t：弹出进度（easeOutBack，从下方带回弹弹上来）；out：收起进度（缩小下沉 + 淡出）。 */
+        /** t：弹出进度 0..1（共享卡片：遮罩淡入 + 升起 + 回弹放大）；out：收起进度（缩小下沉 + 淡出）。 */
         private void drawCard(Canvas c, int w, int h, int kind, float t, float out) {
             float o = easeInCubic(out);
-            float vis = Math.min(1, Math.max(0, t) * 1.5f) * (1 - easeOutCubic(out));
-            paint.setColor(Color.argb((int) (120 * vis), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(clamp01(t));
-            float cw = w * 0.46f, ch = h * 0.52f, cx = w / 2f, cy = h * 0.55f, rad = h * 0.04f;
             int save = c.save();
-            c.translate(0, (1 - e) * h * 0.12f + o * h * 0.05f);
-            float k = (0.6f + 0.4f * e) * (1 - 0.12f * o);
-            c.scale(k, k, cx, cy);
-            if (out > 0) c.saveLayerAlpha(cx - cw / 2 - 4, cy - ch / 2 - 4, cx + cw / 2 + 4, cy + ch / 2 + 4,
-                    (int) (255 * (1 - o)));
-            paint.setColor(Color.argb(240, 22, 38, 46));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
-
+            if (out > 0) {
+                c.saveLayerAlpha(0, 0, w, h, (int) (255 * (1 - o)));
+                c.translate(0, o * h * 0.05f);
+                c.scale(1 - 0.12f * o, 1 - 0.12f * o, w / 2f, h / 2f);
+            }
             String title, sub = null, l1, l2 = null, hint;
-            int titleColor = Color.rgb(178, 255, 89);
+            int accent = 0xFF26A69A;
             switch (kind) {
                 case TITLE:
                     title = "2048"; sub = "把相同的数字合在一起，拼出 2048！";
                     l1 = "方向键滑动所有方块 · 走错了按 OK 撤销"; hint = "按 OK 键开始"; break;
                 case MENU:
-                    title = "菜单"; titleColor = Color.rgb(255, 213, 79);
+                    title = "菜单"; accent = 0xFF42A5F5;
                     l1 = "◀ 重新开始一局"; l2 = "再按 返回 退出（会自动存档）"; hint = "按 OK 键继续"; break;
                 case WIN:
-                    title = "拼出 2048 啦！"; sub = "得分 " + cardScore;
+                    title = "拼出 2048 啦！"; accent = 0xFFAB47BC; sub = "得分 " + cardScore;
                     l1 = "太厉害了！还能挑战 4096 哦"; hint = "按 OK 键继续玩"; break;
                 default:
-                    title = "差一点点！"; titleColor = Color.rgb(255, 213, 79); sub = "得分 " + cardScore;
+                    title = "差一点点！"; accent = 0xFFFF7043; sub = "得分 " + cardScore;
                     l1 = cardCanUndo ? "◀ 撤销一步，再想想办法" : null; hint = "真棒，按 OK 再来一次吧！"; break;
             }
+            ui.beginCard(c, clamp01(t) * CARD_IN, 900, 560, accent);
             // 标题：卡片落定后再轻轻弹一下（拼出 2048 时更明显）
             float tk = 1;
             if (kind == WIN || kind == TITLE) {
                 float lt = clamp01((cardAge - 0.25f) / 0.45f);
                 tk = 1 + (kind == WIN ? 0.12f : 0.06f) * (float) Math.sin(lt * Math.PI);
             }
-            text.setColor(titleColor);
-            text.setTextSize(h * (kind == TITLE ? 0.11f : 0.07f));
-            float ty = y + ch * 0.22f;
+            float ty = kind == TITLE ? 300 : 285;
             c.save();
-            c.scale(tk, tk, cx, ty - h * 0.03f);
-            c.drawText(title, cx, ty, text);
+            c.scale(tk, tk, ui.X(800), ui.Y(ty - 25));
+            ui.title(c, title, 800, ty, kind == TITLE ? 100 : 72, accent);
             c.restore();
-            if (sub != null) {
-                text.setColor(kind == TITLE ? Color.WHITE : Color.rgb(255, 213, 79));
-                text.setTextSize(h * (kind == TITLE ? 0.035f : 0.055f));
-                c.drawText(sub, cx, y + ch * 0.36f, text);
-            }
-            text.setColor(Color.argb(200, 255, 255, 255));
-            text.setTextSize(h * 0.03f);
-            if (l1 != null) c.drawText(l1, cx, y + ch * 0.49f, text);
-            if (l2 != null) c.drawText(l2, cx, y + ch * 0.57f, text);
-            if (kind != WIN)
-                c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"),
-                        cx, y + ch * 0.67f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.85f, text);
+            if (sub != null) ui.center(c, sub, 800, 365, kind == TITLE ? 32 : 46, kind == TITLE ? 0xFF6D5A63 : 0xFFFF9F43);
+            if (l1 != null) ui.center(c, l1, 800, 425, 30, 0xFF6D5A63);
+            if (l2 != null) ui.center(c, l2, 800, 470, 30, 0xFF6D5A63);
+            ui.button(c, 800, 555, 560, 84, hint, 0xFF4CAF50, 1);
+            if (kind != WIN) ui.hints(c, 662, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+            // 吉祥物：左边小女孩，右边小猫
+            kid.draw(c, ui.X(445), ui.Y(350), 140 * s);
+            cat.draw(c, ui.X(1160), ui.Y(350), 120 * s);
+            ui.endCard(c);
             c.restoreToCount(save);
         }
     }

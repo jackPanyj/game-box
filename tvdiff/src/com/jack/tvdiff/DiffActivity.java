@@ -21,7 +21,6 @@ import android.view.View;
 import android.view.WindowManager;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.Random;
 
 /**
@@ -107,12 +106,12 @@ public class DiffActivity extends Activity {
             Obj copy() { Obj o = new Obj(); o.type = type; o.col = col; o.x = x; o.y = y; o.size = size; o.flip = flip; o.hidden = hidden; return o; }
         }
         static final class Diff { int kind; float x, y, r, t; boolean found; }
-        static final class Bit { float x, y, vx, vy, life, max, rot; int color; boolean star; }
 
         private final ArrayList<Obj> left = new ArrayList<>(), right = new ArrayList<>();
         private final ArrayList<Diff> diffs = new ArrayList<>();
-        private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Bit> pool = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Critter mascot = Critter.cat();
+        private float cardAge, cardPrev;
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -280,7 +279,7 @@ public class DiffActivity extends Activity {
             buildLevel();
             found = 0; hints = 0; misses = 0; hintIdx = -1; idleT = 0; shownFound = 0; clearDelay = -1;
             cx = PW / 2; cy = PH / 2; vx = vy = 0;
-            bits.clear();
+            ui.fx.clear();
             state = PLAY;
             levelPulse = 1;
             sound(Sfx.START);
@@ -431,16 +430,16 @@ public class DiffActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
+            if (cardT < cardPrev) cardAge = 0;   // 卡片刚出现（cardT 被清零）
             cardT = Math.min(1, cardT + dt / 0.4f);
+            if (cardT > 0) cardAge += dt;
+            cardPrev = cardT;
             levelPulse = Math.max(0, levelPulse - dt * 3);
             foundPulse = Math.max(0, foundPulse - dt * 3);
             pressT += dt; missT += dt;
             shownFound += (found - shownFound) * Math.min(1, dt * 8);
-            for (Iterator<Bit> it = bits.iterator(); it.hasNext(); ) {
-                Bit b = it.next();
-                b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - dt * 2.5f; b.vy = b.vy * (1 - dt * 2.5f) + 260 * dt; b.rot += dt * 200;
-                if (b.life <= 0) { it.remove(); pool.add(b); }
-            }
+            ui.fx.update(dt);
+            mascot.update(dt);
             for (Diff d : diffs) if (d.found) d.t += dt;
             if (state != PLAY) return;
 
@@ -469,15 +468,8 @@ public class DiffActivity extends Activity {
         }
 
         private void sparks(float x, float y, int n) {
-            int[] cols = {0xFFFFEB3B, 0xFFFFFFFF, 0xFF80DEEA, 0xFFFF80AB};
-            for (int i = 0; i < n && bits.size() < 160; i++) {
-                Bit b = pool.isEmpty() ? new Bit() : pool.remove(pool.size() - 1);
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 160 + random.nextFloat() * 300;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 80;
-                b.max = b.life = 0.6f + random.nextFloat() * 0.4f; b.color = cols[i % cols.length]; b.star = i % 2 == 0; b.rot = random.nextFloat() * 360;
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, 0xFFFFEB3B, n / 2);
+            ui.fx.burst(x, y, 0, n / 2, Ui.Fx.CONFETTI);
         }
 
         // ------------------------------------------------------------ 缓动
@@ -499,6 +491,7 @@ public class DiffActivity extends Activity {
             int w = getWidth(), h = getHeight();
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
             if (shaderH != h) {
                 bg = new LinearGradient(0, 0, 0, h, Color.rgb(255, 243, 224), Color.rgb(255, 204, 188), Shader.TileMode.CLAMP);
                 shaderH = h;
@@ -515,21 +508,7 @@ public class DiffActivity extends Activity {
             drawPanel(c, LPX, picL, false, intro);
             drawPanel(c, RPX, picR, true, intro);
             drawSlots(c);
-            for (Bit b : bits) {
-                int a = (int) (255 * clamp01(b.life / b.max * 1.6f));
-                if (b.star) {
-                    c.save();
-                    c.translate(X(b.x), Y(b.y));
-                    c.rotate(b.rot);
-                    text.setTextSize(30 * s);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", 0, 10 * s, text);
-                    c.restore();
-                } else {
-                    paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawCircle(X(b.x), Y(b.y), 6 * s, paint);
-                }
-            }
+            ui.fx.draw(c);
             drawHud(c, w, h);
             if (state != PLAY && cardT > 0) drawCard(c, w, h);
         }
@@ -647,106 +626,52 @@ public class DiffActivity extends Activity {
             }
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(150, 93, 64, 55));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c, int w, int h) {
-            float size = 34 * s, cy = Y(80), left = X(40), right = X(1560);
-            String a = Scenes.ICONS[level] + " 第 " + (level + 1) + " 关";
-            float wa = Math.max(pw(Scenes.ICONS[0] + " 第 88 关", size), pw(a, size));
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(levelPulse * Math.PI), wa);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wb = pw(bs, size);
-                pill(c, left + wa + size * 0.6f + wb / 2, cy, bs, size, Color.rgb(255, 205, 210), 1, wb);
-            }
-            String f = "🔍 " + found + " / " + diffs.size();
-            float wf = Math.max(pw("🔍 8 / 8", size), pw(f, size));
-            pill(c, right - wf / 2, cy, f, size, Color.rgb(255, 236, 130), 1 + 0.08f * (float) Math.sin(foundPulse * Math.PI), wf);
-        }
-
-        private void drawStars(Canvas c, float cx, float cy, float size, int n, float appear) {
-            for (int i = 0; i < 3; i++) {
-                float k = appear >= 9 ? 1 : easeOutBack(clamp01((appear - i * 0.18f) / 0.35f));
-                float x = cx + (i - 1) * size * 1.15f;
-                text.setTextSize(size * Math.max(0.01f, k));
-                text.setColor(i < n ? Color.rgb(255, 202, 40) : Color.argb(70, 255, 255, 255));
-                c.drawText("★", x, cy + size * 0.35f * k, text);
-            }
+            ui.pill(c, 40, 48, 290, Scenes.ICONS[level], "第 " + (level + 1) + " 关", 0xFFFF8A65, levelPulse);
+            if (baby) ui.pill(c, 350, 48, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
+            ui.pill(c, 1300, 48, 260, "🔍", found + " / " + diffs.size(), 0xFFFFA726, foundPulse);
         }
 
         private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = 820 * s, ch = 560 * s, mx = w / 2f, my = h / 2f, rad = 40 * s;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, mx, my);
-            paint.setColor(Color.argb(245, 93, 64, 55));
-            rect.set(mx - cw / 2, my - ch / 2, mx + cw / 2, my + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float top = my - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
+            ui.beginCard(c, cardAge, 820, 560, 0xFFFF8A65);
             String hint;
+            int mp;
             if (state == TITLE) {
-                text.setTextSize(80 * s); text.setColor(Color.rgb(255, 213, 79));
-                c.drawText("🔍 找不同", mx, top + 105 * s, text);
-                // 关卡选择：◀ 图标 第几关 ▶，下面是这一关拿到的星星
+                ui.title(c, "🔍 找不同", 800, 275, 76, 0xFFFF7043);
                 float k = 1 + 0.08f * (float) Math.sin(levelPulse * Math.PI);
-                c.save(); c.scale(k, k, mx, top + 230 * s);
-                text.setTextSize(110 * s); text.setColor(Color.WHITE);
-                c.drawText(Scenes.ICONS[pick], mx, top + 260 * s, text);
+                c.save(); c.scale(k, k, X(800), Y(360));
+                ui.center(c, Scenes.ICONS[pick], 800, 395, 100, Color.WHITE);
                 c.restore();
-                text.setTextSize(64 * s);
-                text.setColor(pick > 0 ? Color.WHITE : Color.argb(60, 255, 255, 255));
-                c.drawText("◀", mx - 240 * s, top + 245 * s, text);
-                text.setColor(pick < unlocked - 1 ? Color.WHITE : Color.argb(60, 255, 255, 255));
-                c.drawText("▶", mx + 240 * s, top + 245 * s, text);
-                text.setTextSize(40 * s); text.setColor(Color.rgb(255, 224, 178));
-                c.drawText("第 " + (pick + 1) + " 关 · " + Scenes.NAMES[pick], mx, top + 320 * s, text);
-                drawStars(c, mx, top + 370 * s, 40 * s, starsOf(pick), 9);
+                ui.title(c, "◀", 590, 385, 60, pick > 0 ? 0xFFFF8A65 : 0x44FF8A65);
+                ui.title(c, "▶", 1010, 385, 60, pick < unlocked - 1 ? 0xFFFF8A65 : 0x44FF8A65);
+                ui.center(c, "第 " + (pick + 1) + " 关 · " + Scenes.NAMES[pick], 800, 465, 40, 0xFF8D6E63);
+                ui.stars(c, 800, 528, starsOf(pick), 3, 9);
                 hint = "按 OK 开始";
+                mp = Toon.WAVE;
             } else if (state == PAUSE) {
-                text.setTextSize(80 * s); text.setColor(Color.rgb(255, 213, 79));
-                c.drawText("休息一下", mx, top + 120 * s, text);
-                text.setTextSize(60 * s); text.setColor(Color.WHITE);
-                c.drawText("🔍 " + found + " / " + diffs.size(), mx, top + 225 * s, text);
-                text.setTextSize(32 * s); text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText("◀ 重来　　再按 返回 退出", mx, top + 310 * s, text);
+                ui.title(c, "休息一下", 800, 290, 80, 0xFFFF7043);
+                ui.title(c, "🔍 " + found + " / " + diffs.size(), 800, 400, 60, 0xFFFFA726);
+                ui.center(c, "◀ 重来　　再按 返回 退出", 800, 480, 32, 0xFF8D6E63);
                 hint = "按 OK 继续";
+                mp = Toon.SLEEP;
             } else {
-                text.setTextSize(76 * s); text.setColor(Color.WHITE);
-                c.drawText("全找到啦，真棒！", mx, top + 115 * s, text);
-                drawStars(c, mx, top + 235 * s, 90 * s, stars, t);
-                text.setTextSize(36 * s); text.setColor(Color.rgb(255, 224, 178));
-                c.drawText(newBest ? "新纪录！" : Scenes.ICONS[level] + " " + Scenes.NAMES[level], mx, top + 330 * s, text);
-                text.setTextSize(30 * s); text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText("◀ 再玩一次", mx, top + 380 * s, text);
+                ui.title(c, "全找到啦，真棒！", 800, 285, 70, 0xFFFF7043);
+                ui.stars(c, 800, 385, stars, 3, cardAge);
+                ui.center(c, newBest ? "新纪录！" : Scenes.ICONS[level] + " " + Scenes.NAMES[level], 800, 475, 36, 0xFF8D6E63);
+                ui.center(c, "◀ 再玩一次", 800, 525, 30, 0xFF8D6E63);
                 hint = level + 1 < unlocked ? "按 OK 下一关" : "按 OK 再找一次";
+                mp = Toon.HAPPY;
             }
-            text.setTextSize(28 * s); text.setColor(Color.argb(200, 255, 255, 255));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), mx, top + 440 * s, text);
-            text.setTextSize(44 * s); text.setColor(Color.WHITE);
-            c.drawText(hint, mx, top + 515 * s, text);
+            ui.hints(c, 608, state == TITLE ? "◀ ▶ 选关" : "◀ 重来", "▲ 音乐：" + (musicOn ? "开" : "关"), "▼ 音效：" + (soundOn ? "开" : "关"));
+            float pulse = 1 + 0.04f * (float) Math.sin(time * 4);
+            c.save(); c.scale(pulse, pulse, X(800), Y(680));
+            ui.title(c, hint, 800, 695, 44, 0xFFFF7043);
             c.restore();
+            // 吉祥物小猫，站在卡片右上角
+            mascot.pose = mp;
+            mascot.face = -1;
+            mascot.draw(c, X(1115), Y(350), 140 * s);
+            ui.endCard(c);
         }
     }
 }

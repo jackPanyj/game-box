@@ -98,11 +98,11 @@ public class TugActivity extends Activity {
         private static final String[] TEAM = {"小熊队", "小猫队"};
         private static final int[] TEAM_COL = {Color.rgb(239, 83, 80), Color.rgb(66, 165, 245)};
 
-        static final class Bit { float x, y, vx, vy, life, max; int color; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
-
-        private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        // 两队各 3 只：小熊（左）、小猫（右）；卡片上各站一只
+        private final Critter[][] crew = new Critter[2][3];
+        private final Critter cardBear = Critter.bear(), cardCat = Critter.cat();
+        private float focus0, focus1;
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -140,6 +140,12 @@ public class TugActivity extends Activity {
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             for (int i = 0; i < 2; i++) heave[i] = 9;
+            for (int i = 0; i < 3; i++) {
+                crew[0][i] = Critter.bear(); crew[0][i].face = 1;    // 面朝绳子中间
+                crew[1][i] = Critter.cat(); crew[1][i].face = -1;
+            }
+            cardBear.face = 1; cardCat.face = -1;
+            focus0 = mode == 0 ? 1 : 0; focus1 = 1 - focus0;
             setFocusable(true);
         }
 
@@ -147,7 +153,7 @@ public class TugActivity extends Activity {
 
         private void newGame() {
             wins[0] = wins[1] = 0; round = 0;
-            bits.clear(); pops.clear();
+            ui.fx.clear();
             sound(Sfx.START);
             startRound();
         }
@@ -233,12 +239,12 @@ public class TugActivity extends Activity {
             float x = team == 0 ? 360 : 1240;
             if (off <= 0.075f) {
                 mult = 3f; perfects[team]++;
-                pop(x, 300, "完美！", Color.rgb(255, 213, 79), 50);
+                pop(x, 300, "完美！", 0xFFFFA000, 50);
                 sparks(800, 205, 8, Color.rgb(255, 213, 79));
                 sound(Sfx.PERFECT);
             } else if (off <= 0.14f) {
                 mult = 1.8f;
-                pop(x, 300, "好！", Color.rgb(178, 255, 89), 42);
+                pop(x, 300, "好！", 0xFF43A047, 42);
                 sound(Sfx.GOOD);
             } else sound(Sfx.TAP);
             if (baby && team == 0) mult *= 1.6f;
@@ -246,6 +252,7 @@ public class TugActivity extends Activity {
             force[team] += mult;
             heave[team] = 0;
             taps[team]++;
+            for (int i = 0; i < 3; i++) crew[team][i].poke();
             dust(team);
         }
 
@@ -279,11 +286,8 @@ public class TugActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
-            for (Iterator<Bit> it = bits.iterator(); it.hasNext(); ) {
-                Bit b = it.next(); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += (b.star ? 300 : 900) * dt;
-                if (b.life <= 0) it.remove();
-            }
+            ui.fx.update(dt);
+            updateCrew(dt);
             cardT = Math.min(1, cardT + dt / 0.4f);
             shake = Math.max(0, shake - dt);
             beatPulse = Math.max(0, beatPulse - dt * 4);
@@ -307,7 +311,7 @@ public class TugActivity extends Activity {
             if (state == COUNT) {
                 int n = 3 - (int) stateT;
                 if (n != lastCount && n >= 1) { lastCount = n; sound(Sfx.COUNT); }
-                if (stateT >= 3) { state = PULL; stateT = 0; sound(Sfx.GO); pop(800, 420, "拉！", Color.WHITE, 120); }
+                if (stateT >= 3) { state = PULL; stateT = 0; sound(Sfx.GO); pop(800, 420, "拉！", 0xFFFF7043, 120); }
                 return;
             }
             if (state == ROUNDEND) {
@@ -368,7 +372,8 @@ public class TugActivity extends Activity {
             sound(Sfx.CHEER);
             boolean last = wins[w] >= 2;
             String msg = TEAM[w] + "赢了第 " + round + " 局！";
-            pop(800, 380, msg, w == 0 ? Color.rgb(255, 205, 210) : Color.rgb(187, 222, 251), 60);
+            for (int i = 0; i < 3; i++) crew[1 - w][i].land(1);
+            pop(800, 380, msg, TEAM_COL[w], 60);
             confetti(w == 0 ? 330 : 1270, 360, 40);
             if (last) sound(Sfx.WIN);
         }
@@ -385,54 +390,40 @@ public class TugActivity extends Activity {
 
         private void dust(int team) {
             float base = 800 + shownPos * SPAN + (team == 0 ? -1 : 1) * (170 + 2 * 120);
-            for (int i = 0; i < 3 && bits.size() < 220; i++) {
-                Bit b = new Bit();
-                b.x = base + (random.nextFloat() - 0.5f) * 260; b.y = 700;
-                b.vx = (team == 0 ? 1 : -1) * (40 + random.nextFloat() * 90); b.vy = -80 - random.nextFloat() * 120;
-                b.max = b.life = 0.35f + random.nextFloat() * 0.2f; b.color = Color.rgb(161, 136, 127);
-                bits.add(b);
-            }
+            ui.fx.burst(base + (random.nextFloat() - 0.5f) * 260, 700, Color.rgb(161, 136, 127), 3, Ui.Fx.DOT);
         }
 
-        private void sparks(float x, float y, int n, int color) {
-            for (int i = 0; i < n && bits.size() < 220; i++) {
-                Bit b = new Bit();
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 150 + random.nextFloat() * 250;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp;
-                b.max = b.life = 0.4f + random.nextFloat() * 0.3f; b.color = color; b.star = true;
-                bits.add(b);
-            }
-        }
+        private void sparks(float x, float y, int n, int color) { ui.fx.burst(x, y, color, n); }
 
         private void confetti(float x, float y, int n) {
-            int[] cols = {Color.rgb(255, 213, 79), Color.rgb(239, 83, 80), Color.rgb(102, 187, 106), Color.rgb(66, 165, 245), Color.rgb(171, 71, 188)};
-            for (int i = 0; i < n && bits.size() < 260; i++) {
-                Bit b = new Bit();
-                double a = -Math.PI * (0.15 + 0.7 * random.nextFloat());
-                float sp = 300 + random.nextFloat() * 500;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp;
-                b.max = b.life = 1.2f + random.nextFloat() * 0.8f; b.color = cols[i % cols.length]; b.star = i % 3 == 0;
-                bits.add(b);
+            ui.fx.burst(x, y, 0, n * 2 / 3, Ui.Fx.CONFETTI);
+            ui.fx.burst(x, y, 0xFFFFD54F, n / 3);
+        }
+
+        private void pop(float x, float y, String str, int color, float size) { ui.fx.text(x, y, str, color, size); }
+
+        /** 小动物的动作：使劲时迈步，赢了蹦跳，输了难过。 */
+        private void updateCrew(float dt) {
+            boolean end = state == ROUNDEND || state == OVER;
+            int w = state == OVER ? (wins[0] >= wins[1] ? 0 : 1) : roundWinner;
+            for (int team = 0; team < 2; team++) {
+                for (int i = 0; i < 3; i++) {
+                    Critter k = crew[team][i];
+                    if (end) k.pose = team == w ? Toon.HAPPY : Toon.SAD;
+                    else if (state == PULL && strain[team] > 0.15f) { k.pose = Toon.WALK; k.walkSpeed = 0.6f + strain[team] * 1.2f; }
+                    else k.pose = Toon.IDLE;
+                    k.update(dt);
+                }
             }
-        }
-
-        private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 0.9f; pops.add(p);
-        }
-
-        // ------------------------------------------------------------ 缓动
-
-        private static float easeOutCubic(float t) { float u = 1 - t; return 1 - u * u * u; }
-        private static float easeInCubic(float t) { return t * t * t; }
-        private static float easeInOutCubic(float t) { return t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2; }
-        private static float easeOutBack(float t) { float c1 = 1.70158f, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; }
-        private static float easeOutBounce(float t) {
-            float n1 = 7.5625f, d1 = 2.75f;
-            if (t < 1 / d1) return n1 * t * t;
-            if (t < 2 / d1) { t -= 1.5f / d1; return n1 * t * t + 0.75f; }
-            if (t < 2.5f / d1) { t -= 2.25f / d1; return n1 * t * t + 0.9375f; }
-            t -= 2.625f / d1; return n1 * t * t + 0.984375f;
+            if (state == OVER) {
+                int wnr = wins[0] > wins[1] ? 0 : 1;
+                cardBear.pose = wnr == 0 ? Toon.HAPPY : Toon.SAD;
+                cardCat.pose = wnr == 1 ? Toon.HAPPY : Toon.SAD;
+            } else if (state == PAUSE) { cardBear.pose = Toon.SLEEP; cardCat.pose = Toon.SLEEP; }
+            else { cardBear.pose = Toon.WAVE; cardCat.pose = Toon.WAVE; }
+            cardBear.update(dt); cardCat.update(dt);
+            focus0 = Ui.approach(focus0, mode == 0 ? 1 : 0, 14, dt);
+            focus1 = Ui.approach(focus1, mode == 1 ? 1 : 0, 14, dt);
         }
 
         // ------------------------------------------------------------ 绘制
@@ -449,6 +440,7 @@ public class TugActivity extends Activity {
             s = Math.max(w / W, h / H);
             float shx = shake > 0 ? (random.nextFloat() - 0.5f) * 20 * shake : 0;
             ox = (w - W * s) / 2 + shx; oy = (h - H * s) / 2;
+            ui.frame(s, (w - W * s) / 2, oy, w, h);   // HUD 和卡片不跟着摇
             if (shaderH != h) {
                 sky = new LinearGradient(0, 0, 0, Y(420), Color.rgb(100, 181, 246), Color.rgb(227, 242, 253), Shader.TileMode.CLAMP);
                 grass = new LinearGradient(0, Y(420), 0, h, Color.rgb(139, 195, 74), Color.rgb(85, 139, 47), Shader.TileMode.CLAMP);
@@ -502,33 +494,10 @@ public class TugActivity extends Activity {
             }
             drawTeams(c);
             drawRhythm(c);
-            for (Bit b : bits) {
-                int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
-                if (b.star) {
-                    text.setTextSize(28 * s);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", X(b.x), Y(b.y) + 10 * s, text);
-                } else {
-                    paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawCircle(X(b.x), Y(b.y), 8 * s, paint);
-                }
-            }
-            for (Pop p : pops) {
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 60 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
+            ui.fx.draw(c);
             if (state == COUNT) drawCount(c);
             drawHud(c);
-            if ((state == TITLE || state == PAUSE || state == OVER) && cardT > 0) drawCard(c, w, h);
+            if ((state == TITLE || state == PAUSE || state == OVER) && cardT > 0) drawCard(c);
         }
 
         private void drawTeams(Canvas c) {
@@ -538,11 +507,14 @@ public class TugActivity extends Activity {
             float sag = 14 + wobble * 12 + (float) Math.sin(time * 6) * 2;
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeWidth(13 * s);
-            paint.setColor(Color.rgb(141, 110, 60));
             path.reset();
             path.moveTo(X(lx), Y(ROPE_Y - 6));
             path.quadTo(X(800 + rx), Y(ROPE_Y + sag), X(rxx), Y(ROPE_Y - 6));
+            paint.setStrokeWidth(19 * s);
+            paint.setColor(Toon.OUTLINE);
+            c.drawPath(path, paint);
+            paint.setStrokeWidth(13 * s);
+            paint.setColor(Color.rgb(141, 110, 60));
             c.drawPath(path, paint);
             paint.setStrokeWidth(4 * s);
             paint.setColor(Color.rgb(205, 170, 110));
@@ -556,138 +528,53 @@ public class TugActivity extends Activity {
             path.moveTo(X(mx - 10), Y(my)); path.lineTo(X(mx + 10), Y(my));
             path.lineTo(X(mx + 18 + flap * 0.4f), Y(my + 64)); path.lineTo(X(mx + flap * 0.2f), Y(my + 48)); path.lineTo(X(mx - 18 + flap * 0.4f), Y(my + 64));
             path.close();
+            paint.setStyle(Paint.Style.FILL_AND_STROKE);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(6 * s);
+            paint.setColor(Toon.OUTLINE);
             c.drawPath(path, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.rgb(229, 57, 53));
+            c.drawPath(path, paint);
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(X(mx), Y(my), 12 * s, paint);
             paint.setColor(Color.rgb(255, 205, 210));
             c.drawCircle(X(mx), Y(my), 9 * s, paint);
             // 两队，各 3 只
             for (int team = 0; team < 2; team++) {
                 for (int i = 2; i >= 0; i--) {
                     float x = team == 0 ? 800 + rx - 170 - i * 120 : 800 + rx + 170 + i * 120;
-                    drawAnimal(c, team, i, x);
+                    drawMember(c, team, i, x, lx, rxx, sag);
                 }
             }
         }
 
-        private void drawAnimal(Canvas c, int team, int i, float x) {
+        /** 一只队员：身体往远离绳子中间的方向倒（使劲拉），两只小爪子抓在绳子上。 */
+        private void drawMember(Canvas c, int team, int i, float x, float lx, float rxx, float sag) {
+            Critter k = crew[team][i];
             float he = heave[team] - i * 0.05f;
             float pull = he >= 0 && he < 0.35f ? (float) Math.sin(Math.min(1, he / 0.35f) * Math.PI) * (1 - he / 0.35f * 0.4f) : 0;
-            float lean = 8 + strain[team] * 16 + pull * 10;
-            float sy = 1, sx = 1, jump = 0;
-            boolean happy = false, sit = false;
-            if (state == ROUNDEND || state == OVER) {
-                int w = state == OVER ? (wins[0] >= wins[1] ? 0 : 1) : roundWinner;
-                float t = state == OVER ? time : stateT;
-                if (team == w) {
-                    happy = true; lean = 0;
-                    jump = 40 * Math.abs((float) Math.sin((t * 5 + i * 0.7f)));
-                } else {
-                    sit = true; lean = -6;
-                    float st = Math.min(1, stateT / 0.5f);
-                    float b = state == OVER ? 1 : easeOutBounce(st);
-                    sy = 1 - 0.18f * b; sx = 1 + 0.12f * b;
-                }
-            } else if (pull > 0) { sy = 1 - pull * 0.06f; sx = 1 + pull * 0.05f; }
-            float baseY = 700 - jump;
+            boolean end = state == ROUNDEND || state == OVER;
+            float lean = end ? 0 : 5 + strain[team] * 10 + pull * 6;
+            float dir = team == 0 ? -1 : 1;   // 往外倒
+            float fx = X(x), fy = Y(700);
             c.save();
-            c.translate(X(x), Y(baseY));
-            c.scale(s, s);
-            // 影子
-            paint.setColor(Color.argb(60, 0, 0, 0));
-            rect.set(-48, -8 + jump, 48, 10 + jump);
-            c.drawOval(rect, paint);
-            c.scale(sx, sy);
-            if (team == 0) c.scale(-1, 1);   // 统一按小猫“往右倒”来画，小熊镜像过去
-            c.rotate(lean);
-            int body, belly, dark;
-            if (team == 0) { body = Color.rgb(161, 110, 70); belly = Color.rgb(215, 180, 140); dark = Color.rgb(110, 72, 44); }
-            else { body = Color.rgb(255, 167, 38); belly = Color.rgb(255, 224, 178); dark = Color.rgb(230, 120, 20); }
-            // 腿
-            paint.setColor(dark);
-            if (sit) {
-                rect.set(-40, -26, 0, -2); c.drawRoundRect(rect, 12, 12, paint);
-                rect.set(0, -26, 40, -2); c.drawRoundRect(rect, 12, 12, paint);
-            } else {
-                float step = happy ? 0 : (float) Math.sin(time * 10 + i) * 4 * strain[team];
-                rect.set(-34 + step, -60, -12 + step, 0); c.drawRoundRect(rect, 11, 11, paint);
-                rect.set(10 - step, -60, 32 - step, 0); c.drawRoundRect(rect, 11, 11, paint);
-            }
-            // 身体
-            paint.setColor(body);
-            rect.set(-44, -150, 44, -40);
-            c.drawRoundRect(rect, 42, 42, paint);
-            paint.setColor(belly);
-            rect.set(-28, -128, 28, -52);
-            c.drawOval(rect, paint);
-            // 队服背心
-            paint.setColor(TEAM_COL[team]);
-            rect.set(-44, -118, 44, -86);
-            c.drawRect(rect, paint);
-            // 头
-            float hy = -185;
-            paint.setColor(body);
-            if (team == 0) {
-                c.drawCircle(-30, hy - 30, 16, paint); c.drawCircle(30, hy - 30, 16, paint);
-                paint.setColor(belly);
-                c.drawCircle(-30, hy - 30, 8, paint); c.drawCircle(30, hy - 30, 8, paint);
-            } else {
-                path.reset(); path.moveTo(-40, hy - 14); path.lineTo(-30, hy - 58); path.lineTo(-8, hy - 32); path.close(); c.drawPath(path, paint);
-                path.reset(); path.moveTo(40, hy - 14); path.lineTo(30, hy - 58); path.lineTo(8, hy - 32); path.close(); c.drawPath(path, paint);
-            }
-            paint.setColor(body);
-            c.drawCircle(0, hy, 46, paint);
-            if (team == 1) {   // 小猫额头的条纹
-                paint.setColor(dark);
-                rect.set(-5, hy - 46, 5, hy - 26); c.drawRoundRect(rect, 4, 4, paint);
-                rect.set(-20, hy - 42, -12, hy - 28); c.drawRoundRect(rect, 4, 4, paint);
-                rect.set(12, hy - 42, 20, hy - 28); c.drawRoundRect(rect, 4, 4, paint);
-            }
-            // 头带
-            paint.setColor(TEAM_COL[team]);
-            rect.set(-46, hy - 22, 46, hy - 10);
-            c.drawRect(rect, paint);
-            paint.setColor(belly);
-            rect.set(-22, hy + 2, 22, hy + 34);
-            c.drawOval(rect, paint);
-            // 眼睛：使劲时眯成一条线，开心时弯弯
-            paint.setColor(Color.rgb(40, 30, 30));
-            boolean squint = !happy && !sit && strain[team] > 0.45f;
-            if (happy || squint) {
-                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(5); paint.setStrokeCap(Paint.Cap.ROUND);
-                if (happy) {
-                    rect.set(-24, hy - 8, -6, hy + 6); c.drawArc(rect, 200, 140, false, paint);
-                    rect.set(6, hy - 8, 24, hy + 6); c.drawArc(rect, 200, 140, false, paint);
-                } else {
-                    c.drawLine(-24, hy - 4, -8, hy, paint); c.drawLine(24, hy - 4, 8, hy, paint);
-                }
-                paint.setStyle(Paint.Style.FILL);
-            } else {
-                c.drawCircle(-15, hy - 2, 7, paint); c.drawCircle(15, hy - 2, 7, paint);
-                paint.setColor(Color.WHITE);
-                c.drawCircle(-13, hy - 4, 2.5f, paint); c.drawCircle(17, hy - 4, 2.5f, paint);
-            }
-            paint.setColor(team == 0 ? Color.rgb(62, 39, 35) : Color.rgb(240, 98, 146));
-            rect.set(-7, hy + 8, 7, hy + 17);
-            c.drawOval(rect, paint);
-            paint.setColor(Color.argb(140, 255, 138, 128));
-            c.drawCircle(-30, hy + 14, 7, paint); c.drawCircle(30, hy + 14, 7, paint);
-            if (happy || sit) {   // 张嘴笑
-                paint.setColor(Color.rgb(198, 40, 40));
-                rect.set(-10, hy + 18, 10, hy + 32);
-                c.drawArc(rect, 0, 180, true, paint);
-            }
-            // 手臂：伸向绳子（朝场地中间，也就是画布左边）
-            paint.setColor(dark);
-            if (happy) {
-                c.save(); c.rotate(-150, -30, -130); rect.set(-40, -136, 20, -116); c.drawRoundRect(rect, 10, 10, paint); c.restore();
-                c.save(); c.rotate(-30, 30, -130); rect.set(20, -136, 80, -116); c.drawRoundRect(rect, 10, 10, paint); c.restore();
-            } else if (!sit) {
-                c.save();
-                c.rotate(-lean, 0, -120);
-                rect.set(-84, -126, -10, -106); c.drawRoundRect(rect, 10, 10, paint);
-                rect.set(-80, -112, -6, -92); c.drawRoundRect(rect, 10, 10, paint);
-                c.restore();
-            }
+            c.rotate(dir * lean, fx, fy);
+            k.draw(c, fx, fy, 200 * s);
             c.restore();
+            if (end) return;
+            // 小爪子：抓在绳子上，朝着中间那一侧
+            for (int p = 0; p < 2; p++) {
+                float px = x - dir * (34 + p * 26) + dir * lean * 2;
+                float t = (px - lx) / (rxx - lx);
+                float py = ROPE_Y - 6 + 2 * t * (1 - t) * (sag + 6);
+                paint.setColor(Toon.OUTLINE);
+                c.drawCircle(X(px), Y(py), 15 * s, paint);
+                paint.setColor(k.body);
+                c.drawCircle(X(px), Y(py), 11 * s, paint);
+                paint.setColor(Color.argb(110, 255, 255, 255));
+                c.drawCircle(X(px - 3), Y(py - 4), 4 * s, paint);
+            }
         }
 
         private void drawRhythm(Canvas c) {
@@ -695,13 +582,19 @@ public class TugActivity extends Activity {
             float cx = 800, cy = 205;
             float ph = (beatClock % BEAT) / BEAT;
             // 收缩的圈正好在节拍上碰到中间的圆
-            float k = 1 + 1.4f * easeInCubic(1 - ph) + 0.0f;
+            float k = 1 + 1.4f * Ui.inCubic(1 - ph) + 0.0f;
             float r0 = 46;
             paint.setColor(Color.argb(110, 0, 0, 0));
             c.drawCircle(X(cx), Y(cy), (r0 + 70) * s, paint);
-            float pulse = 1 + 0.18f * easeOutCubic(beatPulse);
-            paint.setColor(Color.rgb(255, 213, 79));
+            float pulse = 1 + 0.18f * Ui.outCubic(beatPulse);
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(X(cx), Y(cy), (r0 * pulse + 4) * s, paint);
+            paint.setColor(Color.rgb(255, 179, 0));
             c.drawCircle(X(cx), Y(cy), r0 * pulse * s, paint);
+            paint.setColor(Color.rgb(255, 213, 79));
+            c.drawCircle(X(cx), Y(cy - 3), r0 * pulse * 0.9f * s, paint);
+            paint.setColor(Color.argb(140, 255, 255, 255));
+            c.drawCircle(X(cx - 16), Y(cy - 20), 8 * pulse * s, paint);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(7 * s);
             paint.setColor(Color.argb((int) (90 + 160 * ph), 255, 255, 255));
@@ -728,108 +621,61 @@ public class TugActivity extends Activity {
             int n = 3 - (int) stateT;
             if (n < 1) return;
             float t = stateT % 1f;
-            float k = easeOutBack(Math.min(1, t / 0.35f)) * (t > 0.7f ? 1 - easeInCubic((t - 0.7f) / 0.3f) : 1);
-            text.setTextSize(200 * s);
+            float k = Ui.outBack(Math.min(1, t / 0.35f)) * (t > 0.7f ? 1 - Ui.inCubic((t - 0.7f) / 0.3f) : 1);
             c.save();
             c.scale(k, k, X(800), Y(430));
-            text.setColor(Color.argb(110, 0, 0, 0));
-            c.drawText(String.valueOf(n), X(800) + 6 * s, Y(500) + 6 * s, text);
-            text.setColor(Color.WHITE);
-            c.drawText(String.valueOf(n), X(800), Y(500), text);
+            ui.label(c, String.valueOf(n), 800, 500, 200, 0xFFFF7043, Color.WHITE, Paint.Align.CENTER);
             c.restore();
-            text.setTextSize(42 * s);
-            text.setColor(Color.argb(230, 255, 255, 255));
-            c.drawText("第 " + round + " 局 · 跟着节拍按 OK 力气更大！", X(800), Y(320), text);
+            ui.label(c, "第 " + round + " 局 · 跟着节拍按 OK 力气更大！", 800, 320, 42, Color.WHITE, Ui.INK, Paint.Align.CENTER);
         }
-
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, phh = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - phh / 2, cx + pw / 2, cy + phh / 2);
-            c.drawRoundRect(rect, phh / 2, phh / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
 
         private void drawHud(Canvas c) {
             if (state == TITLE) return;
-            float size = 34 * s, cy = Y(60), left = X(40), right = X(W - 40);
-            float wt = pw("电脑 小猫队 ●●", size);
             for (int team = 0; team < 2; team++) {
                 String who = team == 0 ? "1P " : (mode == 0 ? "电脑 " : "2P ");
-                String str = who + TEAM[team] + " " + (wins[team] >= 1 ? "●" : "○") + (wins[team] >= 2 ? "●" : "○");
-                float k = 1 + 0.08f * (float) Math.sin(winPulse[team] * Math.PI);
-                pill(c, team == 0 ? left + wt / 2 : right - wt / 2, cy, str, size, team == 0 ? Color.rgb(255, 205, 210) : Color.rgb(187, 222, 251), k, wt);
+                String str = who + (wins[team] >= 1 ? "●" : "○") + (wins[team] >= 2 ? "●" : "○");
+                ui.pill(c, team == 0 ? 40 : 1300, 26, 260, team == 0 ? "🐻" : "🐱", str, TEAM_COL[team], winPulse[team]);
             }
             String rs = "第 " + Math.max(1, round) + " 局 · " + (int) Math.ceil(Math.max(0, timeLeft)) + " 秒";
-            float wr = Math.max(pw("第 3 局 · 88 秒", size), pw(rs, size));
-            pill(c, X(800), cy, rs, size, timeLeft < 10 && state == PULL ? Color.rgb(255, 138, 128) : Color.WHITE, 1, wr);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wb = pw(bs, size * 0.8f);
-                pill(c, left + wb / 2, cy + size * 1.9f, bs, size * 0.8f, Color.rgb(255, 205, 210), 1, wb);
-            }
+            ui.pill(c, 620, 26, 360, "⏰", rs, timeLeft < 10 && state == PULL ? 0xFFFF5C8A : 0xFF66BB6A, 0);
+            if (baby) ui.pill(c, 40, 106, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
-        private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = 860 * s, ch = 520 * s, cx = X(800), cy = Y(450), rad = 36 * s;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(242, 40, 56, 90));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            String title, sub, l1, l2 = null, hint;
-            int tc = Color.rgb(255, 213, 79);
+        private void drawCard(Canvas c) {
+            int accent = state == PAUSE ? 0xFF42A5F5 : 0xFFFF9F43;
+            boolean cpuWon = false;
+            if (state == OVER) cpuWon = mode == 0 && wins[1] > wins[0];
+            if (cpuWon) accent = 0xFF9575CD;
+            ui.beginCard(c, Math.max(0, cardT) * 0.38f, 920, 560, accent);
+            cardBear.draw(c, X0(440), Y0(370), 150 * s);
+            cardCat.draw(c, X0(1160), Y0(370), 150 * s);
+            String toggles0 = "▲ 音乐：" + (musicOn ? "开" : "关"), toggles1 = "▼ 音效：" + (soundOn ? "开" : "关");
             if (state == TITLE) {
-                title = "拔河比赛"; sub = "◀  " + MODES[mode] + "  ▶";
-                l1 = "快快连按 OK 拉绳子，踩着节拍按力气更大";
-                l2 = mode == 0 ? "红绸带拉过自己的白线就赢，三局两胜" + (totalWins > 0 ? " · 赢过 " + totalWins + " 次" : "")
-                        : "遥控器是小熊队，手柄是小猫队";
-                hint = "按 OK 键开始";
+                ui.title(c, "拔河比赛", 800, 275, 80, 0xFFFF7043);
+                ui.button(c, 680, 380, 220, 76, MODES[0], 0xFFEF5350, focus0);
+                ui.button(c, 920, 380, 220, 76, MODES[1], 0xFF42A5F5, focus1);
+                ui.center(c, "快快连按 OK 拉绳子，踩着节拍按力气更大", 800, 470, 28, 0xFF8D6E63);
+                ui.center(c, mode == 0 ? "红绸带拉过自己的白线就赢，三局两胜" + (totalWins > 0 ? " · 赢过 " + totalWins + " 次" : "")
+                        : "遥控器是小熊队，手柄是小猫队", 800, 512, 28, 0xFF8D6E63);
+                ui.hints(c, 650, "◀ ▶ 选模式", "OK 开始", toggles0, toggles1);
             } else if (state == PAUSE) {
-                title = "暂停"; sub = TEAM[0] + " " + wins[0] + " : " + wins[1] + " " + TEAM[1];
-                l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续";
+                ui.title(c, "暂停", 800, 280, 80, 0xFF42A5F5);
+                ui.center(c, TEAM[0] + " " + wins[0] + " : " + wins[1] + " " + TEAM[1], 800, 370, 44, 0xFFFF7043);
+                ui.button(c, 800, 480, 260, 84, "OK 继续", 0xFF4CAF50, 1);
+                ui.hints(c, 650, "◀ 重新开始", "返回 退出", toggles0, toggles1);
             } else {
                 int wnr = wins[0] > wins[1] ? 0 : 1;
-                boolean cpuWon = mode == 0 && wnr == 1;
-                title = cpuWon ? "小猫队赢啦" : (mode == 1 ? (wnr == 0 ? "1P " : "2P ") : "") + TEAM[wnr] + "赢啦！";
-                tc = Color.WHITE;
-                sub = wins[0] + " : " + wins[1];
-                l1 = cpuWon ? "差一点点！真棒，按 OK 再来一次吧！" : "完美节拍 " + perfects[0] + " 次" + (mode == 1 ? " : " + perfects[1] + " 次" : "") + " · 好厉害！";
-                hint = "按 OK 键再玩一次";
+                String title = cpuWon ? "小猫队赢啦" : (mode == 1 ? (wnr == 0 ? "1P " : "2P ") : "") + TEAM[wnr] + "赢啦！";
+                ui.title(c, title, 800, 275, 70, cpuWon ? 0xFF7E57C2 : 0xFFFF7043);
+                ui.label(c, wins[0] + " : " + wins[1], 800, 375, 60, 0xFFFFA000, Ui.INK, Paint.Align.CENTER);
+                ui.center(c, cpuWon ? "差一点点！真棒，按 OK 再来一次吧！" : "完美节拍 " + perfects[0] + " 次" + (mode == 1 ? " : " + perfects[1] + " 次" : "") + " · 好厉害！", 800, 445, 28, 0xFF8D6E63);
+                ui.button(c, 800, 540, 300, 84, "OK 再玩一次", 0xFF4CAF50, 1);
+                ui.hints(c, 655, "返回 换模式", toggles0, toggles1);
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(82 * s);
-            c.drawText(title, cx, y + ch * 0.2f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize((state == OVER ? 58 : 42) * s);
-            c.drawText(sub, cx, y + ch * 0.37f, text);
-            text.setTextSize(28 * s);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * 0.5f, text);
-            if (l2 != null) c.drawText(l2, cx, y + ch * 0.59f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.71f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(42 * s * (1 + 0.04f * (float) Math.sin(time * 4)));
-            c.drawText(hint, cx, y + ch * 0.88f, text);
-            c.restore();
+            ui.endCard(c);
         }
+
+        private float X0(float x) { return ui.X(x); }
+        private float Y0(float y) { return ui.Y(y); }
     }
 }

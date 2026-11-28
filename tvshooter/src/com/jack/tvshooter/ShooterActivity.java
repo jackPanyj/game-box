@@ -103,7 +103,6 @@ public class ShooterActivity extends Activity {
         }
         static final class Item { float x, y, t; int type; }
         static final class Bit { float x, y, vx, vy, life, max, size; int color; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }          // 飘字
         static final class Ring { float x, y, age, life, r0, r1, width; int color; boolean fill; }   // 冲击波 / 闪光
 
         private static final float[] ENEMY_R = {34, 32, 40, 62};
@@ -117,7 +116,9 @@ public class ShooterActivity extends Activity {
         private final ArrayList<Enemy> enemies = new ArrayList<>();
         private final ArrayList<Item> items = new ArrayList<>();
         private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();          // 共享界面库：侧栏胶囊、卡片、飘字（用 1600×900 的整屏虚拟坐标）
+        private final Toon pilot = new Toon();   // 卡片上的小飞行员（共享角色库）
+        private final Paint ol = new Paint(Paint.ANTI_ALIAS_FLAG);   // 深色描边笔（机身、敌机、道具）
         private final ArrayList<Ring> rings = new ArrayList<>();
         private final float[][] stars = new float[90][3];   // x, y, 层（速度）
         private final Random random = new Random();
@@ -157,7 +158,6 @@ public class ShooterActivity extends Activity {
         private long lastFrame;
         private boolean frameScheduled;
         private Shader bg, space;
-        private int bgH = -1;
 
         GameView(Context context) {
             super(context);
@@ -167,6 +167,13 @@ public class ShooterActivity extends Activity {
             musicOn = prefs.getBoolean("music", true);
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             text.setFontFeatureSettings("tnum");   // 等宽数字：分数变化时侧栏不晃
+            ol.setColor(Toon.OUTLINE);
+            ol.setStyle(Paint.Style.FILL_AND_STROKE);
+            ol.setStrokeJoin(Paint.Join.ROUND);
+            ol.setStrokeWidth(6);
+            pilot.hat = Toon.HAT_HELMET; pilot.hatColor = Color.rgb(41, 182, 246);
+            pilot.shirt = Color.rgb(255, 167, 38); pilot.pants = Color.rgb(69, 90, 100); pilot.shoes = Color.rgb(38, 50, 56);
+            pilot.rebuild();
             setFocusable(true);
             for (float[] s : stars) { s[0] = random.nextFloat() * W; s[1] = random.nextFloat() * H; s[2] = random.nextInt(3); }
             px = W / 2; py = H - 220;
@@ -182,7 +189,7 @@ public class ShooterActivity extends Activity {
             power = baby ? 2 : 1;          // 宝宝模式一开始就是双发
             newRecord = false; shield = false;
             shownScore = 0;
-            pops.clear(); rings.clear();
+            ui.fx.clear(); rings.clear();
             startLevel();
             syncHud();
             sound(Sfx.START);
@@ -273,11 +280,12 @@ public class ShooterActivity extends Activity {
                             kick();
                             break;
                         case CLEAR:
+                            pilot.jump(1);
                             level++; startLevel(); sound(Sfx.START);
                             if (musicOn && music != null) music.resume();
                             break;
                         case OVER:
-                            if (cardT < 0.3f) break;   // 结算卡片还没弹出来，防止连按炸弹时误开新局
+                            if (cardT < 0.12f) break;   // 结算卡片还没弹出来，防止连按炸弹时误开新局
                             newGame(); break;
                         default: newGame();
                     }
@@ -363,11 +371,13 @@ public class ShooterActivity extends Activity {
                 b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 0.97f; b.vy *= 0.97f;
                 if (b.life <= 0) it.remove();
             }
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
+            ui.fx.update(dt);
             for (Iterator<Ring> it = rings.iterator(); it.hasNext(); ) { Ring r = it.next(); r.age += dt; if (r.age >= r.life) it.remove(); }
             if (bombFlash > 0) bombFlash -= dt;
             // 动画计时（菜单里也要走，卡片才能弹出来）
-            cardT = Math.min(1, cardT + dt / 0.4f);
+            cardT += dt;
+            pilot.pose = state == CLEAR ? Toon.HAPPY : state == OVER ? Toon.SAD : state == PAUSE ? Toon.SIT : Toon.WAVE;
+            pilot.update(dt);
             shake = Math.max(0, shake - dt);
             bannerT += dt; shieldT += dt;
             shownScore += (score - shownScore) * Math.min(1, dt * 10);
@@ -606,7 +616,7 @@ public class ShooterActivity extends Activity {
             float r = ENEMY_R[e.type];
             ring(e.x, e.y, r * 0.2f, r * 1.3f, 0.22f, 0, Color.rgb(255, 249, 196), true, 0);    // 中心闪光
             ring(e.x, e.y, r * 0.4f, r * 2.4f, 0.45f, 9, colors[e.type], false, 0);             // 冲击波
-            pop(e.x, e.y - r, "+" + pts, Color.rgb(255, 241, 118), e.type == 3 ? 50 : 38);
+            pop(e.x, e.y - r, "+" + pts, Color.rgb(255, 179, 0), e.type == 3 ? 50 : 38);
             sound(Sfx.BOOM);
             float[] dropChance = {0.06f, 0.10f, 0.20f, 0.65f};
             if (random.nextFloat() < dropChance[e.type]) dropItem(e.x, e.y);
@@ -758,9 +768,9 @@ public class ShooterActivity extends Activity {
             rings.add(r);
         }
 
+        /** 飘字交给共享界面库：场地坐标换算成整屏虚拟坐标。 */
         private void pop(float x, float y, String str, int color, float size) {
-            if (pops.size() > 30) pops.remove(0);
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = str; p.color = color; p.size = size; p.life = 0.9f; pops.add(p);
+            ui.fx.text((X(x) - ui.ox) / ui.s, (Y(y) - ui.oy) / ui.s, str, color, size * s / ui.s);
         }
 
         // ------------------------------------------------------------ 缓动
@@ -785,17 +795,20 @@ public class ShooterActivity extends Activity {
         private float Y(float y) { return oy + y * s; }
 
         @Override
-        protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
             s = Math.min(h / H, w * 0.6f / W);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
-            if (bgH != h) {
-                bg = new LinearGradient(0, 0, 0, h,
-                        new int[]{Color.rgb(15, 32, 39), Color.rgb(32, 58, 67), Color.rgb(44, 83, 100)}, null, Shader.TileMode.CLAMP);
-                space = new LinearGradient(0, oy, 0, oy + H * s,
-                        new int[]{Color.rgb(8, 14, 30), Color.rgb(20, 30, 58), Color.rgb(34, 24, 60)}, null, Shader.TileMode.CLAMP);
-                bgH = h;
-            }
+            float us = Math.min(w / Ui.W, h / Ui.H);   // 界面库用整屏的 1600×900 虚拟坐标
+            ui.frame(us, (w - Ui.W * us) / 2, (h - Ui.H * us) / 2, w, h);
+            bg = new LinearGradient(0, 0, 0, h,
+                    new int[]{Color.rgb(15, 32, 39), Color.rgb(32, 58, 67), Color.rgb(44, 83, 100)}, null, Shader.TileMode.CLAMP);
+            space = new LinearGradient(0, oy, 0, oy + H * s,
+                    new int[]{Color.rgb(8, 14, 30), Color.rgb(20, 30, 58), Color.rgb(34, 24, 60)}, null, Shader.TileMode.CLAMP);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
             paint.setColor(Color.WHITE);   // 防止上一帧残留的半透明颜色让背景变暗
             paint.setShader(bg);
             c.drawRect(0, 0, w, h, paint);
@@ -845,7 +858,6 @@ public class ShooterActivity extends Activity {
                 c.drawCircle(X(b.x), Y(b.y), b.size * s * (0.35f + 0.65f * easeOutCubic(f)), paint);
             }
             drawRings(c);
-            drawPops(c);
             if (bossState == 1) drawWarning(c);
             if (bossState == 3) banner(c, "击破！", Color.rgb(255, 213, 79), bossDieT - 0.3f, 1.5f, H * 0.42f, 96);
             if (state == PLAY && bannerT < 1.8f) banner(c, "第 " + level + " 关", Color.rgb(178, 255, 89), bannerT, 1.4f, H * 0.40f, 88);
@@ -857,9 +869,10 @@ public class ShooterActivity extends Activity {
             }
             c.restore();
 
+            ui.fx.draw(c);
             if (bossState == 2 || (bossState == 3 && bossDieT < 0.8f)) drawBossBar(c);
-            drawSide(c, w, h);
-            if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            drawSide(c);
+            if (state != PLAY && cardT > 0) drawCard(c);
         }
 
         private void drawRings(Canvas c) {
@@ -877,21 +890,6 @@ public class ShooterActivity extends Activity {
                     c.drawCircle(X(r.x), Y(r.y), rad, paint);
                     paint.setStyle(Paint.Style.FILL);
                 }
-            }
-        }
-
-        private void drawPops(Canvas c) {
-            text.setTextAlign(Paint.Align.CENTER);
-            for (Pop p : pops) {   // 飘字：弹出 → 减速上浮 → 淡出
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 70 * easeOutCubic(t);
-                float a = t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f;
-                text.setTextSize(p.size * s);
-                text.setColor(alpha(p.color, a));
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
             }
         }
 
@@ -987,14 +985,19 @@ public class ShooterActivity extends Activity {
             path.moveTo(0, -52); path.lineTo(12, -12); path.lineTo(46, 20); path.lineTo(46, 32);
             path.lineTo(14, 24); path.lineTo(0, 34); path.lineTo(-14, 24); path.lineTo(-46, 32);
             path.lineTo(-46, 20); path.lineTo(-12, -12); path.close();
+            c.drawPath(path, ol);
             paint.setColor(Color.rgb(79, 195, 247));
             c.drawPath(path, paint);
-            paint.setColor(Color.rgb(2, 136, 209));
+            paint.setColor(Color.rgb(2, 136, 209));   // 机翼下半边暗一点
             rect.set(-46, 18, -38, 36); c.drawRect(rect, paint);
             rect.set(38, 18, 46, 36); c.drawRect(rect, paint);
+            rect.set(-30, 20, 30, 26); c.drawRect(rect, paint);
             // 驾驶舱
+            rect.set(-7, -26, 7, 4); c.drawOval(rect, ol);
             paint.setColor(Color.rgb(225, 245, 254));
-            rect.set(-7, -26, 7, 4); c.drawOval(rect, paint);
+            c.drawOval(rect, paint);
+            paint.setColor(Color.argb(200, 255, 255, 255));
+            c.drawCircle(-4, -38, 3, paint);
             c.restore();
             if (shield) {   // 护盾：拿到时 easeOutBack 弹开，平时轻轻呼吸
                 float k = easeOutBack(Math.min(1, shieldT / 0.35f)) * (1 + 0.03f * (float) Math.sin(shieldT * 4));
@@ -1019,35 +1022,61 @@ public class ShooterActivity extends Activity {
             switch (e.type) {
                 case 0:   // 红色飞镖
                     path.moveTo(0, 34); path.lineTo(28, -20); path.lineTo(0, -6); path.lineTo(-28, -20); path.close();
+                    c.drawPath(path, ol);
                     paint.setColor(mix(Color.rgb(239, 83, 80), Color.WHITE, fl));
                     c.drawPath(path, paint);
+                    paint.setColor(mix(Color.rgb(198, 40, 40), Color.WHITE, fl));
+                    c.drawCircle(0, 18, 5, paint);
                     paint.setColor(Color.rgb(255, 205, 210));
                     c.drawCircle(0, 6, 6, paint);
+                    paint.setColor(Color.argb(170, 255, 255, 255));
+                    c.drawCircle(-14, -12, 3.5f, paint);
                     break;
                 case 1:   // 紫色菱形
                     path.moveTo(0, -30); path.lineTo(32, 0); path.lineTo(0, 30); path.lineTo(-32, 0); path.close();
+                    c.drawPath(path, ol);
                     paint.setColor(mix(Color.rgb(171, 71, 188), Color.WHITE, fl));
+                    c.drawPath(path, paint);
+                    path.reset();   // 下半边暗一点
+                    path.moveTo(32, 0); path.lineTo(0, 30); path.lineTo(-32, 0); path.close();
+                    paint.setColor(mix(Color.rgb(123, 31, 162), Color.WHITE, fl));
                     c.drawPath(path, paint);
                     paint.setColor(Color.rgb(225, 190, 231));
                     c.drawCircle(0, 0, 9, paint);
+                    paint.setColor(Color.argb(170, 255, 255, 255));
+                    c.drawCircle(-8, -14, 4, paint);
                     break;
                 case 2:   // 橙色飞碟
+                    rect.set(-18, -30, 18, 2); c.drawOval(rect, ol);
+                    rect.set(-42, -14, 42, 18); c.drawOval(rect, ol);
                     paint.setColor(mix(Color.rgb(255, 167, 38), Color.WHITE, fl));
-                    rect.set(-42, -14, 42, 18); c.drawOval(rect, paint);
+                    c.drawOval(rect, paint);
+                    paint.setColor(mix(Color.rgb(239, 108, 0), Color.WHITE, fl));
+                    rect.set(-38, 4, 38, 18); c.drawOval(rect, paint);
                     paint.setColor(Color.rgb(255, 224, 178));
                     rect.set(-18, -30, 18, 2); c.drawOval(rect, paint);
+                    paint.setColor(Color.argb(190, 255, 255, 255));
+                    c.drawCircle(-7, -20, 4, paint);
                     paint.setColor(Color.rgb(230, 81, 0));
                     for (int k = -2; k <= 2; k++) c.drawCircle(k * 15, 6, 4, paint);
                     break;
                 default:  // 绿色大家伙
+                    rect.set(-40, 10, -26, 46); c.drawRect(rect, ol);
+                    rect.set(26, 10, 40, 46); c.drawRect(rect, ol);
                     path.moveTo(-62, -30); path.lineTo(62, -30); path.lineTo(48, 26); path.lineTo(0, 50); path.lineTo(-48, 26); path.close();
+                    c.drawPath(path, ol);
                     paint.setColor(mix(Color.rgb(102, 187, 106), Color.WHITE, fl));
                     c.drawPath(path, paint);
+                    paint.setColor(mix(Color.rgb(67, 160, 71), Color.WHITE, fl));
+                    rect.set(-52, 14, 52, 30); c.drawRect(rect, paint);
                     paint.setColor(Color.rgb(46, 125, 50));
                     rect.set(-40, 10, -26, 46); c.drawRect(rect, paint);
                     rect.set(26, 10, 40, 46); c.drawRect(rect, paint);
+                    rect.set(-16, -18, 16, 10); c.drawOval(rect, ol);
                     paint.setColor(Color.rgb(200, 230, 201));
-                    rect.set(-16, -18, 16, 10); c.drawOval(rect, paint);
+                    c.drawOval(rect, paint);
+                    paint.setColor(Color.argb(170, 255, 255, 255));
+                    rect.set(-46, -24, -10, -18); c.drawRoundRect(rect, 3, 3, paint);
             }
             c.restore();
             if (e.maxHp > 3 && e.hpShown < e.maxHp - 0.01f) {   // 血厚的敌人显示小血条（平滑缩短）
@@ -1079,18 +1108,32 @@ public class ShooterActivity extends Activity {
             path.reset();
             path.moveTo(-60, -20); path.lineTo(-170, 10); path.lineTo(-150, 50); path.lineTo(-50, 40); path.close();
             path.moveTo(60, -20); path.lineTo(170, 10); path.lineTo(150, 50); path.lineTo(50, 40); path.close();
+            ol.setStrokeWidth(9);
+            c.drawPath(path, ol);
             paint.setColor(mix(Color.rgb(94, 53, 177), Color.WHITE, fl));
             c.drawPath(path, paint);
-            // 机身
-            path.reset();
-            path.moveTo(-80, -60); path.lineTo(80, -60); path.lineTo(110, 10); path.lineTo(40, 80); path.lineTo(-40, 80); path.lineTo(-110, 10); path.close();
-            paint.setColor(mix(Color.rgb(123, 31, 162), Color.WHITE, fl));
-            c.drawPath(path, paint);
-            // 炮口和眼睛
+            // 炮口
+            rect.set(-60, 50, -40, 96); c.drawRect(rect, ol);
+            rect.set(40, 50, 60, 96); c.drawRect(rect, ol);
+            rect.set(-10, 60, 10, 104); c.drawRect(rect, ol);
             paint.setColor(Color.rgb(74, 20, 140));
             rect.set(-60, 50, -40, 96); c.drawRect(rect, paint);
             rect.set(40, 50, 60, 96); c.drawRect(rect, paint);
             rect.set(-10, 60, 10, 104); c.drawRect(rect, paint);
+            // 机身：深色描边 + 下半边暗 + 高光
+            path.reset();
+            path.moveTo(-80, -60); path.lineTo(80, -60); path.lineTo(110, 10); path.lineTo(40, 80); path.lineTo(-40, 80); path.lineTo(-110, 10); path.close();
+            c.drawPath(path, ol);
+            ol.setStrokeWidth(6);
+            paint.setColor(mix(Color.rgb(123, 31, 162), Color.WHITE, fl));
+            c.drawPath(path, paint);
+            path.reset();
+            path.moveTo(-104, 24); path.lineTo(104, 24); path.lineTo(40, 80); path.lineTo(-40, 80); path.close();
+            paint.setColor(mix(Color.rgb(94, 25, 140), Color.WHITE, fl));
+            c.drawPath(path, paint);
+            paint.setColor(Color.argb(120, 255, 255, 255));
+            rect.set(-66, -52, 20, -42); c.drawRoundRect(rect, 5, 5, paint);
+            // 眼睛
             float blink = (float) (0.6 + 0.4 * Math.sin(bossT * 6));
             paint.setColor(Color.argb((int) (255 * blink), 255, 82, 82));
             c.drawCircle(-34, -8, 14, paint);
@@ -1109,116 +1152,73 @@ public class ShooterActivity extends Activity {
             float x = X(i.x), y = Y(i.y + bob);
             paint.setColor(Color.argb(70, 255, 255, 255));
             c.drawCircle(x, y, 38 * pulse * s, paint);
+            ui.p.setColor(Toon.OUTLINE);
+            c.drawCircle(x, y, 31 * pulse * s, ui.p);
             paint.setColor(ITEM_COLOR[i.type]);
             c.drawCircle(x, y, 28 * pulse * s, paint);
+            paint.setColor(Toon.dark(ITEM_COLOR[i.type], 0.8f));
+            c.save();
+            c.clipRect(x - 30 * pulse * s, y + 8 * pulse * s, x + 30 * pulse * s, y + 30 * pulse * s);
+            c.drawCircle(x, y, 28 * pulse * s, paint);
+            c.restore();
+            paint.setColor(Color.argb(150, 255, 255, 255));
+            c.drawCircle(x - 10 * pulse * s, y - 12 * pulse * s, 5 * pulse * s, paint);
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(34 * s * pop);
             text.setColor(Color.WHITE);
             c.drawText(ITEM_LABEL[i.type], x, y + 12 * s * pop, text);
         }
 
-        /** 侧栏胶囊：宽度固定、文字靠左、数字等宽，位数变化时不晃；k 是弹一下的缩放。 */
-        private void pill(Canvas c, float cx, float cy, String label, String value, float size, int fg, float k) {
-            float pw = size * 6.4f, ph = size * 2.6f;
-            float lx = cx - pw / 2 + size * 0.6f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(36, 255, 255, 255));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, size * 0.7f, size * 0.7f, paint);
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(size * 0.62f);
-            text.setColor(Color.argb(170, 255, 255, 255));
-            c.drawText(label, lx, cy - size * 0.35f, text);
-            text.setTextSize(size);
-            text.setColor(fg);
-            c.drawText(value, lx, cy + size * 0.85f, text);
-            c.restore();
-            text.setTextAlign(Paint.Align.CENTER);
+        private float pb(int i) { return hudPulse[i]; }
+
+        /** 侧栏：共享界面库的固定宽度胶囊（整屏虚拟坐标），数字变化不晃。 */
+        private void drawSide(Canvas c) {
+            float left = (ox - ui.ox) / ui.s, right = (ox + W * s - ui.ox) / ui.s;   // 场地左右边在界面坐标里的位置
+            float pw = Math.min(330, Math.max(240, left - 40));
+            float lx = left / 2 - pw / 2, rx = (right + Ui.W) / 2 - pw / 2;
+            ui.pill(c, lx, 148, pw, "⭐", "得分 " + Math.round(shownScore), Color.rgb(255, 159, 67), pb(0));
+            ui.pill(c, lx, 310, pw, "🏆", "最高 " + best, Color.rgb(255, 179, 0), 0);
+            ui.pill(c, lx, 472, pw, "🚩", "第 " + level + " 关", Color.rgb(102, 187, 106), pb(4));
+            ui.pill(c, rx, 148, pw, "❤", "生命 " + Math.max(0, lives), Color.rgb(255, 92, 138), pb(1));
+            ui.pill(c, rx, 310, pw, "💣", "炸弹 " + bombs, Color.rgb(239, 83, 80), pb(2));
+            String[] pwr = {"", "单发", "双发", "三向", "散射"};
+            ui.pill(c, rx, 472, pw, shield ? "🛡" : "🔥", "火力 " + pwr[Math.max(1, Math.min(4, power))], Color.rgb(66, 165, 245), pb(3));
+            if (baby) ui.pill(c, lx, 40, pw, "👶", "宝宝模式", Color.rgb(126, 140, 224), 0);
+            int hc = Color.argb(170, 255, 255, 255);
+            ui.center(c, "方向键移动 · 自动开火", lx + pw / 2, 640, 26, hc);
+            ui.center(c, "OK 扔炸弹 · 返回 暂停", lx + pw / 2, 682, 26, hc);
+            ui.center(c, "P 火力  S 护盾", rx + pw / 2, 640, 26, hc);
+            ui.center(c, "B 炸弹  ♥ 生命", rx + pw / 2, 682, 26, hc);
         }
 
-        private float pk(int i) { return 1 + 0.08f * (float) Math.sin(hudPulse[i] * Math.PI); }
-
-        private void drawSide(Canvas c, int w, int h) {
-            float size = h * 0.045f;
-            float lx = ox / 2, rx = ox + W * s + ox / 2;
-            pill(c, lx, h * 0.20f, "得分", String.valueOf(Math.round(shownScore)), size, Color.WHITE, pk(0));
-            pill(c, lx, h * 0.38f, "最高", String.valueOf(best), size, Color.rgb(255, 213, 79), 1);
-            pill(c, lx, h * 0.56f, "关卡", String.valueOf(level), size, Color.rgb(178, 255, 89), pk(4));
-            StringBuilder hearts = new StringBuilder();
-            if (lives > 5) hearts.append("♥ × ").append(lives);   // 命多了用数字，胶囊放得下
-            else for (int i = 0; i < lives; i++) hearts.append('♥');
-            pill(c, rx, h * 0.20f, "生命", lives > 0 ? hearts.toString() : "-", size * 0.8f, Color.rgb(239, 83, 80), pk(1));
-            if (baby) {   // 宝宝模式小胶囊：固定宽度，和侧栏胶囊同样的圆角半透明底
-                float bs = size * 0.6f, bw = size * 6.4f, bh = bs * 1.8f, by = h * 0.075f;
-                paint.setColor(Color.argb(200, 236, 64, 122));
-                rect.set(lx - bw / 2, by - bh / 2, lx + bw / 2, by + bh / 2);
-                c.drawRoundRect(rect, bh / 2, bh / 2, paint);
-                text.setTextAlign(Paint.Align.CENTER);
-                text.setTextSize(bs);
-                text.setColor(Color.WHITE);
-                c.drawText("👶 宝宝模式", lx, by + bs * 0.36f, text);
-            }
-            pill(c, rx, h * 0.38f, "炸弹（OK）", String.valueOf(bombs), size, Color.rgb(239, 83, 80), pk(2));
-            String[] pw = {"", "单发", "双发", "三向", "散射"};
-            pill(c, rx, h * 0.56f, "火力" + (shield ? " · 护盾" : ""), pw[Math.max(1, Math.min(4, power))], size, Color.rgb(255, 202, 40), pk(3));
-            text.setTextSize(size * 0.55f);
-            text.setColor(Color.argb(150, 255, 255, 255));
-            text.setTextAlign(Paint.Align.CENTER);
-            c.drawText("方向键移动 · 自动开火", lx, h * 0.74f, text);
-            c.drawText("OK 扔炸弹 · 返回 暂停", lx, h * 0.74f + size * 1.1f, text);
-            c.drawText("P 火力  S 护盾", rx, h * 0.74f, text);
-            c.drawText("B 炸弹  ♥ 生命", rx, h * 0.74f + size * 1.1f, text);
-        }
-
-        /** 菜单 / 暂停 / 过关 / 结算卡片：遮罩淡入，卡片从下方 easeOutBack 弹上来（0.6→1 倍）。 */
-        private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.46f, ch = h * 0.5f, cx = w / 2f, cy = h * 0.52f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(240, 22, 38, 46));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
+        /** 菜单 / 暂停 / 过关 / 结算卡片：共享界面库（遮罩淡入 + 升起 + 回弹放大），左下角站着小飞行员。 */
+        private void drawCard(Canvas c) {
             String title, sub = null, l1 = null, hint;
-            int tc = Color.rgb(79, 195, 247);
+            int tc = Color.rgb(30, 136, 229);
             switch (state) {
                 case TITLE:
                     title = "星空战机"; sub = "躲开子弹，打败每一关的大魔王！";
                     l1 = "方向键移动 · 自动开火 · OK 扔炸弹"; hint = "按 OK 键起飞"; break;
                 case PAUSE:
-                    title = "暂停"; tc = Color.rgb(255, 213, 79);
-                    l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续"; break;
+                    title = "暂停"; tc = Color.rgb(255, 143, 0);
+                    l1 = "◀ 重新开始"; hint = "按 OK 键继续"; break;
                 case CLEAR:
-                    title = "打败大魔王！"; tc = Color.rgb(178, 255, 89); sub = "得分 " + score;
+                    title = "打败大魔王！"; tc = Color.rgb(67, 160, 71); sub = "得分 " + score;
                     l1 = "下一关敌人会更多哦"; hint = "按 OK 键进入第 " + (level + 1) + " 关"; break;
                 default:
-                    title = "差一点点！"; tc = Color.rgb(255, 213, 79); sub = score + " 分 · 第 " + level + " 关";
+                    title = "差一点点！"; tc = Color.rgb(255, 143, 0); sub = score + " 分 · 第 " + level + " 关";
                     l1 = newRecord ? "新纪录！" : null; hint = "真棒，按 OK 再来一次吧！"; break;
             }
-            text.setColor(tc);
-            text.setTextSize(h * (state == TITLE ? 0.10f : 0.075f));
-            c.drawText(title, cx, y + ch * 0.24f, text);
-            if (sub != null) {
-                text.setColor(state == TITLE ? Color.WHITE : Color.rgb(255, 213, 79));
-                text.setTextSize(h * (state == TITLE ? 0.035f : 0.045f));
-                c.drawText(sub, cx, y + ch * 0.38f, text);
-            }
-            text.setTextSize(h * 0.03f);
-            text.setColor(state == OVER ? Color.rgb(255, 87, 34) : Color.argb(200, 255, 255, 255));
-            if (l1 != null) c.drawText(l1, cx, y + ch * 0.52f, text);
-            text.setColor(Color.argb(200, 255, 255, 255));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.64f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.84f, text);
-            c.restore();
+            float cw = 840, ch = 540, y = Ui.H / 2 - ch / 2;
+            ui.beginCard(c, cardT, cw, ch, tc);
+            ui.title(c, title, 800, y + 125, state == TITLE ? 84 : 70, tc);
+            if (sub != null) ui.center(c, sub, 800, y + 200, state == TITLE ? 34 : 42, state == TITLE ? Color.rgb(109, 90, 99) : Color.rgb(255, 143, 0));
+            if (l1 != null) ui.center(c, l1, 800, y + 265, 30, state == OVER ? Color.rgb(255, 87, 34) : Color.rgb(141, 123, 131));
+            ui.button(c, 840, y + 370, Math.max(360, hint.length() * 40 + 40), 80, hint, Color.rgb(76, 175, 80),
+                    0.6f + 0.4f * (float) Math.sin(SystemClock.uptimeMillis() / 250.0));
+            ui.hints(c, y + 478, "▲ " + (musicOn ? "🎵" : "🔇"), "▼ " + (soundOn ? "🔊" : "🔈"), "返回 退出");
+            pilot.draw(c, ui.X(800 - cw / 2 + 85), ui.Y(y + ch - 105), 175 * ui.s);
+            ui.endCard(c);
         }
     }
 }

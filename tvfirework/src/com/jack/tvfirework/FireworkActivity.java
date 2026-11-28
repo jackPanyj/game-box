@@ -169,6 +169,13 @@ public class FireworkActivity extends Activity {
             for (int i = 0; i < ITEMS; i++) selK[i] = 1;
             Random r = new Random(3);
             for (int i = 0; i < starX.length; i++) { starX[i] = r.nextFloat() * W; starY[i] = 20 + r.nextFloat() * 380; starPh[i] = r.nextFloat() * 6.28f; }
+            kid.hair = 0xFF3E2723; kid.shirt = 0xFFFF7043; kid.pants = 0xFF3949AB; kid.shoes = 0xFFFFCA28;
+            kid.hairStyle = Toon.HAIR_SHORT; kid.hat = Toon.HAT_BEANIE; kid.hatColor = 0xFF42A5F5;
+            kid.rebuild();
+            kid.holding = true; kid.aim = -25;   // 手扶着小推车
+            mascot.hair = 0xFF5D4037; mascot.shirt = 0xFFAB47BC; mascot.pants = 0xFF3F51B5;
+            mascot.hairStyle = Toon.HAIR_PIGTAIL; mascot.skirt = true;
+            mascot.rebuild();
             buildIcons();
             buildShow();
             setFocusable(true);
@@ -338,6 +345,7 @@ public class FireworkActivity extends Activity {
             r.shape = shape; r.color = colorFor(shape);
             if (counted) {
                 fireT = 0; count++; total++; countPulse = 1;
+                kid.poke();
             }
             sound(Sfx.LAUNCH);
         }
@@ -617,7 +625,26 @@ public class FireworkActivity extends Activity {
                 selK[i] += (target - selK[i]) * Math.min(1, dt * 12);
             }
             for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
+            for (int i = 0; i < 2; i++) modeF[i] = Ui.approach(modeF[i], i == modeSel ? 1 : 0, 14, dt);
+            mascot.pose = state == PAUSE ? Toon.HAPPY : Toon.WAVE;
+            mascot.lookFront = true;
+            mascot.update(dt);
+            ui.fx.update(dt);
             if (state == PAUSE) return;   // 暂停时烟花定格
+            // 推车的小朋友：走路 / 跑步 / 放完烟花开心一下
+            if (baby) {
+                kid.holding = false;
+                kid.pose = babyT < 0.7f && count > 0 ? Toon.HAPPY : Toon.IDLE;
+                kid.lookFront = true;
+            } else {
+                if (lvx > 40) kid.face = 1; else if (lvx < -40) kid.face = -1;
+                float av = Math.abs(lvx);
+                kid.holding = fireT >= 0.6f;
+                kid.pose = fireT < 0.6f ? Toon.HAPPY : av > 560 ? Toon.RUN : av > 40 ? Toon.WALK : Toon.IDLE;
+                kid.walkSpeed = 0.7f + Math.min(1, av / 900f) * 0.6f;
+            }
+            kidOff = Ui.approach(kidOff, -kid.face * 74, 9, dt);
+            kid.update(dt);
 
             skyFlash = Math.max(0, skyFlash - dt * 2.2f);
             for (G g : glows) g.t += dt;
@@ -707,13 +734,23 @@ public class FireworkActivity extends Activity {
         // ------------------------------------------------------------ 缓动
 
         private static float easeOutCubic(float t) { float u = 1 - t; return 1 - u * u * u; }
-        private static float easeInCubic(float t) { return t * t * t; }
-        private static float easeInOutCubic(float t) { return t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2; }
         private static float easeOutBack(float t) { float c1 = 1.70158f, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; }
 
         // ------------------------------------------------------------ 绘制
 
-        private float s, ox, oy;
+        private float s = 1, ox, oy;
+        private final Ui ui = new Ui();
+        private final Toon kid = new Toon(), mascot = new Toon();
+        private final float[] modeF = new float[2];
+        private float kidOff = -74;   // 小朋友在车的哪一边（转身时滑到另一边）
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            s = Math.max(w / W, h / H);
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
+
         private float X(float x) { return ox + x * s; }
         private float Y(float y) { return oy + y * s; }
 
@@ -725,8 +762,6 @@ public class FireworkActivity extends Activity {
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
-            s = Math.max(w / W, h / H);
-            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
             if (bg == null || bgW != w || bgH != h) buildBackground(w, h);
             if (bg != null) c.drawBitmap(bg, 0, 0, null);
 
@@ -795,7 +830,11 @@ public class FireworkActivity extends Activity {
             }
             c.restore();
 
-            if (!baby && (state == PLAY || state == PAUSE)) drawLauncher(c);
+            if (state == PLAY || state == PAUSE) {
+                if (baby) kid.draw(c, X(W / 2), Y(SHORE_Y + 12), 130 * s);
+                else drawLauncher(c);
+            }
+            ui.fx.draw(c);
             drawPops(c);
             drawHud(c, w, h);
             if (!baby && (state == PLAY || state == PAUSE)) drawBar(c, w, h);
@@ -861,6 +900,8 @@ public class FireworkActivity extends Activity {
         private void drawLauncher(Canvas c) {
             int col = ITEM_COLOR[sel];
             float bx = lx, by = SHORE_Y + 10;
+            // 推车的小朋友站在车后面
+            kid.draw(c, X(bx + kidOff), Y(by + 2), 130 * s);
             // 地上的影子
             paint.setColor(Color.argb(90, 0, 0, 0));
             rect.set(X(bx - 52), Y(by - 6), X(bx + 52), Y(by + 8));
@@ -872,16 +913,47 @@ public class FireworkActivity extends Activity {
             c.translate(X(bx), Y(by));
             c.scale(s * (1 + sq), s * (1 - sq));
             c.rotate(tilt);
+            float o = 3;
+            // 发射筒（颜色跟着花样变）：描边 → 底色 → 下半暗 → 高光
+            paint.setColor(Toon.OUTLINE);
+            rect.set(-20 - o, -96 - o, 20 + o, -22);
+            c.drawRoundRect(rect, 10 + o, 10 + o, paint);
+            paint.setColor(Toon.dark(col, 0.78f));
+            rect.set(-20, -96, 20, -22);
+            c.drawRoundRect(rect, 10, 10, paint);
+            paint.setColor(col);
+            rect.set(-20, -96, 12, -22);
+            c.drawRoundRect(rect, 10, 10, paint);
+            paint.setColor(Color.argb(110, 255, 255, 255));
+            rect.set(-20, -78, 20, -70); c.drawRect(rect, paint);
+            rect.set(-20, -50, 20, -42); c.drawRect(rect, paint);
+            paint.setColor(Color.argb(170, 255, 255, 255));
+            rect.set(-14, -90, -8, -60);
+            c.drawRoundRect(rect, 3, 3, paint);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(-16, -104, 16, -88);
+            c.drawOval(rect, paint);
+            paint.setColor(Color.rgb(60, 52, 80));
+            rect.set(-12, -101, 12, -91);
+            c.drawOval(rect, paint);
             // 小木车
+            paint.setColor(Toon.OUTLINE);
+            rect.set(-46 - o, -26 - o, 46 + o, -4 + o);
+            c.drawRoundRect(rect, 8 + o, 8 + o, paint);
             paint.setColor(Color.rgb(121, 85, 72));
             rect.set(-46, -26, 46, -4);
             c.drawRoundRect(rect, 8, 8, paint);
-            paint.setColor(Color.rgb(161, 136, 127));
-            rect.set(-46, -26, 46, -20);
-            c.drawRoundRect(rect, 4, 4, paint);
+            paint.setColor(Color.rgb(170, 128, 110));
+            rect.set(-46, -26, 46, -13);
+            c.drawRoundRect(rect, 8, 8, paint);
+            paint.setColor(Color.argb(120, 255, 255, 255));
+            rect.set(-38, -23, -10, -19);
+            c.drawRoundRect(rect, 2, 2, paint);
             float wheelRot = lx * 0.02f;
             for (int sd = -1; sd <= 1; sd += 2) {
-                paint.setColor(Color.rgb(62, 39, 35));
+                paint.setColor(Toon.OUTLINE);
+                c.drawCircle(sd * 28, -2, 12 + o, paint);
+                paint.setColor(Color.rgb(93, 64, 55));
                 c.drawCircle(sd * 28, -2, 12, paint);
                 paint.setColor(Color.rgb(188, 170, 164));
                 c.drawCircle(sd * 28, -2, 4, paint);
@@ -890,86 +962,44 @@ public class FireworkActivity extends Activity {
                 float wx = (float) Math.cos(wheelRot) * 9, wy = (float) Math.sin(wheelRot) * 9;
                 c.drawLine(sd * 28 - wx, -2 - wy, sd * 28 + wx, -2 + wy, line);
             }
-            // 发射筒（颜色跟着花样变）
-            paint.setColor(col);
-            rect.set(-20, -96, 20, -22);
-            c.drawRoundRect(rect, 10, 10, paint);
-            paint.setColor(Color.argb(110, 255, 255, 255));
-            rect.set(-20, -78, 20, -70); c.drawRect(rect, paint);
-            rect.set(-20, -50, 20, -42); c.drawRect(rect, paint);
-            paint.setColor(Color.argb(70, 0, 0, 0));
-            rect.set(8, -96, 20, -22);
-            c.drawRoundRect(rect, 6, 6, paint);
-            paint.setColor(Color.rgb(40, 40, 60));
-            rect.set(-14, -102, 14, -90);
-            c.drawOval(rect, paint);
             c.restore();
             // 头顶上下浮动的小箭头
             float ay = by - 136 + (float) Math.sin(time * 4) * 6;
-            paint.setColor(withAlpha(col, 0.9f));
             path.reset();
             path.moveTo(X(bx - 13), Y(ay - 10)); path.lineTo(X(bx + 13), Y(ay - 10)); path.lineTo(X(bx), Y(ay + 6)); path.close();
+            line.setStrokeWidth(6 * s);
+            line.setStrokeJoin(Paint.Join.ROUND);
+            line.setColor(Toon.OUTLINE);
+            c.drawPath(path, line);
+            paint.setColor(col);
             c.drawPath(path, paint);
         }
 
         private void drawPops(Canvas c) {
             for (Pop p : pops) {   // 飘字：弹出 → 慢慢上浮 → 淡出
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.3f));
-                float y = p.y - 50 * easeOutCubic(t);
+                float t = p.age / p.life, k = Ui.outBack(Math.min(1, p.age / 0.3f));
+                float y = p.y - 50 * Ui.outCubic(t);
                 float a = t < 0.7f ? 1 : 1 - (t - 0.7f) / 0.3f;
-                text.setTextSize(p.size * s);
                 c.save();
                 c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 130), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor(withAlpha(p.color, a));
-                c.drawText(p.s, X(p.x), Y(y), text);
+                ui.label(c, p.s, p.x, y, p.size, withAlpha(p.color, a), withAlpha(Toon.OUTLINE, a), Paint.Align.CENTER);
                 c.restore();
             }
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(110, 0, 0, 20));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {   // 固定宽度：文字靠左，位数变化时不挪动
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c, int w, int h) {
             if (state == TITLE) return;
-            float size = h * 0.036f, cy = h * 0.06f, left = w * 0.03f;
-            String a = "🎆 " + count;
-            float wa = Math.max(pw("🎆 88888", size), pw(a, size));
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(countPulse * Math.PI), wa);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wb = pw(bs, size);
-                pill(c, left + wa + size * 0.6f + wb / 2, cy, bs, size, Color.rgb(255, 205, 210), 1, wb);
-            }
+            ui.pill(c, 30, 24, 250, "🎆", String.valueOf(count), 0xFFFF7043, countPulse);
+            if (baby) ui.pill(c, 296, 24, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);
             if (showing) {   // 表演进度
-                String ss = "🎵 烟花表演";
-                float wsx = pw(ss, size);
-                float rx = w * 0.97f - wsx / 2;
-                pill(c, rx, cy, ss, size, Color.rgb(255, 224, 130), 1, wsx);
-                float bw = wsx, bh = h * 0.008f, by = cy + size * 1.15f;
-                paint.setColor(Color.argb(90, 0, 0, 20));
-                rect.set(rx - bw / 2, by, rx + bw / 2, by + bh);
-                c.drawRoundRect(rect, bh / 2, bh / 2, paint);
-                paint.setColor(Color.rgb(255, 224, 130));
-                rect.set(rx - bw / 2, by, rx - bw / 2 + bw * Math.max(0, Math.min(1, showClock / Music.SHOW_LEN)), by + bh);
-                c.drawRoundRect(rect, bh / 2, bh / 2, paint);
+                float px = 1290, pw = 280;
+                ui.pill(c, px, 24, pw, "🎵", "烟花表演", 0xFFFFB300, 0);
+                ui.p.setColor(Color.argb(120, 0, 0, 20));
+                ui.rf.set(X(px + 20), Y(102), X(px + pw - 20), Y(114));
+                c.drawRoundRect(ui.rf, 6 * s, 6 * s, ui.p);
+                ui.p.setColor(0xFFFFE082);
+                ui.rf.set(X(px + 20), Y(102), X(px + 20 + (pw - 40) * Math.max(0, Math.min(1, showClock / Music.SHOW_LEN))), Y(114));
+                c.drawRoundRect(ui.rf, 6 * s, 6 * s, ui.p);
             }
         }
 
@@ -1009,76 +1039,35 @@ public class FireworkActivity extends Activity {
             }
             // 当前花样的名字：换的时候弹一下
             float k = easeOutBack(Math.min(1, nameT / 0.3f));
-            text.setTextSize(44 * s);
             c.save();
             c.scale(k, k, X(W / 2), Y(cy - 78));
             String nm = sel == SHOW ? (showing ? "表演中，OK 放惊喜" : "烟花表演 · 按 OK 开始") : NAMES[sel];
-            text.setColor(Color.argb(140, 0, 0, 0));
-            c.drawText(nm, X(W / 2) + 3 * s, Y(cy - 66) + 3 * s, text);
-            text.setColor(ITEM_COLOR[sel]);
-            c.drawText(nm, X(W / 2), Y(cy - 66), text);
+            ui.label(c, nm, W / 2, cy - 66, 44, ITEM_COLOR[sel], Toon.OUTLINE, Paint.Align.CENTER);
             c.restore();
         }
 
         private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (90 * Math.min(1, t * 1.5f)), 0, 0, 10));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.54f, ch = h * 0.56f, cx = w / 2f, cy = h * 0.47f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(235, 20, 22, 58));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
+            float ct = Math.max(0, cardT) * 0.4f;   // cardT 是 0..1 的进度，换回秒
+            String mus = "▲ 音乐 " + (musicOn ? "开" : "关"), sfxs = "▼ 音效 " + (soundOn ? "开" : "关");
             if (state == TITLE) {
-                text.setColor(Color.rgb(255, 224, 130));
-                text.setTextSize(h * 0.09f);
-                c.drawText("放烟花 🎆", cx, y + ch * 0.2f, text);
-                // 模式：◀ ▶ 选
-                float my = y + ch * 0.4f;
-                String[] ms = {"自由放烟花", "烟花表演 🎵"};
-                for (int i = 0; i < 2; i++) {
-                    float mx = cx + (i == 0 ? -1 : 1) * cw * 0.22f;
-                    boolean on = i == modeSel;
-                    float pwm = cw * 0.4f, phm = h * 0.085f;
-                    float k = on ? 1 + 0.03f * (float) Math.sin(time * 5) : 0.92f;
-                    c.save();
-                    c.scale(k, k, mx, my);
-                    paint.setColor(on ? Color.rgb(255, 213, 79) : Color.argb(60, 255, 255, 255));
-                    rect.set(mx - pwm / 2, my - phm / 2, mx + pwm / 2, my + phm / 2);
-                    c.drawRoundRect(rect, phm / 2, phm / 2, paint);
-                    text.setTextSize(h * 0.042f);
-                    text.setColor(on ? Color.rgb(40, 30, 10) : Color.argb(200, 255, 255, 255));
-                    c.drawText(ms[i], mx, my + h * 0.015f, text);
-                    c.restore();
-                }
-                text.setTextSize(h * 0.03f);
-                text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText(baby ? "按任意键，天上就开出一朵烟花" : "◀ ▶ 推着发射筒走　▲ ▼ 换花样　OK 发射", cx, y + ch * 0.58f, text);
-                c.drawText("◀ ▶ 选模式　　▲ 音乐：" + (musicOn ? "开" : "关") + "　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.68f, text);
-                text.setColor(Color.WHITE);
-                text.setTextSize(h * 0.045f);
-                c.drawText("按 OK 键开始", cx, y + ch * 0.87f, text);
+                ui.beginCard(c, ct, 940, 580, 0xFF7C4DFF);
+                mascot.draw(c, X(520), Y(292), 120 * s);
+                ui.title(c, "放烟花 🎆", 820, 270, 76, 0xFF5E35B1);
+                ui.button(c, 800 - 200, 385, 340, 92, "自由放烟花", 0xFFFF7043, modeF[0]);
+                ui.button(c, 800 + 200, 385, 340, 92, "烟花表演 🎵", 0xFF7C4DFF, modeF[1]);
+                ui.center(c, baby ? "按任意键，天上就开出一朵烟花" : "◀ ▶ 推着发射筒走　▲ ▼ 换花样　OK 发射", 800, 500, 30, 0xFF6D5A63);
+                ui.hints(c, 580, "◀ ▶ 选模式", mus, sfxs);
+                ui.hints(c, 645, "OK 开始");
             } else {
-                text.setColor(Color.rgb(255, 213, 79));
-                text.setTextSize(h * 0.09f);
-                c.drawText("休息一下", cx, y + ch * 0.22f, text);
-                text.setTextSize(h * 0.042f);
-                text.setColor(Color.rgb(255, 224, 130));
-                c.drawText("这次放了 " + count + " 朵 · 一共 " + total + " 朵", cx, y + ch * 0.39f, text);
-                text.setTextSize(h * 0.03f);
-                text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText("◀ 回到开始　　再按 返回 退出", cx, y + ch * 0.54f, text);
-                c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.66f, text);
-                text.setColor(Color.WHITE);
-                text.setTextSize(h * 0.045f);
-                c.drawText("按 OK 键继续", cx, y + ch * 0.86f, text);
+                ui.beginCard(c, ct, 900, 560, 0xFFFFB300);
+                mascot.draw(c, X(560), Y(290), 120 * s);
+                ui.title(c, "休息一下", 820, 268, 76, 0xFFF57C00);
+                ui.center(c, "这次放了 " + count + " 朵 · 一共 " + total + " 朵", 800, 370, 38, Ui.INK);
+                ui.button(c, 800, 465, 300, 88, "继续", 0xFF4CAF50, 1);
+                ui.hints(c, 575, "◀ 回到开始", "返回 退出");
+                ui.hints(c, 638, mus, sfxs, "OK 继续");
             }
-            c.restore();
+            ui.endCard(c);
         }
 
         // ------------------------------------------------------------ 背景（只画一次，存成位图）

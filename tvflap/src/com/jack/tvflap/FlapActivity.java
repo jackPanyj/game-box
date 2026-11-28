@@ -10,7 +10,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Choreographer;
 import android.view.InputDevice;
@@ -91,15 +90,14 @@ public class FlapActivity extends Activity {
 
         static final class Tree { float x, gapY, gap; boolean scored; int seed; }
         static final class Bit { float x, y, vx, vy, life, max, size; int color; boolean feather; float rot; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
 
         private final ArrayList<Tree> trees = new ArrayList<>(), treePool = new ArrayList<>();
         private final ArrayList<Bit> bits = new ArrayList<>(), bitPool = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Critter bird = Critter.chick();   // 扑扑：圆滚滚的黄色小鸟
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final Path path = new Path();
         private Sfx sfx = new Sfx();
@@ -118,7 +116,7 @@ public class FlapActivity extends Activity {
 
         private int state = TITLE, score, best, lives = maxLives, medal = -1;
         private float time, dist, speed = speed0, cardT, shake, flash, scorePulse, heartPulse, shownScore, medalT = 9, fallT;
-        private float bx = 230, by = 420, vy, rot, wingT = 9, sq, sqV, invuln, blinkT = 2, nextGapY = 420;
+        private float bx = 230, by = 420, vy, rot, wingT = 9, invuln, nextGapY = 420;
         private Shader sky;
         private int shaderH = -1;
 
@@ -128,9 +126,8 @@ public class FlapActivity extends Activity {
             best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            text.setFontFeatureSettings("tnum");   // 等宽数字，HUD 不晃
-            text.setTextAlign(Paint.Align.CENTER);
+            bird.body = 0xFFFFD54F; bird.belly = 0xFFFFECB3; bird.accent = 0xFFFF7043; bird.rebuild();
+            bird.shadow = false;
             setFocusable(true);
         }
 
@@ -139,7 +136,7 @@ public class FlapActivity extends Activity {
         // ------------------------------------------------------------ 流程
 
         private void newGame() {
-            treePool.addAll(trees); trees.clear(); bits.clear(); pops.clear();
+            treePool.addAll(trees); trees.clear(); bits.clear(); ui.fx.clear();
             score = 0; shownScore = 0; lives = maxLives; medal = -1; newRecord = false;
             by = 420; vy = 0; rot = 0; invuln = 0; speed = speed0; fallT = 0; nextGapY = 430;
             ready = true;   // 先悬停，等第一次扑翅膀再开始
@@ -149,7 +146,7 @@ public class FlapActivity extends Activity {
         }
 
         private void gameOver() {
-            state = OVER; cardT = -0.9f; fallT = 0;
+            state = OVER; cardT = -0.36f; fallT = 0;
             if (score > best) { best = score; newRecord = true; prefs.edit().putInt(bestKey, best).apply(); }
             if (music != null) music.pause();
             sound(Sfx.OVER);
@@ -191,7 +188,7 @@ public class FlapActivity extends Activity {
             }
             if (repeat > 0) return true;
             if (isOk(k)) {
-                if (state == TITLE || (state == OVER && cardT > 0.3f)) newGame();
+                if (state == TITLE || (state == OVER && cardT > 0.12f)) newGame();
                 else if (state == PAUSE) {
                     state = PLAY; lastFrame = 0; sound(Sfx.CLICK);
                     if (musicOn && music != null) music.resume();
@@ -216,7 +213,7 @@ public class FlapActivity extends Activity {
             if (ready) { ready = false; spawnTree(W + 200); }
             vy = -flapV;
             wingT = 0;
-            sqV -= 2.0f;   // 扑一下：身体拉长一点
+            bird.jump(1);   // 扑一下：身体拉长一点
             for (int i = 0; i < 2; i++) puff(bx - 26, by + 10);
             sound(Sfx.FLAP);
         }
@@ -251,7 +248,13 @@ public class FlapActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            for (int i = pops.size() - 1; i >= 0; i--) { Pop p = pops.get(i); p.age += dt; if (p.age >= p.life) pops.remove(i); }
+            ui.fx.update(dt);
+            if (state == OVER) bird.pose = by >= GROUND - BR - 1 ? Toon.SAD : Toon.HURT;
+            else if (state == TITLE) bird.pose = Toon.HAPPY;
+            else if (wingT < 0.35f) bird.pose = Toon.JUMP;
+            else if (state == PLAY && !ready && vy > 250) bird.pose = Toon.FALL;
+            else bird.pose = Toon.IDLE;
+            bird.update(dt);
             for (int i = bits.size() - 1; i >= 0; i--) {
                 Bit b = bits.get(i);
                 b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vx * dt * 0.8f;
@@ -262,11 +265,8 @@ public class FlapActivity extends Activity {
             flash = Math.max(0, flash - dt * 3);
             scorePulse = Math.max(0, scorePulse - dt * 4);
             heartPulse = Math.max(0, heartPulse - dt * 2.5f);
-            cardT = Math.min(1, cardT + dt / 0.4f);
+            cardT += dt;   // 秒
             medalT += dt; wingT += dt;
-            blinkT -= dt; if (blinkT < -0.15f) blinkT = 2 + random.nextFloat() * 3;
-            float acc = -220 * sq - 14 * sqV;
-            sqV += acc * dt; sq += sqV * dt;
             shownScore += (score - shownScore) * Math.min(1, dt * 10);
             if (Math.abs(score - shownScore) < 0.5f) shownScore = score;
 
@@ -288,7 +288,7 @@ public class FlapActivity extends Activity {
                     vy = Math.min(maxFall * 1.4f, vy + grav * dt);
                     by += vy * dt;
                     rot += (90 - rot) * Math.min(1, dt * 6);
-                    if (by >= GROUND - BR) { by = GROUND - BR; vy = 0; sqV += 2.5f; sound(Sfx.BUMP); }
+                    if (by >= GROUND - BR) { by = GROUND - BR; vy = 0; bird.land(1); sound(Sfx.BUMP); }
                 }
                 return;
             }
@@ -311,13 +311,14 @@ public class FlapActivity extends Activity {
                 if (t.x < -TW - 60) { treePool.add(trees.remove(i)); continue; }
                 if (!t.scored && t.x + TW < bx - BR) {
                     t.scored = true; score++; scorePulse = 1;
-                    pop(bx + 40, by - 70, "+1", Color.rgb(178, 255, 89), 52);
+                    pop(bx + 40, by - 70, "+1", 0xFF43A047, 52);
                     sound(Sfx.SCORE);
                     int m = medalFor(score);
                     if (m > medal) {
                         medal = m; medalT = 0;
-                        pop(W / 2, 260, "拿到" + MEDALS[m] + "！", MEDAL_COL[m], 70);
-                        sparkle(W / 2, 260, 24, MEDAL_COL[m]);
+                        pop(W / 2, 260, "拿到" + MEDALS[m] + "！", Toon.dark(MEDAL_COL[m], 0.8f), 70);
+                        ui.fx.burst(W / 2, 260, MEDAL_COL[m], 20);
+                        bird.poke();
                         sound(Sfx.MEDAL);
                     }
                 }
@@ -353,12 +354,14 @@ public class FlapActivity extends Activity {
 
         private void hit() {   // 宝宝模式掉一条命，还能接着飞
             lives--; heartPulse = 1; invuln = 2.2f; shake = 0.3f; flash = 0.6f;
+            bird.hurt();
             feathers(8);
             sound(Sfx.HIT);
         }
 
         private void crash() {
             lives = 0; heartPulse = 1; shake = 0.45f; flash = 1;
+            bird.hurt();
             feathers(14);
             sound(Sfx.HIT);
             vy = -300;
@@ -401,19 +404,7 @@ public class FlapActivity extends Activity {
             }
         }
 
-        private void sparkle(float x, float y, int n, int color) {
-            for (int i = 0; i < n && bits.size() < 180; i++) {
-                Bit b = bit();
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 200 + random.nextFloat() * 300;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp;
-                b.max = b.life = 0.6f + random.nextFloat() * 0.4f; b.color = color; b.feather = false; b.size = 8;
-            }
-        }
-
-        private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.0f; pops.add(p);
-        }
+        private void pop(float x, float y, String s, int color, float size) { ui.fx.text(x, y, s, color, size); }
 
         // ------------------------------------------------------------ 缓动
 
@@ -435,6 +426,7 @@ public class FlapActivity extends Activity {
             s = Math.max(w / W, h / H);
             float shx = shake > 0 ? (random.nextFloat() - 0.5f) * 24 * shake : 0, shy = shake > 0 ? (random.nextFloat() - 0.5f) * 24 * shake : 0;
             ox = (w - W * s) / 2 + shx; oy = (h - H * s) / 2 + shy;
+            ui.frame(s, ox, oy, w, h);
             drawBackground(c, w, h);
             for (Tree t : trees) drawTree(c, t);
             drawGround(c, w, h);
@@ -451,22 +443,10 @@ public class FlapActivity extends Activity {
             }
             drawBird(c);
             if (state == PLAY && ready) drawReadyHint(c);
-            for (Pop p : pops) {   // 飘字：弹出 → 减速上浮 → 淡出
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 70 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
+            ui.fx.draw(c);
             if (flash > 0) { paint.setColor(Color.argb((int) (120 * flash), 255, 255, 255)); c.drawRect(0, 0, w, h, paint); }
             drawHud(c, w, h);
-            if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            if (state != PLAY && cardT > 0) drawCard(c);
         }
 
         private void drawBackground(Canvas c, int w, int h) {
@@ -546,11 +526,26 @@ public class FlapActivity extends Activity {
         private void drawTree(Canvas c, Tree t) {
             float top = t.gapY - t.gap / 2, bot = t.gapY + t.gap / 2;
             float l = t.x, r = t.x + TW;
-            // 树干
+            // 树干：深色描边 + 本色 + 右侧暗面 + 左侧高光
+            paint.setColor(Toon.OUTLINE);
+            rect.set(X(l + 9), Y(-30), X(r - 9), Y(top - 15));
+            c.drawRect(rect, paint);
+            rect.set(X(l + 9), Y(bot + 15), X(r - 9), Y(GROUND + 6));
+            c.drawRect(rect, paint);
             paint.setColor(Color.rgb(141, 103, 72));
             rect.set(X(l + 14), Y(-20), X(r - 14), Y(top - 20));
             c.drawRect(rect, paint);
             rect.set(X(l + 14), Y(bot + 20), X(r - 14), Y(GROUND + 2));
+            c.drawRect(rect, paint);
+            paint.setColor(Color.argb(55, 40, 20, 40));
+            rect.set(X(r - 40), Y(-20), X(r - 14), Y(top - 20));
+            c.drawRect(rect, paint);
+            rect.set(X(r - 40), Y(bot + 20), X(r - 14), Y(GROUND + 2));
+            c.drawRect(rect, paint);
+            paint.setColor(Color.argb(60, 255, 255, 255));
+            rect.set(X(l + 22), Y(-20), X(l + 32), Y(top - 20));
+            c.drawRect(rect, paint);
+            rect.set(X(l + 22), Y(bot + 20), X(l + 32), Y(GROUND + 2));
             c.drawRect(rect, paint);
             // 树皮纹
             paint.setColor(Color.rgb(109, 76, 65));
@@ -573,132 +568,64 @@ public class FlapActivity extends Activity {
 
         private void leaves(Canvas c, float cx, float cy, boolean hanging, int seed) {
             float sway = (float) Math.sin(time * 2 + seed) * 3;
-            paint.setColor(Color.rgb(56, 142, 60));
-            c.drawCircle(X(cx - 50 + sway), Y(cy), 36 * s, paint);
-            c.drawCircle(X(cx + 50 + sway), Y(cy), 36 * s, paint);
-            c.drawCircle(X(cx + sway), Y(cy + (hanging ? -10 : 10)), 46 * s, paint);
+            for (int pass = 0; pass < 2; pass++) {   // 先描深色边，再填叶子
+                float o = pass == 0 ? 5 : 0;
+                paint.setColor(pass == 0 ? Toon.OUTLINE : Color.rgb(56, 142, 60));
+                c.drawCircle(X(cx - 50 + sway), Y(cy), (36 + o) * s, paint);
+                c.drawCircle(X(cx + 50 + sway), Y(cy), (36 + o) * s, paint);
+                c.drawCircle(X(cx + sway), Y(cy + (hanging ? -10 : 10)), (46 + o) * s, paint);
+            }
             paint.setColor(Color.rgb(102, 187, 106));
             c.drawCircle(X(cx - 30 + sway), Y(cy + (hanging ? 4 : -4)), 26 * s, paint);
             c.drawCircle(X(cx + 26 + sway), Y(cy + (hanging ? 8 : -8)), 22 * s, paint);
             if (seed % 3 == 0) {   // 有的树叶上挂着小红果
+                float fy = cy + (hanging ? 26 : -26);
+                paint.setColor(Toon.OUTLINE);
+                c.drawCircle(X(cx + 10 + sway), Y(fy), 11 * s, paint);
                 paint.setColor(Color.rgb(239, 83, 80));
-                c.drawCircle(X(cx + 10 + sway), Y(cy + (hanging ? 26 : -26)), 8 * s, paint);
+                c.drawCircle(X(cx + 10 + sway), Y(fy), 8 * s, paint);
+                paint.setColor(Color.argb(170, 255, 255, 255));
+                c.drawCircle(X(cx + 7 + sway), Y(fy - 3), 2.5f * s, paint);
             }
         }
 
-        /** 扑扑：圆滚滚的黄色小鸟，橙色小嘴，头顶一撮呆毛。 */
+        /** 扑扑：角色库里的小黄鸡，跟着飞行角度转身体。 */
         private void drawBird(Canvas c) {
             if (invuln > 0 && ((int) (invuln * 10)) % 2 == 0) return;   // 无敌时闪烁
-            float sqv = Math.max(-0.4f, Math.min(0.4f, sq));
             c.save();
-            c.translate(X(bx), Y(by));
-            c.rotate(rot);
-            c.scale(s * (1 + sqv * 0.22f), s * (1 - sqv * 0.22f));
-            // 尾巴
-            paint.setColor(Color.rgb(255, 160, 0));
-            path.reset();
-            path.moveTo(-26, -4); path.lineTo(-48, -16); path.lineTo(-44, 2); path.lineTo(-50, 14); path.lineTo(-24, 8); path.close();
-            c.drawPath(path, paint);
-            // 身体
-            paint.setColor(Color.rgb(255, 213, 79));
-            c.drawCircle(0, 0, 34, paint);
-            paint.setColor(Color.rgb(255, 236, 179));   // 肚子
-            rect.set(-18, 2, 22, 30);
-            c.drawOval(rect, paint);
-            // 呆毛
-            paint.setColor(Color.rgb(255, 179, 0));
-            path.reset();
-            path.moveTo(-4, -32); path.quadTo(-8, -50, 4, -50); path.quadTo(0, -40, 6, -33); path.close();
-            c.drawPath(path, paint);
-            // 眼睛
-            float eye = blinkT < 0 || state == OVER ? 0.15f : 1;
-            paint.setColor(Color.WHITE);
-            rect.set(4, -20 - 10 * eye, 26, -20 + 10 * eye);
-            c.drawOval(rect, paint);
-            if (state == OVER) {   // 晕了：转圈圈眼
-                paint.setColor(Color.rgb(55, 71, 79));
-                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3);
-                c.drawCircle(15, -20, 6, paint);
-                paint.setStyle(Paint.Style.FILL);
-            } else if (eye > 0.5f) {
-                paint.setColor(Color.rgb(55, 71, 79));
-                c.drawCircle(18, -19, 5.5f, paint);
-                paint.setColor(Color.WHITE);
-                c.drawCircle(20, -21, 2, paint);
-            }
-            paint.setColor(Color.argb(150, 255, 138, 128));   // 腮红
-            c.drawCircle(8, -2, 6, paint);
-            // 嘴
-            paint.setColor(Color.rgb(255, 112, 67));
-            path.reset();
-            path.moveTo(28, -10); path.lineTo(48, -4); path.lineTo(28, 4); path.close();
-            c.drawPath(path, paint);
-            // 翅膀：扑一下时快速向下扇，再慢慢收回
-            float wa;
-            if (wingT < 0.08f) wa = -40 + 90 * easeInCubic(wingT / 0.08f);
-            else if (wingT < 0.35f) wa = 50 - 90 * easeOutCubic((wingT - 0.08f) / 0.27f);
-            else wa = -40 + (float) Math.sin(time * 4) * 4;
-            c.save();
-            c.rotate(wa, -6, 0);
-            paint.setColor(Color.rgb(255, 179, 0));
-            rect.set(-30, -8, 6, 12);
-            c.drawOval(rect, paint);
-            paint.setColor(Color.rgb(255, 202, 40));
-            rect.set(-26, -6, 0, 6);
-            c.drawOval(rect, paint);
-            c.restore();
+            c.rotate(rot, X(bx), Y(by));
+            bird.draw(c, X(bx), Y(by) + 38 * s, 105 * s);   // 身体中心对准碰撞圆心
             c.restore();
         }
 
         private void drawReadyHint(Canvas c) {
             float k = 1 + 0.06f * (float) Math.sin(time * 6);
             float y = 560 + (float) Math.sin(time * 6) * 8;
-            text.setTextSize(52 * s * k);
-            text.setColor(Color.argb(90, 0, 0, 0));
-            c.drawText("按 OK 扑扑翅膀", X(W / 2) + 3 * s, Y(y) + 3 * s, text);
-            text.setColor(Color.WHITE);
-            c.drawText("按 OK 扑扑翅膀", X(W / 2), Y(y), text);
+            c.save();
+            c.scale(k, k, X(W / 2), Y(y - 18));
+            ui.label(c, "按 OK 扑扑翅膀", W / 2, y, 52, Color.WHITE, Ui.INK, Paint.Align.CENTER);
+            c.restore();
             // 小箭头一跳一跳指向小鸟
             float ay = by - 110 - (float) Math.abs(Math.sin(time * 5)) * 18;
-            paint.setColor(Color.WHITE);
             path.reset();
             path.moveTo(X(bx - 18), Y(ay)); path.lineTo(X(bx + 18), Y(ay)); path.lineTo(X(bx), Y(ay + 24)); path.close();
+            ui.stroke.setStrokeWidth(8 * s);
+            ui.stroke.setColor(Toon.OUTLINE);
+            c.drawPath(path, ui.stroke);
+            paint.setColor(Color.WHITE);
             c.drawPath(path, paint);
         }
 
         // ------------------------------------------------------------ HUD 和卡片
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(80, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {   // 固定宽度：文字靠左，位数变化时不挪动
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
-        private void heart(Canvas c, float cx, float cy, float r, boolean full) {
-            paint.setColor(full ? Color.rgb(239, 83, 80) : Color.argb(110, 255, 255, 255));
-            c.drawCircle(cx - r * 0.5f, cy - r * 0.2f, r * 0.55f, paint);
-            c.drawCircle(cx + r * 0.5f, cy - r * 0.2f, r * 0.55f, paint);
-            path.reset();
-            path.moveTo(cx - r * 1.02f, cy); path.lineTo(cx, cy + r * 1.05f); path.lineTo(cx + r * 1.02f, cy); path.lineTo(cx, cy - r * 0.2f);
-            path.close();
-            c.drawPath(path, paint);
-        }
-
         /** 奖牌：圆牌 + 两条绶带 + 中间一颗星。原点在牌子中心，r 是半径（屏幕像素）。 */
         private void drawMedal(Canvas c, float cx, float cy, float r, int m) {
+            // 深色描边：绶带和圆牌外面各垫一层
+            paint.setColor(Toon.OUTLINE);
+            float o = Math.max(1.5f, r * 0.09f);
+            rect.set(cx - r * 0.7f - o, cy - r * 2.1f - o, cx + r * 0.7f + o, cy - r * 0.6f);
+            c.drawRoundRect(rect, o, o, paint);
+            c.drawCircle(cx, cy, r + o, paint);
             paint.setColor(Color.rgb(66, 165, 245));
             path.reset();
             path.moveTo(cx - r * 0.7f, cy - r * 2.1f); path.lineTo(cx - r * 0.1f, cy - r * 2.1f); path.lineTo(cx + r * 0.3f, cy - r * 0.6f); path.lineTo(cx - r * 0.3f, cy - r * 0.6f); path.close();
@@ -718,102 +645,72 @@ public class FlapActivity extends Activity {
                 c.drawCircle(cx, cy, r * 0.82f, paint);
                 paint.setStyle(Paint.Style.FILL);
             }
-            text.setTextSize(r * 1.1f);
-            text.setColor(Color.WHITE);
-            c.drawText("★", cx, cy + r * 0.38f, text);
+            paint.setColor(Color.argb(60, 40, 20, 40));   // 下半边压暗一点
+            c.drawArc(cx - r, cy - r, cx + r, cy + r, 20, 140, false, paint);
+            paint.setColor(Color.WHITE);
+            ui.starRaw(c, cx, cy + r * 0.04f, r * 0.55f, 0, paint);
+            paint.setColor(Color.argb(140, 255, 255, 255));
+            c.drawCircle(cx - r * 0.45f, cy - r * 0.45f, r * 0.16f, paint);
         }
 
         private void drawHud(Canvas c, int w, int h) {
             if (state == TITLE) return;
-            float size = h * 0.038f, cy = h * 0.06f, left = w * 0.03f, right = w * 0.97f, gapw = size * 0.6f;
-            String a = "得分 " + Math.round(shownScore), b = "最高 " + best;
-            float wa = Math.max(pw("得分 888", size), pw(a, size)), wb = Math.max(pw("最高 888", size), pw(b, size));
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(scorePulse * Math.PI), wa);
-            pill(c, left + wa + gapw + wb / 2, cy, b, size, Color.rgb(255, 213, 79), 1, wb);
+            ui.pill(c, 30, 26, 270, "⭐", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
+            ui.pill(c, 316, 26, 270, "🏆", "最高 " + best, 0xFF26A69A, 0);
             // 下一块奖牌：固定宽度胶囊
-            if (medal < tiers.length - 1) {
-                String ns = "下一块奖牌 " + Math.max(0, tiers[medal + 1] - score);
-                float wn = Math.max(pw("下一块奖牌 888", size), pw(ns, size));
-                pill(c, w / 2f, cy, ns, size, MEDAL_COL[medal + 1], 1, wn);
+            if (medal < tiers.length - 1)
+                ui.pill(c, 602, 26, 380, "🎯", "下一块奖牌 " + Math.max(0, tiers[medal + 1] - score), Toon.dark(MEDAL_COL[medal + 1], 0.85f), 0);
+            if (baby) {
+                ui.pill(c, 1230, 26, 200, "❤", "× " + lives, 0xFFFF5C8A, heartPulse);
+                ui.pill(c, 30, 104, 300, "👶", "宝宝模式", 0xFF7E8CE0, 0);
             }
             // 已拿到的奖牌：右上角弹出来
             if (medal >= 0) {
                 float k = easeOutBack(clamp01(medalT / 0.5f));
-                float mx = baby ? right - size * 6.6f : right - size * 1.1f;
+                float mx = X(1515), my = Y(66);
                 c.save();
-                c.rotate((1 - k) * -90, mx, cy + size * 0.3f);
-                drawMedal(c, mx, cy + size * 0.5f, size * 0.75f * Math.max(0.01f, k), medal);
+                c.rotate((1 - k) * -90, mx, my);
+                drawMedal(c, mx, my, 28 * s * Math.max(0.01f, k), medal);
                 c.restore();
-            }
-            if (baby) {
-                float hr = size * 0.42f, step = size * 1.15f, wh = maxLives * step + size * 0.9f, ph = size * 1.7f;
-                float hcx = right - wh / 2, k = 1 + 0.08f * (float) Math.sin(heartPulse * Math.PI);
-                c.save();
-                c.scale(k, k, hcx, cy);
-                paint.setColor(Color.argb(80, 0, 0, 0));
-                rect.set(hcx - wh / 2, cy - ph / 2, hcx + wh / 2, cy + ph / 2);
-                c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-                for (int i = 0; i < maxLives; i++) heart(c, right - wh + size * 0.45f + step * (i + 0.5f), cy - hr * 0.1f, hr, i < lives);
-                c.restore();
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, left + wbb / 2, cy + size * 2.1f, bs, size, Color.rgb(255, 205, 210), 1, wbb);
             }
         }
 
-        private void drawCard(Canvas c, int w, int h) {
+        private void drawCard(Canvas c) {
             float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.5f, ch = h * 0.58f, cx = w / 2f, cy = h * 0.5f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(238, 40, 53, 77));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            String title, sub, l1, hint;
-            int tc = Color.rgb(255, 213, 79);
             int m = medalFor(score);
+            int accent = state == OVER ? (m >= 0 ? 0xFF66BB6A : 0xFFFF7043) : state == PAUSE ? 0xFFFFB300 : 0xFFFFA726;
+            ui.beginCard(c, t, 900, 580, accent);
+            String title, sub, l1, l2 = null, btn;
             if (state == TITLE) {
                 title = "扑扑小鸟"; sub = "从大树中间钻过去";
-                l1 = "按 OK 扑一下翅膀 · 铜牌 " + tiers[0] + " · 银牌 " + tiers[1] + " · 金牌 " + tiers[2];
-                hint = "按 OK 键开始";
+                l1 = "按 OK 扑一下翅膀";
+                l2 = "铜牌 " + tiers[0] + " · 银牌 " + tiers[1] + " · 金牌 " + tiers[2];
+                btn = "OK 开始";
             } else if (state == PAUSE) {
                 title = "暂停"; sub = "得分 " + score;
-                l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续";
+                l1 = "◀ 重新开始"; btn = "OK 继续";
             } else {
-                title = m >= 0 ? "飞得真棒！" : "差一点点！"; tc = Color.WHITE;
+                title = m >= 0 ? "飞得真棒！" : "差一点点！";
                 sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
                 l1 = m >= 0 ? "拿到了" + MEDALS[m] + (m < tiers.length - 1 ? " · 再钻 " + (tiers[m + 1] - score) + " 个拿" + MEDALS[m + 1] : "")
                         : "再钻 " + (tiers[0] - score) + " 个就能拿铜牌";
-                hint = "真棒，按 OK 再飞一次吧！";
+                btn = "OK 再飞一次";
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.085f);
-            c.drawText(title, cx, y + ch * 0.19f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * (state == OVER ? 0.06f : 0.042f));
-            c.drawText(sub, cx, y + ch * 0.34f, text);
+            ui.title(c, title, 800, 272, 80, accent);
+            ui.title(c, sub, 800, 360, state == OVER ? 54 : 44, 0xFFFF8A3D);
             if (state == OVER && m >= 0) {   // 奖牌转着弹进来
-                float k = easeOutBack(clamp01((t - 0.3f) / 0.5f));
-                float mx = cx + cw * 0.36f, my = y + ch * 0.3f;
+                float k = easeOutBack(clamp01((t - 0.12f) / 0.2f));
+                float mx = X(1130), my = Y(330);
                 c.save();
                 c.rotate((1 - k) * 180, mx, my);
-                drawMedal(c, mx, my, h * 0.045f * Math.max(0.01f, k), m);
+                drawMedal(c, mx, my, 44 * s * Math.max(0.01f, k), m);
                 c.restore();
             }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * 0.5f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.66f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.86f, text);
-            c.restore();
+            ui.center(c, l1, 800, 450, 32, 0xFF6D5A63);
+            if (l2 != null) ui.center(c, l2, 800, 495, 30, 0xFF8D7B83);
+            ui.button(c, 800, 590, 320, 84, btn, accent, 1);
+            ui.hints(c, 690, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"), "返回 退出");
+            ui.endCard(c);
         }
     }
 }

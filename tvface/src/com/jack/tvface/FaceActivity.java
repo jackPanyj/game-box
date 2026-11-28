@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -106,9 +107,14 @@ public class FaceActivity extends Activity {
         private static final int[] HAIR_COL = {0, Color.rgb(255, 202, 40), Color.rgb(109, 76, 65), Color.rgb(48, 40, 40),
                 Color.rgb(255, 138, 64), Color.rgb(240, 98, 146), Color.rgb(126, 87, 194), Color.rgb(48, 40, 40)};
 
-        static final class Bit { boolean on; float x, y, vx, vy, life, max, size, rot, vr; int color; String s; }
-
-        private final Bit[] bits = new Bit[120];
+        // 共享界面库 + 卡片上的小主持人；脸统一成角色库的画风（深色描边 + 上亮下暗）
+        private final Ui ui = new Ui();
+        private final Toon host = new Toon();
+        private final Paint ol = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Shader faceShade = new LinearGradient(0, -1, 0, 1,
+                new int[]{Color.argb(70, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(0, 40, 20, 40), Color.argb(50, 40, 20, 40)},
+                new float[]{0, 0.38f, 0.62f, 1}, Shader.TileMode.CLAMP);
+        private final Matrix shadeM = new Matrix();
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -160,7 +166,13 @@ public class FaceActivity extends Activity {
             stroke.setStyle(Paint.Style.STROKE);
             stroke.setStrokeCap(Paint.Cap.ROUND);
             stroke.setStrokeJoin(Paint.Join.ROUND);
-            for (int i = 0; i < bits.length; i++) bits[i] = new Bit();
+            ol.setColor(Toon.OUTLINE);
+            ol.setStyle(Paint.Style.FILL_AND_STROKE);
+            ol.setStrokeWidth(9);
+            ol.setStrokeJoin(Paint.Join.ROUND);
+            host.hairStyle = Toon.HAIR_PIGTAIL; host.hair = 0xFF5D4037; host.shirt = 0xFFFF7043; host.pants = 0xFF5C6BC0;
+            host.skirt = true; host.shoes = 0xFFFFCA28; host.rebuild();
+            host.lookFront = true;
             syncCarousel();
             rowY = row;
             setFocusable(true);
@@ -437,46 +449,21 @@ public class FaceActivity extends Activity {
                 }
                 if (spinT >= 1) { spinT = 9; bounceT = 0; talkT = 0.7f; sound(Sfx.KAZOO); confetti(760, 420); }
             }
-            for (Bit b : bits) {
-                if (!b.on) continue;
-                b.life -= dt;
-                if (b.life <= 0) { b.on = false; continue; }
-                b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 500 * dt; b.rot += b.vr * dt;
-            }
-        }
-
-        private Bit bit() {
-            for (Bit b : bits) if (!b.on) { b.on = true; return b; }
-            return null;
+            ui.fx.update(dt);
+            int hp = state == PAUSE ? Toon.SIT : Toon.HAPPY;
+            if (hp != host.pose) { host.pose = hp; host.poke(); }
+            host.update(dt);
         }
 
         private void puff(int part) {
             float[] py = {0, 0, -30, -90, 25, 100, 0, -200, -260, -30, 70};
-            for (int i = 0; i < 8; i++) {
-                Bit b = bit();
-                if (b == null) return;
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 200 + random.nextFloat() * 200;
-                b.x = 760 + (float) Math.cos(a) * 60; b.y = 430 + py[part] + (float) Math.sin(a) * 40;
-                b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 200;
-                b.max = b.life = 0.6f + random.nextFloat() * 0.3f; b.size = 30; b.rot = 0; b.vr = 200;
-                b.s = i % 2 == 0 ? "✦" : "★"; b.color = i % 3 == 0 ? Color.rgb(255, 241, 118) : Color.WHITE;
-            }
+            ui.fx.burst(760, 430 + py[part], Color.rgb(255, 241, 118), 5, Ui.Fx.STAR);
+            ui.fx.burst(760, 430 + py[part], Color.WHITE, 3, Ui.Fx.STAR);
         }
 
         private void confetti(float x, float y) {
-            String[] ss = {"★", "♥", "✦", "●"};
-            int[] cs = {Color.rgb(255, 213, 79), Color.rgb(240, 98, 146), Color.rgb(129, 212, 250), Color.rgb(174, 213, 129)};
-            for (int i = 0; i < 26; i++) {
-                Bit b = bit();
-                if (b == null) return;
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 300 + random.nextFloat() * 350;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 250;
-                b.max = b.life = 0.9f + random.nextFloat() * 0.5f; b.size = 28 + random.nextFloat() * 14;
-                b.rot = random.nextFloat() * 360; b.vr = (random.nextFloat() - 0.5f) * 600;
-                b.s = ss[i % 4]; b.color = cs[i % 4];
-            }
+            ui.fx.burst(x, y, 0, 20, Ui.Fx.CONFETTI);
+            ui.fx.burst(x, y, Color.rgb(240, 98, 146), 6, Ui.Fx.HEART);
         }
 
         // ------------------------------------------------------------ 缓动
@@ -503,6 +490,7 @@ public class FaceActivity extends Activity {
             int w = getWidth(), h = getHeight();
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
             if (bgH != h) {
                 bg = new LinearGradient(0, 0, 0, h, Color.rgb(255, 236, 179), Color.rgb(255, 204, 128), Shader.TileMode.CLAMP);
                 bgH = h;
@@ -528,7 +516,7 @@ public class FaceActivity extends Activity {
                 drawCarousel(c);
                 drawHud(c);
             }
-            drawBits(c);
+            ui.fx.draw(c);
             if (flyT < 0.7f && flyFace != null) drawFly(c);
             if (flashT > 0) {
                 paint.setColor(Color.argb((int) (230 * easeInCubic(flashT)), 255, 255, 255));
@@ -571,10 +559,14 @@ public class FaceActivity extends Activity {
             ears(c, f[EARS], side, ry, skin, dark, live ? pk(f, EARS, live) : 1);
             // 头
             headPath(sh);
+            c.drawPath(path, ol);
             paint.setColor(skin);
             c.drawPath(path, paint);
-            stroke.setColor(dark); stroke.setStrokeWidth(6);
-            c.drawPath(path, stroke);
+            shadeM.setScale(1, ry);   // 上亮下暗
+            faceShade.setLocalMatrix(shadeM);
+            paint.setShader(faceShade);
+            c.drawPath(path, paint);
+            paint.setShader(null);
             paint.setColor(Color.argb(60, 255, 255, 255));
             rect.set(-tr * 0.65f, -ry * 0.85f, -tr * 0.15f, -ry * 0.45f);
             c.drawOval(rect, paint);
@@ -645,6 +637,7 @@ public class FaceActivity extends Activity {
                 switch (e) {
                     case 1:
                         c.scale(k, k, sd * side, 0);
+                        c.drawCircle(sd * side, 0, 40, ol);
                         paint.setColor(skin); c.drawCircle(sd * side, 0, 40, paint);
                         paint.setColor(dark); c.drawCircle(sd * (side + 4), 0, 20, paint);
                         break;
@@ -653,6 +646,7 @@ public class FaceActivity extends Activity {
                         paint.setColor(skin);
                         path.reset();
                         path.moveTo(sd * (side - 20), -30); path.lineTo(sd * (side + 85), -80); path.lineTo(sd * (side - 10), 30); path.close();
+                        c.drawPath(path, ol);
                         c.drawPath(path, paint);
                         paint.setColor(dark);
                         path.reset();
@@ -660,17 +654,19 @@ public class FaceActivity extends Activity {
                         c.drawPath(path, paint);
                         break;
                     case 3:   // 大猴子耳朵
+                        c.drawCircle(sd * (side + 12), 0, 58, ol);
                         paint.setColor(skin); c.drawCircle(sd * (side + 12), 0, 58, paint);
                         paint.setColor(Color.rgb(255, 205, 210)); c.drawCircle(sd * (side + 16), 0, 34, paint);
                         break;
                     case 4:   // 兔子耳朵
                         c.rotate(sd * (12 + wig * 2), sd * 70, -ry + 20);
                         paint.setColor(skin);
-                        rect.set(sd * 70 - 36, -ry - 190, sd * 70 + 36, -ry + 40); c.drawOval(rect, paint);
+                        rect.set(sd * 70 - 36, -ry - 190, sd * 70 + 36, -ry + 40); c.drawOval(rect, ol); c.drawOval(rect, paint);
                         paint.setColor(Color.rgb(255, 205, 210));
                         rect.set(sd * 70 - 18, -ry - 160, sd * 70 + 18, -ry + 10); c.drawOval(rect, paint);
                         break;
                     default:   // 小熊耳朵
+                        c.drawCircle(sd * side * 0.7f, -ry * 0.82f, 46, ol);
                         paint.setColor(skin); c.drawCircle(sd * side * 0.7f, -ry * 0.82f, 46, paint);
                         paint.setColor(dark); c.drawCircle(sd * side * 0.7f, -ry * 0.82f, 24, paint);
                         break;
@@ -1148,9 +1144,7 @@ public class FaceActivity extends Activity {
             float bx = 92;
             // 光标：缓动滑到当前行
             float cy = listY(rowY), ib = baby ? 38 : 27;
-            paint.setColor(Color.rgb(255, 112, 67));
-            rect.set(X(bx - ib - 10), Y(cy - ib - 8), X(bx + ib + 10), Y(cy + ib + 8));
-            c.drawRoundRect(rect, 20 * s, 20 * s, paint);
+            ui.panel(c, bx - ib - 10, cy - ib - 8, bx + ib + 10, cy + ib + 8, 20, Color.rgb(255, 112, 67));
             for (int i = 0; i < list.length; i++) {
                 int it = list[i];
                 float y = listY(i);
@@ -1158,11 +1152,7 @@ public class FaceActivity extends Activity {
                 float k = rowK[i] * (sel ? 1.12f : 1f);
                 c.save();
                 c.scale(k, k, X(bx), Y(y));
-                if (!sel) {
-                    paint.setColor(it >= ACT_RANDOM ? Color.argb(200, 255, 255, 255) : Color.argb(140, 255, 255, 255));
-                    rect.set(X(bx - ib), Y(y - ib), X(bx + ib), Y(y + ib));
-                    c.drawRoundRect(rect, 16 * s, 16 * s, paint);
-                }
+                if (!sel) ui.panel(c, bx - ib, y - ib, bx + ib, y + ib, 16, it >= ACT_RANDOM ? Color.WHITE : 0xFFFFF3E0);
                 text.setTextSize((baby ? 48 : 36) * s);
                 text.setColor(Color.BLACK);
                 c.drawText(itemIcon(it), X(bx), Y(y + (baby ? 17 : 13)), text);
@@ -1172,15 +1162,12 @@ public class FaceActivity extends Activity {
             int it = cur();
             String nm = it == ACT_RANDOM ? "随机" : it == ACT_PHOTO ? "拍照" : it == ACT_ALBUM ? "相册" : NAME[it];
             float k = easeOutBack(clamp01(rowK[row] < 1 ? (rowK[row] - 0.7f) / 0.3f : 1));
-            text.setTextSize(34 * s);
-            float tw = text.measureText(nm) / s + 40;
+            ui.text.setTextSize(34 * s);
+            float tw = ui.text.measureText(nm) / s + 44;
             c.save();
-            c.scale(k, k, X(bx + ib + 20), Y(cy));
-            paint.setColor(Color.argb(220, 255, 255, 255));
-            rect.set(X(bx + ib + 20), Y(cy - 28), X(bx + ib + 20 + tw), Y(cy + 28));
-            c.drawRoundRect(rect, 28 * s, 28 * s, paint);
-            text.setColor(Color.rgb(191, 54, 12));
-            c.drawText(nm, X(bx + ib + 20 + tw / 2), Y(cy + 12), text);
+            c.scale(k, k, X(bx + ib + 24), Y(cy));
+            ui.panel(c, bx + ib + 24, cy - 28, bx + ib + 24 + tw, cy + 28, 28, Color.WHITE);
+            ui.label(c, nm, bx + ib + 24 + tw / 2, cy + 12, 34, Color.rgb(191, 54, 12), 0, Paint.Align.CENTER);
             c.restore();
         }
 
@@ -1197,17 +1184,13 @@ public class FaceActivity extends Activity {
         private void drawCarousel(Canvas c) {
             int it = cur();
             float y = 805;
-            paint.setColor(Color.argb(70, 191, 54, 12));
-            rect.set(X(300), Y(y - 82), X(1220), Y(y + 82));
-            c.drawRoundRect(rect, 50 * s, 50 * s, paint);
+            ui.panel(c, 300, y - 82, 1220, y + 82, 50, 0xFFFFCC80);
             if (it >= PARTS) {   // 按钮：画一个大大的提示
                 float b = (float) Math.abs(Math.sin(time * 3));
                 text.setTextSize((80 + 8 * b) * s);
                 text.setColor(Color.BLACK);
                 c.drawText(itemIcon(it), X(700), Y(y + 28), text);
-                text.setTextSize(52 * s);
-                text.setColor(Color.WHITE);
-                c.drawText("OK", X(840), Y(y + 18), text);
+                ui.label(c, "OK", 840, y + 18, 52, Color.WHITE, Toon.dark(0xFFFF7043, 0.7f), Paint.Align.CENTER);
                 return;
             }
             int n = COUNT[it], base = Math.round(carX);
@@ -1219,8 +1202,10 @@ public class FaceActivity extends Activity {
                 float x = 760 + off * 150;
                 float near = clamp01(1 - Math.abs(off));
                 float k = 0.17f + 0.07f * easeOutCubic(near);
-                paint.setColor(near > 0.5f ? Color.argb((int) (255 * near), 255, 255, 255) : Color.argb(90, 255, 255, 255));
-                c.drawCircle(X(x), Y(y), (54 + 18 * near) * s, paint);
+                float rr = (54 + 18 * near) * s;
+                if (near > 0.5f) { paint.setColor(Toon.OUTLINE); c.drawCircle(X(x), Y(y), rr + 3.5f * s, paint); }
+                paint.setColor(near > 0.5f ? Color.argb((int) (255 * near), 255, 255, 255) : Color.argb(110, 255, 255, 255));
+                c.drawCircle(X(x), Y(y), rr, paint);
                 System.arraycopy(face, 0, tmp, 0, PARTS);
                 tmp[it] = idx;
                 c.save();
@@ -1231,39 +1216,13 @@ public class FaceActivity extends Activity {
                 c.restore();
             }
             c.restore();
-            text.setTextSize(48 * s);
-            text.setColor(Color.argb(200, 191, 54, 12));
-            c.drawText("◀", X(270), Y(y + 16), text);
-            c.drawText("▶", X(1250), Y(y + 16), text);
+            ui.label(c, "◀", 262, y + 16, 48, Color.rgb(255, 112, 67), Color.WHITE, Paint.Align.CENTER);
+            ui.label(c, "▶", 1258, y + 16, 48, Color.rgb(255, 112, 67), Color.WHITE, Paint.Align.CENTER);
         }
-
-        private void pill(Canvas c, float x, float cy, String str, float size, int fg, float k, float pw) {
-            text.setTextSize(size);
-            float ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, x + pw / 2, cy);
-            paint.setColor(Color.argb(110, 120, 40, 0));
-            rect.set(x, cy - ph / 2, x + pw, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);   // 固定宽度 + 靠左：数字变化时不晃
-            c.drawText(str, x + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
 
         private void drawHud(Canvas c) {
-            float size = 34 * s;
-            String a = "🖼 " + albumN + "/" + ALBUM_MAX;
-            float wa = pw("🖼 88/88", size);
-            pill(c, X(1560) - wa, Y(60), a, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(albumPulse * Math.PI), wa);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wb = pw(bs, size);
-                pill(c, X(1560) - wb, Y(130), bs, size, Color.rgb(255, 235, 238), 1, wb);
-            }
+            ui.pill(c, 1560 - 250, 28, 250, "🖼", albumN + "/" + ALBUM_MAX, 0xFFFF7043, albumPulse);
+            if (baby) ui.pill(c, 1560 - 270, 104, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
             // 右边：最近拍的三张照片叠在一起
             for (int i = Math.max(0, albumN - 3); i < albumN; i++) {
                 int d = albumN - 1 - i;
@@ -1281,9 +1240,13 @@ public class FaceActivity extends Activity {
             paint.setColor(Color.argb(60, 0, 0, 0));
             rect.set(X(x - wq / 2 + 8), Y(y - hq / 2 + 10), X(x + wq / 2 + 8), Y(y + hq / 2 + 10));
             c.drawRect(rect, paint);
+            float o = 3 * s;
+            paint.setColor(Toon.OUTLINE);
+            rect.set(X(x - wq / 2) - o, Y(y - hq / 2) - o, X(x + wq / 2) + o, Y(y + hq / 2) + o);
+            c.drawRoundRect(rect, 6 * s, 6 * s, paint);
             paint.setColor(sel ? Color.rgb(255, 241, 118) : Color.WHITE);
             rect.set(X(x - wq / 2), Y(y - hq / 2), X(x + wq / 2), Y(y + hq / 2));
-            c.drawRect(rect, paint);
+            c.drawRoundRect(rect, 4 * s, 4 * s, paint);
             paint.setColor(Color.rgb(179, 229, 252));
             rect.set(X(x - wq / 2 + 40 * k), Y(y - hq / 2 + 40 * k), X(x + wq / 2 - 40 * k), Y(y + hq / 2 - 200 * k));
             c.drawRect(rect, paint);
@@ -1305,26 +1268,12 @@ public class FaceActivity extends Activity {
             c.restore();
         }
 
-        private void drawBits(Canvas c) {
-            for (Bit b : bits) {
-                if (!b.on) continue;
-                int a = (int) (255 * Math.min(1, b.life / b.max * 1.6f));
-                text.setTextSize(b.size * s);
-                text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                c.save();
-                c.rotate(b.rot, X(b.x), Y(b.y));
-                c.drawText(b.s, X(b.x), Y(b.y) + b.size * 0.35f * s, text);
-                c.restore();
-            }
-        }
-
         private void drawAlbum(Canvas c, int w, int h) {
             float t = easeOutCubic(albumT);
             paint.setColor(Color.argb((int) (200 * t), 62, 39, 35));
             c.drawRect(0, 0, w, h, paint);
-            text.setTextSize(64 * s);
-            text.setColor(Color.argb((int) (255 * t), 255, 224, 130));
-            c.drawText("🖼 相册", X(800), Y(95 - 30 * (1 - t)), text);
+            int ta = (int) (255 * t) << 24;
+            ui.label(c, "相册", 800, 100 - 30 * (1 - t), 68, 0xFFFFE082 & 0x00FFFFFF | ta, Toon.OUTLINE & 0x00FFFFFF | ta, Paint.Align.CENTER);
             for (int i = 0; i < ALBUM_MAX; i++) {
                 int r = i / 4, col = i % 4;
                 float x = 335 + col * 310, y = 265 + r * 245;
@@ -1351,56 +1300,28 @@ public class FaceActivity extends Activity {
                 text.setColor(Color.WHITE);
                 c.drawText("📷 → 🖼", X(800), Y(500), text);
             }
-            text.setTextSize(34 * s);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText(albumN > 0 ? "OK 拿出来接着玩　　返回 回去" : "返回 回去", X(800), Y(870), text);
+            if (t < 1) c.saveLayerAlpha(null, (int) (255 * t));
+            if (albumN > 0) ui.hints(c, 858, "OK 拿出来接着玩", "返回 回去"); else ui.hints(c, 858, "返回 回去");
+            if (t < 1) c.restore();
         }
 
         private void drawCard(Canvas c, int w, int h) {
-            float t = clamp01(cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = 880, ch = 560, cx = 800, cy = 460;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, X(cx), Y(cy));
-            paint.setColor(Color.argb(244, 255, 248, 225));
-            rect.set(X(cx - cw / 2), Y(cy - ch / 2), X(cx + cw / 2), Y(cy + ch / 2));
-            c.drawRoundRect(rect, 44 * s, 44 * s, paint);
-            float top = cy - ch / 2;
-            text.setTextSize(78 * s);
-            text.setColor(Color.rgb(230, 81, 0));
+            float cw = 880, ch = 560, cx = 800, top = H / 2 - ch / 2;
+            ui.beginCard(c, clamp01(cardT) * 0.38f, cw, ch, Color.rgb(255, 112, 67));
             if (state == TITLE) {
-                c.drawText("做鬼脸 😜", X(cx), Y(top + 105), text);
-                text.setTextSize(40 * s);
-                text.setColor(Color.rgb(121, 85, 72));
-                c.drawText("👀 👃 👄 🎩 👓 🧔", X(cx), Y(top + 190), text);
-                text.setTextSize(32 * s);
-                c.drawText("▲ ▼ 选　◀ ▶ 换　🎲 随机　📷 拍照", X(cx), Y(top + 265), text);
-                hints(c, top, ch, "按 OK 开始");
+                ui.title(c, "做鬼脸", cx, top + 112, 80, Color.rgb(230, 81, 0));
+                ui.center(c, "👀 👃 👄 🎩 👓 🧔", cx, top + 195, 40, Ui.INK);
+                ui.center(c, "▲ ▼ 选　◀ ▶ 换　🎲 随机　📷 拍照", cx, top + 268, 32, Color.rgb(121, 85, 72));
+                ui.title(c, "按 OK 开始", cx, top + 380, 46, Color.rgb(255, 143, 0));
             } else {
-                c.drawText("休息一下 ☕", X(cx), Y(top + 105), text);
-                text.setTextSize(40 * s);
-                text.setColor(Color.rgb(121, 85, 72));
-                c.drawText("OK 继续", X(cx), Y(top + 200), text);
-                text.setTextSize(34 * s);
-                c.drawText("◀ 🎲 换张新脸　　▶ 🖼 相册", X(cx), Y(top + 270), text);
-                c.drawText("再按 返回 退出", X(cx), Y(top + 325), text);
-                hints(c, top, ch, null);
+                ui.title(c, "休息一下", cx, top + 112, 78, Color.rgb(230, 81, 0));
+                ui.center(c, "OK 继续", cx, top + 200, 40, Ui.INK);
+                ui.center(c, "◀ 🎲 换张新脸　　▶ 🖼 相册", cx, top + 268, 34, Color.rgb(121, 85, 72));
+                ui.center(c, "再按 返回 退出", cx, top + 323, 34, Color.rgb(121, 85, 72));
             }
-            c.restore();
-        }
-
-        private void hints(Canvas c, float top, float ch, String main) {
-            text.setTextSize(30 * s);
-            text.setColor(Color.rgb(141, 110, 99));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), X(800), Y(top + ch - 110), text);
-            if (main != null) {
-                text.setTextSize(44 * s);
-                text.setColor(Color.rgb(230, 81, 0));
-                c.drawText(main, X(800), Y(top + ch - 45), text);
-            }
+            ui.hints(c, top + ch - 70, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+            host.draw(c, ui.X(cx - cw / 2 + 85), ui.Y(top + ch - 30), 150 * s);
+            ui.endCard(c);
         }
     }
 }

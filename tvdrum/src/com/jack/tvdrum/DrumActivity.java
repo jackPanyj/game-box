@@ -5,12 +5,9 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RadialGradient;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Choreographer;
@@ -122,16 +119,16 @@ public class DrumActivity extends Activity {
         }
 
         static final class Bit { boolean on; float x, y, vx, vy, life, max, size, rot, vr; int color; boolean note; }
-        static final class Pop { boolean on; float x, y, age, life, size; String s; int color; }
 
         private final Bit[] bits = new Bit[180];
-        private final Pop[] pops = new Pop[20];
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final Path path = new Path();
+        private final Ui ui = new Ui();
+        private final Critter bear = Critter.bear();   // 小熊鼓手
         private Sfx sfx = new Sfx();
         private Music music = new Music();
         private Drums drums = new Drums();
@@ -159,8 +156,6 @@ public class DrumActivity extends Activity {
         private final int[] recSlot = new int[96], recDrum = new int[96];
         private float recFlash;
         private final int[] stack = new int[LOOP];
-        private Shader bg;
-        private int bgH = -1;
 
         GameView(Context context) {
             super(context);
@@ -174,7 +169,7 @@ public class DrumActivity extends Activity {
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             for (int i = 0; i < bits.length; i++) bits[i] = new Bit();
-            for (int i = 0; i < pops.length; i++) pops[i] = new Pop();
+            bear.lookFront = true;
             for (int i = 0; i < 6; i++) patK[i] = 1;
             setFocusable(true);
         }
@@ -271,7 +266,7 @@ public class DrumActivity extends Activity {
             }
             if (repeat > 0) return true;
             if (isOk(k)) {
-                if (cardT < 0.25f) return true;
+                if (cardT < 0.1f) return true;
                 if (state == TITLE) {
                     if (mode == FOLLOW) { state = PATTERN; cardT = 0; sound(Sfx.CLICK); } else start();
                 } else if (state == PATTERN || state == DONE) {
@@ -359,7 +354,7 @@ public class DrumActivity extends Activity {
         }
 
         private void finishFollow() {
-            state = DONE; cardT = -0.4f;
+            state = DONE; cardT = -0.15f;
             doneMask |= 1 << pat;
             prefs.edit().putInt(baby ? "done_baby" : "done", doneMask).apply();
             sound(Sfx.CHEER);
@@ -391,6 +386,7 @@ public class DrumActivity extends Activity {
         private void hit(int d, float vol) {
             if (drums != null) drums.play(d, vol);
             padHit[d] = 0;
+            bear.poke();
             if (PX[d] < 800) armL = 0; else if (PX[d] > 800) armR = 0; else { armL = 0; armR = 0; }
             int n = d == X || d == HH ? 7 : 5;
             for (int i = 0; i < n; i++) {
@@ -463,7 +459,10 @@ public class DrumActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.38f);
+            cardT = Math.min(10, cardT + dt);
+            ui.fx.update(dt);
+            bear.pose = state == DONE ? Toon.HAPPY : Toon.IDLE;
+            bear.update(dt);
             for (int i = 0; i < 8; i++) padHit[i] += dt;
             armL += dt; armR += dt;
             for (int i = 0; i < 3; i++) modeK[i] += (1 - modeK[i]) * Math.min(1, dt * 10);
@@ -479,7 +478,6 @@ public class DrumActivity extends Activity {
                 b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vr * dt;
                 if (b.note) { b.vx *= 1 - dt * 2; b.vy = b.vy * (1 - dt * 2) - 30 * dt; } else b.vy += 900 * dt;
             }
-            for (Pop p : pops) if (p.on) { p.age += dt; if (p.age >= p.life) p.on = false; }
             for (int i = 0; i < noteN; i++) if (noteHit[i] >= 0) noteHit[i] += dt;
 
             // 鼓垫的提示光：跟着节奏时提示下一个要打的鼓
@@ -493,11 +491,11 @@ public class DrumActivity extends Activity {
             if (mode == RECORD && recState == REC_ON && clock - slotT0 >= LOOP * SIXT - 0.0001f) {
                 if (recN == 0) {
                     recState = REC_READY;
-                    pop(W / 2, 300, "再试一次吧 🥁", Color.WHITE, 52);
+                    ui.fx.text(W / 2, 300, "再试一次吧 🥁", 0xFF7E8CE0, 52);
                 } else {
                     recState = REC_PLAY;
                     sound(Sfx.PICK);
-                    pop(W / 2, 300, "听！🔁", Color.rgb(255, 213, 79), 60);
+                    ui.fx.text(W / 2, 300, "听！🔁", 0xFFFFB300, 60);
                 }
             }
             int now = (int) Math.floor((clock - slotT0) / SIXT);
@@ -533,21 +531,8 @@ public class DrumActivity extends Activity {
         }
 
         private void confetti() {
-            for (int i = 0; i < 60; i++) {
-                Bit b = bit();
-                if (b == null) return;
-                b.x = random.nextFloat() * W; b.y = -20 - random.nextFloat() * 200;
-                b.vx = (random.nextFloat() - 0.5f) * 200; b.vy = 100 + random.nextFloat() * 200;
-                b.max = b.life = 2.2f + random.nextFloat(); b.color = PCOL[i % 8]; b.note = false; b.size = 30;
-                b.rot = random.nextFloat() * 360; b.vr = (random.nextFloat() - 0.5f) * 500;
-            }
-        }
-
-        private void pop(float x, float y, String s, int color, float size) {
-            for (Pop p : pops) if (!p.on) {
-                p.on = true; p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.age = 0; p.life = 1.3f;
-                return;
-            }
+            for (int i = 0; i < 5; i++) ui.fx.burst(200 + i * 300, 120 + (i % 2) * 80, 0, 16, Ui.Fx.CONFETTI);
+            ui.fx.burst(800, 300, 0xFFFFCA28, 16);
         }
 
         private static int lighten(int c) {
@@ -564,23 +549,20 @@ public class DrumActivity extends Activity {
 
         // ------------------------------------------------------------ 绘制
 
-        private float s, ox, oy;
+        private float s = 1, ox, oy;
         private float X(float x) { return ox + x * s; }
         private float Y(float y) { return oy + y * s; }
 
         @Override
-        protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
-            if (bgH != h) {
-                bg = new LinearGradient(0, 0, 0, h, Color.rgb(49, 27, 146), Color.rgb(26, 35, 126), Shader.TileMode.CLAMP);
-                bgH = h;
-            }
-            paint.setColor(Color.WHITE);   // 先设白色再上渐变，避免残留透明度
-            paint.setShader(bg);
-            c.drawRect(0, 0, w, h, paint);
-            paint.setShader(null);
+            ui.frame(s, ox, oy, w, h);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            ui.sky(c, 0xFF311B92, 0xFF1A237E);
             // 舞台灯光：缓慢摇摆的柔光
             for (int i = 0; i < 3; i++) {
                 float lx = 300 + i * 500 + (float) Math.sin(time * 0.5f + i * 2) * 120;
@@ -610,9 +592,9 @@ public class DrumActivity extends Activity {
             }
             for (int i = 0; i < 8; i++) drawPad(c, i);
             drawBits(c);
-            drawPops(c);
-            drawHud(c, w, h);
-            if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            ui.fx.draw(c);
+            drawHud(c);
+            if (state != PLAY && cardT > 0) drawCard(c);
             if (drums != null && !drums.isReady()) {
                 text.setTextSize(30 * s); text.setColor(Color.argb(200, 255, 255, 255));
                 c.drawText("🥁 …", X(800), Y(880), text);
@@ -651,16 +633,27 @@ public class DrumActivity extends Activity {
                 c.rotate(wob * 30);
             } else c.scale(k, k);
             c.scale(s, s);
-            // 影子
+            // 影子 + 深色描边
             paint.setColor(Color.argb(80, 0, 0, 0));
             c.drawCircle(6, 12, r, paint);
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(0, 0, r + 5, paint);
             if (cym) drawCymbal(c, r, i == HH);
             else if (i == B) drawCowbell(c, r);
             else if (i == C) drawClap(c, r);
             else drawDrumHead(c, r, PCOL[i], i == K);
+            // 下半圈压暗一点（上亮下暗）
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(r * 0.1f);
+            paint.setColor(Color.argb(60, 30, 10, 40));
+            rect.set(-r * 0.95f, -r * 0.95f, r * 0.95f, r * 0.95f);
+            c.drawArc(rect, 20, 140, false, paint);
+            paint.setStyle(Paint.Style.FILL);
             // 按键提示小气泡
             float bx = r * 0.72f, by = r * 0.72f, br = PKEY[i].length() > 1 ? 30 : 24;
-            paint.setColor(Color.argb(230, 255, 255, 255));
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(bx, by, br + 3.5f, paint);
+            paint.setColor(Color.WHITE);
             c.drawCircle(bx, by, br, paint);
             text.setColor(Color.rgb(49, 27, 146));
             text.setTextSize(PKEY[i].length() > 1 ? 24 : 28);
@@ -679,19 +672,23 @@ public class DrumActivity extends Activity {
                 double a = j * Math.PI / 4;
                 c.drawCircle((float) Math.cos(a) * r * 0.95f, (float) Math.sin(a) * r * 0.95f, r * 0.06f, paint);
             }
+            paint.setColor(Toon.dark(col, 0.55f));
+            c.drawCircle(0, 0, r * 0.84f, paint);
             paint.setColor(Color.rgb(250, 248, 240));
-            c.drawCircle(0, 0, r * 0.82f, paint);
+            c.drawCircle(0, 0, r * 0.80f, paint);
             paint.setColor(Color.rgb(236, 232, 220));
             c.drawCircle(0, 0, r * 0.5f, paint);
             if (kick) {   // 大鼓前面画一颗星
+                paint.setColor(Toon.OUTLINE);
+                star(c, 0, 0, r * 0.42f, r * 0.19f);
                 paint.setColor(col);
-                star(c, 0, 0, r * 0.38f, r * 0.16f);
+                star(c, 0, 0, r * 0.36f, r * 0.15f);
             } else {
                 paint.setColor(Color.argb(60, 0, 0, 0));
                 c.drawCircle(0, 0, r * 0.12f, paint);
             }
-            paint.setColor(Color.argb(110, 255, 255, 255));
-            rect.set(-r * 0.6f, -r * 0.7f, r * 0.1f, -r * 0.35f);
+            paint.setColor(Color.argb(150, 255, 255, 255));
+            rect.set(-r * 0.6f, -r * 0.7f, r * 0.1f, -r * 0.38f);
             c.drawOval(rect, paint);
         }
 
@@ -703,11 +700,13 @@ public class DrumActivity extends Activity {
             paint.setColor(Color.argb(90, 120, 70, 0));
             for (float f = 0.3f; f < 1f; f += 0.12f) c.drawCircle(0, 0, r * f, paint);
             paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(0, 0, r * 0.26f + 3, paint);
             paint.setColor(Color.rgb(255, 213, 79));
             c.drawCircle(0, 0, r * 0.26f, paint);
             paint.setColor(hat ? Color.rgb(97, 97, 97) : Color.rgb(255, 236, 179));
             c.drawCircle(0, 0, r * 0.09f, paint);
-            paint.setColor(Color.argb(120, 255, 255, 255));
+            paint.setColor(Color.argb(140, 255, 255, 255));
             rect.set(-r * 0.75f, -r * 0.55f, -r * 0.05f, -r * 0.3f);
             c.drawOval(rect, paint);
         }
@@ -715,24 +714,38 @@ public class DrumActivity extends Activity {
         private void drawCowbell(Canvas c, float r) {
             paint.setColor(Color.rgb(84, 110, 122));
             c.drawCircle(0, 0, r, paint);
-            paint.setColor(Color.rgb(207, 216, 220));
             path.reset();
             path.moveTo(-r * 0.28f, -r * 0.55f); path.lineTo(r * 0.28f, -r * 0.55f);
             path.lineTo(r * 0.5f, r * 0.5f); path.lineTo(-r * 0.5f, r * 0.5f); path.close();
+            paint.setStyle(Paint.Style.FILL_AND_STROKE);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(7);
+            paint.setColor(Toon.OUTLINE);
+            c.drawPath(path, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.rgb(207, 216, 220));
             c.drawPath(path, paint);
             paint.setColor(Color.rgb(144, 164, 174));
-            rect.set(-r * 0.5f, r * 0.38f, r * 0.5f, r * 0.55f);
+            rect.set(-r * 0.48f, r * 0.3f, r * 0.48f, r * 0.5f);
             c.drawRect(rect, paint);
+            paint.setColor(Color.argb(170, 255, 255, 255));
+            rect.set(-r * 0.2f, -r * 0.45f, -r * 0.06f, r * 0.15f);
+            c.drawRoundRect(rect, 5, 5, paint);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(-r * 0.15f, -r * 0.82f, r * 0.15f, -r * 0.52f);
+            c.drawRoundRect(rect, 8, 8, paint);
             paint.setColor(Color.rgb(96, 125, 139));
-            rect.set(-r * 0.12f, -r * 0.78f, r * 0.12f, -r * 0.55f);
+            rect.set(-r * 0.1f, -r * 0.78f, r * 0.1f, -r * 0.55f);
             c.drawRoundRect(rect, 6, 6, paint);
         }
 
         private void drawClap(Canvas c, float r) {
             paint.setColor(Color.rgb(255, 112, 67));
             c.drawCircle(0, 0, r, paint);
+            paint.setColor(Toon.dark(Color.rgb(255, 112, 67), 0.6f));
+            c.drawCircle(0, 0, r * 0.85f, paint);
             paint.setColor(Color.rgb(255, 204, 188));
-            c.drawCircle(0, 0, r * 0.82f, paint);
+            c.drawCircle(0, 0, r * 0.8f, paint);
             text.setTextSize(r * 0.9f);
             text.setColor(Color.BLACK);
             c.drawText("👏", 0, r * 0.32f, text);
@@ -750,59 +763,55 @@ public class DrumActivity extends Activity {
             c.drawPath(path, paint);
         }
 
-        /** 左边的小熊鼓手：跟着节拍点头，打左边的鼓挥左手，右边的挥右手。 */
+        /** 左边的小熊鼓手（Critter）：跟着节拍点头，打左边的鼓挥左手，右边的挥右手。 */
         private void drawDrummer(Canvas c) {
             float bob = (state == PLAY && (mode == FREE || (mode == RECORD && recState != REC_READY)))
-                    ? (float) Math.abs(Math.sin(clock * Math.PI / 0.6f)) * 10 : (float) Math.sin(time * 2) * 4;
-            c.save();
-            c.translate(X(175), Y(640));
-            c.scale(s, s);
-            int fur = Color.rgb(161, 110, 72), light = Color.rgb(215, 170, 130);
-            paint.setColor(Color.argb(70, 0, 0, 0));
-            rect.set(-110, 150, 110, 190); c.drawOval(rect, paint);
-            paint.setColor(fur);
-            rect.set(-80, 0, 80, 170); c.drawRoundRect(rect, 70, 70, paint);
-            paint.setColor(light);
-            rect.set(-48, 40, 48, 150); c.drawOval(rect, paint);
-            // 头
-            c.save();
-            c.translate(0, -bob);
-            paint.setColor(fur);
-            c.drawCircle(-52, -78, 24, paint); c.drawCircle(52, -78, 24, paint);
-            c.drawCircle(0, -40, 70, paint);
-            paint.setColor(light);
-            c.drawCircle(-52, -78, 12, paint); c.drawCircle(52, -78, 12, paint);
-            rect.set(-32, -32, 32, 12); c.drawOval(rect, paint);
-            paint.setColor(Color.rgb(33, 33, 33));
-            c.drawCircle(-24, -52, 7, paint); c.drawCircle(24, -52, 7, paint);
-            rect.set(-10, -26, 10, -12); c.drawOval(rect, paint);
-            paint.setColor(Color.WHITE);
-            c.drawCircle(-22, -54, 2.4f, paint); c.drawCircle(26, -54, 2.4f, paint);
-            paint.setColor(Color.rgb(255, 138, 128));
-            c.drawCircle(-44, -30, 9, paint); c.drawCircle(44, -30, 9, paint);
-            c.restore();
-            // 小鼓
-            paint.setColor(Color.rgb(229, 57, 53));
-            rect.set(-70, 110, 70, 175); c.drawRoundRect(rect, 14, 14, paint);
-            paint.setColor(Color.rgb(250, 248, 240));
-            rect.set(-74, 98, 74, 124); c.drawOval(rect, paint);
-            // 手臂 + 鼓棒
+                    ? (float) Math.abs(Math.sin(clock * Math.PI / 0.6f)) * 10 : 0;
+            bear.draw(c, X(175), Y(806 - bob * 0.6f), 330 * s);
+            int fur = bear.body, furD = Toon.dark(bear.body, 0.85f);
+            // 手臂 + 鼓棒（画在身体前面）
             for (int sd = -1; sd <= 1; sd += 2) {
                 float at = sd < 0 ? armL : armR;
                 float sw = at < 0.05f ? easeOutCubic(at / 0.05f) : at < 0.35f ? 1 - easeInOutCubic((at - 0.05f) / 0.3f) : 0;
                 float ang = sd * (-35 + 55 * sw);
                 c.save();
-                c.translate(sd * 62, 50);
+                c.translate(X(175 + sd * 58), Y(690 - bob * 0.6f));
+                c.scale(s, s);
                 c.rotate(ang);
-                paint.setColor(fur);
-                rect.set(-16, -10, 16, 70); c.drawRoundRect(rect, 16, 16, paint);
-                paint.setColor(Color.rgb(255, 224, 178));
-                paint.setStrokeWidth(8);
                 paint.setStrokeCap(Paint.Cap.ROUND);
-                c.drawLine(0, 64, -sd * 70, 40, paint);
+                paint.setStrokeWidth(14);
+                paint.setColor(Toon.OUTLINE);
+                c.drawLine(0, 64, -sd * 72, 40, paint);
+                paint.setStrokeWidth(7);
+                paint.setColor(Color.rgb(255, 224, 178));
+                c.drawLine(0, 64, -sd * 72, 40, paint);
                 paint.setStrokeCap(Paint.Cap.BUTT);
+                paint.setColor(Toon.OUTLINE);
+                rect.set(-20, -14, 20, 74); c.drawRoundRect(rect, 20, 20, paint);
+                paint.setColor(furD);
+                rect.set(-15.5f, -9.5f, 15.5f, 69.5f); c.drawRoundRect(rect, 16, 16, paint);
+                paint.setColor(fur);
+                rect.set(-15.5f, -9.5f, 15.5f, 58); c.drawRoundRect(rect, 16, 16, paint);
+                paint.setColor(bear.belly);
+                c.drawCircle(0, 60, 9, paint);
                 c.restore();
             }
+            // 小鼓
+            c.save();
+            c.translate(X(175), Y(640));
+            c.scale(s, s);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(-75, 104, 75, 180); c.drawRoundRect(rect, 18, 18, paint);
+            paint.setColor(Toon.dark(Color.rgb(229, 57, 53), 0.78f));
+            rect.set(-70, 110, 70, 175); c.drawRoundRect(rect, 14, 14, paint);
+            paint.setColor(Color.rgb(229, 57, 53));
+            rect.set(-70, 110, 70, 160); c.drawRoundRect(rect, 14, 14, paint);
+            paint.setColor(Color.argb(150, 255, 255, 255));
+            rect.set(-52, 132, -36, 160); c.drawRoundRect(rect, 8, 8, paint);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(-79, 93, 79, 129); c.drawOval(rect, paint);
+            paint.setColor(Color.rgb(250, 248, 240));
+            rect.set(-74, 98, 74, 124); c.drawOval(rect, paint);
             c.restore();
         }
 
@@ -857,9 +866,11 @@ public class DrumActivity extends Activity {
 
         private void drawNote(Canvas c, float x, float y, float k, int d, int alpha) {
             float r = 32 * k;
+            paint.setColor((Toon.OUTLINE & 0x00FFFFFF) | (alpha << 24));
+            c.drawCircle(X(x), Y(y), (r + 4) * s, paint);
             paint.setColor((PCOL[d] & 0x00FFFFFF) | (alpha << 24));
             c.drawCircle(X(x), Y(y), r * s, paint);
-            paint.setColor(Color.argb(alpha * 200 / 255, 255, 255, 255));
+            paint.setColor(Color.argb(alpha * 220 / 255, 255, 255, 255));
             c.drawCircle(X(x), Y(y), r * 0.72f * s, paint);
             text.setColor((Color.rgb(49, 27, 146) & 0x00FFFFFF) | (alpha << 24));
             text.setTextSize((PKEY[d].length() > 1 ? 22 : 30) * k * s);
@@ -880,13 +891,18 @@ public class DrumActivity extends Activity {
             for (int i = 0; i < recN; i++) {
                 int q = recSlot[i];
                 float dy = (stack[q]++ % 3 - 1) * 22;
+                paint.setColor(Toon.OUTLINE);
+                c.drawCircle(X(x0 + (q + 0.5f) * step), Y(y + dy), 14 * s, paint);
                 paint.setColor(PCOL[recDrum[i]]);
                 c.drawCircle(X(x0 + (q + 0.5f) * step), Y(y + dy), 11 * s, paint);
             }
             // 左边的录音按钮
             float rp = recState == REC_ON ? 0.5f + 0.5f * (float) Math.sin(time * 8) : 0;
+            float rr = (30 + 5 * rp + 16 * recFlash) * s;
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(X(165), Y(y), rr + 4 * s, paint);
             paint.setColor(recState == REC_ON ? Color.rgb(255, 82, 82) : recState == REC_READY ? Color.rgb(239, 154, 154) : Color.rgb(102, 187, 106));
-            c.drawCircle(X(165), Y(y), (30 + 5 * rp + 16 * recFlash) * s, paint);
+            c.drawCircle(X(165), Y(y), rr, paint);
             text.setTextSize(32 * s);
             text.setColor(Color.WHITE);
             c.drawText(recState == REC_PLAY ? "▶" : "●", X(165), Y(y) + 11 * s, text);
@@ -917,161 +933,81 @@ public class DrumActivity extends Activity {
             }
         }
 
-        private void drawPops(Canvas c) {
-            for (Pop p : pops) {   // 飘字：弹出 → 减速上浮 → 淡出
-                if (!p.on) continue;
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 70 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
-        }
-
-        private void pill(Canvas c, float x, float cy, String str, float size, int fg, float k, float pw) {
-            text.setTextSize(size);
-            float ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, x + pw / 2, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(x, cy - ph / 2, x + pw, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);   // 固定宽度 + 靠左：数字变化时不挪动
-            c.drawText(str, x + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
-        private void drawHud(Canvas c, int w, int h) {
+        private void drawHud(Canvas c) {
             if (state == TITLE || state == PATTERN) return;
-            float size = 34 * s, cy = Y(60), x = X(40);
-            String m = MODE_ICON[mode] + " " + MODE_NAME[mode];
-            float wm = pw("🎤 跟着节奏", size);
-            pill(c, x, cy, m, size, Color.WHITE, 1, wm);
-            x += wm + size * 0.5f;
+            ui.pill(c, 30, 28, 300, MODE_ICON[mode], MODE_NAME[mode], 0xFF7E57C2, 0);
             if (mode == FOLLOW) {
-                String st = "⭐ " + Math.round(shownStars);
-                float ws = pw("⭐ 888", size);
-                pill(c, x, cy, st, size, Color.rgb(255, 213, 79), 1 + 0.08f * (float) Math.sin(starPulse * Math.PI), ws);
+                ui.pill(c, 350, 28, 200, "⭐", String.valueOf(Math.round(shownStars)), 0xFFFF9F43, starPulse);
             } else if (mode == RECORD) {
-                String st = recState == REC_READY ? "● 打鼓就开始录" : recState == REC_ON ? "● 录音中" : "🔁 循环播放";
-                float ws = pw("● 打鼓就开始录", size);
-                pill(c, x, cy, st, size, recState == REC_ON ? Color.rgb(255, 138, 128) : Color.WHITE, 1, ws);
+                String st = recState == REC_READY ? "打鼓就开始录" : recState == REC_ON ? "录音中" : "循环播放";
+                ui.pill(c, 350, 28, 330, recState == REC_PLAY ? "🔁" : "🎤", st, recState == REC_ON ? 0xFFEF5350 : 0xFF26A69A, 0);
             }
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wb = pw(bs, size);
-                pill(c, X(1560) - wb, cy, bs, size, Color.rgb(255, 205, 210), 1, wb);
-            }
+            if (baby) ui.pill(c, 1290, 28, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
-        private void drawCard(Canvas c, int w, int h) {
-            float t = clamp01(cardT);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = 980, ch = 600, cx = 800, cy = 470;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, X(cx), Y(cy));
-            paint.setColor(Color.argb(242, 38, 30, 90));
-            rect.set(X(cx - cw / 2), Y(cy - ch / 2), X(cx + cw / 2), Y(cy + ch / 2));
-            c.drawRoundRect(rect, 40 * s, 40 * s, paint);
-            float top = cy - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
+        private void drawCard(Canvas c) {
+            int accent = state == PAUSE ? 0xFF42A5F5 : state == DONE ? 0xFFFF9F43 : 0xFF7E57C2;
+            float ch = state == PAUSE ? 460 : 620;
+            ui.beginCard(c, cardT, 1000, ch, accent);
+            float cx = 800, top = 450 - ch / 2;
             if (state == TITLE) {
-                title(c, "架子鼓 🥁", top + 105);
+                ui.title(c, "架子鼓 🥁", cx, top + 120, 80, 0xFF7E57C2);
                 for (int i = 0; i < 3; i++) {
-                    float bx = cx + (i - 1) * 290, by = top + 285;
+                    float bx = cx + (i - 1) * 290, by = top + 290;
                     boolean sel = i == mode;
-                    float k = modeK[i] * (sel ? 1.12f : 0.92f);
+                    float k = modeK[i] * (sel ? 1.1f : 0.92f);
                     c.save();
                     c.scale(k, k, X(bx), Y(by));
-                    paint.setColor(sel ? Color.rgb(255, 213, 79) : Color.argb(60, 255, 255, 255));
-                    rect.set(X(bx - 120), Y(by - 110), X(bx + 120), Y(by + 110));
-                    c.drawRoundRect(rect, 34 * s, 34 * s, paint);
+                    ui.panel(c, bx - 120, by - 110, bx + 120, by + 110, 34, sel ? 0xFFFFCA28 : 0xFFEDE7F6);
                     text.setTextSize(96 * s);
                     text.setColor(Color.BLACK);
                     c.drawText(MODE_ICON[i], X(bx), Y(by + 18), text);
-                    text.setTextSize(36 * s);
-                    text.setColor(sel ? Color.rgb(49, 27, 146) : Color.WHITE);
-                    c.drawText(MODE_NAME[i], X(bx), Y(by + 88), text);
+                    ui.center(c, MODE_NAME[i], bx, by + 88, 36, sel ? 0xFF311B92 : 0xFF6D5A63);
                     c.restore();
                 }
-                hints(c, top, ch, "◀ ▶ 选　OK 开始");
+                ui.hints(c, top + 500, "◀ ▶ 选", "OK 开始", "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
             } else if (state == PATTERN || state == DONE) {
-                title(c, state == DONE ? "真棒！⭐⭐⭐" : "跟着节奏 🎵", top + 105);
+                if (state == DONE) {
+                    ui.title(c, "真棒！", cx, top + 105, 80, 0xFFFF7043);
+                    ui.stars(c, cx, top + 190, 3, 3, cardT);
+                } else ui.title(c, "跟着节奏 🎵", cx, top + 120, 76, 0xFF7E57C2);
+                float py = state == DONE ? top + 300 : top + 245;
                 for (int i = 0; i < PATS.length; i++) {
-                    float bx = cx + (i - 2.5f) * 150, by = top + 250;
+                    float bx = cx + (i - 2.5f) * 140;
                     boolean sel = i == pat;
-                    float k = patK[i] * (sel ? 1.15f : 0.9f);
+                    float k = patK[i] * (sel ? 1.12f : 0.9f);
                     c.save();
-                    c.scale(k, k, X(bx), Y(by));
-                    paint.setColor(sel ? Color.rgb(255, 213, 79) : Color.argb(60, 255, 255, 255));
-                    c.drawCircle(X(bx), Y(by), 58 * s, paint);
-                    text.setTextSize(48 * s);
-                    text.setColor(sel ? Color.rgb(49, 27, 146) : Color.WHITE);
-                    c.drawText(String.valueOf(i + 1), X(bx), Y(by + 17), text);
-                    if ((doneMask & (1 << i)) != 0) {
-                        text.setTextSize(34 * s);
-                        text.setColor(Color.rgb(255, 241, 118));
-                        c.drawText("⭐", X(bx + 44), Y(by - 34), text);
-                    }
+                    c.scale(k, k, X(bx), Y(py));
+                    ui.panel(c, bx - 52, py - 52, bx + 52, py + 52, 52, sel ? 0xFFFFCA28 : 0xFFEDE7F6);
+                    ui.center(c, String.valueOf(i + 1), bx, py + 17, 48, sel ? 0xFF311B92 : 0xFF6D5A63);
+                    if ((doneMask & (1 << i)) != 0) ui.star(c, bx + 42, py - 40, 20, true, 0);
                     c.restore();
                 }
                 // 选中节奏的小预览：一排彩色圆点
                 int[] p = PATS[pat];
-                text.setTextSize(36 * s);
-                text.setColor(Color.WHITE);
-                c.drawText(PAT_NAME[pat], X(cx), Y(top + 360), text);
+                float ny = py + 105, dy = py + 145;
+                ui.center(c, PAT_NAME[pat], cx, ny, 36, Ui.INK);
                 float px0 = cx - 15 * 28 / 2f;
                 for (int q = 0; q < 16; q++) {
-                    paint.setColor(Color.argb(50, 255, 255, 255));
-                    c.drawCircle(X(px0 + q * 28), Y(top + 405), 5 * s, paint);
+                    paint.setColor(Color.argb(60, 60, 40, 60));
+                    c.drawCircle(X(px0 + q * 28), Y(dy), 5 * s, paint);
                 }
                 for (int i = 0; i < p.length; i += 2) {
+                    paint.setColor(Toon.OUTLINE);
+                    c.drawCircle(X(px0 + p[i] * 28), Y(dy), 15 * s, paint);
                     paint.setColor(PCOL[p[i + 1]]);
-                    c.drawCircle(X(px0 + p[i] * 28), Y(top + 405), 12 * s, paint);
+                    c.drawCircle(X(px0 + p[i] * 28), Y(dy), 12 * s, paint);
                 }
-                hints(c, top, ch, state == DONE ? "OK 再来一次　◀ ▶ 换一个" : "◀ ▶ 选　OK 开始");
+                if (state == DONE) ui.hints(c, top + 555, "OK 再来一次", "◀ ▶ 换一个", "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+                else ui.hints(c, top + 520, "◀ ▶ 选", "OK 开始", "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
             } else {   // PAUSE
-                title(c, "休息一下 ☕", top + 110);
-                text.setTextSize(40 * s);
-                text.setColor(Color.WHITE);
-                c.drawText("OK 继续", X(cx), Y(top + 230), text);
-                text.setTextSize(34 * s);
-                text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText(mode == RECORD ? "◀ 重新录　　▶ 换玩法" : "◀ 重来　　▶ 换玩法", X(cx), Y(top + 310), text);
-                c.drawText("再按 返回 退出", X(cx), Y(top + 370), text);
-                hints(c, top, ch, null);
+                ui.title(c, "休息一下 ☕", cx, top + 125, 80, 0xFF42A5F5);
+                ui.button(c, cx - 290, top + 265, 250, 84, "OK 继续", 0xFF4CAF50, 1);
+                ui.button(c, cx, top + 265, 250, 84, mode == RECORD ? "◀ 重新录" : "◀ 重来", 0xFFFF9F43, 0);
+                ui.button(c, cx + 290, top + 265, 250, 84, "▶ 换玩法", 0xFF7E57C2, 0);
+                ui.hints(c, top + 385, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"), "返回 退出");
             }
-            c.restore();
-        }
-
-        private void title(Canvas c, String t, float y) {
-            text.setTextSize(78 * s);
-            text.setColor(Color.rgb(255, 213, 79));
-            c.drawText(t, X(800), Y(y), text);
-        }
-
-        private void hints(Canvas c, float top, float ch, String main) {
-            text.setTextSize(30 * s);
-            text.setColor(Color.argb(210, 255, 255, 255));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), X(800), Y(top + ch - 120), text);
-            if (main != null) {
-                text.setTextSize(42 * s);
-                text.setColor(Color.WHITE);
-                c.drawText(main, X(800), Y(top + ch - 50), text);
-            }
+            ui.endCard(c);
         }
     }
 }

@@ -10,7 +10,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Choreographer;
 import android.view.InputDevice;
@@ -101,23 +100,23 @@ public class MinerActivity extends Activity {
             int kind, value, gemColor; float x, y, r, weight, phase;
             final float[] shape = new float[9];
             float x0, x1, moveT, moveDur, wait; int dir = 1;   // 小仓鼠来回跑
+            Critter pet;
         }
-        static final class Runner { float x, y, t; int dir; }
+        static final class Runner { float x, y, t; int dir; Critter pet; }
         static final class Puff { float x, y, t; }
         static final class Coin { float x, y, t, delay; }
-        static final class Bit { float x, y, vx, vy, life, max; int color; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
 
         private final ArrayList<Item> items = new ArrayList<>();
         private final ArrayList<Runner> runners = new ArrayList<>();
         private final ArrayList<Puff> puffs = new ArrayList<>();
         private final ArrayList<Coin> coins = new ArrayList<>();
-        private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Toon miner = new Toon();   // 地面上摇绞盘的小矿工
+        private final Paint olp = new Paint(Paint.ANTI_ALIAS_FLAG);   // 物体的深色描边
+        private float minerMood;   // >0 开心，<0 沮丧（秒）
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final Path path = new Path();
         private Sfx sfx = new Sfx();
@@ -131,7 +130,7 @@ public class MinerActivity extends Activity {
         private final String sfxKey = baby ? "_baby" : "";
 
         private int state = TITLE, level = 1, pickLevel = 1, unlocked, bestMoney, wallet, roundMoney, target, dyn, lastTick;
-        private float timeLeft, time, cardT, moneyPulse, timePulse, dynPulse, shownMoney, minerBounce, targetPulse;
+        private float timeLeft, time, cardT, moneyPulse, timePulse, dynPulse, shownMoney, targetPulse;
         private boolean timeUp, reachedPop;
         // 爪子
         private int claw = SWING;
@@ -157,9 +156,12 @@ public class MinerActivity extends Activity {
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             pickLevel = unlocked;
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            text.setFontFeatureSettings("tnum");
-            text.setTextAlign(Paint.Align.CENTER);
+            miner.hat = Toon.HAT_HELMET; miner.hatColor = 0xFFFFC107; miner.shirt = 0xFFFF7043; miner.pants = 0xFF4285F4;
+            miner.shoes = 0xFF5D4037; miner.skin = 0xFFFFDDC1; miner.rebuild();
+            olp.setColor(Toon.OUTLINE);
+            olp.setStyle(Paint.Style.STROKE);
+            olp.setStrokeJoin(Paint.Join.ROUND);
+            olp.setStrokeCap(Paint.Cap.ROUND);
             setFocusable(true);
             generate(1);
         }
@@ -186,17 +188,17 @@ public class MinerActivity extends Activity {
             roundMoney = 0; shownMoney = 0;
             timeLeft = roundTime + (hourglassNext ? 15 : 0); timeUp = false; reachedPop = false; lastTick = 11;
             claw = SWING; len = LEN0; held = null; dynT = -1; swingPhase = 0;
-            runners.clear(); puffs.clear(); coins.clear(); bits.clear(); pops.clear();
+            runners.clear(); puffs.clear(); coins.clear(); ui.fx.clear(); minerMood = 0;
             state = PLAY;
             if (musicOn && music != null) { music.restart(); music.setSpeed(1f); }
-            if (strength > 1) pop(PX, 330, "💪 大力气！", Color.rgb(255, 213, 79), 50);
-            if (clover) pop(PX, 400, "🍀 福袋变多啦", Color.rgb(178, 255, 89), 44);
-            if (hourglassNext) pop(PX, 470, "⏳ 多 15 秒", Color.rgb(129, 212, 250), 44);
+            if (strength > 1) pop(PX, 330, "💪 大力气！", 0xFFFFA000, 50);
+            if (clover) pop(PX, 400, "🍀 福袋变多啦", 0xFF43A047, 44);
+            if (hourglassNext) pop(PX, 470, "⏳ 多 15 秒", 0xFF039BE5, 44);
         }
 
         private void endRound() {
             if (music != null) music.pause();
-            cardT = -0.2f;
+            cardT = -0.08f;
             if (roundMoney >= target) {
                 state = CLEAR;
                 if (level + 1 > unlocked) { unlocked = level + 1; prefs.edit().putInt("unlock" + sfxKey, unlocked).apply(); }
@@ -302,10 +304,20 @@ public class MinerActivity extends Activity {
                     it.x0 = Math.max(110, x - span / 2); it.x1 = Math.min(W - 110, x + span / 2);
                     it.x = it.x0; it.moveDur = (it.x1 - it.x0) / (baby ? 110 : 170); it.moveT = random.nextFloat();
                     it.dir = 1;
+                    it.pet = hamster();
                 }
                 items.add(it);
                 return;
             }
+        }
+
+        /** 小仓鼠：角色库的小老鼠换成奶黄色、圆耳朵、短尾巴。 */
+        private static Critter hamster() {
+            Critter k = Critter.mouse();
+            k.body = 0xFFFFCC80; k.belly = 0xFFFFF3E0; k.inner = 0xFFF48FB1;
+            k.ears = Critter.EAR_BEAR; k.tail = Critter.TAIL_BALL; k.whiskers = true;
+            k.rebuild();
+            return k;
         }
 
         // ------------------------------------------------------------ 输入
@@ -343,9 +355,9 @@ public class MinerActivity extends Activity {
                 else if (state == PAUSE) {
                     state = PLAY; lastFrame = 0; sound(Sfx.CLICK);
                     if (musicOn && music != null) music.resume();
-                } else if (state == CLEAR && cardT > 0.3f) openShop();
-                else if (state == TRY && cardT > 0.3f) { sound(Sfx.START); startRound(level); }
-                else if (state == SHOP && cardT > 0.3f) buy(shopSel);
+                } else if (state == CLEAR && cardT > 0.12f) openShop();
+                else if (state == TRY && cardT > 0.12f) { sound(Sfx.START); startRound(level); }
+                else if (state == SHOP && cardT > 0.12f) buy(shopSel);
                 return true;
             }
             switch (k) {
@@ -408,12 +420,11 @@ public class MinerActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.4f);
+            cardT += dt;   // 秒
             moneyPulse = Math.max(0, moneyPulse - dt * 4);
             timePulse = Math.max(0, timePulse - dt * 3);
             dynPulse = Math.max(0, dynPulse - dt * 3);
             targetPulse = Math.max(0, targetPulse - dt * 2);
-            minerBounce = Math.max(0, minerBounce - dt * 2.5f);
             shopShake = Math.max(0, shopShake - dt * 3);
             for (int i = 0; i < 4; i++) {
                 float tgt = state == SHOP && i == shopSel ? 1.08f : 1f;
@@ -422,12 +433,15 @@ public class MinerActivity extends Activity {
             shownMoney += (roundMoney - shownMoney) * Math.min(1, dt * 8);
             if (Math.abs(roundMoney - shownMoney) < 0.5f) shownMoney = roundMoney;
 
-            for (int i = pops.size() - 1; i >= 0; i--) { Pop p = pops.get(i); p.age += dt; if (p.age >= p.life) pops.remove(i); }
-            for (int i = bits.size() - 1; i >= 0; i--) {
-                Bit b = bits.get(i); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 1200 * dt; if (b.life <= 0) bits.remove(i);
-            }
+            ui.fx.update(dt);
+            updateMiner(dt);
             for (int i = puffs.size() - 1; i >= 0; i--) { Puff p = puffs.get(i); p.t += dt; if (p.t > 0.7f) puffs.remove(i); }
-            for (int i = runners.size() - 1; i >= 0; i--) { Runner r = runners.get(i); r.t += dt; if (r.t > 1.6f) runners.remove(i); }
+            for (int i = runners.size() - 1; i >= 0; i--) { Runner r = runners.get(i); r.t += dt; r.pet.update(dt); if (r.t > 1.6f) runners.remove(i); }
+            for (Item it : items) if (it.pet != null) {
+                it.pet.pose = it.wait > 0 || state != PLAY && state != TITLE ? Toon.IDLE : Toon.WALK;
+                it.pet.face = it.dir;
+                it.pet.update(dt);
+            }
             for (int i = coins.size() - 1; i >= 0; i--) {
                 Coin co = coins.get(i);
                 co.t += dt;
@@ -499,27 +513,29 @@ public class MinerActivity extends Activity {
 
         private void grab(Item it) {
             held = it; claw = REEL;
-            minerBounce = 0.5f;
+            miner.poke();
             switch (it.kind) {
-                case ROCK_S: case ROCK_L: sound(Sfx.THUNK); if (dyn > 0) pop(it.x, it.y - 70, "▼ 炸掉它", Color.WHITE, 36); break;
+                case ROCK_S: case ROCK_L: sound(Sfx.THUNK); minerMood = -1.2f; if (dyn > 0) pop(it.x, it.y - 70, "▼ 炸掉它", 0xFFFF7043, 36); break;
                 case GEM: sound(Sfx.GEM); break;
                 case CRITTER: {   // 小仓鼠把宝石交给爪子，开心地跑走
                     sound(Sfx.GEM);
-                    Runner r = new Runner(); r.x = it.x; r.y = it.y; r.dir = it.dir; runners.add(r);
-                    it.kind = GEM; it.r = 20; it.weight = 0.6f; it.value = VALUE[CRITTER];
-                    pop(it.x, it.y - 60, "谢谢小仓鼠！", Color.rgb(255, 224, 178), 36);
+                    Runner r = new Runner(); r.x = it.x; r.y = it.y; r.dir = it.dir; r.pet = it.pet; runners.add(r);
+                    r.pet.pose = Toon.HAPPY; r.pet.poke();
+                    it.kind = GEM; it.r = 20; it.weight = 0.6f; it.value = VALUE[CRITTER]; it.pet = null;
+                    pop(it.x, it.y - 60, "谢谢小仓鼠！", 0xFFFF8A65, 36);
                     break;
                 }
                 default: sound(Sfx.CLINK);
             }
-            sparks(it.x, it.y, 6, Color.rgb(255, 241, 118));
+            ui.fx.burst(it.x, it.y, 0xFFFFEE58, 6);
         }
 
         private void boom() {
             if (held == null) return;
             Puff p = new Puff(); p.x = held.x; p.y = held.y; puffs.add(p);
-            sparks(held.x, held.y, 14, Color.rgb(255, 204, 128));
-            pop(held.x, held.y - 40, "砰！", Color.rgb(255, 171, 64), 60);
+            ui.fx.burst(held.x, held.y, 0xFFFFCC80, 14);
+            pop(held.x, held.y - 40, "砰！", 0xFFFF9100, 60);
+            minerMood = 0;
             items.remove(held);
             held = null;
             sound(Sfx.PUFF);
@@ -532,7 +548,8 @@ public class MinerActivity extends Activity {
             held = null;
             items.remove(it);
             int v = it.value;
-            minerBounce = 1;
+            miner.land(0.8f);
+            if (it.kind != ROCK_S && it.kind != ROCK_L) minerMood = 1.2f;
             String msg;
             if (it.kind == BAG) {
                 float r = random.nextFloat();
@@ -549,32 +566,42 @@ public class MinerActivity extends Activity {
                 if (it.kind == ROCK_S || it.kind == ROCK_L) sound(Sfx.THUNK);
                 else sound(Sfx.COIN);
             }
-            pop(PX + 120, 250, msg, it.kind == GEM ? Color.rgb(128, 222, 234) : Color.rgb(255, 213, 79), 56);
+            pop(PX + 120, 250, msg, it.kind == GEM ? 0xFF00ACC1 : 0xFFFFA000, 56);
             if (v > 0) {
                 roundMoney += v; wallet += v;
                 int n = Math.min(8, 2 + v / 80);
                 for (int i = 0; i < n; i++) { Coin co = new Coin(); co.x = PX + 40; co.y = 230; co.delay = i * 0.05f; coins.add(co); }
                 if (!reachedPop && roundMoney >= target) {
                     reachedPop = true; targetPulse = 1;
-                    pop(W / 2, 360, "达到目标啦！", Color.rgb(178, 255, 89), 64);
+                    pop(W / 2, 360, "达到目标啦！", 0xFF43A047, 64);
+                    ui.fx.burst(W / 2, 360, 0, 20, Ui.Fx.CONFETTI);
+                    miner.jump(1);
                     sound(Sfx.WIN);
                 }
             }
         }
 
-        private void sparks(float x, float y, int n, int color) {
-            for (int i = 0; i < n && bits.size() < 160; i++) {
-                Bit b = new Bit();
-                double a = -Math.PI * random.nextFloat();
-                float sp = 200 + random.nextFloat() * 360;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp;
-                b.max = b.life = 0.45f + random.nextFloat() * 0.3f; b.color = color; b.star = i % 2 == 0;
-                bits.add(b);
-            }
-        }
+        private void pop(float x, float y, String s, int color, float size) { ui.fx.text(x, y, s, color, size); }
 
-        private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.1f; pops.add(p);
+        /** 小矿工的动作：拉绳时摇把手，抓到宝贝开心，抓到石头沮丧，结算时跟着结果做表情。 */
+        private void updateMiner(float dt) {
+            if (minerMood > 0) minerMood = Math.max(0, minerMood - dt);
+            else if (minerMood < 0) minerMood = Math.min(0, minerMood + dt);
+            int pose = Toon.IDLE;
+            if (state == CLEAR || state == SHOP) pose = Toon.HAPPY;
+            else if (state == TRY) pose = Toon.SAD;
+            else if (state == TITLE) pose = Toon.WAVE;
+            else if (minerMood > 0) pose = Toon.HAPPY;
+            else if (minerMood < 0) pose = Toon.SAD;
+            else if (claw == REEL && held != null && held.weight >= 4) pose = Toon.THINK;
+            miner.pose = pose;
+            boolean crank = state == PLAY && (pose == Toon.IDLE || pose == Toon.THINK);
+            miner.holding = crank;
+            if (crank) {
+                float pull = claw == REEL ? (float) Math.sin(time * (held != null && held.weight >= 4 ? 8 : 16)) : 0;
+                miner.aim = -30 + pull * 22;
+            }
+            miner.update(dt);
         }
 
         // ------------------------------------------------------------ 缓动
@@ -595,6 +622,7 @@ public class MinerActivity extends Activity {
             int w = getWidth(), h = getHeight();
             s = Math.max(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
             if (shaderH != h) {
                 sky = new LinearGradient(0, Y(0), 0, Y(SURFACE), Color.rgb(129, 212, 250), Color.rgb(225, 245, 254), Shader.TileMode.CLAMP);
                 dirt = new LinearGradient(0, Y(SURFACE), 0, Y(H), Color.rgb(161, 122, 92), Color.rgb(93, 64, 55), Shader.TileMode.CLAMP);
@@ -644,12 +672,10 @@ public class MinerActivity extends Activity {
             for (Runner r : runners) {   // 跑走的小仓鼠：越跑越快，淡出
                 float e = easeInCubic(Math.min(1, r.t / 1.6f));
                 float x = r.x + r.dir * 900 * e;
-                int a = (int) (255 * (1 - e));
-                c.save();
-                c.translate(X(x), Y(r.y + (float) Math.abs(Math.sin(r.t * 18)) * -8));
-                c.scale(s * r.dir, s);
-                drawHamster(c, false, a, r.t);
-                c.restore();
+                r.pet.pose = r.t > 0.35f ? Toon.RUN : Toon.HAPPY;
+                r.pet.face = r.dir;
+                r.pet.alpha = 1 - e;
+                r.pet.draw(c, X(x), Y(r.y + 30), 72 * s);
             }
             drawSurface(c);
             drawClaw(c);
@@ -663,34 +689,11 @@ public class MinerActivity extends Activity {
                     c.drawCircle(X(p.x + (float) Math.cos(ang) * d), Y(p.y + (float) Math.sin(ang) * d), (26 + 20 * e) * s, paint);
                 }
             }
-            for (Bit b : bits) {
-                int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
-                if (b.star) {
-                    text.setTextSize(28 * s);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", X(b.x), Y(b.y) + 10 * s, text);
-                } else {
-                    paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawCircle(X(b.x), Y(b.y), 6 * s, paint);
-                }
-            }
-            for (Pop p : pops) {
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 70 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
+            ui.fx.draw(c);
             drawHud(c, w, h);
             if (state != PLAY && cardT > 0) {
-                if (state == SHOP) drawShop(c, w, h);
-                else drawCard(c, w, h);
+                if (state == SHOP) drawShop(c);
+                else drawCard(c);
             }
         }
 
@@ -706,6 +709,7 @@ public class MinerActivity extends Activity {
         }
 
         private void drawItem(Canvas c, Item it) {
+            lastCanvas = c;
             switch (it.kind) {
                 case GOLD_S: case GOLD_M: case GOLD_L: {
                     paint.setColor(Color.rgb(230, 162, 0));
@@ -717,6 +721,7 @@ public class MinerActivity extends Activity {
                     paint.setColor(Color.argb(170, 255, 248, 200));
                     rect.set(X(it.x - it.r * 0.55f), Y(it.y - it.r * 0.55f), X(it.x - it.r * 0.15f), Y(it.y - it.r * 0.3f));
                     c.drawOval(rect, paint);
+                    outline(it);
                     twinkle(c, it.x + it.r * 0.4f, it.y - it.r * 0.4f, it.phase, it.r * 0.5f);
                     break;
                 }
@@ -731,6 +736,9 @@ public class MinerActivity extends Activity {
                     paint.setStrokeWidth(3 * s);
                     c.drawLine(X(it.x - it.r * 0.2f), Y(it.y - it.r * 0.3f), X(it.x), Y(it.y + it.r * 0.05f), paint);
                     c.drawLine(X(it.x), Y(it.y + it.r * 0.05f), X(it.x + it.r * 0.25f), Y(it.y + it.r * 0.1f), paint);
+                    paint.setColor(Color.argb(120, 255, 255, 255));
+                    c.drawCircle(X(it.x - it.r * 0.4f), Y(it.y - it.r * 0.4f), it.r * 0.12f * s, paint);
+                    outline(it);
                     break;
                 }
                 case GEM: drawGem(c, it.x, it.y, it.r, it.gemColor, it.phase); break;
@@ -738,37 +746,51 @@ public class MinerActivity extends Activity {
                     float r = it.r, sw = (float) Math.sin(time * 2 + it.phase) * 4;
                     c.save();
                     c.rotate(sw, X(it.x), Y(it.y - r));
-                    paint.setColor(Color.rgb(188, 140, 90));
-                    rect.set(X(it.x - r), Y(it.y - r * 0.6f), X(it.x + r), Y(it.y + r));
-                    c.drawRoundRect(rect, r * 0.8f * s, r * 0.8f * s, paint);
-                    paint.setColor(Color.rgb(161, 110, 66));
+                    float o = Math.max(2, r * 0.1f);
                     path.reset();
                     path.moveTo(X(it.x - r * 0.45f), Y(it.y - r * 0.55f));
                     path.lineTo(X(it.x - r * 0.6f), Y(it.y - r * 1.15f));
                     path.lineTo(X(it.x + r * 0.6f), Y(it.y - r * 1.15f));
                     path.lineTo(X(it.x + r * 0.45f), Y(it.y - r * 0.55f));
                     path.close();
+                    olp.setStrokeWidth(o * 2 * s);
+                    c.drawPath(path, olp);
+                    paint.setColor(Toon.OUTLINE);
+                    rect.set(X(it.x - r - o), Y(it.y - r * 0.6f - o), X(it.x + r + o), Y(it.y + r + o));
+                    c.drawRoundRect(rect, (r * 0.8f + o) * s, (r * 0.8f + o) * s, paint);
+                    paint.setColor(Color.rgb(188, 140, 90));
+                    rect.set(X(it.x - r), Y(it.y - r * 0.6f), X(it.x + r), Y(it.y + r));
+                    c.drawRoundRect(rect, r * 0.8f * s, r * 0.8f * s, paint);
+                    paint.setColor(Color.argb(50, 40, 20, 40));   // 下半边暗一点
+                    rect.set(X(it.x - r), Y(it.y + r * 0.3f), X(it.x + r), Y(it.y + r));
+                    c.drawRoundRect(rect, r * 0.6f * s, r * 0.6f * s, paint);
+                    paint.setColor(Color.rgb(161, 110, 66));
                     c.drawPath(path, paint);
                     paint.setColor(Color.rgb(229, 57, 53));
                     rect.set(X(it.x - r * 0.55f), Y(it.y - r * 0.68f), X(it.x + r * 0.55f), Y(it.y - r * 0.5f));
                     c.drawRoundRect(rect, 4 * s, 4 * s, paint);
-                    text.setTextSize(r * 1.1f * s);
-                    text.setColor(Color.rgb(255, 241, 118));
-                    c.drawText("?", X(it.x), Y(it.y + r * 0.55f), text);
+                    paint.setColor(Color.argb(120, 255, 255, 255));
+                    c.drawCircle(X(it.x - r * 0.5f), Y(it.y - r * 0.2f), r * 0.14f * s, paint);
+                    ui.label(c, "?", it.x, it.y + r * 0.55f, r * 1.1f, 0xFFFFF176, Toon.OUTLINE, Paint.Align.CENTER);
                     c.restore();
                     break;
                 }
-                case CRITTER: {
-                    c.save();
-                    float hop = it.wait > 0 ? 0 : (float) Math.abs(Math.sin(time * 14 + it.phase)) * -6;
-                    c.translate(X(it.x), Y(it.y + hop));
-                    c.scale(s * it.dir, s);
-                    drawHamster(c, true, 255, time + it.phase);
-                    c.restore();
+                case CRITTER: {   // 小仓鼠抱着宝石：宝石在头顶上一晃一晃
+                    if (it.pet != null) it.pet.draw(c, X(it.x), Y(it.y + 30), 72 * s);
+                    drawGem(c, it.x + it.dir * 6, it.y - 44 + (float) Math.sin(time * 6 + it.phase) * 3, 12, GEM_COLORS[0], it.phase);
                     break;
                 }
             }
         }
+
+        /** 描一圈深色边（金块、石头的不规则轮廓）。 */
+        private void outline(Item it) {
+            blob(it, 1);
+            olp.setStrokeWidth(Math.max(2.5f, it.r * 0.1f) * s);
+            lastCanvas.drawPath(path, olp);
+        }
+
+        private Canvas lastCanvas;
 
         private void twinkle(Canvas c, float x, float y, float phase, float size) {
             float tw = (float) Math.sin(time * 2.2f + phase * 3);
@@ -792,6 +814,8 @@ public class MinerActivity extends Activity {
             path.lineTo(X(x), Y(y + r * 1.05f));
             path.lineTo(X(x - r * 1.1f), Y(y - r * 0.15f));
             path.close();
+            olp.setStrokeWidth(Math.max(2.5f, r * 0.14f) * 2 * s);
+            c.drawPath(path, olp);
             paint.setColor(color);
             c.drawPath(path, paint);
             paint.setColor(Color.argb(140, 255, 255, 255));
@@ -810,50 +834,6 @@ public class MinerActivity extends Activity {
             path.close();
             c.drawPath(path, paint);
             twinkle(c, x + r * 0.5f, y - r * 0.6f, phase, r * 0.9f);
-        }
-
-        /** 小仓鼠：原点在身体中间，面朝右。carry = 举着宝石。 */
-        private void drawHamster(Canvas c, boolean carry, int alpha, float t) {
-            int a = alpha << 24;
-            float leg = (float) Math.sin(t * 16) * 5;
-            paint.setColor(0x00A1887F | a);   // 脚
-            c.drawCircle(-12 + leg, 22, 7, paint);
-            c.drawCircle(12 - leg, 22, 7, paint);
-            paint.setColor(0x00FFCC80 | a);   // 身体
-            rect.set(-30, -20, 30, 26);
-            c.drawOval(rect, paint);
-            paint.setColor(0x00FFF3E0 | a);
-            rect.set(-12, -4, 22, 24);
-            c.drawOval(rect, paint);
-            paint.setColor(0x00FFB74D | a);   // 耳朵
-            c.drawCircle(-12, -20, 8, paint);
-            c.drawCircle(10, -22, 8, paint);
-            paint.setColor(0x00F48FB1 | a);
-            c.drawCircle(-12, -20, 4, paint);
-            c.drawCircle(10, -22, 4, paint);
-            paint.setColor(0x00212121 | a);   // 眼睛和鼻子
-            c.drawCircle(14, -6, 4, paint);
-            paint.setColor(0x00F06292 | a);
-            c.drawCircle(28, 0, 3.5f, paint);
-            paint.setColor(0x00FF8A80 | a);   // 腮红
-            c.drawCircle(18, 6, 4, paint);
-            if (carry) {   // 举着宝石
-                paint.setColor(0x00FFCC80 | a);
-                c.drawCircle(20, -24, 6, paint);
-                float gs = 13;
-                float gy = -44 + (float) Math.sin(t * 6) * 2;
-                path.reset();
-                path.moveTo(20 - gs * 0.6f, gy - gs * 0.7f);
-                path.lineTo(20 + gs * 0.6f, gy - gs * 0.7f);
-                path.lineTo(20 + gs * 1.1f, gy - gs * 0.15f);
-                path.lineTo(20, gy + gs * 1.05f);
-                path.lineTo(20 - gs * 1.1f, gy - gs * 0.15f);
-                path.close();
-                paint.setColor(0x004DD0E1 | a);
-                c.drawPath(path, paint);
-                paint.setColor(Color.argb(alpha * 150 / 255, 255, 255, 255));
-                c.drawCircle(16, gy - 4, 3, paint);
-            }
         }
 
         /** 地面上的绞盘、滑轮和小矿工。 */
@@ -884,61 +864,19 @@ public class MinerActivity extends Activity {
             c.drawCircle(X(PX), Y(PY - 70), 12 * s, paint);
             paint.setColor(Color.rgb(96, 125, 139));
             c.drawCircle(X(PX), Y(PY), 9 * s, paint);
-            // 小矿工：站在绞盘左边摇把手，拉东西时一上一下
-            float pull = claw == REEL ? (float) Math.sin(time * (held != null && held.weight >= 4 ? 8 : 16)) : 0;
-            float bounce = minerBounce > 0 ? (float) Math.sin((1 - minerBounce) * Math.PI * 3) * minerBounce * 0.12f : 0;
-            float mx = 620, my = SURFACE - 16;
-            c.save();
-            c.scale(1 - bounce, 1 + bounce, X(mx), Y(my));
-            c.translate(X(mx), Y(my));
-            c.scale(s, s);
-            paint.setColor(Color.rgb(93, 64, 55));   // 鞋
-            rect.set(-26, -12, -4, 0); c.drawRoundRect(rect, 6, 6, paint);
-            rect.set(6, -12, 28, 0); c.drawRoundRect(rect, 6, 6, paint);
-            paint.setColor(Color.rgb(66, 133, 244));   // 背带裤
-            rect.set(-24, -62, 24, -10); c.drawRoundRect(rect, 12, 12, paint);
-            paint.setColor(Color.rgb(255, 112, 67));   // 衣服
-            rect.set(-26, -86, 26, -50); c.drawRoundRect(rect, 14, 14, paint);
-            paint.setColor(Color.rgb(66, 133, 244));
-            c.drawRect(-14, -74, 14, -54, paint);
-            paint.setColor(Color.rgb(255, 213, 79));
-            c.drawCircle(-9, -66, 3, paint);
-            c.drawCircle(9, -66, 3, paint);
-            // 手臂伸向摇把
-            paint.setColor(Color.rgb(255, 204, 128));
-            paint.setStrokeWidth(10);
-            c.drawLine(18, -72, 58, -58 + pull * 14, paint);
-            c.drawCircle(60, -58 + pull * 14, 8, paint);
-            // 头
-            paint.setColor(Color.rgb(255, 204, 128));
-            c.drawCircle(0, -112, 28, paint);
-            paint.setColor(Color.rgb(33, 33, 33));
-            c.drawCircle(9, -114, 3.5f, paint);
-            c.drawCircle(-5, -114, 3.5f, paint);
-            paint.setColor(Color.rgb(255, 138, 128));
-            c.drawCircle(16, -104, 5, paint);
-            c.drawCircle(-14, -104, 5, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(3);
-            paint.setColor(Color.rgb(121, 85, 72));
-            rect.set(-6, -108, 10, -96);
-            c.drawArc(rect, 20, 140, false, paint);
-            paint.setStyle(Paint.Style.FILL);
-            // 安全帽 + 头灯
-            paint.setColor(Color.rgb(255, 193, 7));
-            rect.set(-30, -146, 30, -106);
-            c.drawArc(rect, 180, 180, true, paint);
-            paint.setColor(Color.rgb(255, 160, 0));
-            rect.set(-36, -130, 36, -122);
-            c.drawRoundRect(rect, 4, 4, paint);
-            paint.setColor(Color.rgb(255, 249, 196));
-            c.drawCircle(0, -136, 7, paint);
-            if (held != null && held.weight >= 4 && claw == REEL) {   // 很重：冒汗
-                paint.setColor(Color.rgb(129, 212, 250));
-                float dy2 = (time * 40) % 20;
-                c.drawCircle(-30, -120 + dy2, 4, paint);
+            // 小矿工：站在绞盘左边摇把手（场景里的那个，卡片出来时淡出，卡片里再画一个）
+            float ma = state == PLAY ? 1 : 1 - Ui.clamp(Math.max(0, cardT) / 0.3f);
+            if (state == TITLE) ma = 1;
+            if (ma > 0.01f) {
+                miner.alpha = ma;
+                miner.draw(c, X(640), Y(SURFACE - 14), 150 * s);
+                miner.alpha = 1;
+                if (held != null && held.weight >= 4 && claw == REEL) {   // 很重：冒汗
+                    paint.setColor(Color.rgb(129, 212, 250));
+                    float dy2 = (time * 40) % 20;
+                    c.drawCircle(X(600), Y(70 + dy2), 4 * s, paint);
+                }
             }
-            c.restore();
         }
 
         private void drawClaw(Canvas c) {
@@ -985,6 +923,10 @@ public class MinerActivity extends Activity {
         }
 
         private void drawDynamite(Canvas c) {
+            paint.setColor(Toon.OUTLINE);
+            rect.set(-11, -23, 11, 23);
+            c.drawRoundRect(rect, 7, 7, paint);
+            c.drawCircle(0, -26, 8, paint);
             paint.setColor(Color.rgb(229, 57, 53));
             rect.set(-8, -20, 8, 20);
             c.drawRoundRect(rect, 5, 5, paint);
@@ -992,34 +934,14 @@ public class MinerActivity extends Activity {
             c.drawRect(-8, -6, 8, -2, paint);
             paint.setColor(Color.rgb(255, 213, 79));
             c.drawCircle(0, -26, 5, paint);
+            paint.setColor(Color.argb(110, 255, 255, 255));
+            c.drawRect(-5, -16, -2, 14, paint);
         }
-
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
 
         private float moneyPillX, moneyPillY;
 
         private void drawHud(Canvas c, int w, int h) {
-            float size = h * 0.036f, cy = h * 0.055f, left = w * 0.02f, right = w * 0.98f;
-            String a = "💰 " + Math.round(shownMoney);
-            float wa = Math.max(pw("💰 88888", size), pw(a, size));
-            moneyPillX = left + wa / 2; moneyPillY = cy;
+            moneyPillX = X(20 + 32); moneyPillY = Y(22 + 32);
             // 飞向钱数胶囊的金币（屏幕坐标里插值，先慢后快）
             for (Coin co : coins) {
                 float t = Math.max(0, Math.min(1, (co.t - co.delay) / 0.6f));
@@ -1027,170 +949,110 @@ public class MinerActivity extends Activity {
                 float e = easeInCubic(t);
                 float sx = X(co.x), sy = Y(co.y);
                 float x = sx + (moneyPillX - sx) * e, y = sy + (moneyPillY - sy) * e - (float) Math.sin(t * Math.PI) * 80 * s;
+                paint.setColor(Toon.OUTLINE);
+                c.drawCircle(x, y, 17 * s, paint);
                 paint.setColor(Color.rgb(255, 193, 7));
                 c.drawCircle(x, y, 14 * s, paint);
                 paint.setColor(Color.rgb(255, 236, 179));
                 c.drawCircle(x - 3 * s, y - 3 * s, 6 * s, paint);
             }
             if (state == TITLE) return;
-            pill(c, moneyPillX, cy, a, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(moneyPulse * Math.PI), wa);
+            ui.pill(c, 20, 22, 270, "💰", "" + Math.round(shownMoney), 0xFFFFA726, moneyPulse);
             boolean met = roundMoney >= target;
-            String b = (met ? "✓ 目标 " : "目标 ") + target;
-            float wb = Math.max(pw("✓ 目标 88888", size), pw(b, size));
-            pill(c, left + wa + size * 0.5f + wb / 2, cy, b, size, met ? Color.rgb(178, 255, 89) : Color.rgb(255, 213, 79), 1 + 0.08f * (float) Math.sin(targetPulse * Math.PI), wb);
+            ui.pill(c, 306, 22, 320, met ? "✓" : "🎯", "目标 " + target, met ? 0xFF66BB6A : 0xFF8D6E63, targetPulse);
             int sec = (int) Math.ceil(timeLeft);
             boolean hurry = sec <= 10 && state == PLAY;
-            String ts = "⏱ " + sec + " 秒";
-            float wt = Math.max(pw("⏱ 88 秒", size), pw(ts, size));
-            pill(c, right - wt / 2, cy, ts, size, hurry ? Color.rgb(255, 138, 128) : Color.WHITE, 1 + 0.08f * (float) Math.sin(timePulse * Math.PI), wt);
-            String ls = "第 " + level + " 关";
-            float wl = Math.max(pw("第 88 关", size), pw(ls, size));
-            pill(c, right - wt - size * 0.5f - wl / 2, cy, ls, size, Color.WHITE, 1, wl);
-            float y2 = cy + size * 2f;
-            if (!baby || dyn > 0) {
-                String ds = "▼ 炸药 ×" + dyn;
-                float wd = Math.max(pw("▼ 炸药 ×88", size), pw(ds, size));
-                pill(c, left + wd / 2, y2, ds, size, dyn > 0 ? Color.rgb(255, 171, 145) : Color.argb(150, 255, 255, 255), 1 + 0.08f * (float) Math.sin(dynPulse * Math.PI), wd);
-            }
-            float rx = right;
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, rx - wbb / 2, y2, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-                rx -= wbb + size * 0.5f;
-            }
-            if (strength > 1) {
-                String ps = "💪 大力";
-                float wp = pw(ps, size);
-                pill(c, rx - wp / 2, y2, ps, size, Color.rgb(255, 213, 79), 1, wp);
-            }
+            ui.pill(c, 1376, 22, 204, "⏱", sec + " 秒", hurry ? 0xFFFF5252 : 0xFF42A5F5, timePulse);
+            ui.pill(c, 1140, 22, 220, null, "第 " + level + " 关", 0xFF7E57C2, 0);
+            if (!baby || dyn > 0)
+                ui.pill(c, 20, 100, 270, "▼", "炸药 ×" + dyn, dyn > 0 ? 0xFFEF5350 : 0xFFB0A0A6, dynPulse);
+            float rx = 1580;
+            if (baby) { ui.pill(c, rx - 290, 100, 290, "👶", "宝宝模式", 0xFF7E8CE0, 0); rx -= 306; }
+            if (strength > 1) ui.pill(c, rx - 200, 100, 200, "💪", "大力", 0xFFFFA000, 0);
         }
 
-        private void cardFrame(Canvas c, int w, int h, float cw, float ch, float cy) {
+        private void drawCard(Canvas c) {
             float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cx = w / 2f, rad = h * 0.04f;
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(240, 62, 44, 34));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-        }
-
-        private void drawCard(Canvas c, int w, int h) {
-            float cw = w * 0.54f, ch = h * 0.56f, cx = w / 2f, cy = h * 0.52f;
-            c.save();
-            cardFrame(c, w, h, cw, ch, cy);
-            float y = cy - ch / 2;
-            String title, sub, l1, l2 = null, hint;
-            int tc = Color.rgb(255, 213, 79);
+            int accent = state == CLEAR ? 0xFF66BB6A : state == TRY ? 0xFFFF7043 : state == PAUSE ? 0xFFFFB300 : 0xFFFFA726;
+            ui.beginCard(c, t, 920, 600, accent);
+            String title, sub, l1, l2 = null, btn;
             if (state == TITLE) {
                 title = "挖宝矿工";
                 sub = unlocked > 1 ? "◀  第 " + pickLevel + " 关  ▶" : "第 1 关";
                 l1 = baby ? "按 OK 放爪子，抓金子和宝石" : "按 OK 放爪子 · 抓到石头按 ▼ 扔小炸药";
                 l2 = "时间到之前，钱够目标就过关";
-                hint = "按 OK 键开始";
+                btn = "OK 开始";
             } else if (state == PAUSE) {
                 title = "暂停"; sub = "第 " + level + " 关 · 💰 " + roundMoney + " / " + target;
-                l1 = "◀ 重新开始这一关　　再按 返回 退出"; hint = "按 OK 键继续";
+                l1 = "◀ 重新开始这一关"; btn = "OK 继续";
             } else if (state == CLEAR) {
-                title = "过关啦！"; tc = Color.rgb(178, 255, 89);
+                title = "过关啦！";
                 sub = "这一关赚了 💰 " + roundMoney;
-                l1 = "钱包里有 💰 " + wallet + "，去小商店看看吧"; hint = "按 OK 去商店";
+                l1 = "钱包里有 💰 " + wallet + "，去小商店看看吧"; btn = "OK 去商店";
             } else {
-                title = "差一点点！"; tc = Color.WHITE;
+                title = "差一点点！";
                 sub = "赚了 💰 " + roundMoney + "，目标是 " + target;
-                l1 = "先抓大金块和宝石，会更快哦"; hint = "按 OK 再试一次吧！";
+                l1 = "先抓大金块和宝石，会更快哦"; btn = "OK 再试一次";
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.09f);
-            c.drawText(title, cx, y + ch * 0.2f, text);
-            text.setColor(Color.rgb(255, 224, 178));
-            text.setTextSize(h * 0.045f);
-            c.drawText(sub, cx, y + ch * 0.36f, text);
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * 0.5f, text);
-            if (l2 != null) c.drawText(l2, cx, y + ch * 0.59f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.71f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.048f);
-            float pulse = 1 + 0.04f * (float) Math.sin(time * 4);
-            c.save();
-            c.scale(pulse, pulse, cx, y + ch * 0.87f);
-            c.drawText(hint, cx, y + ch * 0.87f, text);
-            c.restore();
-            c.restore();
+            ui.title(c, title, 800, 262, 80, accent);
+            ui.title(c, sub, 800, 350, 44, 0xFF8D6E63);
+            ui.center(c, l1, 800, 440, 32, 0xFF6D5A63);
+            if (l2 != null) ui.center(c, l2, 800, 485, 30, 0xFF8D7B83);
+            ui.button(c, 800, 600, 320, 84, btn, accent, 1);
+            ui.hints(c, 700, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"), "返回 退出");
+            if (state != TITLE) miner.draw(c, X(440), Y(705), 170 * s);
+            ui.endCard(c);
         }
 
         // 宝宝模式没有石头，用不上炸药，换成多给时间的沙漏
         private final String[] SHOP_NAME = {"大力药水", baby ? "沙漏" : "小炸药", "幸运草"};
         private final String[] SHOP_DESC = {"下一关拉得快", baby ? "下一关多 15 秒" : "炸掉石头", "下一关福袋多"};
 
-        private void drawShop(Canvas c, int w, int h) {
-            float cw = w * 0.74f, ch = h * 0.66f, cx = w / 2f, cy = h * 0.53f;
-            c.save();
-            cardFrame(c, w, h, cw, ch, cy);
-            float y = cy - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * 0.07f);
-            c.drawText("小商店", cx, y + ch * 0.15f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.04f);
-            c.drawText("钱包 💰 " + wallet, cx, y + ch * 0.26f, text);
-            float bw = cw * 0.2f, gap = cw * 0.04f, bh = ch * 0.46f;
-            float x0 = cx - (bw * 4 + gap * 3) / 2, by = y + ch * 0.33f;
+        private void drawShop(Canvas c) {
+            float t = Math.max(0, cardT);
+            ui.beginCard(c, t, 1180, 640, 0xFFFFA726);
+            ui.title(c, "小商店", 800, 222, 64, 0xFFFF8F00);
+            ui.title(c, "钱包 💰 " + wallet, 800, 288, 40, 0xFF8D6E63);
+            float bw = 240, gap = 30, bh = 310;
+            float x0 = 800 - (bw * 4 + gap * 3) / 2, by = 320;
             for (int i = 0; i < 4; i++) {
                 float bx = x0 + i * (bw + gap) + bw / 2;
                 float shake = i == shakeIdx && shopShake > 0 ? (float) Math.sin(shopShake * 30) * shopShake * 12 * s : 0;
                 c.save();
                 c.translate(shake, 0);
-                c.scale(shopScale[i], shopScale[i], bx, by + bh / 2);
+                c.scale(shopScale[i], shopScale[i], X(bx), Y(by + bh / 2));
                 boolean sel = i == shopSel;
-                paint.setColor(sel ? Color.argb(255, 121, 85, 72) : Color.argb(255, 93, 64, 55));
-                rect.set(bx - bw / 2, by, bx + bw / 2, by + bh);
-                c.drawRoundRect(rect, h * 0.025f, h * 0.025f, paint);
-                if (sel) {
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(5 * s);
-                    paint.setColor(Color.argb((int) (180 + 70 * Math.sin(time * 6)), 255, 213, 79));
-                    c.drawRoundRect(rect, h * 0.025f, h * 0.025f, paint);
-                    paint.setStyle(Paint.Style.FILL);
+                if (sel) {   // 选中：外面一圈呼吸的光
+                    paint.setColor(Color.argb((int) (120 + 80 * Math.sin(time * 6)), 255, 183, 77));
+                    rect.set(X(bx - bw / 2 - 12), Y(by - 12), X(bx + bw / 2 + 12), Y(by + bh + 12));
+                    c.drawRoundRect(rect, 40 * s, 40 * s, paint);
                 }
-                float iy = by + bh * 0.32f;
+                ui.panel(c, bx - bw / 2, by, bx + bw / 2, by + bh, 30, sel ? 0xFFFFE0B2 : 0xFFF3ECE8);
                 c.save();
-                c.translate(bx, iy);
+                c.translate(X(bx), Y(by + 95));
                 c.scale(s * 1.6f, s * 1.6f);
                 if (i == 0) drawPotion(c);
                 else if (i == 1) { if (baby) drawHourglass(c); else drawDynamite(c); }
                 else if (i == 2) drawClover(c);
                 else drawGo(c);
                 c.restore();
-                text.setColor(Color.WHITE);
-                text.setTextSize(h * 0.034f);
-                c.drawText(i == 3 ? "出发！" : SHOP_NAME[i], bx, by + bh * 0.66f, text);
-                text.setTextSize(h * 0.024f);
-                text.setColor(Color.argb(200, 255, 255, 255));
-                c.drawText(i == 3 ? "去第 " + (level + 1) + " 关" : SHOP_DESC[i], bx, by + bh * 0.78f, text);
+                ui.center(c, i == 3 ? "出发！" : SHOP_NAME[i], bx, by + 200, 36, Ui.INK);
+                ui.center(c, i == 3 ? "去第 " + (level + 1) + " 关" : SHOP_DESC[i], bx, by + 242, 24, 0xFF8D7B83);
                 if (i < 3) {
                     boolean can = wallet >= price(i);
-                    text.setTextSize(h * 0.03f);
-                    text.setColor(bought[i] ? Color.rgb(178, 255, 89) : can ? Color.rgb(255, 213, 79) : Color.rgb(255, 138, 128));
-                    c.drawText(bought[i] ? "已买 ✓" : "💰 " + price(i), bx, by + bh * 0.92f, text);
+                    ui.center(c, bought[i] ? "已买 ✓" : "💰 " + price(i), bx, by + 286, 30,
+                            bought[i] ? 0xFF43A047 : can ? 0xFFEF6C00 : 0xFFE53935);
                 }
                 c.restore();
             }
-            text.setColor(Color.argb(220, 255, 255, 255));
-            text.setTextSize(h * 0.03f);
-            c.drawText("◀ ▶ 选择　OK 购买　　▲ 音乐：" + (musicOn ? "开" : "关") + "　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.92f, text);
-            c.restore();
+            ui.hints(c, 712, "◀ ▶ 选择", "OK 购买", "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+            ui.endCard(c);
         }
 
         private void drawPotion(Canvas c) {
+            paint.setColor(Toon.OUTLINE);
+            c.drawRect(-11, -35, 11, -12, paint);
+            c.drawCircle(0, 2, 21, paint);
             paint.setColor(Color.rgb(207, 216, 220));
             c.drawRect(-6, -26, 6, -14, paint);
             paint.setColor(Color.rgb(141, 110, 99));
@@ -1219,6 +1081,8 @@ public class MinerActivity extends Activity {
         }
 
         private void drawClover(Canvas c) {
+            paint.setColor(Toon.OUTLINE);
+            for (int i = 0; i < 4; i++) c.drawCircle(i % 2 == 0 ? -9 : 9, i < 2 ? -6 : 10, 13, paint);
             paint.setColor(Color.rgb(67, 160, 71));
             paint.setStrokeWidth(4);
             c.drawLine(0, 4, 6, 28, paint);
@@ -1232,8 +1096,12 @@ public class MinerActivity extends Activity {
         }
 
         private void drawGo(Canvas c) {
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(0, 0, 27, paint);
             paint.setColor(Color.rgb(102, 187, 106));
             c.drawCircle(0, 0, 24, paint);
+            paint.setColor(Color.argb(50, 40, 20, 40));
+            c.drawArc(-24, -24, 24, 24, 20, 140, false, paint);
             paint.setColor(Color.WHITE);
             path.reset();
             path.moveTo(-8, -12); path.lineTo(12, 0); path.lineTo(-8, 12); path.close();

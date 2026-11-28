@@ -3,6 +3,7 @@ package com.jack.tvwho;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -92,11 +93,16 @@ public class WhoActivity extends Activity {
         private static final int[] WALL = {0xFFFFCDD2, 0xFFFFF59D, 0xFFC8E6C9, 0xFFBBDEFB, 0xFFE1BEE7};
         private static final float CHECK_X = 1465, CHECK_Y = 660, CHECK_R = 82;
 
-        static final class Fly { String s; float x, y, t; }
-        static final class Bit { float x, y, vx, vy, life, max, rot; int color; }
+        static final class Fly { int cat, item; float x, y, t; }
 
         private final ArrayList<Fly> flies = new ArrayList<>();
-        private final ArrayList<Bit> bits = new ArrayList<>(), pool = new ArrayList<>();
+        private final Ui ui = new Ui();
+        // 小动物：房子里住的（会动）、线索和选择框里的小图标（预先画好的位图，省得每帧画几十只）、卡片上的吉祥物
+        private final Critter[] live = new Critter[5];
+        private final Bitmap[] icon = new Bitmap[5];
+        private final Critter[] mascots = {animal(0), animal(1), animal(2)};
+        private final Paint bmp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Paint olp = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -136,9 +142,30 @@ public class WhoActivity extends Activity {
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             emoji.setTextAlign(Paint.Align.CENTER);
+            olp.setColor(Toon.OUTLINE);
+            olp.setStyle(Paint.Style.FILL_AND_STROKE);
+            olp.setStrokeJoin(Paint.Join.ROUND);
+            for (int i = 0; i < live.length; i++) { live[i] = animal(i); live[i].lookFront = true; }
+            for (Critter m : mascots) m.lookFront = true;
             level = pick;
             newPuzzle();
             setFocusable(true);
+        }
+
+        /** 🐱 🐶 🐰 🐼 🦊 → 角色库的小动物（熊猫 = 白色小熊 + 深色耳朵）。 */
+        private static Critter animal(int i) {
+            switch (i) {
+                case 0: return Critter.cat();
+                case 1: return Critter.dog();
+                case 2: return Critter.bunny();
+                case 3: {
+                    Critter k = Critter.bear();
+                    k.body = 0xFFF7F7F7; k.belly = 0xFFFFFFFF; k.inner = 0xFF37474F;
+                    k.rebuild();
+                    return k;
+                }
+                default: return Critter.fox();
+            }
         }
 
         private int starsOf(int lv) { return prefs.getInt("stars" + lv + suffix, 0); }
@@ -168,7 +195,7 @@ public class WhoActivity extends Activity {
             wobble = new float[pz.clues.size()];
             for (int i = 0; i < wobble.length; i++) wobble[i] = 9;
             col = 0; row = 0; picker = false; winT = -1; badChecks = 0; emptyPulse = 9;
-            flies.clear(); bits.clear();
+            flies.clear(); ui.fx.clear();
             curX = houseX(0); curY = slotY(0);
         }
 
@@ -251,7 +278,7 @@ public class WhoActivity extends Activity {
                 else if (state == PAUSE) {
                     state = PLAY; lastFrame = 0; sound(Sfx.CLICK);
                     if (musicOn && music != null) music.resume();
-                } else if (state == CLEAR && cardT > 0.35f) startLevel(level + 1 < unlocked ? level + 1 : level);
+                } else if (state == CLEAR && cardT > 0.14f) startLevel(level + 1 < unlocked ? level + 1 : level);
                 return true;
             }
             switch (k) {
@@ -260,7 +287,7 @@ public class WhoActivity extends Activity {
                 case KeyEvent.KEYCODE_DPAD_DOWN:
                     soundOn = !soundOn; prefs.edit().putBoolean("sound", soundOn).apply(); sound(Sfx.CLICK); return true;
                 case KeyEvent.KEYCODE_DPAD_LEFT:
-                    if (state == PAUSE || (state == CLEAR && cardT > 0.35f)) startLevel(level);
+                    if (state == PAUSE || (state == CLEAR && cardT > 0.14f)) startLevel(level);
                     else if (state == TITLE && pick > 0) { pick--; levelPulse = 1; sound(Sfx.CLICK); level = pick; newPuzzle(); }
                     return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
@@ -305,7 +332,7 @@ public class WhoActivity extends Activity {
             int it = place[cat][house];
             if (it < 0) return;
             if (fly) {
-                Fly f = new Fly(); f.s = ITEMS[cat][it]; f.x = houseX(house); f.y = slotY(cat); flies.add(f);
+                Fly f = new Fly(); f.cat = cat; f.item = it; f.x = houseX(house); f.y = slotY(cat); flies.add(f);
             }
             place[cat][house] = -1; pos[cat][it] = -1;
             clearMarks();
@@ -318,6 +345,7 @@ public class WhoActivity extends Activity {
             remove(cat, house, true);
             place[cat][house] = item; pos[cat][item] = house;
             slotPop[cat][house] = 0;
+            if (cat == 0) live[item].land(1);
             clearMarks();
             sound(Sfx.PLACE);
         }
@@ -377,17 +405,21 @@ public class WhoActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.4f);
+            cardT += dt;
+            ui.fx.update(dt);
+            for (int i = 0; i < pz.n; i++) {
+                int h = pos[0][i];
+                int p = h < 0 ? Toon.IDLE : winT >= 0 ? Toon.HAPPY : slotWarn[0][h] < 1.6f ? Toon.SAD : Toon.IDLE;
+                if (p != live[i].pose) { if (p == Toon.SAD) live[i].hurt(); if (p == Toon.HAPPY) live[i].jump(1); live[i].pose = p; }
+                live[i].update(dt);
+            }
+            int mp = state == PAUSE ? Toon.SLEEP : Toon.HAPPY;
+            for (Critter m : mascots) { if (m.pose != mp) { m.pose = mp; m.land(1); } m.update(dt); }
             levelPulse = Math.max(0, levelPulse - dt * 3);
             pickT += dt; emptyPulse += dt; checkPress += dt;
             for (int c = 0; c < pz.cats; c++) for (int h = 0; h < pz.n; h++) { slotPop[c][h] += dt; slotWarn[c][h] += dt; }
             for (int i = 0; i < status.length; i++) { statusT[i] += dt; wobble[i] += dt; }
             for (Iterator<Fly> it = flies.iterator(); it.hasNext(); ) { Fly f = it.next(); f.t += dt; if (f.t > 0.45f) it.remove(); }
-            for (Iterator<Bit> it = bits.iterator(); it.hasNext(); ) {
-                Bit b = it.next();
-                b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - dt * 1.5f; b.vy += 500 * dt; b.rot += dt * 220;
-                if (b.life <= 0) { it.remove(); pool.add(b); }
-            }
             // 选择框缓动跟过去
             float tx, ty, tr;
             if (col >= pz.n) { tx = CHECK_X; ty = CHECK_Y; tr = CHECK_R + 12; }
@@ -404,15 +436,8 @@ public class WhoActivity extends Activity {
         }
 
         private void sparks(float x, float y, int n) {
-            int[] cols = {0xFFFFEB3B, 0xFFFF80AB, 0xFF80DEEA, 0xFFB9F6CA, 0xFFFFAB40};
-            for (int i = 0; i < n && bits.size() < 220; i++) {
-                Bit b = pool.isEmpty() ? new Bit() : pool.remove(pool.size() - 1);
-                double a = -Math.PI * random.nextFloat();
-                float sp = 200 + random.nextFloat() * 380;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp;
-                b.max = b.life = 0.8f + random.nextFloat() * 0.5f; b.color = cols[i % cols.length]; b.rot = random.nextFloat() * 360;
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, 0, n * 2 / 3, Ui.Fx.CONFETTI);
+            ui.fx.burst(x, y, 0xFFFFCA28, n / 3);
         }
 
         // ------------------------------------------------------------ 缓动
@@ -430,10 +455,35 @@ public class WhoActivity extends Activity {
         private float Y(float y) { return oy + y * s; }
 
         @Override
-        protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+            if (w <= 0 || h <= 0) return;
+            int bw = Math.max(16, Math.round(120 * s));
+            for (int i = 0; i < icon.length; i++) {   // 小图标：静止的正脸小动物
+                if (icon[i] != null) icon[i].recycle();
+                icon[i] = Bitmap.createBitmap(bw, bw, Bitmap.Config.ARGB_8888);
+                Critter k = animal(i);
+                k.shadow = false; k.lookFront = true;
+                for (int j = 0; j < 20; j++) k.update(0.05f);   // 让眼睛转到正面、身体站稳
+                k.draw(new Canvas(icon[i]), bw / 2f, bw * 0.95f, bw * 0.9f);
+            }
+        }
+
+        /** 画一只小动物图标，中心 (x,y)，size 跟原来 emoji 的字号差不多。 */
+        private void animalIcon(Canvas c, int item, float x, float y, float size, int alpha) {
+            Bitmap b = icon[item];
+            if (b == null) return;
+            float half = size * 0.68f;
+            rect.set(X(x - half), Y(y - half * 1.08f), X(x + half), Y(y + half * 0.92f));
+            bmp.setAlpha(alpha);
+            c.drawBitmap(b, null, rect, bmp);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
             if (shaderH != h) {
                 bg = new LinearGradient(0, 0, 0, h, Color.rgb(179, 229, 252), Color.rgb(232, 245, 233), Shader.TileMode.CLAMP);
                 shaderH = h;
@@ -459,23 +509,20 @@ public class WhoActivity extends Activity {
             drawCheck(c);
             if (state == PLAY && winT < 0) drawCursor(c);
             for (Fly f : flies) {   // 被换下来的：缩小、往上飘、淡出
-                float t = f.t / 0.45f, e = easeInCubic(t);
-                emoji.setTextSize(70 * s * (1 - e * 0.7f));
-                emoji.setAlpha((int) (255 * (1 - t)));
-                c.drawText(f.s, X(f.x), Y(f.y - 60 * easeOutCubic(t)) + 24 * s, emoji);
+                float t = Math.min(1, f.t / 0.45f), e = easeInCubic(t);
+                float fy = f.y - 60 * easeOutCubic(t);
+                if (f.cat == 0) animalIcon(c, f.item, f.x, fy, 80 * (1 - e * 0.7f), (int) (255 * (1 - t)));
+                else {
+                    emoji.setTextSize(70 * s * (1 - e * 0.7f));
+                    emoji.setAlpha((int) (255 * (1 - t)));
+                    c.drawText(ITEMS[f.cat][f.item], X(f.x), Y(fy) + 24 * s, emoji);
+                }
             }
             emoji.setAlpha(255);
             if (picker && state == PLAY) drawPicker(c);
-            for (Bit b : bits) {
-                int a = (int) (255 * clamp01(b.life / b.max * 1.6f));
-                c.save();
-                c.translate(X(b.x), Y(b.y)); c.rotate(b.rot);
-                paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                c.drawRect(-7 * s, -4 * s, 7 * s, 4 * s, paint);
-                c.restore();
-            }
+            ui.fx.draw(c);
             drawHud(c);
-            if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            if (state != PLAY && cardT > 0) drawCard(c);
         }
 
         private void drawHouse(Canvas c, int i) {
@@ -484,12 +531,17 @@ public class WhoActivity extends Activity {
             paint.setColor(Color.argb(40, 0, 0, 0));
             rect.set(X(x - ww / 2 + 8), Y(wallTop + 10), X(x + ww / 2 + 8), Y(baseY + 4));
             c.drawRect(rect, paint);
-            paint.setColor(WALL[ci]);
             rect.set(X(x - ww / 2), Y(wallTop - 10), X(x + ww / 2), Y(baseY));
-            c.drawRect(rect, paint);
-            paint.setColor(ROOF[ci]);
             path.reset();
             path.moveTo(X(x - hw / 2 - 6), Y(wallTop + 4)); path.lineTo(X(x), Y(roofY)); path.lineTo(X(x + hw / 2 + 6), Y(wallTop + 4)); path.close();
+            olp.setStrokeWidth(7 * s);
+            c.drawRect(rect, olp);
+            c.drawPath(path, olp);
+            paint.setColor(WALL[ci]);
+            c.drawRect(rect, paint);
+            paint.setColor(Toon.dark(WALL[ci], 0.93f));   // 墙下半暗一点
+            c.drawRect(X(x - ww / 2), Y(wallTop + (baseY - wallTop) * 0.6f), X(x + ww / 2), Y(baseY), paint);
+            paint.setColor(ROOF[ci]);
             c.drawPath(path, paint);
             paint.setColor(Color.argb(60, 255, 255, 255));
             path.reset();
@@ -514,7 +566,7 @@ public class WhoActivity extends Activity {
                 c.drawCircle(X(x), Y(sy), r * s, paint);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(5 * s);
-                paint.setColor(cat == 0 ? Color.argb(120, 121, 85, 72) : Color.argb(120, 255, 152, 0));
+                paint.setColor(cat == 0 ? Color.argb(170, 121, 85, 72) : Color.argb(150, 255, 152, 0));
                 c.drawCircle(X(x), Y(sy), r * s, paint);
                 if (warn < 2f) {   // 检查不对：橙色光圈呼吸两下
                     float a = (1 - warn / 2f) * (0.6f + 0.4f * (float) Math.sin(warn * 10));
@@ -527,9 +579,13 @@ public class WhoActivity extends Activity {
                 if (it >= 0) {
                     float pop = easeOutBack(clamp01(slotPop[cat][i] / 0.35f));
                     float breathe = 1 + 0.03f * (float) Math.sin(time * 3 + i);
-                    float sz = (cat == 0 ? 84 : 64) * pop * breathe * s;
-                    emoji.setTextSize(Math.max(1, sz));
-                    c.drawText(ITEMS[cat][it], X(x), Y(sy - (cat == 0 ? jump : jump * 0.5f)) + sz * 0.35f, emoji);
+                    if (cat == 0) {   // 小动物站在窗口里
+                        live[it].draw(c, X(x), Y(sy + 50 - jump), 130 * pop * s);
+                    } else {
+                        float sz = 64 * pop * breathe * s;
+                        emoji.setTextSize(Math.max(1, sz));
+                        c.drawText(ITEMS[cat][it], X(x), Y(sy - jump * 0.5f) + sz * 0.35f, emoji);
+                    }
                 } else if (state == PLAY && emptyPulse < 2f) {
                     float a = (1 - emptyPulse / 2f);
                     text.setTextSize(56 * s * (1 + 0.1f * (float) Math.sin(emptyPulse * 12)));
@@ -546,8 +602,14 @@ public class WhoActivity extends Activity {
             for (int cc = 0; cc < pz.cats; cc++) for (int h = 0; h < pz.n; h++) if (place[cc][h] < 0) full = false;
             paint.setColor(Color.argb(60, 0, 0, 0));
             c.drawCircle(X(CHECK_X) + 4 * s, Y(CHECK_Y) + 6 * s, r, paint);
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(X(CHECK_X), Y(CHECK_Y), r + 4 * s, paint);
             paint.setColor(full ? Color.rgb(67, 160, 71) : Color.rgb(165, 214, 167));
             c.drawCircle(X(CHECK_X), Y(CHECK_Y), r, paint);
+            paint.setColor(Color.argb(40, 0, 0, 0));
+            c.drawCircle(X(CHECK_X), Y(CHECK_Y) + r * 0.18f, r * 0.82f, paint);
+            paint.setColor(full ? Color.rgb(67, 160, 71) : Color.rgb(165, 214, 167));
+            c.drawCircle(X(CHECK_X), Y(CHECK_Y) - r * 0.06f, r * 0.84f, paint);
             paint.setColor(Color.argb(50, 255, 255, 255));
             c.drawCircle(X(CHECK_X) - r * 0.25f, Y(CHECK_Y) - r * 0.3f, r * 0.45f, paint);
             paint.setStyle(Paint.Style.STROKE);
@@ -588,14 +650,12 @@ public class WhoActivity extends Activity {
             float bx = Math.max(bw / 2 + 20, Math.min(W - bw / 2 - 20, sx));
             c.save();
             c.scale(0.5f + 0.5f * e, 0.5f + 0.5f * e, X(sx), Y(sy + bh / 2));
-            paint.setColor(Color.argb(70, 0, 0, 0));
-            rect.set(X(bx - bw / 2 + 6), Y(sy - bh / 2 + 8), X(bx + bw / 2 + 6), Y(sy + bh / 2 + 8));
-            c.drawRoundRect(rect, 36 * s, 36 * s, paint);
-            paint.setColor(Color.WHITE);
-            rect.set(X(bx - bw / 2), Y(sy - bh / 2), X(bx + bw / 2), Y(sy + bh / 2));
-            c.drawRoundRect(rect, 36 * s, 36 * s, paint);
             path.reset();
             path.moveTo(X(sx - 22), Y(sy + bh / 2 - 2)); path.lineTo(X(sx + 22), Y(sy + bh / 2 - 2)); path.lineTo(X(sx), Y(sy + bh / 2 + 26)); path.close();
+            olp.setStrokeWidth(7 * s);
+            c.drawPath(path, olp);
+            ui.panel(c, bx - bw / 2, sy - bh / 2, bx + bw / 2, sy + bh / 2, 36, Color.WHITE);
+            paint.setColor(Color.WHITE);
             c.drawPath(path, paint);
             for (int i = 0; i < pickCount; i++) {
                 float ix = bx - bw / 2 + 20 + item * (i + 0.5f);
@@ -619,10 +679,13 @@ public class WhoActivity extends Activity {
                     continue;
                 }
                 boolean usedElsewhere = pos[row][i] >= 0 && pos[row][i] != col;
-                emoji.setTextSize(70 * s * k);
-                emoji.setAlpha(usedElsewhere && !on ? 110 : 255);
-                c.drawText(ITEMS[row][i], X(ix), Y(sy) + 25 * s * k, emoji);
-                emoji.setAlpha(255);
+                if (row == 0) animalIcon(c, i, ix, sy, 74 * k, usedElsewhere && !on ? 110 : 255);
+                else {
+                    emoji.setTextSize(70 * s * k);
+                    emoji.setAlpha(usedElsewhere && !on ? 110 : 255);
+                    c.drawText(ITEMS[row][i], X(ix), Y(sy) + 25 * s * k, emoji);
+                    emoji.setAlpha(255);
+                }
                 if (usedElsewhere) {   // 小圆点：它现在住在哪个颜色的房子
                     paint.setColor(ROOF[pz.color[pos[row][i]]]);
                     c.drawCircle(X(ix + 38), Y(sy + 40), 11 * s, paint);
@@ -648,23 +711,20 @@ public class WhoActivity extends Activity {
                 c.save();
                 c.rotate(wob, X(cx), Y(cy));
                 int st = status[i];
-                paint.setColor(Color.argb(40, 0, 0, 0));
-                rect.set(X(cx - cw / 2 + 4), Y(cy - ch / 2 + 6), X(cx + cw / 2 + 4), Y(cy + ch / 2 + 6));
-                c.drawRoundRect(rect, 28 * s, 28 * s, paint);
-                paint.setColor(st == 2 ? Color.rgb(255, 236, 214) : st == 1 ? Color.rgb(232, 245, 233) : Color.WHITE);
-                rect.set(X(cx - cw / 2), Y(cy - ch / 2), X(cx + cw / 2), Y(cy + ch / 2));
-                c.drawRoundRect(rect, 28 * s, 28 * s, paint);
                 if (st == 2) {
-                    paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(5 * s);
                     paint.setColor(Color.rgb(255, 167, 38));
-                    c.drawRoundRect(rect, 28 * s, 28 * s, paint);
-                    paint.setStyle(Paint.Style.FILL);
+                    rect.set(X(cx - cw / 2 - 8), Y(cy - ch / 2 - 8), X(cx + cw / 2 + 8), Y(cy + ch / 2 + 8));
+                    c.drawRoundRect(rect, 34 * s, 34 * s, paint);
                 }
+                ui.panel(c, cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2, 28,
+                        st == 2 ? Color.rgb(255, 236, 214) : st == 1 ? Color.rgb(232, 245, 233) : Color.WHITE);
                 drawClue(c, pz.clues.get(i), cx, cy);
                 if (st != 0) {   // 右上角的小徽章：✓ 或 !
                     float e = easeOutBack(clamp01(statusT[i] / 0.35f));
                     if (e > 0.01f) {
                         float bx = cx + cw / 2 - 10, by = cy - ch / 2 + 10;
+                        paint.setColor(Toon.OUTLINE);
+                        c.drawCircle(X(bx), Y(by), 27 * s * e, paint);
                         paint.setColor(st == 1 ? Color.rgb(67, 160, 71) : Color.rgb(255, 145, 0));
                         c.drawCircle(X(bx), Y(by), 24 * s * e, paint);
                         text.setTextSize(32 * s * e);
@@ -679,17 +739,21 @@ public class WhoActivity extends Activity {
         private void token(Canvas c, int cat, int item, float x, float y, float size) {
             paint.setColor(cat == 0 ? Color.rgb(255, 243, 224) : Color.rgb(255, 248, 225));
             c.drawCircle(X(x), Y(y), size * 0.62f * s, paint);
+            if (cat == 0) { animalIcon(c, item, x, y, size, 255); return; }
             emoji.setTextSize(size * s);
             c.drawText(ITEMS[cat][item], X(x), Y(y) + size * 0.35f * s, emoji);
         }
 
         private void miniHouse(Canvas c, float x, float y, float sz, int roof, int wall) {
             float hw = sz, top = y - sz * 0.62f, mid = y - sz * 0.12f, bot = y + sz * 0.55f;
+            path.reset();
+            path.moveTo(X(x - hw * 0.55f), Y(mid + 2)); path.lineTo(X(x), Y(top)); path.lineTo(X(x + hw * 0.55f), Y(mid + 2)); path.close();
+            olp.setStrokeWidth(5 * s);
+            c.drawRect(X(x - hw * 0.42f), Y(mid - 4), X(x + hw * 0.42f), Y(bot), olp);
+            c.drawPath(path, olp);
             paint.setColor(wall);
             c.drawRect(X(x - hw * 0.42f), Y(mid - 4), X(x + hw * 0.42f), Y(bot), paint);
             paint.setColor(roof);
-            path.reset();
-            path.moveTo(X(x - hw * 0.55f), Y(mid + 2)); path.lineTo(X(x), Y(top)); path.lineTo(X(x + hw * 0.55f), Y(mid + 2)); path.close();
             c.drawPath(path, paint);
         }
 
@@ -756,113 +820,58 @@ public class WhoActivity extends Activity {
 
         // ------------------------------------------------------------ HUD 和卡片
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(150, 46, 125, 50));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c) {
-            float size = 32 * s, cy = Y(58), left = X(36);
-            String a = "🏠 第 " + (level + 1) + " 关";
-            float wa = Math.max(pw("🏠 第 88 关", size), pw(a, size));
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(levelPulse * Math.PI), wa);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wb = pw(bs, size);
-                pill(c, X(1564) - wb / 2, cy, bs, size, Color.rgb(255, 205, 210), 1, wb);
-            }
+            ui.pill(c, 30, 26, 260, "🏠", "第 " + (level + 1) + " 关", 0xFF43A047, levelPulse);
+            if (baby) ui.pill(c, 1300, 26, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
-        private void drawStars(Canvas c, float cx, float cy, float size, int n, float appear) {
-            for (int i = 0; i < 3; i++) {
-                float k = appear >= 9 ? 1 : easeOutBack(clamp01((appear - i * 0.18f) / 0.35f));
-                float x = cx + (i - 1) * size * 1.15f;
-                text.setTextSize(size * Math.max(0.01f, k));
-                text.setColor(i < n ? Color.rgb(255, 202, 40) : Color.argb(70, 255, 255, 255));
-                c.drawText("★", x, cy + size * 0.35f * k, text);
-            }
-        }
-
-        private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = 860 * s, ch = 600 * s, mx = w / 2f, my = h / 2f, rad = 40 * s;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, mx, my);
-            paint.setColor(Color.argb(245, 46, 125, 50));
-            rect.set(mx - cw / 2, my - ch / 2, mx + cw / 2, my + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float top = my - ch / 2;
+        private void drawCard(Canvas c) {
+            float cw = 900, ch = 620, mx = 800, top = 450 - ch / 2, l = mx - cw / 2;
             String hint;
+            int accent = state == PAUSE ? 0xFF42A5F5 : state == CLEAR ? 0xFFFF9F43 : 0xFF43A047;
+            ui.beginCard(c, cardT, cw, ch, accent);
             if (state == TITLE) {
-                text.setTextSize(68 * s); text.setColor(Color.rgb(255, 241, 118));
-                c.drawText("小动物住哪里", mx, top + 95 * s, text);
+                mascots[0].draw(c, X(l + 120), Y(top + 210), 140 * s);
+                ui.title(c, "小动物住哪里", mx, top + 105, 68, 0xFF2E7D32);
                 // 示范线索：🐱 ➜ 红房子
-                float ox0 = (mx - ox) / s, oy0 = (top + 175 * s - oy) / s;
-                paint.setColor(Color.WHITE);
-                rect.set(X(ox0 - 170), Y(oy0 - 55), X(ox0 + 170), Y(oy0 + 55));
-                c.drawRoundRect(rect, 26 * s, 26 * s, paint);
-                token(c, 0, 0, ox0 - 95, oy0, 60);
-                arrow(c, ox0, oy0, false);
-                miniHouse(c, ox0 + 95, oy0 + 4, 80, ROOF[0], WALL[0]);
+                float oy0 = top + 185;
+                ui.panel(c, mx - 170, oy0 - 55, mx + 170, oy0 + 55, 26, 0xFFFFF8E1);
+                token(c, 0, 0, mx - 95, oy0, 60);
+                arrow(c, mx, oy0, false);
+                miniHouse(c, mx + 95, oy0 + 4, 80, ROOF[0], WALL[0]);
                 // 关卡：◀ 房子数 + 类别 ▶
                 int[] cf = Puzzle.config(pick, baby);
                 float k = 1 + 0.08f * (float) Math.sin(levelPulse * Math.PI);
-                c.save(); c.scale(k, k, mx, top + 300 * s);
-                float hy = (top + 300 * s - oy) / s, hx0 = (mx - ox) / s - (cf[0] - 1) * 30;
+                float hy = top + 300;
+                c.save(); c.scale(k, k, X(mx), Y(hy));
+                float hx0 = mx - (cf[0] - 1) * 30;
                 for (int i = 0; i < cf[0]; i++) miniHouse(c, hx0 + i * 60, hy, 52, ROOF[i], WALL[i]);
                 c.restore();
-                text.setTextSize(64 * s);
-                text.setColor(pick > 0 ? Color.WHITE : Color.argb(60, 255, 255, 255));
-                c.drawText("◀", mx - 270 * s, top + 322 * s, text);
-                text.setColor(pick < unlocked - 1 ? Color.WHITE : Color.argb(60, 255, 255, 255));
-                c.drawText("▶", mx + 270 * s, top + 322 * s, text);
-                emoji.setTextSize(40 * s);
-                c.drawText(cf[1] == 2 ? "🐱 🍎" : "🐱", mx + 150 * s, top + 314 * s, emoji);
-                text.setTextSize(36 * s); text.setColor(Color.WHITE);
-                c.drawText("第 " + (pick + 1) + " 关", mx, top + 380 * s, text);
-                drawStars(c, mx, top + 425 * s, 34 * s, starsOf(pick), 9);
+                ui.title(c, "◀", mx - 270, hy + 22, 60, pick > 0 ? Ui.INK : 0x403B2A2F);
+                ui.title(c, "▶", mx + 270, hy + 22, 60, pick < unlocked - 1 ? Ui.INK : 0x403B2A2F);
+                animalIcon(c, 0, cf[1] == 2 ? mx + 135 : mx + 165, hy - 4, 46, 255);
+                if (cf[1] == 2) { emoji.setTextSize(38 * s); c.drawText(ITEMS[1][0], X(mx + 190), Y(hy + 10), emoji); }
+                ui.center(c, "第 " + (pick + 1) + " 关", mx, top + 385, 38, 0xFF6D5A63);
+                int st = starsOf(pick);
+                for (int i = 0; i < 3; i++) ui.star(c, mx + (i - 1) * 56, top + 430, 22, i < st, 0);
                 hint = "按 OK 开始";
             } else if (state == PAUSE) {
-                text.setTextSize(80 * s); text.setColor(Color.rgb(255, 241, 118));
-                c.drawText("休息一下", mx, top + 130 * s, text);
-                emoji.setTextSize(90 * s);
-                c.drawText("🐱🐶🐰", mx, top + 260 * s, emoji);
-                text.setTextSize(32 * s); text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText("◀ 换一题　　再按 返回 退出", mx, top + 350 * s, text);
+                ui.title(c, "休息一下", mx, top + 130, 80, 0xFF1E88E5);
+                for (int i = 0; i < 3; i++) mascots[i].draw(c, X(mx + (i - 1) * 150), Y(top + 315), 150 * s);
+                ui.center(c, "◀ 换一题　　再按 返回 退出", mx, top + 380, 32, 0xFF6D5A63);
                 hint = "按 OK 继续";
             } else {
-                text.setTextSize(72 * s); text.setColor(Color.WHITE);
-                c.drawText("都住好啦，真聪明！", mx, top + 115 * s, text);
-                drawStars(c, mx, top + 240 * s, 90 * s, stars, t);
-                text.setTextSize(36 * s); text.setColor(Color.rgb(255, 241, 118));
-                c.drawText(newBest ? "新纪录！" : "第 " + (level + 1) + " 关", mx, top + 335 * s, text);
-                text.setTextSize(30 * s); text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText("◀ 再玩一题", mx, top + 385 * s, text);
+                mascots[0].draw(c, X(l + 110), Y(top + 330), 150 * s);
+                mascots[1].draw(c, X(l + cw - 110), Y(top + 330), 150 * s);
+                ui.title(c, "都住好啦，真聪明！", mx, top + 115, 66, 0xFFE65100);
+                ui.stars(c, mx, top + 235, stars, 3, cardT);
+                ui.center(c, newBest ? "新纪录！" : "第 " + (level + 1) + " 关", mx, top + 335, 38, newBest ? 0xFFFF9F43 : 0xFF6D5A63);
+                ui.center(c, "◀ 再玩一题", mx, top + 385, 32, 0xFF6D5A63);
                 hint = level + 1 < unlocked ? "按 OK 下一关" : "按 OK 再来一题";
             }
-            text.setTextSize(28 * s); text.setColor(Color.argb(200, 255, 255, 255));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), mx, top + 485 * s, text);
-            text.setTextSize(44 * s); text.setColor(Color.WHITE);
-            c.drawText(hint, mx, top + 560 * s, text);
-            c.restore();
+            ui.center(c, hint, mx, top + 475, 44, Ui.INK);
+            ui.hints(c, top + 550, "▲ 音乐：" + (musicOn ? "开" : "关"), "▼ 音效：" + (soundOn ? "开" : "关"));
+            ui.endCard(c);
         }
     }
 }

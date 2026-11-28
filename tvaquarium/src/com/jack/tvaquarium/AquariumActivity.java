@@ -155,6 +155,9 @@ public class AquariumActivity extends Activity {
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint olP = new Paint(Paint.ANTI_ALIAS_FLAG);   // 统一风格的深色描边
+        private final Paint olS = new Paint(Paint.ANTI_ALIAS_FLAG);   // 线条状东西（水草、珊瑚）的描边
+        private final Ui ui = new Ui();
         private final RectF rect = new RectF();
         private final Path path = new Path();
         private final Path clip = new Path();
@@ -182,6 +185,13 @@ public class AquariumActivity extends Activity {
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
+            olP.setStyle(Paint.Style.FILL_AND_STROKE);
+            olP.setStrokeJoin(Paint.Join.ROUND);
+            olP.setStrokeCap(Paint.Cap.ROUND);
+            olP.setColor(Toon.OUTLINE);
+            olS.setStyle(Paint.Style.STROKE);
+            olS.setStrokeCap(Paint.Cap.ROUND);
+            olS.setStrokeJoin(Paint.Join.ROUND);
             load();
             shownShells = shells;
             for (int i = 0; i < 18; i++) { Bubble b = obtainBubble(); b.x = LEFT + random.nextFloat() * (RIGHT - LEFT); b.y = 150 + random.nextFloat() * 600; b.r = 3 + random.nextFloat() * 5; b.vy = 30 + random.nextFloat() * 30; }
@@ -779,7 +789,6 @@ public class AquariumActivity extends Activity {
         // ------------------------------------------------------------ 缓动
 
         private static float easeOutCubic(float t) { float u = 1 - t; return 1 - u * u * u; }
-        private static float easeInCubic(float t) { return t * t * t; }
         private static float easeInOutCubic(float t) { return t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2; }
         private static float easeOutBack(float t) { float c1 = 1.70158f, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; }
         private static float easeOutBounce(float t) {
@@ -797,10 +806,29 @@ public class AquariumActivity extends Activity {
         private float Y(float y) { return oy + y * s; }
 
         @Override
-        protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
             s = Math.max(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+            shaderH = -1;
+        }
+
+        /** 描边笔：线宽 sw（当前画布单位），透明度跟着 alpha。 */
+        private Paint olLine(float sw, int alpha) {
+            olS.setStrokeWidth(sw);
+            olS.setColor((Toon.OUTLINE & 0x00FFFFFF) | (alpha << 24));
+            return olS;
+        }
+
+        private Paint ol(float sw, int alpha) {
+            olP.setStrokeWidth(sw);
+            olP.setColor((Toon.OUTLINE & 0x00FFFFFF) | (alpha << 24));
+            return olP;
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
             if (shaderH != h) {
                 water = new LinearGradient(0, Y(0), 0, Y(SAND), Color.rgb(100, 210, 240), Color.rgb(13, 71, 161), Shader.TileMode.CLAMP);
                 sand = new LinearGradient(0, Y(SAND - 30), 0, Y(H), Color.rgb(255, 236, 179), Color.rgb(215, 180, 120), Shader.TileMode.CLAMP);
@@ -886,24 +914,22 @@ public class AquariumActivity extends Activity {
                 float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
                 float y = p.y - 70 * easeOutCubic(t);
                 int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
                 c.save();
                 c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.45f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
+                boolean light = Color.red(p.color) + Color.green(p.color) > 400;
+                ui.label(c, p.s, p.x, y, p.size, (p.color & 0x00FFFFFF) | (a << 24),
+                        light ? (Toon.OUTLINE & 0x00FFFFFF) | (a << 24) : Color.argb(a, 255, 255, 255), Paint.Align.CENTER);
                 c.restore();
             }
             if (uiA > 0.01f && state != TITLE) drawHud(c);
-            if (state == SHOP) drawShop(c, w, h);
+            if (state == SHOP) drawShop(c);
             if ((state == TANK || state == PLACE) && uiA > 0.5f) drawHand(c);
             if (state == SAVER && uiA < 0.3f) {
                 text.setTextSize(26 * s);
                 text.setColor(Color.argb((int) (90 + 60 * Math.sin(time * 1.2f)), 255, 255, 255));
                 c.drawText("按任意键回来", X(W / 2), Y(H - 26), text);
             }
-            if ((state == TITLE || state == PAUSE) && cardT > 0) drawCard(c, w, h);
+            if ((state == TITLE || state == PAUSE) && cardT > 0) drawCard(c);
         }
 
         private void drawRays(Canvas c) {
@@ -932,6 +958,9 @@ public class AquariumActivity extends Activity {
                 path.lineTo(-24, -4);
                 path.quadTo(0, -34, 24, -4);
                 path.close();
+                rect.set(-8, 10, 8, 18);
+                c.drawRoundRect(rect, 3, 3, ol(6, 255));
+                c.drawPath(path, olP);
                 c.drawPath(path, paint);
                 paint.setColor(Color.rgb(255, 204, 188));
                 paint.setStrokeWidth(3);
@@ -940,6 +969,7 @@ public class AquariumActivity extends Activity {
                 rect.set(-8, 10, 8, 18);
                 c.drawRoundRect(rect, 3, 3, paint);
             } else if (kind == 5) {   // 金币
+                c.drawCircle(0, 0, 20, ol(6, 255));
                 paint.setColor(Color.rgb(255, 160, 0));
                 c.drawCircle(0, 0, 20, paint);
                 paint.setColor(Color.rgb(255, 213, 79));
@@ -953,6 +983,7 @@ public class AquariumActivity extends Activity {
             } else {   // 珍珠
                 paint.setColor(Color.argb(90, 255, 255, 255));
                 c.drawCircle(0, 0, 24, paint);
+                c.drawCircle(0, 0, 16, ol(6, 255));
                 paint.setColor(Color.rgb(250, 245, 255));
                 c.drawCircle(0, 0, 16, paint);
                 paint.setColor(Color.rgb(225, 215, 240));
@@ -980,16 +1011,20 @@ public class AquariumActivity extends Activity {
                 paint.setColor(a2);
                 path.reset();
                 path.moveTo(-r * 0.85f, 0); path.lineTo(-r * 1.45f, -r * 0.5f + tw * 6); path.lineTo(-r * 1.45f, r * 0.5f + tw * 6); path.close();
+                c.drawPath(path, ol(L * 0.045f, 255));
                 c.drawPath(path, paint);
                 for (int i = 0; i < 12; i++) {
                     double ang = i * Math.PI * 2 / 12;
                     c.drawCircle((float) Math.cos(ang) * r * 1.04f, (float) Math.sin(ang) * r * 1.04f, r * 0.11f, paint);
                 }
+                c.drawCircle(0, 0, r, ol(L * 0.045f, 255));
                 paint.setColor(a1);
                 c.drawCircle(0, 0, r, paint);
                 paint.setColor(Color.rgb(255, 248, 225));
                 rect.set(-r * 0.7f, 0, r * 0.7f, r * 0.92f);
                 c.drawOval(rect, paint);
+                paint.setColor(Color.argb(150, 255, 255, 255));   // 小高光
+                c.drawCircle(-r * 0.3f, -r * 0.62f, r * 0.12f, paint);
                 paint.setColor(Color.argb(140, 200, 120, 30));
                 for (int i = 0; i < 5; i++) c.drawCircle(-r * 0.5f + i * r * 0.22f, -r * 0.45f + (i % 2) * r * 0.15f, r * 0.08f, paint);
                 eye(c, r * 0.42f, -r * 0.22f, r * 0.24f);
@@ -1021,6 +1056,8 @@ public class AquariumActivity extends Activity {
                     path.quadTo(-L * 0.85f, tws, -L * 1.05f, bh * 0.6f + tw2);
                     path.cubicTo(-L * 0.85f, bh * 0.75f + tw2, -L * 0.6f, bh * 0.9f + tws, -L * 0.36f, 0);
                 }
+                float osw = L * 0.045f;
+                c.drawPath(path, ol(osw, 255));
                 c.drawPath(path, paint);
                 // 背鳍 / 腹鳍
                 paint.setColor(fin == 2 ? ((a2 & 0xFFFFFF) | 0xC8000000) : sp == 11 ? a2 : darker(a1));
@@ -1048,10 +1085,12 @@ public class AquariumActivity extends Activity {
                     path.quadTo(-L * 0.4f, bh * 0.7f, L * 0.1f, bh * 0.4f);
                     path.close();
                 }
+                c.drawPath(path, ol(osw, 255));
                 c.drawPath(path, paint);
                 // 身体
                 paint.setColor(a1);
                 rect.set(-L / 2, -bh / 2, L / 2, bh / 2);
+                c.drawOval(rect, ol(osw, 255));
                 c.drawOval(rect, paint);
                 c.save();
                 clip.reset();
@@ -1078,9 +1117,14 @@ public class AquariumActivity extends Activity {
                     paint.setColor(Color.argb(120, 255, 255, 255));
                     c.drawRect(-L * 0.15f, -bh / 2, -L * 0.08f, bh / 2, paint);
                 }
+                paint.setColor(Color.argb(45, 40, 20, 40));   // 下半身暗一点
+                rect.set(-L * 0.6f, bh * 0.12f, L * 0.6f, bh * 0.9f);
+                c.drawOval(rect, paint);
                 paint.setColor(Color.argb(70, 255, 255, 255));   // 肚皮高光
                 rect.set(-L * 0.3f, -bh * 0.4f, L * 0.25f, -bh * 0.12f);
                 c.drawOval(rect, paint);
+                paint.setColor(Color.argb(150, 255, 255, 255));   // 小高光
+                c.drawCircle(-L * 0.12f, -bh * 0.28f, Math.max(2.5f, L * 0.035f), paint);
                 c.restore();
                 if (sp == 3 || sp == 10 || sp == 11) {   // 月光鱼 / 彩虹鱼 / 金冠鱼：一闪一闪
                     float tl = (float) Math.sin(time * 3 + phase);
@@ -1115,6 +1159,14 @@ public class AquariumActivity extends Activity {
         private void drawSeahorse(Canvas c, float L, int a1, int a2, float tw) {
             // 竖着的小海马：头在上、尾巴卷在下面，原点在肚子
             float bob = tw * 3;
+            Paint o = ol(L * 0.05f, 255);
+            for (int i = 0; i < 7; i++) {
+                float t = i / 6f;
+                c.drawCircle(-L * 0.05f - (float) Math.sin(t * 2.6f) * L * 0.12f, -L * 0.15f + t * L * 0.75f + bob, L * (0.2f - t * 0.13f), o);
+            }
+            c.drawCircle(L * 0.04f, -L * 0.42f + bob, L * 0.2f, o);
+            rect.set(L * 0.1f, -L * 0.46f + bob, L * 0.42f, -L * 0.34f + bob);
+            c.drawRoundRect(rect, L * 0.06f, L * 0.06f, o);
             paint.setColor(a1);
             for (int i = 0; i < 7; i++) {   // 身体一节一节往下变细，再往里卷
                 float t = i / 6f;
@@ -1172,6 +1224,10 @@ public class AquariumActivity extends Activity {
             paint.setColor(Color.argb((int) (40 + 40 * gl), 255, 200, 255));
             rect.set(-wq * 1.3f, -hq * 1.4f, wq * 1.3f, hq * 0.5f);
             c.drawOval(rect, paint);
+            rect.set(-wq, -hq, wq, hq);
+            c.drawArc(rect, 180, 180, true, ol(L * 0.045f, 200));
+            rect.set(-wq, -hq * 0.25f, wq, hq * 0.25f);
+            c.drawOval(rect, olP);
             paint.setColor(a1);
             rect.set(-wq, -hq, wq, hq);
             c.drawArc(rect, 180, 180, true, paint);
@@ -1219,6 +1275,7 @@ public class AquariumActivity extends Activity {
                         path.reset();
                         path.moveTo(bx, 0);
                         path.cubicTo(bx - 30 + sway * 10, -hh * 0.33f, bx + 30 + sway * 20, -hh * 0.66f, bx + sway * 30, -hh);
+                        c.drawPath(path, olLine(16 - i * 2 + 9, al));
                         c.drawPath(path, paint);
                     }
                     paint.setStyle(Paint.Style.FILL);
@@ -1230,6 +1287,16 @@ public class AquariumActivity extends Activity {
                     paint.setStrokeWidth(18);
                     paint.setColor(Color.argb(al, 255, 112, 112));
                     float sw = sway * 4;
+                    Paint ln = olLine(27, al);
+                    c.drawLine(0, 0, 0, -90, ln);
+                    c.drawLine(0, -50, -45 + sw, -110, ln);
+                    c.drawLine(0, -60, 45 + sw, -130, ln);
+                    c.drawLine(0, -90, 8 + sw, -160, ln);
+                    c.drawLine(-45 + sw, -110, -60 + sw, -150, ln);
+                    Paint dot = ol(9, al);
+                    c.drawCircle(-60 + sw, -150, 13, dot);
+                    c.drawCircle(45 + sw, -130, 13, dot);
+                    c.drawCircle(8 + sw, -160, 13, dot);
                     c.drawLine(0, 0, 0, -90, paint);
                     c.drawLine(0, -50, -45 + sw, -110, paint);
                     c.drawLine(0, -60, 45 + sw, -130, paint);
@@ -1259,6 +1326,7 @@ public class AquariumActivity extends Activity {
                         }
                         path.lineTo(bx + 10, 0);
                         path.close();
+                        c.drawPath(path, ol(9, al));
                         c.drawPath(path, paint);
                         paint.setColor(Color.argb(al, 85, 139, 47));
                     }
@@ -1267,6 +1335,7 @@ public class AquariumActivity extends Activity {
                 case STONE: {
                     paint.setColor(Color.argb(al, 144, 164, 174));
                     rect.set(-55, -70, 55, 8);
+                    c.drawOval(rect, ol(9, al));
                     c.drawOval(rect, paint);
                     paint.setColor(Color.argb(al, 176, 190, 197));
                     rect.set(-40, -62, 10, -30);
@@ -1274,6 +1343,10 @@ public class AquariumActivity extends Activity {
                     break;
                 }
                 case PILE: {
+                    Paint o = ol(9, al);
+                    rect.set(-75, -60, 15, 8); c.drawOval(rect, o);
+                    rect.set(-5, -50, 75, 8); c.drawOval(rect, o);
+                    rect.set(-40, -110, 30, -45); c.drawOval(rect, o);
                     paint.setColor(Color.argb(al, 120, 144, 156));
                     rect.set(-75, -60, 15, 8); c.drawOval(rect, paint);
                     paint.setColor(Color.argb(al, 161, 136, 127));
@@ -1286,6 +1359,15 @@ public class AquariumActivity extends Activity {
                 }
                 case CASTLE: {
                     int wall = Color.argb(al, 248, 187, 208), dark = Color.argb(al, 236, 64, 122), roof = Color.argb(al, 171, 71, 188);
+                    Paint o = ol(9, al);
+                    c.drawRect(-70, -150, 70, 0, o);
+                    c.drawRect(-100, -200, -55, 0, o);
+                    c.drawRect(55, -200, 100, 0, o);
+                    for (int i = 0; i < 4; i++) c.drawRect(-70 + i * 40, -170, -50 + i * 40, -150, o);
+                    path.reset();
+                    path.moveTo(-108, -200); path.lineTo(-77, -265); path.lineTo(-47, -200); path.close();
+                    path.moveTo(47, -200); path.lineTo(77, -265); path.lineTo(108, -200); path.close();
+                    c.drawPath(path, o);
                     paint.setColor(wall);
                     c.drawRect(-70, -150, 70, 0, paint);
                     c.drawRect(-100, -200, -55, 0, paint);
@@ -1312,6 +1394,8 @@ public class AquariumActivity extends Activity {
                     break;
                 }
                 case BUBBLER: {
+                    rect.set(2, -66, 18, -30); c.drawRoundRect(rect, 6, 6, ol(9, al));
+                    rect.set(-40, -40, 40, 8); c.drawOval(rect, olP);
                     paint.setColor(Color.argb(al, 120, 144, 156));
                     rect.set(-40, -40, 40, 8); c.drawOval(rect, paint);
                     paint.setColor(Color.argb(al, 96, 125, 139));
@@ -1321,6 +1405,7 @@ public class AquariumActivity extends Activity {
                     break;
                 }
                 case CHEST: {
+                    c.drawRect(-60, -55, 60, 0, ol(9, al));
                     paint.setColor(Color.argb(al, 121, 85, 72));
                     c.drawRect(-60, -55, 60, 0, paint);
                     paint.setColor(Color.argb(al, 255, 193, 7));
@@ -1334,6 +1419,7 @@ public class AquariumActivity extends Activity {
                     c.rotate(-55 * open, -60, -55);
                     paint.setColor(Color.argb(al, 141, 103, 82));
                     rect.set(-64, -90, 64, -50);
+                    c.drawRoundRect(rect, 30, 20, ol(9, al));
                     c.drawRoundRect(rect, 30, 20, paint);
                     paint.setColor(Color.argb(al, 255, 193, 7));
                     c.drawRect(-8, -64, 8, -46, paint);
@@ -1341,8 +1427,9 @@ public class AquariumActivity extends Activity {
                     break;
                 }
                 case CLAM: {
-                    paint.setColor(Color.argb(al, 186, 104, 200));
                     rect.set(-55, -40, 55, 8);
+                    c.drawArc(rect, 0, 180, true, ol(9, al));
+                    paint.setColor(Color.argb(al, 186, 104, 200));
                     c.drawArc(rect, 0, 180, true, paint);
                     c.drawRect(-55, -16, 55, -14, paint);
                     if (open > 0.05f) {
@@ -1355,6 +1442,7 @@ public class AquariumActivity extends Activity {
                     c.rotate(-50 * open, -50, -16);
                     paint.setColor(Color.argb(al, 206, 147, 216));
                     rect.set(-55, -60, 55, -10);
+                    c.drawArc(rect, 180, 180, true, ol(9, al));
                     c.drawArc(rect, 180, 180, true, paint);
                     paint.setColor(Color.argb(al, 225, 190, 231));
                     paint.setStrokeWidth(3);
@@ -1363,6 +1451,8 @@ public class AquariumActivity extends Activity {
                     break;
                 }
                 case MUSHROOM: {
+                    rect.set(-40, -110, 40, 0); c.drawRoundRect(rect, 16, 16, ol(9, al));
+                    rect.set(-78, -190, 78, -70); c.drawArc(rect, 180, 180, true, olP);
                     paint.setColor(Color.argb(al, 255, 243, 224));
                     rect.set(-40, -110, 40, 0); c.drawRoundRect(rect, 16, 16, paint);
                     paint.setColor(Color.argb(al, 141, 110, 99));
@@ -1389,6 +1479,7 @@ public class AquariumActivity extends Activity {
                     path.quadTo(60, -130, 0, -135);
                     path.quadTo(-60, -130, -55, 0);
                     path.close();
+                    c.drawPath(path, ol(9, al));
                     c.drawPath(path, paint);
                     paint.setColor(Color.argb(al, 102, 187, 106));
                     c.drawCircle(-70, -150, 14, paint);
@@ -1408,11 +1499,13 @@ public class AquariumActivity extends Activity {
                         path.reset();
                         path.moveTo(0, -30);
                         path.quadTo(lx * 0.5f + sway * 8, ly * 0.6f - 20, lx, ly);
+                        c.drawPath(path, olLine(18, al));
                         c.drawPath(path, paint);
                     }
                     paint.setStyle(Paint.Style.FILL);
+                    rect.set(-38, -44, 38, 6); c.drawOval(rect, ol(9, al));
                     paint.setColor(Color.argb(al, 236, 64, 122));
-                    rect.set(-38, -44, 38, 6); c.drawOval(rect, paint);
+                    c.drawOval(rect, paint);
                     break;
                 }
             }
@@ -1434,37 +1527,15 @@ public class AquariumActivity extends Activity {
             c.drawText(state == PLACE ? "👇" : "✋", X(x), Y(y + 26), text);
         }
 
-        private float pillW(String str, float size) { text.setTextSize(size * s); return text.measureText(str) / s + size * 1.4f; }
-
-        /** 固定宽度的 HUD 胶囊：left 是左边，文字靠左；数字位数变化不会晃。 */
-        private void pill(Canvas c, float left, float cy, float pw, String str, float size, int fg, float k, int alpha) {
-            float ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, X(left + pw / 2), Y(cy));
-            paint.setColor(Color.argb((int) (90 * alpha / 255f), 0, 20, 50));
-            rect.set(X(left), Y(cy - ph / 2), X(left + pw), Y(cy + ph / 2));
-            c.drawRoundRect(rect, ph / 2 * s, ph / 2 * s, paint);
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(size * s);
-            text.setColor((fg & 0xFFFFFF) | (alpha << 24));
-            c.drawText(str, X(left + size * 0.7f), Y(cy + size * 0.36f), text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
         private void drawHud(Canvas c) {
             int al = (int) (255 * uiA);
-            float size = 38;
-            String a = "🐚 " + Math.round(shownShells);
-            float wa = Math.max(pillW("🐚 88888", size), pillW(a, size));
-            pill(c, 40, 60, wa, a, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(shellPulse * Math.PI), al);
-            String b = "🐟 " + fish.size() + "/" + FISH_CAP;
-            float wb = Math.max(pillW("🐟 88/88", size), pillW(b, size));
-            pill(c, 40 + wa + 24, 60, wb, b, size, Color.rgb(179, 229, 252), 1, al);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                pill(c, 40 + wa + wb + 48, 60, pillW(bs, size * 0.8f), bs, size * 0.8f, Color.rgb(255, 205, 210), 1, al);
-            }
+            // 屏保时整排胶囊一起淡出
+            boolean layer = al < 250;
+            if (layer) c.saveLayerAlpha(0, 0, X(800), Y(110), al);
+            ui.pill(c, 40, 28, 210, "🐚", String.valueOf(Math.round(shownShells)), 0xFFFF9F43, shellPulse);
+            ui.pill(c, 266, 28, 210, "🐟", fish.size() + "/" + FISH_CAP, 0xFF29B6F6, 0);
+            if (baby) ui.pill(c, 492, 28, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);
+            if (layer) c.restore();
             // 右边三个泡泡按钮
             for (int i = 0; i < 3; i++) {
                 float hv = btnHover[i], bob = (float) Math.sin(time * 1.6f + i * 1.3f) * 6;
@@ -1483,46 +1554,21 @@ public class AquariumActivity extends Activity {
                 text.setColor(Color.argb(al, 255, 255, 255));
                 c.drawText(BTN_ICON[i], X(bx), Y(by + r * 0.33f), text);
             }
-            if (state == PLACE) {
-                text.setTextSize(40 * s);
-                text.setColor(Color.argb(al, 255, 255, 255));
-                c.drawText("◀ ▶  OK 放下", X(700), Y(140), text);
-            }
+            if (state == PLACE) ui.label(c, "◀ ▶  OK 放下", 700, 150, 40, Color.WHITE, Toon.OUTLINE, Paint.Align.CENTER);
         }
 
-        private void drawShop(Canvas c, int w, int h) {
-            float t = shopT, e = easeOutBack(t);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 10, 40));
-            c.drawRect(0, 0, w, h, paint);
-            float pw = 1260, ph = 720, cx = W / 2, cy = H / 2 + 20;
-            c.save();
-            c.translate(0, (1 - e) * 100 * s);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, X(cx), Y(cy));
-            paint.setColor(Color.argb(235, 2, 119, 189));
-            rect.set(X(cx - pw / 2), Y(cy - ph / 2), X(cx + pw / 2), Y(cy + ph / 2));
-            c.drawRoundRect(rect, 40 * s, 40 * s, paint);
-            text.setTextSize(52 * s);
-            text.setColor(Color.WHITE);
-            c.drawText(shopKind == 0 ? "🐠" : "🌿", X(cx - 30), Y(cy - ph / 2 + 70), text);
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(40 * s);
-            text.setColor(Color.rgb(255, 241, 118));
-            String have = "🐚 " + shells;
-            c.drawText(have, X(cx + 10), Y(cy - ph / 2 + 66), text);
-            text.setTextAlign(Paint.Align.CENTER);
+        private void drawShop(Canvas c) {
+            final int accent = 0xFF0288D1;
+            float pw = 1260, ph = 780, cx = W / 2, cy = H / 2, top = cy - ph / 2;
+            ui.beginCard(c, shopT * 0.35f, pw, ph, accent);
+            emojiAt(c, shopKind == 0 ? "🐠" : "🌿", cx - 40, top + 82, 52);
+            ui.label(c, "🐚 " + shells, cx + 10, top + 80, 42, 0xFFFF8F00, 0, Paint.Align.LEFT);
             int n = shopKind == 0 ? SP_NAME.length : DEC_NAME.length, cols = 5;
-            float cw = 228, chh = 200, gx = cx - cols * cw / 2, gy = cy - ph / 2 + 110;
+            float cw = 228, chh = 200, gx = cx - cols * cw / 2, gy = top + 105;
             // 选中框缓动滑过去
             float shake = (float) Math.sin(shopShake * Math.PI * 6) * 14 * shopShake;
             float sx = gx + selX * cw + shake, sy = gy + selY * chh;
-            paint.setColor(Color.argb(90, 255, 255, 255));
-            rect.set(X(sx + 6), Y(sy + 6), X(sx + cw - 6), Y(sy + chh - 6));
-            c.drawRoundRect(rect, 26 * s, 26 * s, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(6 * s);
-            paint.setColor(Color.rgb(255, 241, 118));
-            c.drawRoundRect(rect, 26 * s, 26 * s, paint);
-            paint.setStyle(Paint.Style.FILL);
+            ui.panel(c, sx + 8, sy + 8, sx + cw - 8, sy + chh - 8, 26, 0xFFB3E5FC);
             for (int i = 0; i < n; i++) {
                 float x0 = gx + (i % cols) * cw, y0 = gy + (i / cols) * chh;
                 int price = price(shopKind == 0 ? SP_PRICE[i] : DEC_PRICE[i]);
@@ -1537,63 +1583,47 @@ public class AquariumActivity extends Activity {
                     float sc = Math.min(0.55f, 120 / Math.max(DEC_W[i], 150)) * k * (i == KELP ? 0.75f : 1);
                     drawDecor(c, i, x0 + cw / 2, y0 + 140, sc, time, 0, 1);
                 }
-                text.setTextSize(22 * s);
-                text.setColor(Color.argb(200, 255, 255, 255));
-                c.drawText(shopKind == 0 ? SP_NAME[i] : DEC_NAME[i], X(x0 + cw / 2), Y(y0 + 160), text);
-                text.setTextSize(30 * s);
-                text.setColor(afford ? Color.rgb(255, 241, 118) : Color.argb(150, 255, 255, 255));
-                c.drawText("🐚 " + price, X(x0 + cw / 2), Y(y0 + 192), text);
+                ui.center(c, shopKind == 0 ? SP_NAME[i] : DEC_NAME[i], x0 + cw / 2, y0 + 162, 24, 0xFF6D5A63);
+                ui.center(c, "🐚 " + price, x0 + cw / 2, y0 + 192, 30, afford ? 0xFFFF8F00 : 0xFFB0A4AA);
             }
-            text.setTextSize(28 * s);
-            text.setColor(Color.argb(200, 255, 255, 255));
-            c.drawText("OK 买　·　返回 关上", X(cx), Y(cy + ph / 2 - 24), text);
-            c.restore();
+            ui.hints(c, top + ph - 34, "OK 买", "返回 关上");
+            ui.endCard(c);
         }
 
-        private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (100 * Math.min(1, t * 1.5f)), 0, 10, 40));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = 900, ch = 560, cx = W / 2, cy = H / 2;
-            c.save();
-            c.translate(0, (1 - e) * 110 * s);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, X(cx), Y(cy));
-            paint.setColor(Color.argb(238, 1, 87, 155));
-            rect.set(X(cx - cw / 2), Y(cy - ch / 2), X(cx + cw / 2), Y(cy + ch / 2));
-            c.drawRoundRect(rect, 40 * s, 40 * s, paint);
-            float y = cy - ch / 2;
-            text.setColor(Color.rgb(179, 229, 252));
-            text.setTextSize(78 * s);
-            c.drawText(state == TITLE ? "梦幻水族箱" : "休息一下", X(cx), Y(y + 110), text);
+        private void emojiAt(Canvas c, String e, float x, float y, float size) {
+            text.setTextAlign(Paint.Align.CENTER);
+            text.setTextSize(size * s);
+            text.setColor(Color.WHITE);
+            c.drawText(e, X(x), Y(y), text);
+        }
+
+        private void drawCard(Canvas c) {
+            final int accent = 0xFF0288D1;
+            float cw = 900, ch = 560, cx = W / 2, top = H / 2 - ch / 2;
+            ui.beginCard(c, cardT * 0.4f, cw, ch, accent);
+            ui.title(c, state == TITLE ? "梦幻水族箱" : "休息一下", cx, top + 112, 76, 0xFF0277BD);
             if (state == TITLE) {
                 // 图标示范：小手 → 撒鱼食 → 捡贝壳 → 买新鱼
                 String[] ic = {"✋", "🍤", "🐚", "🐠"};
                 String[] lb = {"方向键", "OK 喂鱼", "碰一碰", "买新鱼"};
                 for (int i = 0; i < 4; i++) {
                     float ix = cx - 300 + i * 200, bob = (float) Math.sin(time * 2.4f + i) * 8;
-                    paint.setColor(Color.argb(50, 255, 255, 255));
-                    c.drawCircle(X(ix), Y(y + 240), 62 * s, paint);
-                    text.setTextSize(64 * s);
-                    text.setColor(Color.WHITE);
-                    c.drawText(ic[i], X(ix), Y(y + 262 + bob), text);
-                    text.setTextSize(28 * s);
-                    text.setColor(Color.argb(220, 255, 255, 255));
-                    c.drawText(lb[i], X(ix), Y(y + 340), text);
+                    paint.setColor(Toon.OUTLINE);
+                    c.drawCircle(X(ix), Y(top + 228), 63 * s, paint);
+                    paint.setColor(0xFFE1F5FE);
+                    c.drawCircle(X(ix), Y(top + 228), 59 * s, paint);
+                    paint.setColor(Color.argb(30, 40, 20, 40));
+                    c.drawCircle(X(ix), Y(top + 240), 50 * s, paint);
+                    emojiAt(c, ic[i], ix, top + 250 + bob, 64);
+                    ui.center(c, lb[i], ix, top + 330, 28, Ui.INK);
                 }
             } else {
-                text.setTextSize(36 * s);
-                text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText("◀ 🌙 看鱼屏保　　再按 返回 退出", X(cx), Y(y + 250), text);
-                c.drawText("鱼缸会自动保存 ✔", X(cx), Y(y + 310), text);
+                ui.center(c, "◀ 🌙 看鱼屏保　　再按 返回 退出", cx, top + 240, 36, Ui.INK);
+                ui.center(c, "鱼缸会自动保存 ✔", cx, top + 300, 36, 0xFF6D5A63);
             }
-            text.setTextSize(30 * s);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), X(cx), Y(y + 410), text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(46 * s * (1 + 0.04f * (float) Math.sin(time * 4)));
-            c.drawText(state == TITLE ? "按 OK 开始" : "按 OK 继续", X(cx), Y(y + 500), text);
-            c.restore();
+            ui.button(c, cx, top + 412, 300, 84, state == TITLE ? "OK 开始" : "OK 继续", 0xFF4CAF50, 0.5f + 0.5f * (float) Math.sin(time * 4));
+            ui.hints(c, top + 505, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+            ui.endCard(c);
         }
     }
 }

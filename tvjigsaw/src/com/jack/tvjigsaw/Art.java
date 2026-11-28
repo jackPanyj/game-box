@@ -77,6 +77,25 @@ final class Art {
         path.close();
     }
 
+    // ---- 小动物：用角色库的 Critter（同一个画风），颜色跟着调色板走 ----
+    private static final Critter CAT_K = Critter.cat(), DOG_K = Critter.dog(), CHICK_K = Critter.chick(),
+            FROG_K = Critter.frog(), BEAR_K = Critter.bear(), DUCK_K = Critter.chick(), BIRD_K = Critter.chick();
+    static {
+        DUCK_K.ears = Critter.EAR_NONE;
+        BIRD_K.shadow = false;   // 在天上飞，不要地上的影子
+        Critter[] all = {CAT_K, DOG_K, CHICK_K, FROG_K, BEAR_K, DUCK_K, BIRD_K};
+        for (Critter k : all) k.mood = Toon.JOY;
+    }
+
+    /** 在 100×100 的格子里画一只小动物：脚底在 (0, footY)，size 是角色库的身高参数。 */
+    private static void critter(Canvas c, Critter k, int col, float size, float footY) {
+        k.body = col;
+        if (k == CHICK_K || k == DUCK_K || k == BIRD_K) k.belly = light(col, 0.6f);
+        if (k == BEAR_K) { k.belly = light(col, 0.55f); k.inner = k.belly; }
+        k.rebuild();
+        k.draw(c, 0, footY, size);
+    }
+
     static void draw(Canvas c, Paint p, int type, int col) {
         p.setStyle(Paint.Style.FILL);
         int dark = shade(col, 0.72f), lite = light(col, 0.45f);
@@ -127,39 +146,14 @@ final class Art {
                 p.setColor(0xFFB3E5FC); c.drawRect(6, 6, 28, 26, p);
                 p.setColor(Color.WHITE); c.drawRect(16, 6, 18, 26, p); c.drawRect(6, 15, 28, 17, p);
                 break;
-            case CAT:
-                p.setColor(col);
-                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(9); p.setStrokeCap(Paint.Cap.ROUND);
-                P.reset(); P.moveTo(-26, 18); P.quadTo(-52, 10, -42, -18); c.drawPath(P, p);
-                p.setStyle(Paint.Style.FILL);
-                oval(c, p, -34, -2, 22, 38);
-                rr(c, p, -26, 26, -16, 46, 5); rr(c, p, 6, 26, 16, 46, 5);
-                tri(c, p, 8, -22, 12, -44, 24, -26); tri(c, p, 30, -26, 42, -44, 44, -20);
-                c.drawCircle(26, -10, 20, p);
-                p.setColor(lite); oval(c, p, -16, 8, 10, 32);
-                eye(c, p, 20, -12, 3.5f); eye(c, p, 34, -12, 3.5f);
-                p.setColor(0xFFF06292); tri(c, p, 25, -4, 31, -4, 28, 0);
+            case CAT:   // 动物统一用角色库的 Critter
+                critter(c, CAT_K, col, 112, 46);
                 break;
-            case DOG:
-                p.setColor(col);
-                line(c, p, -30, 8, -44, -14, 8);
-                p.setColor(col);
-                oval(c, p, -36, -2, 20, 34);
-                rr(c, p, -28, 22, -18, 46, 5); rr(c, p, 4, 22, 14, 46, 5);
-                c.drawCircle(22, -8, 19, p);
-                p.setColor(lite); oval(c, p, 26, -6, 48, 10);
-                p.setColor(dark); oval(c, p, 4, -22, 18, 6);
-                eye(c, p, 26, -14, 3.5f);
-                p.setColor(0xFF263238); c.drawCircle(46, -2, 4.5f, p);
-                p.setColor(0xFFE53935); rr(c, p, 6, 6, 26, 12, 3);
+            case DOG:   // 动物统一用角色库的 Critter
+                critter(c, DOG_K, col, 112, 46);
                 break;
-            case BIRD:
-                p.setColor(dark); tri(c, p, -18, 0, -44, -12, -40, 12);
-                p.setColor(col); c.drawCircle(0, 4, 22, p); c.drawCircle(18, -12, 14, p);
-                p.setColor(dark); oval(c, p, -16, -2, 10, 16);
-                p.setColor(0xFFFFA000); tri(c, p, 30, -16, 44, -10, 30, -6);
-                eye(c, p, 22, -15, 3);
-                p.setColor(0xFFFFA000); line(c, p, -4, 24, -6, 36, 3); line(c, p, 6, 24, 8, 36, 3);
+            case BIRD:   // 动物统一用角色库的 Critter
+                critter(c, BIRD_K, col, 80, 30);
                 break;
             case FISH:
                 p.setColor(dark); tri(c, p, -24, 0, -48, -20, -48, 20);
@@ -282,13 +276,8 @@ final class Art {
                 eye(c, p, 26, -22, 3); eye(c, p, 38, -22, 3);
                 p.setColor(0xFF263238); rr(c, p, -34, 40, -24, 46, 2); rr(c, p, 6, 40, 16, 46, 2);
                 break;
-            case CHICK:
-                p.setColor(0xFFFF8F00); line(c, p, -6, 26, -8, 38, 3); line(c, p, 6, 26, 8, 38, 3);
-                p.setColor(col); c.drawCircle(-2, 8, 24, p); c.drawCircle(14, -16, 16, p);
-                p.setColor(dark); oval(c, p, -18, 0, 4, 16);
-                p.setColor(0xFFFF8F00); tri(c, p, 28, -20, 40, -14, 28, -10);
-                eye(c, p, 18, -19, 3);
-                p.setColor(0xFFFFAB91); c.drawCircle(12, -8, 3.5f, p);
+            case CHICK:   // 动物统一用角色库的 Critter
+                critter(c, CHICK_K, col, 88, 38);
                 break;
             case SNOWMAN:
                 p.setColor(0xFF6D4C41); line(c, p, -18, 6, -42, -16, 3.5f); line(c, p, 18, 10, 40, 22, 3.5f);
@@ -356,12 +345,8 @@ final class Art {
                 p.setColor(dark); tri(c, p, -14, 40, 0, 4, 14, 40);
                 p.setColor(lite); tri(c, p, -4, -30, 0, -40, 6, -28);
                 break;
-            case DUCK:
-                p.setColor(col); oval(c, p, -40, -6, 26, 30); c.drawCircle(18, -18, 16, p);
-                tri(c, p, -40, 6, -50, -10, -30, 0);
-                p.setColor(shade(col, 0.85f)); oval(c, p, -26, 0, 6, 18);
-                p.setColor(0xFFFF8F00); oval(c, p, 28, -18, 48, -8);
-                eye(c, p, 22, -22, 3);
+            case DUCK:   // 动物统一用角色库的 Critter
+                critter(c, DUCK_K, col, 88, 32);
                 break;
             case KITE:
                 p.setColor(0xFF616161); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2);
@@ -399,16 +384,8 @@ final class Art {
                 p.setColor(dark); line(c, p, -8, -8, 0, -6, 2.5f); line(c, p, 2, 10, 8, 8, 2.5f); line(c, p, -4, 26, 2, 24, 2.5f);
                 c.restore();
                 break;
-            case FROG:
-                p.setColor(dark); oval(c, p, -46, 18, -14, 34); oval(c, p, 14, 18, 46, 34);
-                p.setColor(col); oval(c, p, -38, -14, 38, 32);
-                c.drawCircle(-18, -18, 14, p); c.drawCircle(18, -18, 14, p);
-                p.setColor(Color.WHITE); c.drawCircle(-18, -20, 9, p); c.drawCircle(18, -20, 9, p);
-                eye(c, p, -17, -20, 5); eye(c, p, 19, -20, 5);
-                p.setColor(dark); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3.5f);
-                R.set(-18, -6, 18, 12); c.drawArc(R, 20, 140, false, p);
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFFFF8A80); c.drawCircle(-24, 4, 5, p); c.drawCircle(24, 4, 5, p);
+            case FROG:   // 动物统一用角色库的 Critter
+                critter(c, FROG_K, col, 90, 34);
                 break;
             case PINE:
                 p.setColor(0xFF6D4C41); c.drawRect(-8, 30, 8, 50, p);
@@ -429,15 +406,8 @@ final class Art {
                 p.setColor(col); P.reset(); P.moveTo(2, -36); P.lineTo(26, -36); P.lineTo(44, -8); P.lineTo(18, -8); P.close();
                 c.save(); c.rotate(28, 18, -22); c.drawPath(P, p); c.restore();
                 break;
-            case TEDDY:
-                p.setColor(col); c.drawCircle(-22, -34, 10, p); c.drawCircle(22, -34, 10, p);
-                oval(c, p, -26, -4, 26, 46);
-                c.drawCircle(0, -20, 22, p);
-                oval(c, p, -40, 0, -20, 22); oval(c, p, 20, 0, 40, 22);
-                p.setColor(lite); oval(c, p, -10, -18, 10, -4); oval(c, p, -14, 12, 14, 36);
-                eye(c, p, -8, -24, 3); eye(c, p, 8, -24, 3);
-                p.setColor(0xFF4E342E); c.drawCircle(0, -14, 3.5f, p);
-                heartPath(Q, 14, 20, 7); p.setColor(0xFFE53935); c.drawPath(Q, p);
+            case TEDDY:   // 动物统一用角色库的 Critter
+                critter(c, BEAR_K, col, 112, 46);
                 break;
         }
     }

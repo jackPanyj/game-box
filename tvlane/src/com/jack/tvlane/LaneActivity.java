@@ -92,15 +92,12 @@ public class LaneActivity extends Activity {
         private static final float GRAV = 3800, JUMP_V = 1280, SLIDE_T = 0.62f, LANE_T = 0.19f;
 
         static final class Thing { int kind, lane; float z, len, h, hitT, lx; boolean hit, mag; }
-        static final class Bit { float x, y, vx, vy, life, max, size; int color; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
         static final class Side { float z, side, off; int kind; }
 
         private final ArrayList<Thing> things = new ArrayList<>();
         private final ArrayList<Thing> thingPool = new ArrayList<>();
-        private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Bit> bitPool = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Toon runner = new Toon();
         private final Side[] sides = new Side[18];
         private final Random random = new Random();
         private final SharedPreferences prefs;
@@ -123,7 +120,7 @@ public class LaneActivity extends Activity {
         private float speed, dist, scoreF, spawnZ, dieT;
         // 玩家
         private int lane;
-        private float lanePos, laneFrom, laneT = 1, jumpY, vy, slideT, landSq, invT, runPh, jumpBuf, stumble;
+        private float lanePos, laneFrom, laneT = 1, jumpY, vy, slideT, invT, runPh, jumpBuf, stumble;
         private boolean dropSlide;
         private float magT, shieldT, dblT, shieldPop;
         private Shader sky, grass;
@@ -146,6 +143,12 @@ public class LaneActivity extends Activity {
                 sd.kind = random.nextInt(3);
                 sides[i] = sd;
             }
+            // 主角：红帽子、蓝衣服的小朋友
+            runner.hat = Toon.HAT_CAP; runner.hatColor = 0xFFE53935; runner.hair = 0xFF5D4037;
+            runner.shirt = 0xFF1E88E5; runner.pants = 0xFF37474F; runner.shoes = 0xFFFFFFFF;
+            runner.shorts = true; runner.shadow = false; runner.lookFront = true;
+            runner.rebuild();
+            runner.pose = Toon.RUN;
             speed = 8;
             setFocusable(true);
         }
@@ -154,7 +157,7 @@ public class LaneActivity extends Activity {
 
         private void newGame() {
             for (Thing t : things) thingPool.add(t);
-            things.clear(); bits.clear(); pops.clear();
+            things.clear(); ui.fx.clear();
             coins = 0; lives = maxLives; scoreF = 0; shownScore = 0; dist = 0;
             speed = startSpeed; spawnZ = 34;
             lane = 0; lanePos = 0; laneFrom = 0; laneT = 1; jumpY = 0; vy = 0; slideT = 0; invT = 0; stumble = 0; jumpBuf = 0; dropSlide = false;
@@ -167,7 +170,7 @@ public class LaneActivity extends Activity {
         private int score() { return (int) scoreF; }
 
         private void gameOver() {
-            state = OVER; cardT = -0.15f;
+            state = OVER; cardT = -0.06f;
             int sc = score();
             if (sc > best) { best = sc; newRecord = true; prefs.edit().putInt(bestKey, best).apply(); }
             if (music != null) music.pause();
@@ -223,7 +226,7 @@ public class LaneActivity extends Activity {
             }
             if (repeat > 0) return true;
             if (isOk(k)) {
-                if (state == TITLE || (state == OVER && cardT > 0.35f)) newGame();
+                if (state == TITLE || (state == OVER && cardT > 0.13f)) newGame();
                 else if (state == PAUSE) {
                     state = PLAY; lastFrame = 0; sound(Sfx.CLICK);
                     if (musicOn && music != null) music.resume();
@@ -248,12 +251,14 @@ public class LaneActivity extends Activity {
             int to = Math.max(-1, Math.min(1, lane + d));
             if (to == lane) { stumble = 0.25f; sound(Sfx.BUMP); return; }   // 已经在最边上：轻轻晃一下
             lane = to; laneFrom = lanePos; laneT = 0;
+            runner.face = d;
             sound(Sfx.SWOOSH);
         }
 
         private void jump() {
             if (jumpY <= 0.01f) {
-                vy = JUMP_V; jumpY = 0.01f; slideT = 0; landSq = 0;
+                vy = JUMP_V; jumpY = 0.01f; slideT = 0;
+                runner.jump(1);
                 sound(Sfx.JUMP);
             } else jumpBuf = 0.18f;   // 快落地时按的跳，落地后马上起跳
         }
@@ -294,20 +299,17 @@ public class LaneActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.38f);
+            cardT = Math.min(5, cardT + dt);
+            ui.fx.update(dt);
             shake = Math.max(0, shake - dt);
             scorePulse = Math.max(0, scorePulse - dt * 4);
             coinPulse = Math.max(0, coinPulse - dt * 4);
             lifePulse = Math.max(0, lifePulse - dt * 2.5f);
             shieldPop = Math.max(0, shieldPop - dt * 2.5f);
-            for (int i = bits.size() - 1; i >= 0; i--) {
-                Bit b = bits.get(i);
-                b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 1300 * dt;
-                if (b.life <= 0) { bits.remove(i); bitPool.add(b); }
-            }
-            for (int i = pops.size() - 1; i >= 0; i--) { Pop p = pops.get(i); p.age += dt; if (p.age >= p.life) pops.remove(i); }
             shownScore += (score() - shownScore) * Math.min(1, dt * 10);
             if (Math.abs(score() - shownScore) < 0.5f) shownScore = score();
+            if (state != PAUSE) updateRunnerPose();
+            runner.update(dt);
             if (state == PAUSE) return;
 
             float runSpeed = state == PLAY ? speed : (state == TITLE ? 9 : 0);
@@ -369,7 +371,8 @@ public class LaneActivity extends Activity {
                 vy -= GRAV * dt;
                 jumpY += vy * dt;
                 if (jumpY <= 0) {
-                    jumpY = 0; vy = 0; landSq = 1;
+                    jumpY = 0; vy = 0;
+                    runner.land(1);
                     if (state == PLAY) sound(Sfx.LAND);
                     if (dropSlide) { dropSlide = false; slideT = SLIDE_T; sound(Sfx.SLIDE); }
                     if (jumpBuf > 0) { jumpBuf = 0; jump(); }
@@ -377,7 +380,6 @@ public class LaneActivity extends Activity {
             }
             jumpBuf = Math.max(0, jumpBuf - dt);
             slideT = Math.max(0, slideT - dt);
-            landSq = Math.max(0, landSq - dt / 0.3f);
             if (dieT <= 0) stumble = Math.max(0, stumble - dt);
         }
 
@@ -418,7 +420,7 @@ public class LaneActivity extends Activity {
             if (clear || invT > 0) return;
             t.hit = true; t.hitT = 0;
             float hx = px(lanePos, 0), hy = BASE - 120;
-            for (int i = 0; i < 12; i++) sparkle(hx, hy, Color.rgb(255, 241, 118), 1);
+            sparkle(hx, hy, Color.rgb(255, 241, 118), 12);
             if (shieldT > 0) {
                 shieldT = 0; shieldPop = 1; invT = 1.0f;
                 pop(hx, hy - 180, "护盾挡住啦！", Color.rgb(129, 212, 250), 54);
@@ -427,9 +429,10 @@ public class LaneActivity extends Activity {
                 return;
             }
             lives--; lifePulse = 1; shake = 0.35f; stumble = 0.6f;
+            runner.hurt();
             if (lives > 0) {
                 invT = 2.0f;
-                pop(hx, hy - 180, "哎呀，小心！", Color.WHITE, 54);
+                pop(hx, hy - 180, "哎呀，小心！", Color.rgb(255, 112, 67), 54);
                 sound(Sfx.BUMP);
             } else {
                 dieT = 0.9f;
@@ -495,24 +498,23 @@ public class LaneActivity extends Activity {
             return t;
         }
 
-        private Bit bit() {
-            Bit b = bitPool.isEmpty() ? new Bit() : bitPool.remove(bitPool.size() - 1);
-            bits.add(b);
-            return b;
-        }
-
         private void sparkle(float x, float y, int color, int n) {
-            for (int i = 0; i < n && bits.size() < 200; i++) {
-                Bit b = bit();
-                double a = random.nextFloat() * Math.PI * 2;
-                float v = 150 + random.nextFloat() * 350;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * v; b.vy = (float) Math.sin(a) * v - 200;
-                b.max = b.life = 0.4f + random.nextFloat() * 0.35f; b.color = color; b.star = random.nextInt(3) == 0; b.size = 7 + random.nextFloat() * 5;
-            }
+            ui.fx.burst(x, y, color, n, n > 3 ? Ui.Fx.STAR : Ui.Fx.DOT);
         }
 
-        private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.0f; pops.add(p);
+        private void pop(float x, float y, String s, int color, float size) { ui.fx.text(x, y, s, color, size); }
+
+        /** 按游戏状态给主角摆动作。 */
+        private void updateRunnerPose() {
+            int p;
+            if (dieT > 0) p = Toon.HURT;
+            else if (state == OVER) p = Toon.SAD;
+            else if (jumpY > 0.01f) p = vy > 0 ? Toon.JUMP : Toon.FALL;
+            else if (slideT > 0) p = Toon.SIT;
+            else if (stumble > 0.3f) p = Toon.HURT;
+            else p = Toon.RUN;
+            runner.pose = p;
+            runner.walkSpeed = (state == PLAY ? speed : 9) / 12f;
         }
 
         // ------------------------------------------------------------ 缓动
@@ -545,12 +547,22 @@ public class LaneActivity extends Activity {
 
         // ------------------------------------------------------------ 绘制
 
+        private float bs = 1, box, boy;
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            bs = Math.max(w / W, h / H);
+            box = (w - W * bs) / 2; boy = (h - H * bs) / 2;
+            s = bs; ox = box; oy = boy;
+            ui.frame(bs, box, boy, w, h);   // 界面不跟着画面抖
+            shaderH = -1;
+        }
+
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
-            s = Math.max(w / W, h / H);
             float shx = shake > 0 ? (random.nextFloat() - 0.5f) * 30 * shake : 0, shy = shake > 0 ? (random.nextFloat() - 0.5f) * 30 * shake : 0;
-            ox = (w - W * s) / 2 + shx; oy = (h - H * s) / 2 + shy;
+            s = bs; ox = box + shx; oy = boy + shy;
             if (shaderH != h) {
                 sky = new LinearGradient(0, Y(0), 0, Y(HOR), Color.rgb(100, 181, 246), Color.rgb(225, 245, 254), Shader.TileMode.CLAMP);
                 grass = new LinearGradient(0, Y(HOR), 0, Y(H), Color.rgb(174, 213, 129), Color.rgb(104, 159, 56), Shader.TileMode.CLAMP);
@@ -565,14 +577,9 @@ public class LaneActivity extends Activity {
             c.drawCircle(X(1270), Y(120), 90 * s, paint);
             paint.setColor(Color.rgb(255, 238, 88));
             c.drawCircle(X(1270), Y(120), 62 * s, paint);
-            paint.setColor(Color.WHITE);
             for (int i = 0; i < 4; i++) {
                 float cx = ((i * 470 + time * (10 + i * 4)) % 2000) - 200, cy = 70 + (i % 2) * 70;
-                c.drawCircle(X(cx), Y(cy), 28 * s, paint);
-                c.drawCircle(X(cx + 34), Y(cy - 14), 38 * s, paint);
-                c.drawCircle(X(cx + 72), Y(cy), 28 * s, paint);
-                rect.set(X(cx), Y(cy), X(cx + 72), Y(cy + 28));
-                c.drawRect(rect, paint);
+                ui.cloud(c, cx + 36 + shx / s, cy + shy / s, 150, 235);
             }
             // 远山
             paint.setColor(Color.rgb(129, 199, 132));
@@ -609,32 +616,9 @@ public class LaneActivity extends Activity {
                     c.drawLine(X(x0), Y(y0), X(x0 + side * 120 * ph), Y(y0 + 60 * ph), paint);
                 }
             }
-            for (Bit b : bits) {
-                int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
-                if (b.star) {
-                    text.setTextSize(b.size * 3.2f * s);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", X(b.x), Y(b.y) + b.size * s, text);
-                } else {
-                    paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawCircle(X(b.x), Y(b.y), b.size * s * (0.4f + 0.6f * b.life / b.max), paint);
-                }
-            }
-            for (Pop p : pops) {
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 70 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
-            drawHud(c, w, h);
-            if ((state == TITLE || state == PAUSE || state == OVER) && cardT > 0) drawCard(c, w, h);
+            ui.fx.draw(c);
+            drawHud(c);
+            if ((state == TITLE || state == PAUSE || state == OVER) && cardT > 0) drawCard(c);
         }
 
         private void drawRoad(Canvas c) {
@@ -728,17 +712,63 @@ public class LaneActivity extends Activity {
 
         private int a(int color, int alpha) { return (color & 0x00FFFFFF) | ((Color.alpha(color) * alpha / 255) << 24); }
 
+        /** 统一画法的方块（屏幕像素）：深色描边 + 主色 + 下半边暗一点 + 左上小高光。 */
+        private void box(Canvas c, float l, float t, float r, float b, float rad, int col, int al, float ow) {
+            paint.setColor(a(Toon.OUTLINE, al));
+            rect.set(l - ow, t - ow, r + ow, b + ow);
+            c.drawRoundRect(rect, rad + ow, rad + ow, paint);
+            paint.setColor(a(col, al));
+            rect.set(l, t, r, b);
+            c.drawRoundRect(rect, rad, rad, paint);
+            c.save();
+            c.clipRect(l, t + (b - t) * 0.6f, r, b);
+            paint.setColor(a(Toon.dark(col, 0.84f), al));
+            c.drawRoundRect(rect, rad, rad, paint);
+            c.restore();
+            float hh = Math.min((b - t) * 0.16f, ow * 2.2f);
+            if (r - l > ow * 6 && hh > 1) {
+                paint.setColor(a(Color.argb(110, 255, 255, 255), al));
+                rect.set(l + Math.max(rad * 0.5f, ow), t + ow * 0.8f, l + (r - l) * 0.5f, t + ow * 0.8f + hh);
+                c.drawRoundRect(rect, hh / 2, hh / 2, paint);
+            }
+        }
+
+        /** 统一画法的小球（屏幕像素）。 */
+        private void ball(Canvas c, float x, float y, float r, int col, int al, float ow) {
+            paint.setColor(a(Toon.OUTLINE, al));
+            c.drawCircle(x, y, r + ow, paint);
+            paint.setColor(a(Toon.dark(col, 0.82f), al));
+            c.drawCircle(x, y, r, paint);
+            paint.setColor(a(col, al));
+            c.drawCircle(x - r * 0.08f, y - r * 0.1f, r * 0.86f, paint);
+            paint.setColor(a(Color.argb(150, 255, 255, 255), al));
+            c.drawCircle(x - r * 0.35f, y - r * 0.38f, r * 0.22f, paint);
+        }
+
+        /** 路径：先粗描边再填色。 */
+        private void olPath(Canvas c, int col, int al, float ow) {
+            paint.setStyle(Paint.Style.FILL_AND_STROKE);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(ow * 2);
+            paint.setColor(a(Toon.OUTLINE, al));
+            c.drawPath(path, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(a(col, al));
+            c.drawPath(path, paint);
+        }
+
         private void drawBarrier(Canvas c, float x, float y, float k, int al) {
-            float hw = LW * 0.42f * k;
+            float hw = LW * 0.42f * k, ow = 4.5f * k * s;
             paint.setColor(a(Color.argb(60, 0, 0, 0), al));
             rect.set(X(x - hw), Y(y - 10 * k), X(x + hw), Y(y + 10 * k));
             c.drawOval(rect, paint);
-            paint.setColor(a(Color.rgb(120, 144, 156), al));
-            rect.set(X(x - hw + 14 * k), Y(y - 90 * k), X(x - hw + 30 * k), Y(y)); c.drawRect(rect, paint);
-            rect.set(X(x + hw - 30 * k), Y(y - 90 * k), X(x + hw - 14 * k), Y(y)); c.drawRect(rect, paint);
-            paint.setColor(a(Color.WHITE, al));
-            rect.set(X(x - hw), Y(y - 100 * k), X(x + hw), Y(y - 50 * k));
-            c.drawRoundRect(rect, 10 * k * s, 10 * k * s, paint);
+            box(c, X(x - hw + 14 * k), Y(y - 90 * k), X(x - hw + 30 * k), Y(y), 3 * k * s, Color.rgb(120, 144, 156), al, ow);
+            box(c, X(x + hw - 30 * k), Y(y - 90 * k), X(x + hw - 14 * k), Y(y), 3 * k * s, Color.rgb(120, 144, 156), al, ow);
+            float l = X(x - hw), t = Y(y - 100 * k), r = X(x + hw), b = Y(y - 50 * k);
+            box(c, l, t, r, b, 10 * k * s, Color.WHITE, al, ow);
+            c.save();
+            rect.set(l, t, r, b);
+            c.clipRect(rect);
             paint.setColor(a(Color.rgb(255, 112, 67), al));
             for (int i = 0; i < 4; i++) {
                 float sx = x - hw + (i * 2 + 0.5f) * hw / 4;
@@ -747,29 +777,31 @@ public class LaneActivity extends Activity {
                 path.lineTo(X(sx + hw / 8), Y(y - 50 * k)); path.lineTo(X(sx - hw / 8), Y(y - 50 * k)); path.close();
                 c.drawPath(path, paint);
             }
+            paint.setColor(a(Color.argb(45, 40, 20, 40), al));   // 下半边暗一点
+            c.drawRect(l, t + (b - t) * 0.6f, r, b, paint);
+            paint.setColor(a(Color.argb(120, 255, 255, 255), al));
+            c.drawRect(l, t + (b - t) * 0.1f, r, t + (b - t) * 0.24f, paint);
+            c.restore();
         }
 
         private void drawBar(Canvas c, float x, float y, float k, int al) {
-            float hw = LW * 0.46f * k;
-            paint.setColor(a(Color.rgb(255, 202, 40), al));
-            rect.set(X(x - hw), Y(y - 290 * k), X(x - hw + 22 * k), Y(y)); c.drawRect(rect, paint);
-            rect.set(X(x + hw - 22 * k), Y(y - 290 * k), X(x + hw), Y(y)); c.drawRect(rect, paint);
-            paint.setColor(a(Color.rgb(66, 165, 245), al));
-            rect.set(X(x - hw - 10 * k), Y(y - 290 * k), X(x + hw + 10 * k), Y(y - 160 * k));
-            c.drawRoundRect(rect, 18 * k * s, 18 * k * s, paint);
+            float hw = LW * 0.46f * k, ow = 4.5f * k * s;
+            box(c, X(x - hw), Y(y - 290 * k), X(x - hw + 22 * k), Y(y), 4 * k * s, Color.rgb(255, 202, 40), al, ow);
+            box(c, X(x + hw - 22 * k), Y(y - 290 * k), X(x + hw), Y(y), 4 * k * s, Color.rgb(255, 202, 40), al, ow);
+            box(c, X(x - hw - 10 * k), Y(y - 290 * k), X(x + hw + 10 * k), Y(y - 160 * k), 18 * k * s, Color.rgb(66, 165, 245), al, ow);
             paint.setColor(a(Color.rgb(227, 242, 253), al));
-            rect.set(X(x - hw + 10 * k), Y(y - 275 * k), X(x + hw - 10 * k), Y(y - 175 * k));
+            rect.set(X(x - hw + 10 * k), Y(y - 272 * k), X(x + hw - 10 * k), Y(y - 178 * k));
             c.drawRoundRect(rect, 12 * k * s, 12 * k * s, paint);
             // 往下的箭头：提示要滑过去
-            text.setTextSize(80 * k * s);
-            text.setColor(a(Color.rgb(25, 118, 210), al));
-            c.drawText("▼", X(x), Y(y - 195 * k), text);
+            path.reset();
+            path.moveTo(X(x - 34 * k), Y(y - 250 * k)); path.lineTo(X(x + 34 * k), Y(y - 250 * k)); path.lineTo(X(x), Y(y - 196 * k)); path.close();
+            olPath(c, Color.rgb(30, 136, 229), al, 3 * k * s);
         }
 
         private void drawCart(Canvas c, Thing t, int al, float lift) {
             float z0 = Math.max(-2.2f, t.z), z1 = t.z + t.len;
             float k0 = sc(z0), k1 = sc(z1);
-            float hw = LW * 0.44f, hgt = 200;
+            float hw = LW * 0.44f, hgt = 200, ow = 4.5f * k0 * s;
             float fx = px(t.lane, z0), fy = py(z0) - lift * k0, bx = px(t.lane, z1), byy = py(z1) - lift * k0;
             // 车身侧面（朝中间那边看得见）
             int body = Color.rgb(141, 110, 99), top = Color.rgb(188, 170, 164), side = Color.rgb(109, 76, 65);
@@ -780,90 +812,112 @@ public class LaneActivity extends Activity {
             c.drawPath(path, paint);
             if (t.lane != 0) {
                 float sx = t.lane < 0 ? hw : -hw;
-                paint.setColor(a(side, al));
                 path.reset();
                 path.moveTo(X(fx + sx * k0), Y(fy)); path.lineTo(X(fx + sx * k0), Y(fy - hgt * k0));
                 path.lineTo(X(bx + sx * k1), Y(byy - hgt * k1)); path.lineTo(X(bx + sx * k1), Y(byy)); path.close();
-                c.drawPath(path, paint);
+                olPath(c, side, al, ow * 0.6f);
             }
-            paint.setColor(a(top, al));
             path.reset();
             path.moveTo(X(fx - hw * k0), Y(fy - hgt * k0)); path.lineTo(X(fx + hw * k0), Y(fy - hgt * k0));
             path.lineTo(X(bx + hw * k1), Y(byy - hgt * k1)); path.lineTo(X(bx - hw * k1), Y(byy - hgt * k1)); path.close();
-            c.drawPath(path, paint);
-            // 车里装满了彩色小球
+            olPath(c, top, al, ow * 0.6f);
+            // 车里装满了彩色小球：远的先画
             int[] balls = {Color.rgb(255, 138, 101), Color.rgb(255, 213, 79), Color.rgb(129, 212, 250)};
-            for (int i = 0; i < 6; i++) {
+            for (int i = 5; i >= 0; i--) {
                 float f = (i + 0.5f) / 6f, zz = z0 + (z1 - z0) * f, kk = sc(zz);
                 float bxx = px(t.lane + ((i % 3) - 1) * 0.22f, zz), byv = py(zz) - lift * k0 - (hgt + 18) * kk;
-                paint.setColor(a(balls[i % 3], al));
-                c.drawCircle(X(bxx), Y(byv), 34 * kk * s, paint);
+                ball(c, X(bxx), Y(byv), 34 * kk * s, balls[i % 3], al, 3 * kk * s);
             }
             // 正面
-            paint.setColor(a(body, al));
-            rect.set(X(fx - hw * k0), Y(fy - hgt * k0), X(fx + hw * k0), Y(fy - 30 * k0));
-            c.drawRoundRect(rect, 16 * k0 * s, 16 * k0 * s, paint);
+            box(c, X(fx - hw * k0), Y(fy - hgt * k0), X(fx + hw * k0), Y(fy - 30 * k0), 16 * k0 * s, body, al, ow);
             paint.setColor(a(Color.rgb(255, 213, 79), al));
             rect.set(X(fx - hw * k0), Y(fy - 140 * k0), X(fx + hw * k0), Y(fy - 115 * k0));
             c.drawRect(rect, paint);
-            paint.setColor(a(Color.rgb(55, 71, 79), al));
-            c.drawCircle(X(fx - hw * 0.6f * k0), Y(fy - 30 * k0), 32 * k0 * s, paint);
-            c.drawCircle(X(fx + hw * 0.6f * k0), Y(fy - 30 * k0), 32 * k0 * s, paint);
-            paint.setColor(a(Color.rgb(176, 190, 197), al));
-            c.drawCircle(X(fx - hw * 0.6f * k0), Y(fy - 30 * k0), 12 * k0 * s, paint);
-            c.drawCircle(X(fx + hw * 0.6f * k0), Y(fy - 30 * k0), 12 * k0 * s, paint);
+            for (int sd = -1; sd <= 1; sd += 2) {
+                float wx = X(fx + sd * hw * 0.6f * k0), wy = Y(fy - 30 * k0);
+                paint.setColor(a(Toon.OUTLINE, al));
+                c.drawCircle(wx, wy, 32 * k0 * s + ow, paint);
+                paint.setColor(a(Color.rgb(55, 71, 79), al));
+                c.drawCircle(wx, wy, 32 * k0 * s, paint);
+                paint.setColor(a(Color.rgb(176, 190, 197), al));
+                c.drawCircle(wx, wy, 12 * k0 * s, paint);
+            }
             // 车头一对大眼睛，可爱一点
             for (int sd = -1; sd <= 1; sd += 2) {
+                float ex = X(fx + sd * 50 * k0), ey = Y(fy - 170 * k0);
+                paint.setColor(a(Toon.OUTLINE, al));
+                c.drawCircle(ex, ey, 20 * k0 * s + ow * 0.7f, paint);
                 paint.setColor(a(Color.WHITE, al));
-                c.drawCircle(X(fx + sd * 50 * k0), Y(fy - 170 * k0), 20 * k0 * s, paint);
+                c.drawCircle(ex, ey, 20 * k0 * s, paint);
                 paint.setColor(a(Color.rgb(33, 33, 33), al));
-                c.drawCircle(X(fx + sd * 50 * k0), Y(fy - 166 * k0), 10 * k0 * s, paint);
+                c.drawCircle(ex, ey + 4 * k0 * s, 10 * k0 * s, paint);
+                paint.setColor(a(Color.WHITE, al));
+                c.drawCircle(ex + 3 * k0 * s, ey, 3.5f * k0 * s, paint);
             }
         }
 
         private void drawCoin(Canvas c, float x, float y, float k, int al, float z) {
             float sp = (float) Math.abs(Math.cos(time * 5 + z * 0.4f));   // 转动：宽度变化
-            float r = 34 * k;
+            float r = 34 * k, ow = 3 * k * s;
+            float wo = Math.max(0.15f, sp), wi = Math.max(0.12f, sp);
+            paint.setColor(a(Toon.OUTLINE, al));
+            rect.set(X(x - r * wo) - ow, Y(y - r) - ow, X(x + r * wo) + ow, Y(y + r) + ow);
+            c.drawOval(rect, paint);
             paint.setColor(a(Color.rgb(255, 160, 0), al));
-            rect.set(X(x - r * Math.max(0.15f, sp)), Y(y - r), X(x + r * Math.max(0.15f, sp)), Y(y + r));
+            rect.set(X(x - r * wo), Y(y - r), X(x + r * wo), Y(y + r));
             c.drawOval(rect, paint);
             paint.setColor(a(Color.rgb(255, 213, 79), al));
-            rect.set(X(x - r * 0.75f * Math.max(0.12f, sp)), Y(y - r * 0.75f), X(x + r * 0.75f * Math.max(0.12f, sp)), Y(y + r * 0.75f));
+            rect.set(X(x - r * 0.75f * wi), Y(y - r * 0.75f), X(x + r * 0.75f * wi), Y(y + r * 0.75f));
             c.drawOval(rect, paint);
+            if (sp > 0.35f) {
+                paint.setColor(a(Color.argb(170, 255, 255, 255), al));
+                c.drawCircle(X(x - r * 0.3f * sp), Y(y - r * 0.35f), r * 0.16f * s, paint);
+            }
         }
 
         private void drawPower(Canvas c, int kind, float x, float y, float k, int al) {
-            float r = 52 * k;
+            float r = 52 * k, ow = 4 * k * s;
             paint.setColor(a(Color.argb(110, 255, 255, 255), al));
             c.drawCircle(X(x), Y(y), r * 1.35f * s, paint);
             if (kind == MAGNET) {   // 红色马蹄形磁铁
+                rect.set(X(x - r * 0.7f), Y(y - r * 0.7f), X(x + r * 0.7f), Y(y + r * 0.7f));
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(26 * k * s + ow * 2);
+                paint.setColor(a(Toon.OUTLINE, al));
+                c.drawArc(rect, 0, 180, false, paint);
+                for (int sd = -1; sd <= 1; sd += 2) {
+                    paint.setStyle(Paint.Style.FILL);
+                    rect.set(X(x + sd * r * 0.7f - 13 * k) - ow, Y(y - r * 0.8f) - ow, X(x + sd * r * 0.7f + 13 * k) + ow, Y(y));
+                    c.drawRect(rect, paint);
+                }
+                rect.set(X(x - r * 0.7f), Y(y - r * 0.7f), X(x + r * 0.7f), Y(y + r * 0.7f));
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(26 * k * s);
                 paint.setColor(a(Color.rgb(229, 57, 53), al));
-                rect.set(X(x - r * 0.7f), Y(y - r * 0.7f), X(x + r * 0.7f), Y(y + r * 0.7f));
                 c.drawArc(rect, 0, 180, false, paint);
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(a(Color.rgb(229, 57, 53), al));
-                rect.set(X(x - r * 0.7f - 13 * k), Y(y - r * 0.8f), X(x - r * 0.7f + 13 * k), Y(y)); c.drawRect(rect, paint);
-                rect.set(X(x + r * 0.7f - 13 * k), Y(y - r * 0.8f), X(x + r * 0.7f + 13 * k), Y(y)); c.drawRect(rect, paint);
-                paint.setColor(a(Color.rgb(224, 224, 224), al));
-                rect.set(X(x - r * 0.7f - 13 * k), Y(y - r * 0.8f), X(x - r * 0.7f + 13 * k), Y(y - r * 0.45f)); c.drawRect(rect, paint);
-                rect.set(X(x + r * 0.7f - 13 * k), Y(y - r * 0.8f), X(x + r * 0.7f + 13 * k), Y(y - r * 0.45f)); c.drawRect(rect, paint);
+                for (int sd = -1; sd <= 1; sd += 2) {
+                    paint.setColor(a(Color.rgb(229, 57, 53), al));
+                    rect.set(X(x + sd * r * 0.7f - 13 * k), Y(y - r * 0.8f), X(x + sd * r * 0.7f + 13 * k), Y(y)); c.drawRect(rect, paint);
+                    paint.setColor(a(Color.rgb(236, 239, 241), al));
+                    rect.set(X(x + sd * r * 0.7f - 13 * k), Y(y - r * 0.8f), X(x + sd * r * 0.7f + 13 * k), Y(y - r * 0.45f)); c.drawRect(rect, paint);
+                }
             } else if (kind == SHIELD) {   // 泡泡
-                paint.setColor(a(Color.argb(170, 129, 212, 250), al));
+                paint.setColor(a(Color.argb(200, 59, 42, 47), al));
+                c.drawCircle(X(x), Y(y), r * s + ow * 0.7f, paint);
+                paint.setColor(a(Color.argb(210, 129, 212, 250), al));
                 c.drawCircle(X(x), Y(y), r * s, paint);
-                paint.setColor(a(Color.argb(220, 255, 255, 255), al));
+                paint.setColor(a(Color.argb(230, 255, 255, 255), al));
                 c.drawCircle(X(x - r * 0.35f), Y(y - r * 0.35f), r * 0.22f * s, paint);
             } else {   // ×2
-                paint.setColor(a(Color.rgb(255, 193, 7), al));
-                c.drawCircle(X(x), Y(y), r * s, paint);
+                ball(c, X(x), Y(y), r * s, Color.rgb(255, 193, 7), al, ow);
                 text.setTextSize(r * 1.1f * s);
                 text.setColor(a(Color.rgb(230, 81, 0), al));
                 c.drawText("×2", X(x), Y(y + r * 0.38f), text);
             }
         }
 
-        /** 跑步的小朋友（从背后看）：红帽子、蓝衣服、背着黄书包。 */
+        /** 跑步的小朋友：共享角色库 Toon。 */
         private void drawRunner(Canvas c) {
             float x = px(lanePos, 0), base = BASE;
             float blink = invT > 0 && ((int) (time * 12)) % 2 == 0 ? 0.35f : 1f;
@@ -873,66 +927,20 @@ public class LaneActivity extends Activity {
             rect.set(X(x - (80 - 30 * hk)), Y(base - 16), X(x + (80 - 30 * hk)), Y(base + 16));
             c.drawOval(rect, paint);
             float y = base - jumpY;
-            // 挤压：落地压扁、滑铲压低
+            // 滑铲时压低一点
             float slideK = slideT > 0 ? easeOutCubic(Math.min(1, (SLIDE_T - slideT) / 0.12f)) * (slideT < 0.12f ? easeOutCubic(slideT / 0.12f) : 1) : 0;
-            float land = (float) Math.sin((1 - landSq) * Math.PI * 2) * landSq * 0.18f;
-            float sy = 1 - land - 0.45f * slideK, sx = 1 + land * 0.8f + 0.15f * slideK;
-            if (jumpY > 0) { float st = Math.max(-0.1f, Math.min(0.1f, vy / 9000f)); sy += st; sx -= st * 0.6f; }
+            float sy = 1 - 0.2f * slideK, sx = 1 + 0.08f * slideK;
             float lean = (lane - lanePos) * 14 + (float) Math.sin(stumble * 30) * 10 * Math.min(1, stumble * 3);
-            int alpha = (int) (255 * blink);
+            runner.alpha = blink;
             c.save();
             c.translate(X(x), Y(y));
             c.rotate(lean);
-            c.scale(sx * s, sy * s);
-            float sw = (float) Math.sin(runPh) * (jumpY > 0 || slideT > 0 ? 0.2f : 1f);
-            boolean running = state != OVER && dieT <= 0;
-            if (!running) sw = 0;
-            // 腿
-            for (int sd = -1; sd <= 1; sd += 2) {
-                float lift = Math.max(0, sd * sw) * 40;
-                paint.setColor(a(Color.rgb(55, 71, 79), alpha));
-                rect.set(sd * 30 - 17, -110, sd * 30 + 17, -12 - lift);
-                c.drawRoundRect(rect, 16, 16, paint);
-                paint.setColor(a(Color.rgb(255, 255, 255), alpha));
-                rect.set(sd * 30 - 22, -30 - lift, sd * 30 + 22, -lift);
-                c.drawRoundRect(rect, 12, 12, paint);
-            }
-            // 胳膊
-            for (int sd = -1; sd <= 1; sd += 2) {
-                c.save();
-                c.rotate(-sd * sw * 28, sd * 52, -205);
-                paint.setColor(a(Color.rgb(30, 136, 229), alpha));
-                rect.set(sd * 52 - 15, -215, sd * 52 + 15, -140);
-                c.drawRoundRect(rect, 15, 15, paint);
-                paint.setColor(a(Color.rgb(255, 204, 128), alpha));
-                c.drawCircle(sd * 52, -135, 15, paint);
-                c.restore();
-            }
-            // 身体
-            paint.setColor(a(Color.rgb(30, 136, 229), alpha));
-            rect.set(-55, -230, 55, -100);
-            c.drawRoundRect(rect, 40, 40, paint);
-            // 书包
-            paint.setColor(a(Color.rgb(255, 193, 7), alpha));
-            rect.set(-40, -218, 40, -128);
-            c.drawRoundRect(rect, 22, 22, paint);
-            paint.setColor(a(Color.rgb(255, 160, 0), alpha));
-            rect.set(-30, -170, 30, -140);
-            c.drawRoundRect(rect, 10, 10, paint);
-            // 头 + 帽子
-            paint.setColor(a(Color.rgb(93, 64, 55), alpha));
-            c.drawCircle(0, -280, 52, paint);
-            paint.setColor(a(Color.rgb(255, 204, 128), alpha));
-            c.drawCircle(-50, -276, 12, paint);
-            c.drawCircle(50, -276, 12, paint);
-            paint.setColor(a(Color.rgb(229, 57, 53), alpha));
-            rect.set(-54, -336, 54, -270);
-            c.drawArc(rect, 180, 180, true, paint);
-            paint.setColor(a(Color.WHITE, alpha));
-            c.drawCircle(0, -334, 10, paint);
+            c.scale(sx, sy);
+            runner.draw(c, 0, 0, 330 * s);
             // 护盾泡泡
             float sh = shieldT > 0 ? 1 : shieldPop;
             if (sh > 0) {
+                c.scale(s, s);
                 float pk = shieldT > 0 ? 1 + 0.04f * (float) Math.sin(time * 6) : 1 + 0.5f * easeOutCubic(1 - shieldPop);
                 int sa = shieldT > 0 ? (shieldT < 2 && ((int) (time * 8)) % 2 == 0 ? 50 : 110) : (int) (110 * shieldPop);
                 paint.setColor(Color.argb(sa, 129, 212, 250));
@@ -956,113 +964,64 @@ public class LaneActivity extends Activity {
 
         // ------------------------------------------------------------ HUD 和卡片
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);
-            c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
-        private void drawHud(Canvas c, int w, int h) {
+        private void drawHud(Canvas c) {
             if (state == TITLE) return;
-            float size = h * 0.038f, cy = h * 0.065f, left = w * 0.025f, right = w * 0.975f, gap = size * 0.5f;
-            String a = "得分 " + Math.round(shownScore), b = "金币 " + coins, bb = "最高 " + best;
-            float wa = Math.max(pw("得分 88888", size), pw(a, size));
-            float wb = Math.max(pw("金币 8888", size), pw(b, size));
-            float wc = Math.max(pw("最高 88888", size), pw(bb, size));
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(scorePulse * Math.PI), wa);
-            pill(c, left + wa + gap + wb / 2, cy, b, size, Color.rgb(255, 213, 79), 1 + 0.08f * (float) Math.sin(coinPulse * Math.PI), wb);
-            pill(c, left + wa + wb + gap * 2 + wc / 2, cy, bb, size, Color.rgb(255, 224, 130), 1, wc);
+            ui.pill(c, 30, 26, 300, "⭐", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
+            ui.pill(c, 350, 26, 270, "💰", "金币 " + coins, 0xFFFFB300, coinPulse);
+            ui.pill(c, 640, 26, 300, "🏆", "最高 " + best, 0xFF7E8CE0, 0);
             // 心：固定宽度
-            float wl = size * 1.4f + maxLives * size * 1.15f;
-            float lx = right - wl / 2;
+            float wl = 40 + maxLives * 50, lx = 1570 - wl;
             float lk = 1 + 0.08f * (float) Math.sin(lifePulse * Math.PI);
             c.save();
-            c.scale(lk, lk, lx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(lx - wl / 2, cy - size * 0.85f, lx + wl / 2, cy + size * 0.85f);
-            c.drawRoundRect(rect, size * 0.85f, size * 0.85f, paint);
-            text.setTextSize(size);
-            for (int i = 0; i < maxLives; i++) {
-                text.setColor(i < lives ? Color.rgb(255, 82, 82) : Color.argb(90, 255, 255, 255));
-                c.drawText("♥", lx - wl / 2 + size * 0.7f + size * 0.57f + i * size * 1.15f, cy + size * 0.36f, text);
-            }
+            c.scale(lk, lk, ui.X(lx + wl / 2), ui.Y(58));
+            ui.panel(c, lx, 26, lx + wl, 90, 32, 0xFFFF5C8A);
+            for (int i = 0; i < maxLives; i++)
+                ui.label(c, "❤", lx + 45 + i * 50, 72, 38, i < lives ? Color.WHITE : Color.argb(90, 255, 255, 255), 0, Paint.Align.CENTER);
             c.restore();
             // 道具剩余时间：右边一列，固定宽度
-            float py = cy + size * 2.1f;
-            float wp = pw("磁铁 88", size * 0.8f);
-            if (magT > 0) { powerPill(c, right - wp / 2, py, "磁铁 " + (int) Math.ceil(magT), size * 0.8f, Color.rgb(239, 154, 154), wp, magT / (baby ? 14 : 9)); py += size * 1.7f; }
-            if (shieldT > 0) { powerPill(c, right - wp / 2, py, "护盾 " + (int) Math.ceil(shieldT), size * 0.8f, Color.rgb(129, 212, 250), wp, shieldT / (baby ? 17 : 12)); py += size * 1.7f; }
-            if (dblT > 0) { powerPill(c, right - wp / 2, py, "双倍 " + (int) Math.ceil(dblT), size * 0.8f, Color.rgb(255, 213, 79), wp, dblT / (baby ? 14 : 9)); }
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size * 0.8f);
-                pill(c, left + wbb / 2, cy + size * 2.1f, bs, size * 0.8f, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            float py = 110;
+            if (magT > 0) { powerPill(c, py, "磁铁 " + (int) Math.ceil(magT), 0xFFEF5350, magT / (baby ? 14 : 9)); py += 78; }
+            if (shieldT > 0) { powerPill(c, py, "护盾 " + (int) Math.ceil(shieldT), 0xFF29B6F6, shieldT / (baby ? 17 : 12)); py += 78; }
+            if (dblT > 0) powerPill(c, py, "双倍 " + (int) Math.ceil(dblT), 0xFFFFB300, dblT / (baby ? 14 : 9));
+            if (baby) ui.pill(c, 30, 110, 280, "👶", "宝宝模式", 0xFFFF8FB1, 0);
         }
 
-        private void powerPill(Canvas c, float cx, float cy, String str, float size, int fg, float pw, float frac) {
-            pill(c, cx, cy, str, size, fg, 1, pw);
-            paint.setColor(fg);
-            float ph = size * 1.7f;
-            rect.set(cx - pw / 2 + ph * 0.4f, cy + ph / 2 - 6, cx - pw / 2 + ph * 0.4f + (pw - ph * 0.8f) * Math.max(0, Math.min(1, frac)), cy + ph / 2 - 2);
-            c.drawRoundRect(rect, 2, 2, paint);
+        private void powerPill(Canvas c, float y, String str, int color, float frac) {
+            float w = 200, x = 1570 - w;
+            ui.pill(c, x, y, w, null, str, color, 0);
+            paint.setColor(Color.WHITE);
+            rect.set(ui.X(x + 26), ui.Y(y + 52), ui.X(x + 26 + (w - 52) * Math.max(0, Math.min(1, frac))), ui.Y(y + 57));
+            c.drawRoundRect(rect, 3 * ui.s, 3 * ui.s, paint);
         }
 
-        private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.54f, ch = h * 0.58f, cx = w / 2f, cy = h * 0.5f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(240, 38, 50, 56));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            String title, sub, l1, l2 = null, hint;
-            int tc = Color.rgb(178, 255, 89);
+        private void drawCard(Canvas c) {
+            float cw = 900, ch = 540, cx = W / 2, top = H / 2 - ch / 2;
+            int accent = state == OVER ? 0xFFFF7043 : state == PAUSE ? 0xFFFFB300 : 0xFF66BB6A;
+            ui.beginCard(c, cardT, cw, ch, accent);
+            String mus = "▲ 音乐 " + (musicOn ? "开" : "关"), snd = "▼ 音效 " + (soundOn ? "开" : "关");
+            int sub = 0xFF6D5A63;
             if (state == TITLE) {
-                title = "三道快跑"; sub = "躲开障碍，收集金币！";
-                l1 = "◀ ▶ 换道 · ▲ 或 OK 跳 · ▼ 滑铲";
-                l2 = "矮栅栏跳过去 · 高横杆滑过去 · 小矿车换道躲开";
-                hint = "按 OK 键开始";
+                ui.title(c, "三道快跑", cx, top + 120, 84, 0xFF43A047);
+                ui.center(c, "躲开障碍，收集金币！", cx, top + 190, 40, 0xFFF57C00);
+                ui.center(c, "◀ ▶ 换道 · ▲ 或 OK 跳 · ▼ 滑铲", cx, top + 250, 30, sub);
+                ui.center(c, "矮栅栏跳过去 · 高横杆滑过去 · 小矿车换道躲开", cx, top + 295, 30, sub);
+                ui.button(c, cx, top + 380, 300, 86, "OK 开始", 0xFF4CAF50, 1);
+                ui.hints(c, top + 485, mus, snd);
             } else if (state == PAUSE) {
-                title = "暂停"; tc = Color.rgb(255, 213, 79); sub = "得分 " + score() + " · 金币 " + coins;
-                l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续";
+                ui.title(c, "暂停", cx, top + 120, 84, 0xFFF57C00);
+                ui.center(c, "得分 " + score() + " · 金币 " + coins, cx, top + 200, 42, 0xFFF57C00);
+                ui.button(c, cx, top + 310, 300, 86, "OK 继续", 0xFF4CAF50, 1);
+                ui.hints(c, top + 420, "◀ 重新开始", "返回 退出");
+                ui.hints(c, top + 482, mus, snd);
             } else {
-                title = "差一点点！"; tc = Color.WHITE; sub = score() + " 分" + (newRecord ? " · 新纪录！" : "");
-                l1 = "跑了 " + (int) dist + " 米 · 金币 " + coins + " 个";
-                hint = "真棒！按 OK 再跑一次";
+                ui.title(c, "差一点点！", cx, top + 115, 80, 0xFFFF7043);
+                ui.title(c, score() + " 分", cx, top + 200, 60, 0xFFF57C00);
+                if (newRecord) ui.center(c, "🏆 新纪录！", cx, top + 252, 36, 0xFFE53935);
+                ui.center(c, "跑了 " + (int) dist + " 米 · 金币 " + coins + " 个", cx, top + (newRecord ? 300 : 270), 32, sub);
+                ui.button(c, cx, top + 390, 380, 86, "OK 再跑一次", 0xFF4CAF50, 1);
+                ui.hints(c, top + 488, mus, snd, "返回 首页");
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.09f);
-            c.drawText(title, cx, y + ch * 0.2f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * (state == OVER ? 0.06f : 0.042f));
-            c.drawText(sub, cx, y + ch * 0.36f, text);
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * 0.5f, text);
-            if (l2 != null) c.drawText(l2, cx, y + ch * 0.59f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.71f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.88f, text);
-            c.restore();
+            ui.endCard(c);
         }
     }
 }

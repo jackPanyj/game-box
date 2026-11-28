@@ -96,7 +96,10 @@ public class MonsterActivity extends Activity {
         static final int T_BATTLE = 1, T_WARP = 2, T_BACK = 3, T_LOSE = 4, T_NEW = 5, T_CONTINUE = 6;
         static final int[] DX = {0, 1, 0, -1}, DY = {-1, 0, 1, 0};
 
-        final Ui ui = new Ui();
+        final MonUi ui = new MonUi();
+        final Toon hero = new Toon(), cardHero = new Toon();
+        final java.util.HashMap<World.Npc, Toon> npcToons = new java.util.HashMap<>();
+        float focus0 = 1, focus1, focus2;
         final Random random = new Random();
         final SharedPreferences prefs;
         final boolean baby = KidCare.baby();
@@ -147,6 +150,8 @@ public class MonsterActivity extends Activity {
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             saved = Save.decode(prefs.getString(baby ? "save_baby" : "save", null));
+            hero.shirt = 0xFFE53935; hero.hat = Toon.HAT_CAP; hero.hatColor = 0xFFD32F2F; hero.pants = 0xFF3F51B5; hero.rebuild();
+            cardHero.shirt = 0xFFE53935; cardHero.hat = Toon.HAT_CAP; cardHero.hatColor = 0xFFD32F2F; cardHero.pants = 0xFF3F51B5; cardHero.rebuild();
             scenes = new Scenes(this);
             battle = new BattleScene(this);
             setFocusable(true);
@@ -593,7 +598,7 @@ public class MonsterActivity extends Activity {
             int[] cols = {0xFFFF8A80, 0xFFFFD54F, 0xFF81C784, 0xFF64B5F6, 0xFFBA68C8};
             for (int i = 0; i < 90 && bits.size() < 220; i++) {
                 Bit b = bit();
-                b.x = random.nextFloat() * Ui.W; b.y = -40 - random.nextFloat() * 300;
+                b.x = random.nextFloat() * MonUi.W; b.y = -40 - random.nextFloat() * 300;
                 b.vx = (random.nextFloat() - 0.5f) * 120; b.vy = 120 + random.nextFloat() * 160;
                 b.max = b.life = 3f + random.nextFloat() * 2; b.size = 10 + random.nextFloat() * 10;
                 b.color = cols[i % cols.length]; b.kind = 2;   // 屏幕坐标里的彩带
@@ -646,6 +651,11 @@ public class MonsterActivity extends Activity {
                 if (transT >= dur * 2) transT = -1;
             }
             if (!dlg.isEmpty()) { dlgT += dt; dlgOpen = Math.min(1, dlgOpen + dt / 0.3f); }
+            focus0 = Ui.approach(focus0, cardSel == 0 ? 1 : 0, 14, dt);
+            focus1 = Ui.approach(focus1, cardSel == 1 ? 1 : 0, 14, dt);
+            focus2 = Ui.approach(focus2, cardSel == 2 ? 1 : 0, 14, dt);
+            cardHero.pose = card == C_CHAMP ? Toon.HAPPY : card == C_PAUSE || card == C_BPAUSE ? Toon.SIT : card == C_CONFIRM ? Toon.THINK : Toon.WAVE;
+            cardHero.update(dt);
             if (card != C_NONE) return;   // 暂停卡片：一切停住
             switch (mode) {
                 case M_BATTLE: battle.update(dt); break;
@@ -665,6 +675,16 @@ public class MonsterActivity extends Activity {
             float moved = Math.abs(px - ox) + Math.abs(py - oy);
             walk += moved * 3.2f;
             fpx += (fx - fpx) * k; fpy += (fy - fpy) * k;
+            hero.pose = moved > 0.002f ? Toon.WALK : Toon.IDLE;
+            hero.update(dt);
+            for (World.Npc n : World.NPCS) {
+                if (n.map != g.map) continue;
+                Toon nt = npcToon(n);
+                boolean talking = !dlg.isEmpty() && Math.abs(n.x - tx) + Math.abs(n.y - ty) == 1;
+                boolean beaten = n.kind == World.NPC_TRAINER && trainerBeaten(n.trainer);
+                nt.pose = talking ? Toon.WAVE : beaten ? Toon.HAPPY : Toon.IDLE;
+                nt.update(dt);
+            }
             if (pendingArrive && Math.abs(px - tx) + Math.abs(py - ty) < 0.12f) arrive();
         }
 
@@ -681,7 +701,7 @@ public class MonsterActivity extends Activity {
                 default: scenes.draw(c, w, h); break;
             }
             for (Bit b : bits) if (b.kind == 2) {   // 彩带在最上层
-                ui.paint.setColor(Ui.alpha(b.color, Math.min(1, b.life / b.max * 2)));
+                ui.paint.setColor(MonUi.alpha(b.color, Math.min(1, b.life / b.max * 2)));
                 c.save();
                 c.rotate(b.life * 200, ui.X(b.x), ui.Y(b.y));
                 ui.rect.set(ui.X(b.x - b.size / 2), ui.Y(b.y - b.size / 4), ui.X(b.x + b.size / 2), ui.Y(b.y + b.size / 4));
@@ -696,8 +716,8 @@ public class MonsterActivity extends Activity {
 
         private void drawWorld(Canvas c, int w, int h) {
             int map = g.map, mw = World.w(map), mh = World.h(map);
-            camX = Math.max(0, Math.min(mw * TS - Ui.W, px * TS + 50 - Ui.W / 2));
-            camY = Math.max(0, Math.min(mh * TS - Ui.H, py * TS + 50 - Ui.H / 2));
+            camX = Math.max(0, Math.min(mw * TS - MonUi.W, px * TS + 50 - MonUi.W / 2));
+            camY = Math.max(0, Math.min(mh * TS - MonUi.H, py * TS + 50 - MonUi.H / 2));
             Paint p = ui.paint;
             p.setColor(groundColor(map));
             c.drawRect(0, 0, w, h, p);
@@ -712,7 +732,7 @@ public class MonsterActivity extends Activity {
             }
             for (Bit b : bits) if (b.kind == 1) {
                 float a = Math.min(1, b.life / b.max * 2);
-                ui.txt(c, "✦", wx(b.x), wy(b.y), b.size, Ui.alpha(b.color, a), 0);
+                ui.txt(c, "✦", wx(b.x), wy(b.y), b.size, MonUi.alpha(b.color, a), 0);
             }
             drawWorldHud(c);
             if (!dlg.isEmpty()) drawDialog(c);
@@ -915,7 +935,7 @@ public class MonsterActivity extends Activity {
         private void healTree(Canvas c, float l, float tp) {
             Paint p = ui.paint;
             float glow = 0.5f + 0.5f * (float) Math.sin(time * 2);
-            p.setColor(Ui.alpha(0xFFFFF59D, 0.25f + 0.2f * glow));
+            p.setColor(MonUi.alpha(0xFFFFF59D, 0.25f + 0.2f * glow));
             c.drawCircle(ui.X(l + 50), ui.Y(tp - 40), (130 + 8 * glow) * ui.s, p);
             p.setColor(0xFF795548);
             ui.rect.set(ui.X(l + 34), ui.Y(tp - 10), ui.X(l + 66), ui.Y(tp + 96));
@@ -961,15 +981,14 @@ public class MonsterActivity extends Activity {
         }
 
         private void drawNpc(Canvas c, World.Npc n) {
-            float bob = (float) Math.sin(time * 2 + n.x) * 2;
             int d = n.dir;
             // 跟玩家说话时转过来
             if (!dlg.isEmpty() && Math.abs(n.x - tx) + Math.abs(n.y - ty) == 1) d = tx > n.x ? 1 : tx < n.x ? 3 : ty > n.y ? 2 : 0;
-            person(c, wx(n.x * TS + 50), wy(n.y * TS + 92) + bob, d, n.color, n.hat, 0);
+            drawToon(c, npcToon(n), wx(n.x * TS + 50), wy(n.y * TS + 92), d);
             if (n.kind == World.NPC_TRAINER && g != null && !trainerBeaten(n.trainer)) {
                 boolean locked = n.trainer == 3 && g.badges < 3;
                 if (!locked) {
-                    float jump = Ui.easeOutBounce((time * 0.8f) % 1) * 10;
+                    float jump = MonUi.easeOutBounce((time * 0.8f) % 1) * 10;
                     ui.panel(c, wx(n.x * TS + 30), wy(n.y * TS - 72 - jump), wx(n.x * TS + 70), wy(n.y * TS - 26 - jump), 0xFFFFFFFF, 14);
                     ui.txt(c, "！", wx(n.x * TS + 50), wy(n.y * TS - 38 - jump), 34, 0xFFE53935, 0);
                 }
@@ -977,10 +996,8 @@ public class MonsterActivity extends Activity {
         }
 
         private void drawPlayer(Canvas c) {
-            float moving = Math.min(1, (Math.abs(tx - px) + Math.abs(ty - py)) * 4);
-            float bob = -Math.abs((float) Math.sin(walk * Math.PI)) * 6 * moving;
             float sx = wx(px * TS + 50), sy = wy(py * TS + 92);
-            person(c, sx, sy + bob, dir, 0xFFE53935, 5, walk * moving);
+            drawToon(c, hero, sx, sy, dir);
             if (World.tile(g.map, Math.round(px), Math.round(py)) == ',') grass(c, wx(Math.round(px) * TS), wy(Math.round(py) * TS), Math.round(px), Math.round(py), g.map, true);
         }
 
@@ -994,89 +1011,50 @@ public class MonsterActivity extends Activity {
             if (World.tile(g.map, Math.round(fpx), Math.round(fpy)) == ',') grass(c, wx(Math.round(fpx) * TS), wy(Math.round(fpy) * TS), Math.round(fpx), Math.round(fpy), g.map, true);
         }
 
-        /** 小人：脚底在 (x, y)；hat 0 长发 1 帽子 2 短发 3 发带 4 星星王冠 5 主角的红帽子。 */
-        void person(Canvas c, float x, float y, int d, int color, int hat, float walkPhase) {
-            Paint p = ui.paint;
-            float sw = (float) Math.sin(walkPhase * Math.PI) * 8;
-            p.setColor(0x33000000);
-            ui.rect.set(ui.X(x - 26), ui.Y(y - 8), ui.X(x + 26), ui.Y(y + 6));
-            c.drawOval(ui.rect, p);
-            p.setColor(0xFF455A64);   // 腿
-            ui.rect.set(ui.X(x - 16), ui.Y(y - 30 + (sw > 0 ? -sw / 2 : 0)), ui.X(x - 3), ui.Y(y - 2));
-            c.drawRoundRect(ui.rect, 6 * ui.s, 6 * ui.s, p);
-            ui.rect.set(ui.X(x + 3), ui.Y(y - 30 + (sw < 0 ? sw / 2 : 0)), ui.X(x + 16), ui.Y(y - 2));
-            c.drawRoundRect(ui.rect, 6 * ui.s, 6 * ui.s, p);
-            p.setColor(color);        // 身体
-            ui.rect.set(ui.X(x - 24), ui.Y(y - 70), ui.X(x + 24), ui.Y(y - 22));
-            c.drawRoundRect(ui.rect, 18 * ui.s, 18 * ui.s, p);
-            p.setColor(0xFFFFE0B2);   // 手
-            c.drawCircle(ui.X(x - 26), ui.Y(y - 40 - sw / 3), 8 * ui.s, p);
-            c.drawCircle(ui.X(x + 26), ui.Y(y - 40 + sw / 3), 8 * ui.s, p);
-            c.drawCircle(ui.X(x), ui.Y(y - 96), 30 * ui.s, p);   // 头
-            int hair = hat == 4 ? 0xFF5E35B1 : hat == 0 ? 0xFF6D4C41 : 0xFF4E342E;
-            p.setColor(hair);
-            if (hat == 0) {   // 长发
-                ui.rect.set(ui.X(x - 32), ui.Y(y - 128), ui.X(x + 32), ui.Y(y - 76));
-                c.drawArc(ui.rect, 180, 180, true, p);
-                if (d != 2) { ui.rect.set(ui.X(x - 32), ui.Y(y - 104), ui.X(x + 32), ui.Y(y - 66)); c.drawRoundRect(ui.rect, 12 * ui.s, 12 * ui.s, p); }
-                else { c.drawRect(ui.X(x - 32), ui.Y(y - 104), ui.X(x - 22), ui.Y(y - 70), p); c.drawRect(ui.X(x + 22), ui.Y(y - 104), ui.X(x + 32), ui.Y(y - 70), p); }
-            } else {
-                ui.rect.set(ui.X(x - 31), ui.Y(y - 128), ui.X(x + 31), ui.Y(y - 84));
-                c.drawArc(ui.rect, 180, 180, true, p);
-                if (d == 0) { ui.rect.set(ui.X(x - 31), ui.Y(y - 110), ui.X(x + 31), ui.Y(y - 80)); c.drawRoundRect(ui.rect, 14 * ui.s, 14 * ui.s, p); }
-            }
-            if (hat == 1 || hat == 5) {   // 帽子（主角是红帽子，帽檐朝前）
-                p.setColor(hat == 5 ? 0xFFD32F2F : 0xFF5C6BC0);
-                ui.rect.set(ui.X(x - 32), ui.Y(y - 132), ui.X(x + 32), ui.Y(y - 92));
-                c.drawArc(ui.rect, 180, 180, true, p);
-                if (d != 0) {
-                    float bx = d == 1 ? 18 : d == 3 ? -18 : 0;
-                    ui.rect.set(ui.X(x - 26 + bx), ui.Y(y - 116), ui.X(x + 26 + bx), ui.Y(y - 104));
-                    c.drawRoundRect(ui.rect, 6 * ui.s, 6 * ui.s, p);
+        /** 主角 / 镇上的人：共享角色库 Toon。脚底在 (x, y)，虚拟坐标。 */
+        private Toon npcToon(World.Npc n) {
+            Toon k = npcToons.get(n);
+            if (k == null) {
+                k = new Toon();
+                k.shirt = n.color;
+                k.pants = Toon.dark(n.color, 0.55f);
+                switch (n.hat) {
+                    case 0: k.hairStyle = Toon.HAIR_PIGTAIL; k.hair = 0xFF6D4C41; k.skirt = true; break;           // 长发
+                    case 1: k.hat = Toon.HAT_CAP; k.hatColor = 0xFF5C6BC0; k.hair = 0xFF4E342E; break;             // 帽子
+                    case 3: k.hairStyle = Toon.HAIR_BOB; k.hat = Toon.HAT_BEANIE; k.hatColor = 0xFFFFEB3B; break;  // 发带
+                    case 4: k.hat = Toon.HAT_CROWN; k.hair = 0xFF5E35B1; break;                                    // 星星王冠
+                    default: k.hairStyle = Toon.HAIR_SHORT; k.hair = 0xFF4E342E; break;                           // 短发
                 }
-                if (hat == 5) { p.setColor(0xFFFFFFFF); c.drawCircle(ui.X(x), ui.Y(y - 122), 6 * ui.s, p); }
-            } else if (hat == 3) {
-                p.setColor(0xFFFFEB3B);
-                c.drawRect(ui.X(x - 30), ui.Y(y - 118), ui.X(x + 30), ui.Y(y - 110), p);
-            } else if (hat == 4) {
-                ui.txt(c, "👑", x, y - 122, 34, 0xFFFFFFFF, 0);
+                k.skin = (n.x + n.y) % 3 == 0 ? 0xFFF1C7A5 : 0xFFFFDDC1;
+                k.rebuild();
+                npcToons.put(n, k);
             }
-            if (d != 0) {   // 脸
-                float ex = d == 1 ? 10 : d == 3 ? -10 : 0;
-                p.setColor(0xFF3E2723);
-                if (d == 2) { c.drawCircle(ui.X(x - 10), ui.Y(y - 94), 4 * ui.s, p); c.drawCircle(ui.X(x + 10), ui.Y(y - 94), 4 * ui.s, p); }
-                else c.drawCircle(ui.X(x + ex), ui.Y(y - 94), 4 * ui.s, p);
-                p.setColor(0x55FF8A80);
-                c.drawCircle(ui.X(x + ex - (d == 2 ? 16 : 0)), ui.Y(y - 84), 5 * ui.s, p);
-                if (d == 2) c.drawCircle(ui.X(x + 16), ui.Y(y - 84), 5 * ui.s, p);
-            }
+            return k;
+        }
+
+        /** d：0 上 1 右 2 下 3 左。小人是正面画法：左右时转身，朝下看镜头。 */
+        private void drawToon(Canvas c, Toon k, float x, float y, int d) {
+            if (d == 1) k.face = 1; else if (d == 3) k.face = -1;
+            k.lookFront = d == 2;
+            k.draw(c, ui.X(x), ui.Y(y), 132 * ui.s);
         }
 
         private void drawWorldHud(Canvas c) {
-            float size = 32, cy = 46, x = 28;
-            String area = World.AREA_NAME[g.map];
-            float wa = ui.pw("节日广场", size);
-            ui.pill(c, x + wa / 2, cy, area, size, 0xFFFFFFFF, 1, wa);
-            x += wa + 14;
+            Ui k = ui.kit;
+            k.pill(c, 24, 18, 270, "📍", World.AREA_NAME[g.map], 0xFF66BB6A, 0);
             StringBuilder sb = new StringBuilder("徽章 ");
             for (int i = 0; i < 3; i++) sb.append(i < g.badges ? World.TRAINER_ICON[i] : "○");
-            String bs = sb.toString();
-            float wb = Math.max(ui.pw("徽章 🍀💧💎", size), ui.pw(bs, size));
-            ui.pill(c, x + wb / 2, cy, bs, size, 0xFFFFE082, 1, wb);
-            x += wb + 14;
-            String fs = "🍓 " + g.berries;
-            float wf = ui.pw("🍓 88", size);
-            ui.pill(c, x + wf / 2, cy, fs, size, 0xFFFFCDD2, 1, wf);
-            x += wf + 14;
-            if (baby) { String b = "👶 宝宝模式"; float wbb = ui.pw(b, size); ui.pill(c, x + wbb / 2, cy, b, size, 0xFFFFCDD2, 1, wbb); }
+            k.pill(c, 306, 18, 300, null, sb.toString(), 0xFFFFB300, 0);
+            k.pill(c, 618, 18, 170, "🍓", String.valueOf(g.berries), 0xFFFF5C8A, 0);
+            if (baby) k.pill(c, 800, 18, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
             // 右上角：队伍小头像
-            float rx = Ui.W - 40;
+            float rx = MonUi.W - 30;
             for (int i = Save.TEAM - 1; i >= 0; i--) {
                 Mon m = g.team[i];
-                ui.panel(c, rx - 70, 12, rx, 82, 0x55000000, 20);
+                k.panel(c, rx - 70, 12, rx, 82, 20, 0xFFFFF8E1);
                 if (m != null) {
-                    ui.art.draw(c, m.sp, ui.X(rx - 35), ui.Y(68), 46 * ui.s, false, time, m.hp <= 0 ? Art.FACE_SLEEP : Art.FACE_NORMAL, 255, false);
-                    ui.bar(c, rx - 62, 72, 54, 6, m.hp / (float) m.maxHp(), Ui.hpColor(m.hp / (float) m.maxHp()));
+                    ui.art.draw(c, m.sp, ui.X(rx - 35), ui.Y(66), 44 * ui.s, false, time, m.hp <= 0 ? Art.FACE_SLEEP : Art.FACE_NORMAL, 255, false);
+                    ui.bar(c, rx - 62, 72, 54, 6, m.hp / (float) m.maxHp(), MonUi.hpColor(m.hp / (float) m.maxHp()));
                 }
                 rx -= 78;
             }
@@ -1084,13 +1062,11 @@ public class MonsterActivity extends Activity {
 
         private void drawDialog(Canvas c) {
             String[] line = dlg.get(0);
-            float e = Ui.easeOutBack(dlgOpen);
+            float e = MonUi.easeOutBack(dlgOpen);
             c.save();
             c.translate(0, (1 - e) * 200 * ui.s);
-            float l = 80, t = 650, r = Ui.W - 80, b = 870;
-            ui.panel(c, l + 6, t + 8, r + 6, b + 8, 0x40000000, 30);
-            ui.panel(c, l, t, r, b, 0xF2FFFDF5, 30);
-            ui.frame(c, l + 8, t + 8, r - 8, b - 8, 0x33795548, 24, 4);
+            float l = 80, t = 650, r = MonUi.W - 80, b = 870;
+            ui.kit.panel(c, l, t, r, b, 30, 0xFFFFFDF5);
             if (!line[0].isEmpty()) {
                 float nw = ui.pw(line[0], 30);
                 ui.panel(c, l + 30, t - 26, l + 30 + nw, t + 26, 0xFFFF8A65, 26);
@@ -1107,22 +1083,22 @@ public class MonsterActivity extends Activity {
                 if (n > 0) ui.txt(c, s.substring(0, n), l + 50, t + 76 + i * 58, 42, 0xFF4E342E, -1);
             }
             if (dlgT > 0.3f) {
-                float bob = Ui.easeOutCubic((time * 1.5f) % 1) * 8;
-                ui.txt(c, "▼", r - 50, b - 26 + bob, 30, Ui.alpha(0xFFFF7043, 0.6f + 0.4f * (float) Math.sin(time * 6)), 0);
+                float bob = MonUi.easeOutCubic((time * 1.5f) % 1) * 8;
+                ui.txt(c, "▼", r - 50, b - 26 + bob, 30, MonUi.alpha(0xFFFF7043, 0.6f + 0.4f * (float) Math.sin(time * 6)), 0);
             }
             c.restore();
         }
 
         private void drawTransition(Canvas c, int w, int h) {
             float dur = transKind == 1 ? 0.55f : 0.35f;
-            float k = transT < dur ? Ui.easeInCubic(transT / dur) : 1 - Ui.easeOutCubic((transT - dur) / dur);
+            float k = transT < dur ? MonUi.easeInCubic(transT / dur) : 1 - MonUi.easeOutCubic((transT - dur) / dur);
             Paint p = ui.paint;
             if (transKind == 1) {   // 遇到小怪物：一圈圈圆点盖住屏幕
                 p.setColor(0xFF263238);
                 float cell = 100 * ui.s;
                 for (float yy = 0; yy < h + cell; yy += cell) for (float xx = 0; xx < w + cell; xx += cell) {
                     float d = (Math.abs(xx - w / 2f) + Math.abs(yy - h / 2f)) / (w + h) * 0.8f;
-                    float rr = Ui.clamp01(k * 1.6f - d) * cell * 0.75f;
+                    float rr = MonUi.clamp01(k * 1.6f - d) * cell * 0.75f;
                     if (rr > 0) c.drawCircle(xx, yy, rr, p);
                 }
             } else {
@@ -1131,63 +1107,79 @@ public class MonsterActivity extends Activity {
             }
         }
 
+        private void cardButtons(Canvas c, String[] items, float cy) {
+            int n = items.length;
+            float bw = 230, gap = 30, total = n * bw + (n - 1) * gap;
+            for (int i = 0; i < n; i++) {
+                float f = n == 1 ? 1 : i == 0 ? focus0 : i == 1 ? focus1 : focus2;
+                ui.kit.button(c, 800 - total / 2 + bw / 2 + i * (bw + gap), cy, bw, 82, items[i], i == 0 ? 0xFF4CAF50 : i == 1 ? 0xFFFF9F43 : 0xFF42A5F5, f);
+            }
+        }
+
         private void drawCard(Canvas c, int w, int h) {
-            float cx = Ui.W / 2, cy = Ui.H / 2;
-            ui.cardBegin(c, cardT, cx, cy, w, h);
-            float cw = 900, ch = card == C_TITLE || card == C_CHAMP ? 560 : 500;
-            float l = cx - cw / 2, t = cy - ch / 2 + (card == C_TITLE ? 40 : 0);
-            ui.panel(c, l, t, l + cw, t + ch, 0xF0263238, 40);
-            ui.frame(c, l + 10, t + 10, l + cw - 10, t + ch - 10, 0x33FFFFFF, 32, 3);
-            String sound = "▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关");
+            Ui k = ui.kit;
+            float cx = MonUi.W / 2;
+            int accent = card == C_CHAMP ? 0xFFFFB300 : card == C_CONFIRM ? 0xFFFF7043 : card == C_TITLE ? 0xFF66BB6A : 0xFF42A5F5;
+            float ch = card == C_TITLE || card == C_CHAMP ? 600 : 520;
+            k.beginCard(c, cardT * 0.38f, 960, ch, accent);
+            float t = 450 - ch / 2;
+            String m0 = "▲ 音乐：" + (musicOn ? "开" : "关"), m1 = "▼ 音效：" + (soundOn ? "开" : "关");
+            int ink = 0xFF8D6E63;
             switch (card) {
                 case C_TITLE: {
-                    ui.txtShadow(c, "小怪物伙伴", cx, t + 120, 92, 0xFFFFE082, 0);
-                    ui.txt(c, "和小怪物交朋友，一起去冒险！", cx, t + 190, 36, 0xFFFFFFFF, 0);
+                    cardHero.draw(c, ui.X(390), ui.Y(t + 230), 150 * ui.s);
+                    ui.art.draw(c, 0, ui.X(1210), ui.Y(t + 230), 90 * ui.s, false, time, Art.FACE_HAPPY, 255, false);
+                    k.title(c, "小怪物伙伴", cx, t + 125, 84, 0xFF43A047);
+                    k.center(c, "和小怪物交朋友，一起去冒险！", cx, t + 190, 34, ink);
                     if (saved != null) {
-                        ui.txt(c, "徽章 " + saved.badges + "/3 · 好朋友 " + saved.ownCount() + "/24" + (saved.champ > 0 ? " · 🏆" : ""), cx, t + 250, 30, 0xFFB0BEC5, 0);
-                        ui.choices(c, new String[]{"继续冒险", "新的冒险"}, cardSel, cx, t + 340, 40, time);
-                    } else ui.choices(c, new String[]{"开始冒险"}, 0, cx, t + 330, 44, time);
-                    ui.txt(c, sound, cx, t + 440, 28, 0xCCFFFFFF, 0);
-                    ui.txt(c, "按 OK 键" + (saved != null ? "确定" : "开始"), cx, t + 510, 38, 0xFFFFFFFF, 0);
+                        k.center(c, "徽章 " + saved.badges + "/3 · 好朋友 " + saved.ownCount() + "/24" + (saved.champ > 0 ? " · 🏆" : ""), cx, t + 248, 30, 0xFFFF7043);
+                        cardButtons(c, new String[]{"继续冒险", "新的冒险"}, t + 345);
+                    } else cardButtons(c, new String[]{"开始冒险"}, t + 335);
+                    k.center(c, "◀ ▶ 选择 · OK " + (saved != null ? "确定" : "开始"), cx, t + 448, 30, Ui.INK);
+                    k.hints(c, t + 530, m0, m1, "返回 退出");
                     break;
                 }
                 case C_CONFIRM:
-                    ui.txt(c, "重新开始？", cx, t + 120, 72, 0xFFFFCA28, 0);
-                    ui.txt(c, "之前的冒险会被清掉哦。", cx, t + 210, 38, 0xFFFFFFFF, 0);
-                    ui.txt(c, "按 OK 确定　　按 返回 不要", cx, t + 330, 40, 0xFFFFFFFF, 0);
-                    ui.txt(c, sound, cx, t + 430, 28, 0xCCFFFFFF, 0);
+                    cardHero.draw(c, ui.X(390), ui.Y(t + 220), 140 * ui.s);
+                    k.title(c, "重新开始？", cx, t + 125, 72, 0xFFFF7043);
+                    k.center(c, "之前的冒险会被清掉哦。", cx, t + 205, 36, ink);
+                    k.button(c, 680, t + 320, 220, 82, "OK 确定", 0xFFFF7043, 1);
+                    k.button(c, 920, t + 320, 220, 82, "返回 不要", 0xFF42A5F5, 0);
+                    k.hints(c, t + 450, m0, m1);
                     break;
                 case C_PAUSE:
-                    ui.txt(c, "休息一下", cx, t + 110, 72, 0xFFFFCA28, 0);
-                    ui.txt(c, "徽章 " + g.badges + "/3 · 好朋友 " + g.ownCount() + "/24 · 🍓 " + g.berries, cx, t + 180, 34, 0xFFFFFFFF, 0);
-                    ui.choices(c, new String[]{"继续", "伙伴", "图鉴"}, cardSel, cx, t + 270, 40, time);
-                    ui.txt(c, sound, cx, t + 360, 28, 0xCCFFFFFF, 0);
-                    ui.txt(c, "◀ ▶ 选择，OK 确定　再按 返回 退出（会自动保存）", cx, t + 440, 30, 0xFFFFFFFF, 0);
+                    cardHero.draw(c, ui.X(390), ui.Y(t + 210), 140 * ui.s);
+                    k.title(c, "休息一下", cx, t + 115, 72, 0xFF42A5F5);
+                    k.center(c, "徽章 " + g.badges + "/3 · 好朋友 " + g.ownCount() + "/24 · 🍓 " + g.berries, cx, t + 180, 32, 0xFFFF7043);
+                    cardButtons(c, new String[]{"继续", "伙伴", "图鉴"}, t + 285);
+                    k.center(c, "◀ ▶ 选择，OK 确定　再按 返回 退出（会自动保存）", cx, t + 385, 28, ink);
+                    k.hints(c, t + 455, m0, m1);
                     break;
                 case C_BPAUSE:
-                    ui.txt(c, "暂停", cx, t + 120, 72, 0xFFFFCA28, 0);
-                    ui.txt(c, mode == M_BATTLE ? "比赛先停一下，小怪物们在等你～" : "先休息一下，小怪物们在等你～", cx, t + 200, 36, 0xFFFFFFFF, 0);
-                    ui.txt(c, sound, cx, t + 300, 28, 0xCCFFFFFF, 0);
-                    ui.txt(c, "按 OK 继续　再按 返回 退出", cx, t + 400, 38, 0xFFFFFFFF, 0);
+                    cardHero.draw(c, ui.X(390), ui.Y(t + 210), 140 * ui.s);
+                    k.title(c, "暂停", cx, t + 120, 72, 0xFF42A5F5);
+                    k.center(c, mode == M_BATTLE ? "比赛先停一下，小怪物们在等你～" : "先休息一下，小怪物们在等你～", cx, t + 195, 34, ink);
+                    k.button(c, cx, t + 300, 260, 84, "OK 继续", 0xFF4CAF50, 1);
+                    k.hints(c, t + 440, m0, m1, "返回 退出");
                     break;
                 case C_CHAMP: {
                     float pulse = 1 + 0.05f * (float) Math.sin(time * 4);
                     c.save(); c.scale(pulse, pulse, ui.X(cx), ui.Y(t + 110));
-                    ui.txtShadow(c, "🏆 节日冠军！", cx, t + 130, 84, 0xFFFFD54F, 0);
+                    k.title(c, "🏆 节日冠军！", cx, t + 130, 80, 0xFFFFA000);
                     c.restore();
-                    ui.txt(c, "你和小怪物伙伴们是最棒的！", cx, t + 210, 40, 0xFFFFFFFF, 0);
+                    k.center(c, "你和小怪物伙伴们是最棒的！", cx, t + 200, 36, ink);
                     float x0 = cx - 300;
                     for (int i = 0; i < Save.TEAM; i++) {
                         Mon m = g.team[i];
                         if (m == null) continue;
                         float hop = Math.abs((float) Math.sin(time * 5 + i)) * 20;
-                        ui.art.draw(c, m.sp, ui.X(x0 + i * 200), ui.Y(t + 430 - hop), 105 * ui.s, false, time, Art.FACE_HAPPY, 255, false);
+                        ui.art.draw(c, m.sp, ui.X(x0 + i * 200), ui.Y(t + 420 - hop), 100 * ui.s, false, time, Art.FACE_HAPPY, 255, false);
                     }
-                    ui.txt(c, "按 OK 键继续冒险", cx, t + 510, 36, 0xFFFFFFFF, 0);
+                    k.button(c, cx, t + 515, 320, 80, "OK 继续冒险", 0xFF4CAF50, 1);
                     break;
                 }
             }
-            c.restore();
+            k.endCard(c);
         }
     }
 }

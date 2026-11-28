@@ -119,12 +119,12 @@ public class PongActivity extends Activity {
             int color, dark;
         }
         static final class Bit { float x, y, vx, vy, life, max, size; int color; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
 
         private final Pad[] pads = {new Pad(), new Pad()};
         private final ArrayList<Bit> bits = new ArrayList<>();
         private final ArrayList<Bit> pool = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Toon mascot = new Toon();
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -169,6 +169,25 @@ public class PongActivity extends Activity {
             setupPads();
             serve(1, true);
             setFocusable(true);
+            // 卡片上的吉祥物：拿着球拍的小朋友
+            mascot.shirt = 0xFFFFCA28; mascot.pants = 0xFF3949AB; mascot.shoes = 0xFF26C6DA;
+            mascot.hat = Toon.HAT_CAP; mascot.hatColor = 0xFF26C6DA; mascot.shorts = true;
+            mascot.rebuild();
+            mascot.holding = true; mascot.aim = 25;
+            mascot.hand = new Toon.Hand() {
+                @Override public void draw(Canvas c, Paint p) {
+                    p.setStyle(Paint.Style.FILL);
+                    p.setColor(Toon.OUTLINE);
+                    c.drawRoundRect(-4, -9, 30, 9, 8, 8, p);
+                    c.drawCircle(52, 0, 30, p);
+                    p.setColor(0xFF8D6E63);
+                    c.drawRoundRect(0, -5, 28, 5, 5, 5, p);
+                    p.setColor(0xFFE53935);
+                    c.drawCircle(52, 0, 25.5f, p);
+                    p.setColor(Color.argb(90, 255, 255, 255));
+                    c.drawCircle(44, -9, 8, p);
+                }
+            };
         }
 
         private boolean vsCpu() { return mode < 3; }
@@ -188,7 +207,7 @@ public class PongActivity extends Activity {
         private void newGame() {
             state = PLAY;
             setupPads();
-            bits.clear(); pops.clear();
+            bits.clear(); ui.fx.clear();
             rally = 0; longest = 0; endT = 0;
             serve(random.nextBoolean() ? 1 : -1, false);
             sound(Sfx.START);
@@ -328,7 +347,9 @@ public class PongActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.38f);
+            cardT = Math.min(60, cardT + dt);
+            ui.fx.update(dt);
+            mascot.update(dt);
             menuPulse = Math.max(0, menuPulse - dt * 4);
             shake = Math.max(0, shake - dt);
             flashL = Math.max(0, flashL - dt * 2); flashR = Math.max(0, flashR - dt * 2);
@@ -338,7 +359,6 @@ public class PongActivity extends Activity {
                 b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += (b.star ? 500 : 900) * dt; b.vx *= (1 - dt * 1.5f);
                 if (b.life <= 0) { bits.remove(i); pool.add(b); }
             }
-            for (int i = pops.size() - 1; i >= 0; i--) { Pop p = pops.get(i); p.age += dt; if (p.age >= p.life) pops.remove(i); }
             for (Pad p : pads) {
                 p.sq = Math.max(0, p.sq - dt / 0.38f);
                 p.glow = Math.max(0, p.glow - dt * 3);
@@ -550,21 +570,26 @@ public class PongActivity extends Activity {
         }
 
         private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.0f; pops.add(p);
+            ui.fx.text(x, y, s, color, size);
         }
 
         // ------------------------------------------------------------ 缓动
 
-        private static float easeOutCubic(float t) { float u = 1 - t; return 1 - u * u * u; }
-        private static float easeInCubic(float t) { return t * t * t; }
-        private static float easeInOutCubic(float t) { return t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2; }
-        private static float easeOutBack(float t) { float c1 = 1.70158f, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; }
+        private static float easeOutBack(float t) { return Ui.outBack(t); }
 
         // ------------------------------------------------------------ 绘制
 
         private float s, ox, oy;
         private float X(float x) { return ox + x * s; }
         private float Y(float y) { return oy + y * s; }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
+            s = Math.min(w / W, h / H);
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
 
         @Override
         protected void onDraw(Canvas c) {
@@ -605,19 +630,7 @@ public class PongActivity extends Activity {
                     c.drawCircle(X(b.x), Y(b.y), b.size * s * (0.4f + 0.6f * b.life / b.max), paint);
                 }
             }
-            for (Pop p : pops) {
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 70 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
+            ui.fx.draw(c);
             drawHud(c, w, h);
             if (state != PLAY && cardT > 0) drawCard(c, w, h);
         }
@@ -676,13 +689,21 @@ public class PongActivity extends Activity {
                 rect.set(X(cx - hw - 14), Y(cy - hh - 14), X(cx + hw + 14), Y(cy + hh + 14));
                 c.drawRoundRect(rect, (hw + 14) * s, (hw + 14) * s, paint);
             }
+            // 统一风格：深色描边 + 上亮下暗 + 小高光
+            float o = 3.5f * s;
+            paint.setColor(Toon.OUTLINE);
+            rect.set(X(cx - hw) - o, Y(cy - hh) - o, X(cx + hw) + o, Y(cy + hh) + o);
+            c.drawRoundRect(rect, hw * s + o, hw * s + o, paint);
             paint.setColor(p.dark);
             rect.set(X(cx - hw), Y(cy - hh), X(cx + hw), Y(cy + hh));
             c.drawRoundRect(rect, hw * s, hw * s, paint);
             paint.setColor(p.color);
-            rect.set(X(cx - hw), Y(cy - hh), X(cx + hw - 6), Y(cy + hh - 6));
+            rect.set(X(cx - hw), Y(cy - hh), X(cx + hw - 5), Y(cy + hh * 0.55f));
             c.drawRoundRect(rect, hw * s, hw * s, paint);
-            paint.setColor(Color.argb(140, 255, 255, 255));
+            paint.setColor(Toon.light(p.color, 0.35f));
+            rect.set(X(cx - hw), Y(cy - hh), X(cx + hw - 5), Y(cy - hh * 0.55f));
+            c.drawRoundRect(rect, hw * s, hw * s, paint);
+            paint.setColor(Color.argb(170, 255, 255, 255));
             rect.set(X(cx - hw + 5), Y(cy - hh + 14), X(cx - hw + 11), Y(cy + hh * 0.3f));
             c.drawRoundRect(rect, 3 * s, 3 * s, paint);
             // 扣杀冷却：小圆点
@@ -715,12 +736,20 @@ public class PongActivity extends Activity {
             if (power) {
                 paint.setColor(Color.argb(120, 255, 112, 67));
                 c.drawCircle(0, 0, ballR * 1.8f * s, paint);
-                paint.setColor(Color.rgb(255, 213, 79));
-            } else paint.setColor(Color.WHITE);
+            }
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(0, 0, (ballR + 3.5f) * s, paint);
+            paint.setColor(power ? Color.rgb(255, 160, 0) : Color.rgb(224, 224, 230));
             c.drawCircle(0, 0, ballR * s, paint);
-            paint.setColor(power ? Color.rgb(255, 87, 34) : Color.rgb(255, 167, 38));
-            c.drawCircle(0, 0, ballR * 0.45f * s, paint);
             c.restore();
+            // 上亮下暗 + 高光（不跟着挤压旋转）
+            float rr = ballR * appear;
+            paint.setColor(power ? Color.rgb(255, 213, 79) : Color.WHITE);
+            c.drawCircle(X(bx - rr * 0.12f), Y(by - rr * 0.14f), rr * 0.8f * s, paint);
+            paint.setColor(power ? Color.rgb(255, 87, 34) : Color.rgb(255, 167, 38));
+            c.drawCircle(X(bx), Y(by), rr * 0.4f * s, paint);
+            paint.setColor(Color.argb(200, 255, 255, 255));
+            c.drawCircle(X(bx - rr * 0.38f), Y(by - rr * 0.4f), rr * 0.22f * s, paint);
             // 发球前的倒计时圈
             if (serveT > 0 && state == PLAY) {
                 paint.setStyle(Paint.Style.STROKE);
@@ -737,103 +766,56 @@ public class PongActivity extends Activity {
             }
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);
-            c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c, int w, int h) {
             if (state == TITLE) return;
-            float size = 40 * s, cy = Y(80);
-            String n0 = vsCpu() ? "你" : "1P", n1 = vsCpu() ? "电脑" : "2P";
-            String a = n0 + " " + pads[0].score, b = n1 + " " + pads[1].score;
-            float wa = Math.max(pw("电脑 88", size), Math.max(pw(a, size), pw(b, size)));
-            pill(c, X(TL) + wa / 2, cy, a, size, pads[0].color, 1 + 0.08f * (float) Math.sin(scorePulse[0] * Math.PI), wa);
-            pill(c, X(TR) - wa / 2, cy, b, size, pads[1].color, 1 + 0.08f * (float) Math.sin(scorePulse[1] * Math.PI), wa);
-            String m = "先得 " + WIN_SCORE + " 分赢";
-            float wm = pw("先得 8 分赢", size);
-            pill(c, X(W / 2), cy, m, size, Color.WHITE, 1, wm);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size * 0.8f);
-                pill(c, X(TL) + wa + 20 * s + wbb / 2, cy, bs, size * 0.8f, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            String n0 = vsCpu() ? "你 " : "1P ", n1 = vsCpu() ? "电脑 " : "2P ";
+            ui.pill(c, TL, 30, 250, null, n0 + pads[0].score, pads[0].dark, scorePulse[0]);
+            ui.pill(c, TR - 250, 30, 250, null, n1 + pads[1].score, pads[1].dark, scorePulse[1]);
+            ui.pill(c, W / 2 - 150, 30, 300, "🏓", "先得 " + WIN_SCORE + " 分赢", 0xFF5C6BC0, 0);
+            if (baby) ui.pill(c, TL + 270, 30, 270, "👶", "宝宝模式", 0xFFF06292, 0);
         }
 
         private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.54f, ch = h * 0.6f, cx = w / 2f, cy = h * 0.52f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(242, 30, 39, 90));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
             String title, sub, l1 = null, hint;
-            int tc = Color.rgb(255, 213, 79);
+            int tc = 0xFFFF7043, accent = 0xFF5C6BC0;
             boolean menu = false;
             if (state == TITLE) {
                 title = "乒乓对打"; sub = "先得 " + WIN_SCORE + " 分就赢啦";
                 l1 = "▲ ▼ 移动球拍 · 球快到时按 OK 扣杀";
                 hint = "按 OK 键开始"; menu = true;
+                mascot.pose = Toon.WAVE;
             } else if (state == PAUSE) {
                 title = "暂停"; sub = pads[0].score + " : " + pads[1].score;
                 l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续";
+                mascot.pose = Toon.THINK;
             } else {
                 boolean p1 = pads[0].score > pads[1].score;
-                if (vsCpu()) { title = p1 ? "你赢啦！" : "差一点点！"; tc = p1 ? Color.rgb(178, 255, 89) : Color.WHITE; }
-                else { title = p1 ? "1P 赢啦！" : "2P 赢啦！"; tc = p1 ? pads[0].color : pads[1].color; }
+                if (vsCpu()) { title = p1 ? "你赢啦！" : "差一点点！"; tc = p1 ? 0xFF43A047 : 0xFFFF7043; }
+                else { title = p1 ? "1P 赢啦！" : "2P 赢啦！"; tc = p1 ? pads[0].dark : pads[1].dark; }
+                accent = tc;
                 sub = pads[0].score + " : " + pads[1].score + " · 最长 " + longest + " 个回合";
                 hint = p1 || !vsCpu() ? "真棒！按 OK 再来一局" : "加油！按 OK 再来一局";
                 menu = true;
+                mascot.pose = p1 || !vsCpu() ? Toon.HAPPY : Toon.SAD;
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.09f);
-            c.drawText(title, cx, y + ch * 0.18f, text);
-            text.setColor(Color.rgb(255, 224, 130));
-            text.setTextSize(h * 0.042f);
-            c.drawText(sub, cx, y + ch * 0.31f, text);
+            mascot.face = 1;
+            ui.beginCard(c, Math.max(0, cardT), 960, 620, accent);
+            mascot.draw(c, ui.X(430), ui.Y(612), 180 * s);
+            ui.title(c, title, 800, 268, 76, tc);
+            ui.center(c, sub, 800, 330, 36, 0xFF8D6E63);
             if (menu) {
                 float k = 1 + 0.1f * (float) Math.sin(menuPulse * Math.PI);
                 c.save();
-                c.scale(k, k, cx, y + ch * 0.44f);
-                paint.setColor(Color.argb(60, 255, 255, 255));
-                rect.set(cx - cw * 0.33f, y + ch * 0.38f, cx + cw * 0.33f, y + ch * 0.5f);
-                c.drawRoundRect(rect, ch * 0.06f, ch * 0.06f, paint);
-                text.setColor(Color.WHITE);
-                text.setTextSize(h * 0.045f);
-                c.drawText("◀  " + MODES[mode] + "  ▶", cx, y + ch * 0.46f, text);
+                c.scale(k, k, ui.X(800), ui.Y(410));
+                ui.button(c, 800, 410, 500, 78, "◀  " + MODES[mode] + "  ▶", accent, 1);
                 c.restore();
-                text.setTextSize(h * 0.028f);
-                text.setColor(Color.argb(200, 255, 255, 255));
                 String info = mode == 3 ? "遥控器 = 左边 1P · 手柄 = 右边 2P" : "已经赢了电脑 " + wins + " 次";
-                c.drawText(info, cx, y + ch * 0.57f, text);
+                ui.center(c, info, 800, 492, 28, 0xFF8D7B83);
             }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            if (l1 != null) c.drawText(l1, cx, y + ch * (menu ? 0.66f : 0.5f), text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.76f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.9f, text);
-            c.restore();
+            if (l1 != null) ui.center(c, l1, 800, menu ? 546 : 440, 30, 0xFF6D5A63);
+            ui.hints(c, 612, "▲ 音乐：" + (musicOn ? "开" : "关"), "▼ 音效：" + (soundOn ? "开" : "关"));
+            ui.title(c, hint, 800, 700, 42, accent);
+            ui.endCard(c);
         }
     }
 }

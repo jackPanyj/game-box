@@ -104,15 +104,18 @@ public class GolfActivity extends Activity {
         private static final int[] COURSE_FROM = {0, 9, 0}, COURSE_LEN = {9, 9, 18};
 
         static final class Bit { float x, y, vx, vy, life, max, rot, vr, size; int color; int kind; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
 
         private final Course.Hole[] holes = Course.build();
         private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint ol = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Ui ui = new Ui();
+        // 4 位选手的小动物（卡片上出场）；移动挡板是粉色小果冻怪
+        private final Critter[] pets = new Critter[4];
+        private Critter[] jellies = new Critter[0];
         private final RectF rect = new RectF();
         private final Path path = new Path();
         private Sfx sfx = new Sfx();
@@ -142,7 +145,6 @@ public class GolfActivity extends Activity {
         private float cardT, shake;
         private String celebrate = "";
         private Shader bg;
-        private int bgH = -1;
         private final float[] mp = new float[2];
 
         GameView(Context context) {
@@ -156,6 +158,16 @@ public class GolfActivity extends Activity {
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             text.setFontFeatureSettings("tnum");   // 等宽数字，杆数变化时不晃
             text.setTextAlign(Paint.Align.CENTER);
+            ol.setColor(Toon.OUTLINE);
+            ol.setStyle(Paint.Style.FILL_AND_STROKE);
+            ol.setStrokeJoin(Paint.Join.ROUND);
+            ol.setStrokeCap(Paint.Cap.ROUND);
+            // 🐻 🐰 🐼 🐯
+            pets[0] = Critter.bear();
+            pets[1] = Critter.bunny();
+            pets[2] = Critter.bear(); pets[2].body = 0xFFFAFAFA; pets[2].belly = 0xFFFFFFFF; pets[2].inner = 0xFF424242; pets[2].rebuild();
+            pets[3] = Critter.cat(); pets[3].body = 0xFFFF9800; pets[3].belly = 0xFFFFF3E0; pets[3].whiskers = true; pets[3].rebuild();
+            for (Critter p : pets) { p.lookFront = true; p.pose = Toon.WAVE; }
             setFocusable(true);
             loadHole(0);
             ball.x = hole.teeX; ball.y = hole.teeY;
@@ -168,7 +180,7 @@ public class GolfActivity extends Activity {
         private void newMatch() {
             for (int[] r : strokes) java.util.Arrays.fill(r, 0);
             holeNo = 0; cur = 0; newRecord = false;
-            bits.clear(); pops.clear();
+            bits.clear(); ui.fx.clear();
             startHole();
             state = PLAY;
             sound(Sfx.START);
@@ -183,6 +195,14 @@ public class GolfActivity extends Activity {
             for (int i = 0; i < hole.blocks.length; i++) blockPaths[i] = poly(hole.blocks[i]);
             postPulse = new float[hole.posts.length / 3];
             moverPulse = new float[hole.movers.length / 7];
+            jellies = new Critter[moverPulse.length];
+            for (int i = 0; i < jellies.length; i++) {
+                Critter j = Critter.slime();
+                j.body = Color.rgb(240, 98, 146); j.belly = Color.rgb(248, 187, 208);
+                j.ears = Critter.EAR_NONE; j.legs = 0; j.shadow = false; j.lookFront = true;
+                j.rebuild();
+                jellies[i] = j;
+            }
         }
 
         private static Path poly(float[] p) {
@@ -219,6 +239,7 @@ public class GolfActivity extends Activity {
             if (cur + 1 < players) {
                 cur++;
                 state = TURN; cardT = 0;
+                pets[cur].pose = Toon.WAVE; pets[cur].land(1);
                 sound(Sfx.TURN);
             } else {
                 state = SCORE; cardT = 0;
@@ -249,7 +270,7 @@ public class GolfActivity extends Activity {
         private String bestKey(int c) { return "best" + c + sfxKey; }
 
         private void finishMatch() {
-            state = OVER; cardT = -0.2f;
+            state = OVER; cardT = -0.08f;
             int best = 999;
             for (int p = 0; p < players; p++) best = Math.min(best, total(p));
             int old = prefs.getInt(bestKey(course), 0);
@@ -261,6 +282,7 @@ public class GolfActivity extends Activity {
             if (music != null) music.pause();
             sound(Sfx.OVER);
             confetti(W / 2, 300, 60);
+            for (Critter p : pets) { p.pose = Toon.HAPPY; p.land(1); }
         }
 
         private int stars(int c) {
@@ -295,7 +317,7 @@ public class GolfActivity extends Activity {
                 return false;
             }
             if (state == PICK) { state = TITLE; cardT = 0; sound(Sfx.CLICK); return false; }
-            if (state == OVER) { state = TITLE; cardT = 0; return false; }
+            if (state == OVER) { state = TITLE; cardT = 0; for (Critter p : pets) p.pose = Toon.WAVE; return false; }
             return true;
         }
 
@@ -328,7 +350,7 @@ public class GolfActivity extends Activity {
             }
             if (repeat > 0) return true;
             if (isOk(k)) {
-                if (cardT < 0.25f) return true;
+                if (cardT < 0.1f) return true;
                 switch (state) {
                     case TITLE: state = PICK; cardT = 0; sound(Sfx.CLICK); break;
                     case PICK: if (courseOpen(course)) newMatch(); else sound(Sfx.LIP); break;
@@ -338,7 +360,7 @@ public class GolfActivity extends Activity {
                         state = resumeState; lastFrame = 0; sound(Sfx.CLICK);
                         if (musicOn && music != null) music.resume();
                         break;
-                    case OVER: state = TITLE; cardT = 0; sound(Sfx.CLICK); break;
+                    case OVER: state = TITLE; cardT = 0; sound(Sfx.CLICK); for (Critter p : pets) p.pose = Toon.WAVE; break;
                 }
                 return true;
             }
@@ -413,13 +435,15 @@ public class GolfActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
+            ui.fx.update(dt);
+            for (Critter p : pets) p.update(dt);
+            for (Critter j : jellies) j.update(dt);
             for (Iterator<Bit> it = bits.iterator(); it.hasNext(); ) {
                 Bit b = it.next(); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vr * dt;
                 if (b.kind != 0) { b.vy += 500 * dt; b.vx *= (1 - dt * 1.2f); } else { b.vx *= (1 - dt * 3); b.vy *= (1 - dt * 3); }
                 if (b.life <= 0) it.remove();
             }
-            cardT = Math.min(1, cardT + dt / 0.4f);
+            cardT = Math.min(5, cardT + dt);
             shake = Math.max(0, shake - dt);
             shotPulse = Math.max(0, shotPulse - dt * 4);
             pickPulse = Math.max(0, pickPulse - dt * 4);
@@ -507,7 +531,10 @@ public class GolfActivity extends Activity {
                     if (Math.hypot(hole.posts[i] - ball.x, hole.posts[i + 1] - ball.y) < hole.posts[i + 2] + 20) postPulse[i / 3] = 1;
                 for (int i = 0; i < hole.movers.length; i += 7) {
                     Course.moverPos(hole.movers, i, holeT, mp);
-                    if (Math.hypot(mp[0] - ball.x, mp[1] - ball.y) < hole.movers[i + 4] + 24) moverPulse[i / 7] = 1;
+                    if (Math.hypot(mp[0] - ball.x, mp[1] - ball.y) < hole.movers[i + 4] + 24) {
+                        if (moverPulse[i / 7] < 0.5f) jellies[i / 7].poke();   // 被球撞到：小果冻抖一下
+                        moverPulse[i / 7] = 1;
+                    }
                 }
             }
             if (ball.lip) { sound(Sfx.LIP); pop(hole.cupX, hole.cupY - 50, "太快啦！", Color.rgb(255, 224, 130), 34); }
@@ -601,7 +628,7 @@ public class GolfActivity extends Activity {
         }
 
         private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.1f; pops.add(p);
+            ui.fx.text(x, y, s, color, size);
         }
 
         // ------------------------------------------------------------ 缓动
@@ -614,18 +641,23 @@ public class GolfActivity extends Activity {
 
         // ------------------------------------------------------------ 绘制
 
-        private float s, ox, oy;
+        private float s = 1, ox, oy, ox0, oy0;
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
+            s = Math.min(w / W, h / H);
+            ox = ox0 = (w - W * s) / 2; oy = oy0 = (h - H * s) / 2;
+            ui.frame(s, ox0, oy0, w, h);
+            bg = new LinearGradient(0, 0, 0, h, Color.rgb(67, 160, 71), Color.rgb(46, 125, 50), Shader.TileMode.CLAMP);
+        }
 
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
-            s = Math.min(w / W, h / H);
+            if (bg == null) return;
             float shx = shake > 0 ? (random.nextFloat() - 0.5f) * 20 * shake * s : 0, shy = shake > 0 ? (random.nextFloat() - 0.5f) * 20 * shake * s : 0;
-            ox = (w - W * s) / 2 + shx; oy = (h - H * s) / 2 + shy;
-            if (bgH != h) {
-                bg = new LinearGradient(0, 0, 0, h, Color.rgb(67, 160, 71), Color.rgb(46, 125, 50), Shader.TileMode.CLAMP);
-                bgH = h;
-            }
+            ox = ox0 + shx; oy = oy0 + shy;
             paint.setColor(Color.WHITE);   // 防止上一帧残留的半透明颜色让背景变暗
             paint.setShader(bg);
             c.drawRect(0, 0, w, h, paint);
@@ -646,49 +678,42 @@ public class GolfActivity extends Activity {
             for (Bit b : bits) {
                 float a = clamp01(b.life / b.max * 1.6f);
                 int col = (b.color & 0x00FFFFFF) | ((int) (255 * a) << 24);
+                paint.setColor(col);
                 if (b.kind == 11) {
-                    text.setTextSize(b.size * 3);
-                    text.setColor(col);
-                    c.drawText("★", b.x, b.y + b.size, text);
+                    ui.starRaw(c, b.x, b.y, b.size * 1.4f, b.rot, paint);
                 } else if (b.kind == 1) {
-                    paint.setColor(col);
                     c.save();
                     c.rotate(b.rot, b.x, b.y);
                     c.drawRect(b.x - b.size, b.y - b.size * 0.5f, b.x + b.size, b.y + b.size * 0.5f, paint);
                     c.restore();
                 } else {
-                    paint.setColor(col);
                     c.drawCircle(b.x, b.y, b.size * (1.6f - a * 0.6f), paint);
                 }
             }
-            for (Pop p : pops) {   // 飘字：弹出 → 减速上浮 → 淡出
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 60 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size);
-                c.save();
-                c.scale(k, k, p.x, y);
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, p.x + 3, y + 3, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, p.x, y, text);
-                c.restore();
-            }
+            if (state == PLAY && phase == POWER) drawPowerBar(c);
+            c.restore();
+            // 界面层：用 Ui 按虚拟坐标画（不跟着屏幕抖）
+            ui.fx.draw(c);
             if (state == PLAY || state == PAUSE) drawHud(c);
             if (state == PLAY) drawBanner(c);
             if (state != PLAY && cardT > 0) drawCard(c);
-            c.restore();
         }
 
-        /** 球场外面的小树丛和小花，固定位置。 */
+        /** 球场外面的小树丛和小花，固定位置：深色描边 + 亮面。 */
         private void drawScenery(Canvas c) {
             for (int i = 0; i < 22; i++) {
-                float x = (i * 389 % 1560) + 20, y = 150 + (i * 241 % 740);
+                float x = (i * 389 % 1560) + 20, y = 150 + (i * 241 % 740), r = 26 + i % 3 * 6;
+                paint.setColor(Toon.OUTLINE);
+                c.drawCircle(x, y, r + 4, paint);
                 paint.setColor(Color.rgb(56, 142, 60));
-                c.drawCircle(x, y, 26 + i % 3 * 6, paint);
+                c.drawCircle(x, y, r, paint);
                 paint.setColor(Color.rgb(76, 175, 80));
                 c.drawCircle(x - 8, y - 8, 16 + i % 3 * 4, paint);
+                paint.setColor(Color.argb(90, 255, 255, 255));
+                c.drawCircle(x - 13, y - 14, 5, paint);
                 if (i % 3 == 0) {
+                    paint.setColor(Toon.OUTLINE);
+                    c.drawCircle(x + 14, y + 6, 7.5f, paint);
                     paint.setColor(i % 2 == 0 ? Color.rgb(255, 245, 157) : Color.rgb(248, 187, 208));
                     c.drawCircle(x + 14, y + 6, 5, paint);
                 }
@@ -826,13 +851,15 @@ public class GolfActivity extends Activity {
             }
             // 洞和小旗子
             drawCup(c);
-            // 弹弹柱
+            // 弹弹柱：描边 + 红白圈 + 高光
             float[] po = hole.posts;
             for (int i = 0; i < po.length; i += 3) {
                 float k = 1 + 0.18f * (float) Math.sin(postPulse[i / 3] * Math.PI);
                 float r = po[i + 2] * k;
                 paint.setColor(Color.argb(70, 0, 0, 0));
                 c.drawCircle(po[i] + 5, po[i + 1] + 7, po[i + 2], paint);
+                paint.setColor(Toon.OUTLINE);
+                c.drawCircle(po[i], po[i + 1], r + 4, paint);
                 paint.setColor(Color.rgb(229, 57, 53));
                 c.drawCircle(po[i], po[i + 1], r, paint);
                 paint.setColor(Color.WHITE);
@@ -842,7 +869,7 @@ public class GolfActivity extends Activity {
                 paint.setColor(Color.argb(150, 255, 255, 255));
                 c.drawCircle(po[i] - r * 0.35f, po[i + 1] - r * 0.35f, r * 0.18f, paint);
             }
-            // 移动挡板：圆滚滚的小果冻，撞到会压扁一下
+            // 移动挡板：粉色小果冻怪（Critter），身体的圆正好是碰撞圆；撞到会压扁一下
             float[] mv = hole.movers;
             for (int i = 0; i < mv.length; i += 7) {
                 Course.moverPos(mv, i, holeT, mp);
@@ -857,22 +884,15 @@ public class GolfActivity extends Activity {
                 c.scale(1 + sq, 1 - sq, mp[0], mp[1]);
                 paint.setColor(Color.argb(70, 0, 0, 0));
                 c.drawCircle(mp[0] + 5, mp[1] + 7, r, paint);
-                paint.setColor(Color.rgb(240, 98, 146));
-                c.drawCircle(mp[0], mp[1], r, paint);
-                paint.setColor(Color.rgb(248, 187, 208));
-                c.drawCircle(mp[0] - r * 0.25f, mp[1] - r * 0.3f, r * 0.45f, paint);
-                paint.setColor(Color.rgb(33, 33, 33));
-                c.drawCircle(mp[0] - r * 0.3f, mp[1] - r * 0.05f, r * 0.11f, paint);
-                c.drawCircle(mp[0] + r * 0.3f, mp[1] - r * 0.05f, r * 0.11f, paint);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(3);
-                rect.set(mp[0] - r * 0.2f, mp[1] + r * 0.05f, mp[0] + r * 0.2f, mp[1] + r * 0.35f);
-                c.drawArc(rect, 20, 140, false, paint);
-                paint.setStyle(Paint.Style.FILL);
+                Critter j = jellies[i / 7];
+                j.pose = moverPulse[i / 7] > 0.3f ? Toon.HURT : Toon.IDLE;
+                float size = r * 200 / 64f;   // Critter 圆身体半径 64（本地单位），中心在脚底上方 72
+                j.draw(c, mp[0], mp[1] + r * 72 / 64f, size);
                 c.restore();
             }
-            // 风车
+            // 风车：叶片和轴都加深色描边
             float[] ml = hole.mills;
+            ol.setStrokeWidth(7);
             for (int i = 0; i < ml.length; i += 4) {
                 float cx = ml[i], cy = ml[i + 1], len = ml[i + 2];
                 float a0 = (float) Math.toDegrees(holeT * ml[i + 3]);
@@ -882,18 +902,25 @@ public class GolfActivity extends Activity {
                     paint.setColor(Color.argb(60, 0, 0, 0));
                     rect.set(cx + 4, cy - Course.BLADE_R + 8, cx + len + 4, cy + Course.BLADE_R + 8);
                     c.drawRoundRect(rect, 8, 8, paint);
-                    paint.setColor(Color.rgb(250, 250, 250));
                     rect.set(cx, cy - Course.BLADE_R - 4, cx + len, cy + Course.BLADE_R + 4);
+                    c.drawRoundRect(rect, 10, 10, ol);
+                    paint.setColor(Color.rgb(250, 250, 250));
                     c.drawRoundRect(rect, 10, 10, paint);
                     paint.setColor(q % 2 == 0 ? Color.rgb(239, 83, 80) : Color.rgb(66, 165, 245));
                     rect.set(cx + len * 0.35f, cy - Course.BLADE_R - 4, cx + len * 0.65f, cy + Course.BLADE_R + 4);
                     c.drawRect(rect, paint);
+                    paint.setColor(Color.argb(40, 40, 20, 40));
+                    rect.set(cx + 6, cy + 2, cx + len - 6, cy + Course.BLADE_R + 4);
+                    c.drawRect(rect, paint);
                     c.restore();
                 }
+                c.drawCircle(cx, cy, Course.HUB_R + 6, ol);
                 paint.setColor(Color.rgb(198, 40, 40));
                 c.drawCircle(cx, cy, Course.HUB_R + 6, paint);
                 paint.setColor(Color.rgb(255, 213, 79));
                 c.drawCircle(cx, cy, Course.HUB_R * 0.6f, paint);
+                paint.setColor(Color.argb(160, 255, 255, 255));
+                c.drawCircle(cx - Course.HUB_R * 0.3f, cy - Course.HUB_R * 0.35f, Course.HUB_R * 0.18f, paint);
             }
         }
 
@@ -901,6 +928,8 @@ public class GolfActivity extends Activity {
             float pulse = 1 + 0.06f * (float) Math.sin(time * 4 + (in ? 0 : 1.5f));
             paint.setColor(Color.argb(70, 0, 0, 0));
             c.drawCircle(x + 5, y + 7, Course.PIPE_R + 10, paint);
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(x, y, (Course.PIPE_R + 14) * pulse, paint);
             paint.setColor(Color.rgb(46, 125, 50));
             c.drawCircle(x, y, (Course.PIPE_R + 10) * pulse, paint);
             paint.setColor(Color.rgb(102, 187, 106));
@@ -943,6 +972,8 @@ public class GolfActivity extends Activity {
             path.quadTo(x + 36, poleTop + wave2, x + 72, poleTop + 20 + wave);
             path.quadTo(x + 36, poleTop + 34 + wave2, x, poleTop + 44);
             path.close();
+            ol.setStrokeWidth(6);
+            c.drawPath(path, ol);
             paint.setColor(PCOL[cur % 4]);
             c.drawPath(path, paint);
             text.setTextSize(22);
@@ -1025,8 +1056,13 @@ public class GolfActivity extends Activity {
             float r = Course.BALL_R * k;
             paint.setColor(Color.argb(80, 0, 0, 0));
             c.drawCircle(x + 4, y + 5, r, paint);
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(x, y, r + 3 * k, paint);
             paint.setColor(Color.WHITE);
             c.drawCircle(x, y, r, paint);
+            paint.setColor(Color.argb(40, 60, 40, 60));   // 下半暗
+            rect.set(x - r, y - r, x + r, y + r);
+            c.drawArc(rect, 10, 160, false, paint);
             paint.setColor(PCOL[cur % 4]);
             c.drawCircle(x, y, r * 0.42f, paint);
             paint.setColor(Color.argb(200, 255, 255, 255));
@@ -1059,6 +1095,8 @@ public class GolfActivity extends Activity {
             int col = phase == POWER ? powerColor(power) : Color.rgb(255, 235, 59);
             paint.setColor(Color.argb(90, 0, 0, 0));
             c.save(); c.translate(3, 4); c.drawPath(path, paint); c.restore();
+            ol.setStrokeWidth(6);
+            c.drawPath(path, ol);
             paint.setColor(col);
             c.drawPath(path, paint);
         }
@@ -1074,72 +1112,46 @@ public class GolfActivity extends Activity {
 
         // ------------------------------------------------------------ HUD
 
-        private void pill(Canvas c, float x, float cy, String str, float size, int fg, float k, float pw, int bgc) {
-            float ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, x + pw / 2, cy);
-            paint.setColor(bgc);
-            rect.set(x, cy - ph / 2, x + pw, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextSize(size);
-            text.setTextAlign(Paint.Align.LEFT);   // 固定宽度 + 靠左：数字变了也不左右晃
-            c.drawText(str, x + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
+        /** 力量条（画在虚拟坐标的画布里）：描边槽 + 一格一格亮起来。 */
+        private void drawPowerBar(Canvas c) {
+            float bw = 520, bx = W / 2 - bw / 2, by = 852, bh = 30;
+            rect.set(bx - 10, by - 10, bx + bw + 10, by + bh + 10);
+            paint.setColor(Toon.OUTLINE);
+            c.drawRoundRect(rect, 25, 25, paint);
+            rect.set(bx - 6, by - 6, bx + bw + 6, by + bh + 6);
+            paint.setColor(Color.rgb(250, 244, 240));
+            c.drawRoundRect(rect, 21, 21, paint);
+            for (int i = 0; i < 26; i++) {
+                float u = i / 26f;
+                paint.setColor(u <= power ? powerColor(u) : Color.argb(40, 59, 42, 47));
+                rect.set(bx + bw * u + 2, by, bx + bw * (u + 1 / 26f) - 2, by + bh);
+                c.drawRoundRect(rect, 6, 6, paint);
+            }
+            paint.setColor(Color.argb(90, 255, 255, 255));
+            rect.set(bx + 4, by + 3, bx + bw * power - 4, by + 9);
+            if (power > 0.02f) c.drawRoundRect(rect, 3, 3, paint);
         }
 
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
-        private static final int PILL_BG = Color.argb(90, 0, 0, 0);
-
         private void drawHud(Canvas c) {
-            float size = 34, cy = 52, x = 40;
-            String a = "第 " + (holeNo + 1) + " 洞 · 标准杆 " + hole.par;
-            float wa = pw("第 88 洞 · 标准杆 8", size);
-            pill(c, x, cy, a, size, Color.WHITE, 1, wa, PILL_BG);
-            x += wa + 16;
-            String b = "杆数 " + Math.round(shownShots);
-            float wb = pw("杆数 88", size);
-            pill(c, x, cy, b, size, Color.rgb(255, 235, 59), 1 + 0.08f * (float) Math.sin(shotPulse * Math.PI), wb, PILL_BG);
+            // 胶囊宽度都固定（按最长的样子算），杆数变化时绝不左右晃
+            ui.pill(c, 30, 26, 420, "⛳", "第 " + (holeNo + 1) + " 洞 · 标准杆 " + hole.par, 0xFF43A047, 0);
+            ui.pill(c, 466, 26, 230, "⭐", "杆数 " + Math.round(shownShots), 0xFFFF9F43, shotPulse);
             // 右上：当前玩家 + 这一场的总杆数
-            float right = W - 40;
-            String t = "总杆 " + (total(cur) + (strokes[cur][holeNo] == 0 ? shots : 0));
-            float wt = pw("总杆 888", size);
-            pill(c, right - wt, cy, t, size, Color.WHITE, 1, wt, PILL_BG);
-            String p = AVATAR[cur] + " " + (cur + 1) + "P";
-            float wp = pw("🐻 8P", size);
-            pill(c, right - wt - 16 - wp, cy, p, size, Color.WHITE, 1, wp, (PCOL[cur] & 0x00FFFFFF) | 0xCC000000);
+            ui.pill(c, W - 30 - 250, 26, 250, "🏁", "总杆 " + (total(cur) + (strokes[cur][holeNo] == 0 ? shots : 0)), 0xFF26A69A, 0);
+            ui.pill(c, W - 30 - 250 - 16 - 180, 26, 180, AVATAR[cur], (cur + 1) + "P", PCOL[cur], 0);
             // 第二行：宝宝模式 + 洞名
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                pill(c, 40, cy + 64, bs, 28, Color.rgb(255, 205, 210), 1, pw(bs, 28), PILL_BG);
-            }
-            float wn = pw(hole.name, 28);
-            pill(c, W / 2 - wn / 2, cy + 64, hole.name, 28, Color.rgb(220, 237, 200), 1, wn, PILL_BG);
-            // 底部：操作提示 / 力量条
+            if (baby) ui.pill(c, 30, 104, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);
+            ui.text.setTextSize(30 * s);
+            float wn = ui.text.measureText(hole.name) / s + 56;
+            ui.panel(c, W / 2 - wn / 2, 108, W / 2 + wn / 2, 156, 24, 0xFF2E7D32);
+            ui.label(c, hole.name, W / 2, 143, 30, 0xFFDCEDC8, Toon.OUTLINE, Paint.Align.CENTER);
+            // 底部：操作提示 / 力量条两边的字
             if (state == PLAY && phase == AIM) {
-                text.setTextSize(30);
-                text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText("◀ ▶ 瞄准　　OK 准备击球", W / 2, 874, text);
+                ui.label(c, "◀ ▶ 瞄准　　OK 准备击球", W / 2, 874, 30, Color.WHITE, Toon.OUTLINE, Paint.Align.CENTER);
             } else if (state == PLAY && phase == POWER) {
-                float bw = 520, bx = W / 2 - bw / 2, by = 852, bh = 30;
-                paint.setColor(Color.argb(110, 0, 0, 0));
-                rect.set(bx - 8, by - 8, bx + bw + 8, by + bh + 8);
-                c.drawRoundRect(rect, 23, 23, paint);
-                for (int i = 0; i < 26; i++) {
-                    float u = i / 26f;
-                    paint.setColor(u <= power ? powerColor(u) : Color.argb(60, 255, 255, 255));
-                    rect.set(bx + bw * u + 2, by, bx + bw * (u + 1 / 26f) - 2, by + bh);
-                    c.drawRoundRect(rect, 6, 6, paint);
-                }
-                text.setTextSize(30);
-                text.setColor(Color.WHITE);
-                text.setTextAlign(Paint.Align.RIGHT);
-                c.drawText("力气", bx - 24, by + 26, text);
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText("OK 击球！", bx + bw + 24, by + 26, text);
-                text.setTextAlign(Paint.Align.CENTER);
+                float bw = 520, bx = W / 2 - bw / 2, by = 852;
+                ui.label(c, "力气", bx - 28, by + 26, 30, Color.WHITE, Toon.OUTLINE, Paint.Align.RIGHT);
+                ui.label(c, "OK 击球！", bx + bw + 28, by + 26, 30, Color.WHITE, Toon.OUTLINE, Paint.Align.LEFT);
             }
         }
 
@@ -1161,95 +1173,72 @@ public class GolfActivity extends Activity {
             float y = 430 - 30 * easeOutCubic(clamp01(t / life));
             boolean hioNow = phase == SINK && shots == 1;
             c.save();
-            c.scale(k, k, W / 2, y);
+            c.scale(k, k, ui.X(W / 2), ui.Y(y));
             float size = hioNow ? 120 : 92;
-            text.setTextSize(size);
-            text.setColor(Color.argb((int) (120 * a), 0, 0, 0));
-            c.drawText(big, W / 2 + 5, y + 5, text);
             int col = hioNow ? Color.rgb(255, 213, 79) : Color.WHITE;
             if (hioNow) {   // 一杆进洞：字在金色和白色之间闪
                 float f = 0.5f + 0.5f * (float) Math.sin(time * 12);
                 col = Color.rgb(255, (int) (213 + 42 * f), (int) (79 + 176 * f));
             }
-            text.setColor((col & 0x00FFFFFF) | ((int) (255 * a) << 24));
-            c.drawText(big, W / 2, y, text);
-            text.setTextSize(40);
-            text.setColor(Color.argb((int) (230 * a), 255, 241, 118));
-            c.drawText(small, W / 2, y + 66, text);
+            int ai = (int) (255 * a), olc = (Toon.OUTLINE & 0x00FFFFFF) | (ai << 24);
+            ui.label(c, big, W / 2, y, size, (col & 0x00FFFFFF) | (ai << 24), olc, Paint.Align.CENTER);
+            ui.label(c, small, W / 2, y + 66, 40, Color.argb(ai, 255, 241, 118), olc, Paint.Align.CENTER);
             c.restore();
         }
 
         // ------------------------------------------------------------ 卡片
 
+        private static final int INK = 0xFF6D5A63;
+
         private void drawCard(Canvas c) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(-ox / s, -oy / s, W + ox / s, H + oy / s, paint);
-            float e = easeOutBack(t);
             boolean wide = state == SCORE || state == OVER;
-            float cw = wide ? 1420 : 860, ch = wide ? 700 : 520, cx = W / 2, cy = H * 0.5f;
-            c.save();
-            c.translate(0, (1 - e) * 110);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(242, 27, 60, 34));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, 40, 40, paint);
-            float top = cy - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
+            int accent = state == PAUSE ? 0xFFFFB300 : state == TURN ? PCOL[cur] : 0xFF43A047;
+            float cw = wide ? 1420 : 1000, ch = wide ? 700 : 600;
+            ui.beginCard(c, cardT, cw, ch, accent);
+            float top = H / 2 - ch / 2;
+            float pk = 1 + 0.08f * (float) Math.sin(pickPulse * Math.PI);
             String hint;
+            String hm = "▲ 音乐 " + (musicOn ? "开" : "关"), hs = "▼ 音效 " + (soundOn ? "开" : "关");
             switch (state) {
                 case TITLE: {
-                    title(c, "迷你高尔夫", top + 110, Color.rgb(178, 255, 89));
-                    sub(c, "把小球推进洞里，杆数越少越好", top + 175);
-                    // 选人数：◀ 2 人 ▶ + 小头像
-                    float k = 1 + 0.08f * (float) Math.sin(pickPulse * Math.PI);
+                    ui.title(c, "迷你高尔夫", W / 2, top + 100, 80, 0xFF2E7D32);
+                    ui.center(c, "把小球推进洞里，杆数越少越好", W / 2, top + 165, 34, 0xFFFF8F00);
+                    // 选人数：◀ 2 人 ▶ + 小动物们
                     c.save();
-                    c.scale(k, k, cx, top + 270);
-                    text.setTextSize(52);
-                    text.setColor(Color.WHITE);
-                    c.drawText("◀  " + players + " 人  ▶", cx, top + 268, text);
+                    c.scale(pk, pk, ui.X(W / 2), ui.Y(top + 225));
+                    ui.title(c, "◀  " + players + " 人  ▶", W / 2, top + 242, 52, INK);
                     c.restore();
-                    StringBuilder sb = new StringBuilder();
-                    for (int i = 0; i < players; i++) sb.append(AVATAR[i]).append(i + 1 < players ? "  " : "");
-                    text.setTextSize(44);
-                    c.drawText(sb.toString(), cx, top + 335, text);
-                    small(c, players > 1 ? "大家轮流打，打完一个人就把遥控器传给下一个" : "一个人慢慢打，也可以叫上家人一起", top + 385);
+                    for (int i = 0; i < players; i++) {
+                        float px = W / 2 + (i - (players - 1) / 2f) * 150;
+                        pets[i].draw(c, ui.X(px), ui.Y(top + 400), 130 * s);
+                    }
+                    ui.center(c, players > 1 ? "大家轮流打，打完一个人就把遥控器传给下一个" : "一个人慢慢打，也可以叫上家人一起", W / 2, top + 445, 28, INK);
                     hint = "按 OK 选球场";
                     break;
                 }
                 case PICK: {
-                    title(c, "选球场", top + 100, Color.rgb(178, 255, 89));
+                    ui.title(c, "选球场", W / 2, top + 100, 80, 0xFF2E7D32);
                     boolean open = courseOpen(course);
-                    float k = 1 + 0.08f * (float) Math.sin(pickPulse * Math.PI);
                     c.save();
-                    c.scale(k, k, cx, top + 200);
-                    text.setTextSize(56);
-                    text.setColor(open ? Color.WHITE : Color.argb(150, 255, 255, 255));
-                    c.drawText("◀  " + (open ? "" : "🔒 ") + COURSE_NAME[course] + "  ▶", cx, top + 218, text);
+                    c.scale(pk, pk, ui.X(W / 2), ui.Y(top + 180));
+                    ui.title(c, "◀  " + (open ? "" : "🔒 ") + COURSE_NAME[course] + "  ▶", W / 2, top + 200, 56, open ? INK : 0xFFB0A4AA);
                     c.restore();
                     if (open) {
                         int st = stars(course);
-                        text.setTextSize(50);
-                        StringBuilder sb = new StringBuilder();
-                        for (int i = 0; i < 3; i++) sb.append(i < st ? "★" : "☆");
-                        text.setColor(Color.rgb(255, 213, 79));
-                        c.drawText(sb.toString(), cx, top + 292, text);
+                        for (int i = 0; i < 3; i++) ui.star(c, W / 2 + (i - 1) * 100, top + 285, 38, i < st, 0);
                         int b = prefs.getInt(bestKey(course), 0);
-                        small(c, "标准杆 " + parTotalOf(course) + (b > 0 ? " · 最好成绩 " + b + " 杆" : " · 还没打过"), top + 345);
+                        ui.center(c, "标准杆 " + parTotalOf(course) + (b > 0 ? " · 最好成绩 " + b + " 杆" : " · 还没打过"), W / 2, top + 370, 30, INK);
                     } else {
-                        small(c, course == 1 ? "打完「前 9 洞」就能解锁" : "打完「后 9 洞」就能解锁", top + 290);
+                        ui.center(c, course == 1 ? "打完「前 9 洞」就能解锁" : "打完「后 9 洞」就能解锁", W / 2, top + 290, 30, INK);
                     }
-                    if (hio > 0) small(c, "一共打出 " + hio + " 次一杆进洞 ⛳", top + 395);
+                    if (hio > 0) ui.center(c, "一共打出 " + hio + " 次一杆进洞 ⛳", W / 2, top + 420, 30, 0xFFFFA000);
                     hint = open ? "按 OK 开始" : "先玩前面的球场吧";
                     break;
                 }
                 case TURN: {
-                    paint.setColor(PCOL[cur]);
-                    c.drawCircle(cx, top + 150, 70, paint);
-                    text.setTextSize(80);
-                    c.drawText(AVATAR[cur], cx, top + 178, text);
-                    title(c, "轮到 " + (cur + 1) + "P 啦！", top + 300, Color.WHITE);
-                    sub(c, "把遥控器交给 " + AVATAR[cur] + " 吧", top + 365);
+                    pets[cur].draw(c, ui.X(W / 2), ui.Y(top + 280), 190 * s);
+                    ui.title(c, "轮到 " + (cur + 1) + "P 啦！", W / 2, top + 355, 72, Toon.dark(PCOL[cur], 0.85f));
+                    ui.center(c, "把遥控器交给 " + AVATAR[cur] + " 吧", W / 2, top + 420, 36, INK);
                     hint = "按 OK 开始打";
                     break;
                 }
@@ -1258,37 +1247,41 @@ public class GolfActivity extends Activity {
                     if (state == OVER) {
                         int win = 0;
                         for (int p = 1; p < players; p++) if (total(p) < total(win)) win = p;
-                        title(c, players > 1 ? AVATAR[win] + " " + (win + 1) + "P 获胜！" : "打完啦，真棒！", top + 90, Color.rgb(255, 213, 79));
-                        sub(c, players > 1 ? "大家都很棒！" + (newRecord ? " · 新纪录！" : "") : total(0) + " 杆" + (newRecord ? " · 新纪录！" : ""), top + 148);
+                        pets[win].draw(c, ui.X(W / 2 - 520), ui.Y(top + 170), 140 * s);
+                        if (players > 1) pets[(win + 1) % players].draw(c, ui.X(W / 2 + 520), ui.Y(top + 170), 120 * s);
+                        ui.title(c, players > 1 ? AVATAR[win] + " " + (win + 1) + "P 获胜！" : "打完啦，真棒！", W / 2, top + 100, 72, 0xFFFFA000);
+                        ui.center(c, players > 1 ? "大家都很棒！" + (newRecord ? " · 新纪录！" : "") : total(0) + " 杆" + (newRecord ? " · 新纪录！" : ""), W / 2, top + 155, 38, 0xFF43A047);
                         hint = "按 OK 回到开始";
                     } else {
-                        title(c, "记分卡", top + 90, Color.rgb(178, 255, 89));
-                        sub(c, "第 " + (holeNo + 1) + " 洞打完了", top + 148);
+                        ui.title(c, "记分卡", W / 2, top + 100, 72, 0xFF2E7D32);
+                        ui.center(c, "第 " + (holeNo + 1) + " 洞打完了", W / 2, top + 155, 38, 0xFFFF8F00);
                         hint = holeNo + 1 < COURSE_LEN[course] ? "按 OK 去下一洞" : "按 OK 看成绩";
                     }
-                    drawScorecard(c, cx, top + 200, cw - 80);
+                    // 表格用虚拟坐标画：在卡片的变换里再套一层 X()/Y()
+                    c.save();
+                    c.translate(ox0, oy0);
+                    c.scale(s, s);
+                    drawScorecard(c, W / 2, top + 190, cw - 80);
+                    c.restore();
                     break;
                 }
                 case PAUSE: {
-                    title(c, "暂停", top + 120, Color.rgb(255, 213, 79));
-                    sub(c, COURSE_NAME[course] + " · 第 " + (holeNo + 1) + " 洞", top + 190);
-                    small(c, "◀ 重新开始这一场　　再按 返回 退出", top + 270);
+                    ui.title(c, "暂停", W / 2, top + 130, 80, Toon.dark(accent, 0.8f));
+                    ui.center(c, COURSE_NAME[course] + " · 第 " + (holeNo + 1) + " 洞", W / 2, top + 205, 38, INK);
                     hint = "按 OK 继续";
                     break;
                 }
                 default: hint = "";
             }
-            text.setTextSize(28);
-            text.setColor(Color.argb(200, 255, 255, 255));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, top + ch - 105, text);
             float hk = 1 + 0.04f * (float) Math.sin(time * 4);
+            float by = top + ch - (wide ? 100 : 120);
             c.save();
-            c.scale(hk, hk, cx, top + ch - 45);
-            text.setTextSize(42);
-            text.setColor(Color.WHITE);
-            c.drawText(hint, cx, top + ch - 45, text);
+            c.scale(hk, hk, ui.X(W / 2), ui.Y(by));
+            ui.button(c, W / 2, by, 400, wide ? 64 : 76, hint, accent, 1);
             c.restore();
-            c.restore();
+            if (state == PAUSE) ui.hints(c, top + ch - 38, "◀ 重新开始这一场", hm, hs, "再按 返回 退出");
+            else ui.hints(c, top + ch - 38, hm, hs);
+            ui.endCard(c);
         }
 
         private int parTotalOf(int c) {
@@ -1297,9 +1290,6 @@ public class GolfActivity extends Activity {
             return t;
         }
 
-        private void title(Canvas c, String str, float y, int col) { text.setTextSize(80); text.setColor(col); c.drawText(str, W / 2, y, text); }
-        private void sub(Canvas c, String str, float y) { text.setTextSize(40); text.setColor(Color.rgb(255, 213, 79)); c.drawText(str, W / 2, y, text); }
-        private void small(Canvas c, String str, float y) { text.setTextSize(30); text.setColor(Color.argb(220, 255, 255, 255)); c.drawText(str, W / 2, y, text); }
 
         /** 记分卡表格：每洞的标准杆、每个人的杆数、总杆和比标准杆多几杆。 */
         private void drawScorecard(Canvas c, float cx, float top, float width) {
@@ -1312,26 +1302,26 @@ public class GolfActivity extends Activity {
             text.setTextSize(size);
             for (int r = 0; r < players + 2; r++) {
                 float y = top + r * rowH;
-                paint.setColor(r % 2 == 0 ? Color.argb(50, 255, 255, 255) : Color.argb(25, 255, 255, 255));
+                paint.setColor(r % 2 == 0 ? Color.argb(26, 59, 42, 47) : Color.argb(12, 59, 42, 47));
                 rect.set(x0, y, x0 + width, y + rowH - 4);
                 c.drawRoundRect(rect, 12, 12, paint);
                 String name = r == 0 ? "洞" : r == 1 ? "标准杆" : AVATAR[r - 2] + " " + (r - 1) + "P";
-                text.setColor(r >= 2 ? PCOL[r - 2] : Color.argb(220, 255, 255, 255));
+                text.setColor(r >= 2 ? Toon.dark(PCOL[r - 2], 0.85f) : INK);
                 c.drawText(name, x0 + nameW / 2, y + rowH * 0.62f, text);
                 int sum = 0, parSum = 0;
                 for (int i = 0; i < n; i++) {
                     Course.Hole hh = holes[COURSE_FROM[course] + i];
                     float x = x0 + nameW + cell * (i + 0.5f);
                     String v;
-                    int col = Color.WHITE;
+                    int col = INK;
                     boolean played = i < holeNo || (i == holeNo && (state == SCORE || state == OVER));
-                    if (r == 0) { v = String.valueOf(i + 1); col = Color.argb(200, 255, 255, 255); }
-                    else if (r == 1) { v = String.valueOf(hh.par); col = Color.rgb(200, 230, 201); }
+                    if (r == 0) { v = String.valueOf(i + 1); col = 0xFF9E8E95; }
+                    else if (r == 1) { v = String.valueOf(hh.par); col = 0xFF43A047; }
                     else {
                         int st = strokes[r - 2][i];
                         if (played) {
                             v = String.valueOf(st); sum += st; parSum += hh.par;
-                            col = st == 1 ? Color.rgb(255, 213, 79) : st < hh.par ? Color.rgb(178, 255, 89) : st == hh.par ? Color.WHITE : Color.rgb(255, 183, 77);
+                            col = st == 1 ? 0xFFFFA000 : st < hh.par ? 0xFF43A047 : st == hh.par ? INK : 0xFFFB8C00;
                             if (st == 1) {   // 一杆进洞的格子画个金圈
                                 paint.setColor(Color.argb(90, 255, 213, 79));
                                 c.drawCircle(x, y + rowH * 0.45f, Math.min(cell, rowH) * 0.42f, paint);
@@ -1339,7 +1329,7 @@ public class GolfActivity extends Activity {
                         } else v = "·";
                     }
                     if (i == holeNo && state == SCORE) {
-                        paint.setColor(Color.argb(40, 255, 255, 255));
+                        paint.setColor(Color.argb(50, 255, 202, 40));
                         rect.set(x - cell / 2, top, x + cell / 2, top + (players + 2) * rowH - 4);
                         if (r == 0) c.drawRoundRect(rect, 10, 10, paint);
                     }
@@ -1353,7 +1343,7 @@ public class GolfActivity extends Activity {
                     int d = sum - parSum;
                     tot = sum + (parSum == 0 ? "" : d == 0 ? " (±0)" : d > 0 ? " (+" + d + ")" : " (" + d + ")");
                 }
-                text.setColor(Color.WHITE);
+                text.setColor(INK);
                 c.drawText(tot, x0 + width - totW / 2, y + rowH * 0.62f, text);
             }
         }

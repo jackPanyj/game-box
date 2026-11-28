@@ -152,6 +152,9 @@ public class StepDrawActivity extends Activity {
         private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint bmpPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        private final Ui ui = new Ui();
+        private final float[] focus = new float[3];
+        private final Toon painter = new Toon();   // 吉祥物：戴贝雷帽（毛线帽）拿铅笔的小画家
         private final RectF rect = new RectF();
         private final Rect dst = new Rect();
         private final float[] seg = new float[4096];
@@ -197,6 +200,27 @@ public class StepDrawActivity extends Activity {
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             sel = Math.min(Subjects.NAMES.length, prefs.getInt("sel", 1));
+            painter.shirt = 0xFF7E57C2; painter.pants = 0xFF3949AB; painter.shoes = 0xFFFF8A65;
+            painter.hairStyle = Toon.HAIR_BOB; painter.hair = 0xFF6D4C41;
+            painter.hat = Toon.HAT_BEANIE; painter.hatColor = 0xFFEF5350;
+            painter.rebuild();
+            painter.holding = true; painter.aim = 30;
+            painter.hand = new Toon.Hand() {   // 手里一支小铅笔（+x 是手臂伸出去的方向）
+                @Override public void draw(Canvas c, Paint p) {
+                    p.setStyle(Paint.Style.FILL);
+                    p.setColor(Toon.OUTLINE);
+                    c.drawRoundRect(-6, -10, 46, 10, 6, 6, p);
+                    tmpPath.rewind(); tmpPath.moveTo(44, -11); tmpPath.lineTo(66, 0); tmpPath.lineTo(44, 11); tmpPath.close();
+                    c.drawPath(tmpPath, p);
+                    p.setColor(0xFFFFCA28);
+                    c.drawRoundRect(-2, -6, 44, 6, 4, 4, p);
+                    p.setColor(0xFFFFE0B2);
+                    tmpPath.rewind(); tmpPath.moveTo(44, -6); tmpPath.lineTo(58, 0); tmpPath.lineTo(44, 6); tmpPath.close();
+                    c.drawPath(tmpPath, p);
+                    p.setColor(0xFFEF5350);
+                    c.drawCircle(60, 0, 3, p);
+                }
+            };
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             text.setTextAlign(Paint.Align.CENTER);
             text.setFontFeatureSettings("tnum");
@@ -579,6 +603,7 @@ public class StepDrawActivity extends Activity {
             }
             if (celebrate) {
                 celebrateT = 0;
+                painter.land(1);
                 pendingView = true;
                 for (int i = 0; i < 80; i++) {
                     Spark sp = obtain();
@@ -823,7 +848,12 @@ public class StepDrawActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            homeT += dt; enterT = Math.min(1, enterT + dt / 0.45f); cardT = Math.min(1, cardT + dt / 0.38f);
+            homeT += dt; enterT = Math.min(1, enterT + dt / 0.45f);
+            cardT = Math.min(5, cardT + dt);   // 秒，ui.beginCard 里做淡入 + 升起 + 回弹
+            for (int i = 0; i < 3; i++) focus[i] = Ui.approach(focus[i], i == menuSel ? 1 : 0, 14, dt);
+            painter.pose = state == MENU ? Toon.SIT : celebrateT < 2.4f ? Toon.HAPPY : Toon.WAVE;
+            painter.holding = painter.pose != Toon.HAPPY;
+            painter.update(dt);
             viewT = Math.min(1, viewT + dt / 0.4f);
             pressT += dt; ringT += dt; stepPulse += dt; celebrateT += dt;
             colorT = Math.min(1, colorT + dt / 0.5f);
@@ -893,6 +923,13 @@ public class StepDrawActivity extends Activity {
         private float Y(float y) { return oy + y * s; }
 
         @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            s = Math.min(w / W, h / H);
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
+
+        @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
             s = Math.min(w / W, h / H);
@@ -947,6 +984,9 @@ public class StepDrawActivity extends Activity {
             text.setColor(Color.argb((int) (255 * head), 94, 53, 177));
             c.drawText("✏️ 一步步画", X(70), Y(100 - 30 * (1 - head)), text);
             text.setTextAlign(Paint.Align.CENTER);
+            painter.alpha = head;
+            painter.draw(c, X(560), Y(128), 112 * s);
+            painter.alpha = 1;
             int total = Subjects.NAMES.length + 1;
             float tw = 190, th = 190, gap = 25;
             for (int i = 0; i < total; i++) {
@@ -1040,12 +1080,11 @@ public class StepDrawActivity extends Activity {
                 float bx = PX + PS / 2, by = H * 0.47f;
                 c.save();
                 c.scale(kk, kk, X(bx), Y(by));
-                paint.setColor((a * 230 / 255 << 24) | 0x7E57C2);
-                rect.set(X(bx - 270), Y(by - 80), X(bx + 270), Y(by + 50));
-                c.drawRoundRect(rect, 40 * s, 40 * s, paint);
-                text.setTextSize(80 * s);
-                text.setColor((a << 24) | 0xFFFFFF);
-                c.drawText("画好啦！🎉", X(bx), Y(by + 12), text);
+                if (a < 255) c.saveLayerAlpha(null, a);
+                ui.panel(c, bx - 270, by - 80, bx + 270, by + 50, 40, 0xFF7E57C2);
+                ui.label(c, "画好啦！🎉", bx, by + 12, 80, Color.WHITE, Toon.dark(0xFF7E57C2, 0.6f), Paint.Align.CENTER);
+                painter.draw(c, X(bx + 330), Y(by + 70), 160 * s);   // 小画家在横幅旁边开心地蹦
+                if (a < 255) c.restore();
                 c.restore();
             }
             drawHud(c, true);
@@ -1233,16 +1272,21 @@ public class StepDrawActivity extends Activity {
                 float sx = swatchX(i), sy = swatchY(i), kk = swatchK[i] * (0.4f + 0.6f * clamp01(e));
                 if (i == color) {
                     paint.setColor(ACCENT);
-                    c.drawCircle(X(sx), Y(sy), 52 * kk * s, paint);
+                    c.drawCircle(X(sx), Y(sy), 54 * kk * s, paint);
                     paint.setColor(Color.WHITE);
-                    c.drawCircle(X(sx), Y(sy), 46 * kk * s, paint);
+                    c.drawCircle(X(sx), Y(sy), 48 * kk * s, paint);
                 }
+                // 颜料球：阴影 → 深色描边 → 暗色底 → 亮色上半 → 高光
                 paint.setColor(Color.argb(40, 0, 0, 0));
-                c.drawCircle(X(sx + 3), Y(sy + 5), 40 * kk * s, paint);
+                c.drawCircle(X(sx + 3), Y(sy + 6), 42 * kk * s, paint);
+                paint.setColor(Toon.OUTLINE);
+                c.drawCircle(X(sx), Y(sy), 43 * kk * s, paint);
+                paint.setColor(Toon.dark(PALETTE[i], 0.8f));
+                c.drawCircle(X(sx), Y(sy), 39 * kk * s, paint);
                 paint.setColor(PALETTE[i]);
-                c.drawCircle(X(sx), Y(sy), 40 * kk * s, paint);
-                paint.setColor(Color.argb(90, 255, 255, 255));
-                c.drawCircle(X(sx - 12 * kk), Y(sy - 12 * kk), 10 * kk * s, paint);
+                c.drawCircle(X(sx), Y(sy - 3 * kk), 35 * kk * s, paint);
+                paint.setColor(Color.argb(150, 255, 255, 255));
+                c.drawCircle(X(sx - 12 * kk), Y(sy - 14 * kk), 8 * kk * s, paint);
             }
             bigButton(c, UNDO_BTN, "↶", Color.argb(45, 94, 53, 177), ACCENT, 100, 54);
             bigButton(c, DONE_BTN, "✔", Color.rgb(102, 187, 106), Color.WHITE, 120, 64);
@@ -1255,12 +1299,7 @@ public class StepDrawActivity extends Activity {
             float bx = swatchX(id), by = swatchY(id), kk = swatchK[id];
             c.save();
             c.scale(kk, kk, X(bx), Y(by));
-            paint.setColor(Color.argb(40, 0, 0, 0));
-            rect.set(X(bx - hw + 4), Y(by - hh + 7), X(bx + hw + 4), Y(by + hh + 7));
-            c.drawRoundRect(rect, hh * s, hh * s, paint);
-            paint.setColor(bgc);
-            rect.set(X(bx - hw), Y(by - hh), X(bx + hw), Y(by + hh));
-            c.drawRoundRect(rect, hh * s, hh * s, paint);
+            ui.panel(c, bx - hw, by - hh, bx + hw, by + hh, hh, Color.alpha(bgc) < 255 ? 0xFFEDE7F6 : bgc);
             text.setTextSize(hh * 1.2f * s);
             text.setColor(fg);
             c.drawText(label, X(bx), Y(by + hh * 0.42f), text);
@@ -1373,45 +1412,22 @@ public class StepDrawActivity extends Activity {
 
         // ------------------------------------------------------------ HUD
 
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
-        private void pill(Canvas c, float lx, float cyy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float ph = size * 1.7f, ccx = lx + pwFixed / 2;
-            c.save();
-            c.scale(k, k, ccx, cyy);
-            paint.setColor(Color.argb(150, 94, 53, 177));
-            rect.set(lx, cyy - ph / 2, lx + pwFixed, cyy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);   // 固定宽度 + 靠左：数字变化时不左右晃
-            c.drawText(str, lx + size * 0.7f, cyy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
+        /** 固定宽度胶囊：画画时左上角是步骤，首页右上角是星星；宝宝模式跟在后面。 */
         private void drawHud(Canvas c, boolean drawing) {
-            float size = 30 * s, cyy = Y(drawing ? 62 : 128), lx = X(drawing ? 70 : 1080);
-            if (!drawing) { cyy = Y(80); lx = X(1100); }
+            float y = drawing ? 24 : 40, lx = drawing ? 70 : 1060;
             int stars = 0;
             for (boolean b : doneSubj) if (b) stars++;
-            String a = "⭐ " + stars + "/" + Subjects.NAMES.length;
-            float wa = pw("⭐ 88/88", size);
             if (drawing) {
                 int n = subjects[subj].length;
-                String st = coloring ? "🎨 涂颜色" : "步骤 " + Math.min(n, step + 1) + "/" + n;
-                float ws = Math.max(pw("步骤 8/8", size), pw("🎨 涂颜色", size));
-                float k = stepPulse < 0.4f ? 1 + 0.08f * (float) Math.sin(stepPulse / 0.4f * Math.PI) : 1;
-                pill(c, lx, cyy, st, size, Color.WHITE, k, ws);
-                lx += ws + size * 0.6f;
+                float bump = stepPulse < 0.4f ? stepPulse / 0.4f : 0;
+                if (coloring) ui.pill(c, lx, y, 250, "🎨", "涂颜色", 0xFF7E57C2, bump);
+                else ui.pill(c, lx, y, 250, null, "步骤 " + Math.min(n, step + 1) + "/" + n, 0xFF7E57C2, bump);
+                lx += 270;
             } else {
-                pill(c, lx, cyy, a, size, Color.rgb(255, 236, 179), 1, wa);
-                lx += wa + size * 0.6f;
+                ui.pill(c, lx, y, 220, "⭐", stars + "/" + Subjects.NAMES.length, 0xFFFFA726, 0);
+                lx += 240;
             }
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                pill(c, lx, cyy, bs, size, Color.rgb(255, 205, 210), 1, pw(bs, size));
-            }
+            if (baby) ui.pill(c, lx, y, 250, "👶", "宝宝模式", 0xFFFF8FB1, 0);
         }
 
         /** 画笔光标：笔尖就是画画的位置。 */
@@ -1454,45 +1470,16 @@ public class StepDrawActivity extends Activity {
         }
 
         private void drawMenu(Canvas c, int w, int h) {
-            float t = cardT, e = easeOutBack(t);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float cw = w * 0.5f, ch = h * 0.48f, mx = w / 2f, my = h * 0.5f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, mx, my);
-            paint.setColor(Color.argb(245, 255, 255, 255));
-            rect.set(mx - cw / 2, my - ch / 2, mx + cw / 2, my + ch / 2);
-            c.drawRoundRect(rect, h * 0.04f, h * 0.04f, paint);
-            float y = my - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(h * 0.075f);
-            text.setColor(ACCENT);
-            c.drawText("休息一下 ☕", mx, y + ch * 0.22f, text);
-            String[] icons = {"▶", "🔄", "🏠"};
-            String[] items = {"继续", "重画", "回家"};
-            float iw = cw * 0.26f, ih = ch * 0.3f;
-            for (int i = 0; i < 3; i++) {
-                float ix = mx + (i - 1) * iw * 1.15f;
-                boolean on = i == menuSel;
-                float kk = on ? 1.06f : 1f;
-                c.save();
-                c.scale(kk, kk, ix, y + ch * 0.48f);
-                paint.setColor(on ? Color.rgb(126, 87, 194) : Color.argb(40, 126, 87, 194));
-                rect.set(ix - iw / 2, y + ch * 0.33f, ix + iw / 2, y + ch * 0.33f + ih);
-                c.drawRoundRect(rect, ih * 0.3f, ih * 0.3f, paint);
-                text.setTextSize(ih * 0.4f);
-                text.setColor(on ? Color.WHITE : ACCENT);
-                c.drawText(icons[i], ix, y + ch * 0.33f + ih * 0.5f, text);
-                text.setTextSize(ih * 0.22f);
-                c.drawText(items[i], ix, y + ch * 0.33f + ih * 0.85f, text);
-                c.restore();
-            }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(190, 94, 53, 177));
-            c.drawText("▲ 🎵 " + (musicOn ? "开" : "关") + "　　▼ 🔔 " + (soundOn ? "开" : "关"), mx, y + ch * 0.78f, text);
-            c.drawText("◀ ▶ 选择 · OK 确定 · 再按返回 退出", mx, y + ch * 0.9f, text);
-            c.restore();
+            float ch = 520, top = H / 2 - ch / 2;
+            ui.beginCard(c, cardT, 900, ch, 0xFF7E57C2);
+            ui.title(c, "休息一下 ☕", W / 2, top + 118, 76, ACCENT);
+            painter.draw(c, X(W / 2 - 330), Y(top + 170), 120 * s);
+            String[] items = {"▶ 继续", "🔄 重画", "🏠 回家"};
+            for (int i = 0; i < 3; i++) ui.button(c, W / 2 + (i - 1) * 260, top + 255, 220, 86, items[i], 0xFF7E57C2, focus[i]);
+            ui.center(c, "◀ ▶ 选择 · OK 确定", W / 2, top + 362, 30, 0xFF9E8E96);
+            ui.hints(c, top + ch - 52, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"), "返回 退出");
+            ui.endCard(c);
         }
+
     }
 }

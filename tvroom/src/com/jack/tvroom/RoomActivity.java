@@ -91,6 +91,8 @@ public class RoomActivity extends Activity {
         boolean flip, on;
         float dropT = 9, animT = 9, flipT = 9, paintT = 9, moveT = 9, petWait = 3, onK;
         int fromR, fromC;
+        Critter pet;             // 小动物：自己的一份角色（动作各走各的）
+        int petKind = -1, petColor = -1;
 
         void clearItem() { kind = -1; color = 0; flip = false; on = false; dropT = 9; animT = 9; flipT = 9; paintT = 9; moveT = 9; onK = 0; }
     }
@@ -172,6 +174,12 @@ public class RoomActivity extends Activity {
         private int babySel = 2;
         private float time, cardT, curX, curY, curK = 1, shakeT = 9, catScroll, nightK, saveT, countPulse, shownCount;
         private final float[] roomK = {1, 1, 1, 1}, tabK = new float[TABS.length];
+        // 共享界面库 + 角色库
+        private final Ui ui = new Ui();
+        private final Toon kid = new Toon();
+        private final Critter[] iconPets = new Critter[4];   // 目录、影子、收起来的动画用：猫 狗 兔 鸟
+        private Critter curPet;   // 正在画的格子自己的小动物
+        private boolean ol;       // 描边那一遍
         private float itemK = 1;
         private int prevPaper = -1, prevFloor = -1;
         private float paperT = 9, floorT = 9;
@@ -200,6 +208,8 @@ public class RoomActivity extends Activity {
             curX = cellX(cr, cc); curY = cellY(cr);
             nightK = room().night ? 1 : 0;
             shownCount = count();
+            kid.hairStyle = Toon.HAIR_PIGTAIL; kid.shirt = 0xFFFF8A65; kid.pants = 0xFF26A69A; kid.shoes = 0xFF7E57C2; kid.skirt = true;
+            kid.rebuild();
             setFocusable(true);
         }
 
@@ -323,7 +333,7 @@ public class RoomActivity extends Activity {
             if (state == EDIT) return editKey(k, repeat);
             if (repeat > 0) return true;
             if (isOk(k)) {
-                if (cardT < 0.25f) return true;
+                if (cardT < 0.1f) return true;
                 if (state == TITLE) enterRoom();
                 else {
                     state = EDIT; lastFrame = 0; sound(Sfx.CLICK);
@@ -464,6 +474,7 @@ public class RoomActivity extends Activity {
 
         private void interact(Cell e, float x, float y) {
             e.animT = 0;
+            if (e.pet != null && e.petKind == e.kind) e.pet.jump(1);
             switch (e.kind) {
                 case LAMP: case TV: case MUSH: case GARLAND: case STOVE:
                     e.on = !e.on; sound(Sfx.SWITCH); changed();
@@ -519,7 +530,9 @@ public class RoomActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.38f);
+            cardT += dt;
+            kid.update(dt);
+            for (Critter p : iconPets) if (p != null) p.update(dt);
             shakeT += dt;
             paperT += dt; floorT += dt;
             countPulse = Math.max(0, countPulse - dt * 4);
@@ -552,6 +565,7 @@ public class RoomActivity extends Activity {
                 e.dropT += dt; e.animT += dt; e.flipT += dt; e.paintT += dt; e.moveT += dt;
                 if (before < 0.36f && e.dropT >= 0.36f && before >= 0 && state == EDIT) sound(Sfx.DROP);
                 e.onK += ((e.on ? 1 : 0) - e.onK) * Math.min(1, dt * 6);
+                if (e.pet != null && e.petKind == e.kind) e.pet.update(dt);
                 if (e.kind == FRIDGE && e.on && e.animT > 2.2f) { e.on = false; }   // 冰箱门过一会儿自己关上
                 if (isPet(e.kind) && state == EDIT) {
                     e.petWait -= dt;
@@ -585,7 +599,9 @@ public class RoomActivity extends Activity {
                 to.flip = DC[d] != 0 ? DC[d] < 0 : from.flip;
                 to.dropT = 9; to.animT = 9; to.flipT = 9; to.paintT = 9;
                 to.moveT = 0; to.fromR = r; to.fromC = c; to.petWait = from.petWait;
+                to.pet = from.pet; to.petKind = from.petKind; to.petColor = from.petColor;
                 from.clearItem();
+                from.pet = null; from.petKind = -1;
                 changed();
                 return;
             }
@@ -647,6 +663,13 @@ public class RoomActivity extends Activity {
         private int col(int kind, int color) { return color == 0 ? MAIN[kind] : ALT[(color - 1) % ALT.length]; }
 
         // ------------------------------------------------------------ 绘制
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            s = Math.min(w / W, h / H);
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
 
         @Override
         protected void onDraw(Canvas c) {
@@ -806,7 +829,16 @@ public class RoomActivity extends Activity {
             c.translate(X(x), Y(y + drop + hop));
             c.rotate(wob);
             c.scale(s * k * sqx * fx, s * k * sqy);
+            if (hasCritter(e.kind)) {
+                if (e.pet == null || e.petKind != e.kind || e.petColor != e.color) {
+                    e.pet = makePet(e.kind, col(e.kind, e.color)); e.petKind = e.kind; e.petColor = e.color;
+                }
+                e.pet.pose = e.moveT < 0.9f ? Toon.WALK : e.animT < 0.9f ? Toon.HAPPY : nightK > 0.6f ? Toon.SLEEP : Toon.IDLE;
+                e.pet.lookFront = e.moveT >= 0.9f;
+                curPet = e.pet;
+            }
             drawItem(c, e.kind, e.color, e.on, e.animT, cc2 + r * 7, e.onK);
+            curPet = null;
             c.restore();
         }
 
@@ -938,165 +970,202 @@ public class RoomActivity extends Activity {
         // ------------------------------------------------------------ 每样东西的画法
         // 原点：地上的东西在底边中间，墙上的东西在正中间。单位是虚拟像素（前排 1 倍大小）。
 
+        private static boolean hasCritter(int kind) { return kind == CAT || kind == DOG || kind == BUNNY || kind == BIRD; }
+
+        /** 小动物换成共享角色库的 Critter，颜色跟着「换颜色」走。 */
+        private static Critter makePet(int kind, int m) {
+            Critter k;
+            switch (kind) {
+                case DOG: k = Critter.dog(); break;
+                case BUNNY: k = Critter.bunny(); break;
+                case BIRD: k = Critter.chick(); break;
+                default: k = Critter.cat(); break;
+            }
+            k.body = m;
+            k.belly = lighten(m);
+            k.rebuild();
+            return k;
+        }
+
+        private Critter iconPet(int kind) {
+            int i = kind == DOG ? 1 : kind == BUNNY ? 2 : kind == BIRD ? 3 : 0;
+            if (iconPets[i] == null) iconPets[i] = makePet(kind, MAIN[kind]);
+            return iconPets[i];
+        }
+
+        /** 统一画风：先用深色描边笔把整件东西画粗一圈（半透明的部分跳过），再正常填色。 */
         private void drawItem(Canvas c, int kind, int color, boolean on, float anim, int seed, float onK) {
+            ol = true;
+            paint.setStyle(Paint.Style.FILL_AND_STROKE);
+            paint.setStrokeWidth(8);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            itemBody(c, kind, color, on, anim, seed, onK);
+            ol = false;
+            paint.setStyle(Paint.Style.FILL);
+            itemBody(c, kind, color, on, anim, seed, onK);
+        }
+
+        private void pc(int color) { paint.setColor(!ol ? color : Color.alpha(color) < 200 ? 0 : Toon.OUTLINE); }
+
+        private void itemBody(Canvas c, int kind, int color, boolean on, float anim, int seed, float onK) {
             int m = col(kind, color);
             float ph = seed * 0.9f;
             switch (kind) {
                 case BED: {
-                    paint.setColor(Color.rgb(161, 110, 72));
+                    pc(Color.rgb(161, 110, 72));
                     rect.set(-90, -130, -62, 0); c.drawRoundRect(rect, 10, 10, paint);
                     rect.set(-90, -138, -50, -100); c.drawRoundRect(rect, 20, 20, paint);
                     rect.set(70, -60, 88, 0); c.drawRoundRect(rect, 8, 8, paint);
-                    paint.setColor(Color.rgb(250, 250, 250));
+                    pc(Color.rgb(250, 250, 250));
                     rect.set(-70, -70, 82, -36); c.drawRoundRect(rect, 12, 12, paint);
                     rect.set(-66, -92, -18, -66); c.drawRoundRect(rect, 12, 12, paint);
-                    paint.setColor(m);
+                    pc(m);
                     rect.set(-30, -76, 84, -24); c.drawRoundRect(rect, 16, 16, paint);
-                    paint.setColor(Color.argb(60, 255, 255, 255));
+                    pc(Color.argb(60, 255, 255, 255));
                     for (int i = 0; i < 3; i++) c.drawCircle(-6 + i * 32, -50, 8, paint);
-                    paint.setColor(Color.rgb(121, 85, 72));
+                    pc(Color.rgb(121, 85, 72));
                     rect.set(-70, -30, 82, -8); c.drawRect(rect, paint);
                     break;
                 }
                 case SOFA: {
-                    paint.setColor(shade(m, 0.8f));
+                    pc(shade(m, 0.8f));
                     rect.set(-74, -112, 74, -50); c.drawRoundRect(rect, 22, 22, paint);
-                    paint.setColor(m);
+                    pc(m);
                     rect.set(-80, -62, 80, -14); c.drawRoundRect(rect, 14, 14, paint);
                     rect.set(-96, -84, -64, -10); c.drawRoundRect(rect, 16, 16, paint);
                     rect.set(64, -84, 96, -10); c.drawRoundRect(rect, 16, 16, paint);
                     stroke.setColor(shade(m, 0.75f)); stroke.setStrokeWidth(3);
                     c.drawLine(0, -60, 0, -18, stroke);
-                    paint.setColor(Color.rgb(93, 64, 55));
+                    pc(Color.rgb(93, 64, 55));
                     rect.set(-82, -14, -70, 0); c.drawRect(rect, paint);
                     rect.set(70, -14, 82, 0); c.drawRect(rect, paint);
                     break;
                 }
                 case TABLE: {
-                    paint.setColor(shade(m, 0.8f));
+                    pc(shade(m, 0.8f));
                     rect.set(-66, -78, -54, 0); c.drawRect(rect, paint);
                     rect.set(54, -78, 66, 0); c.drawRect(rect, paint);
-                    paint.setColor(m);
+                    pc(m);
                     rect.set(-84, -92, 84, -74); c.drawRoundRect(rect, 8, 8, paint);
                     // 桌上的小蛋糕
-                    paint.setColor(Color.rgb(255, 224, 178)); rect.set(-20, -120, 20, -92); c.drawRoundRect(rect, 6, 6, paint);
-                    paint.setColor(Color.rgb(244, 143, 177)); rect.set(-22, -124, 22, -112); c.drawRoundRect(rect, 6, 6, paint);
-                    paint.setColor(Color.rgb(229, 57, 53)); c.drawCircle(0, -130, 7, paint);
+                    pc(Color.rgb(255, 224, 178)); rect.set(-20, -120, 20, -92); c.drawRoundRect(rect, 6, 6, paint);
+                    pc(Color.rgb(244, 143, 177)); rect.set(-22, -124, 22, -112); c.drawRoundRect(rect, 6, 6, paint);
+                    pc(Color.rgb(229, 57, 53)); c.drawCircle(0, -130, 7, paint);
                     break;
                 }
                 case CHAIR: {
-                    paint.setColor(shade(m, 0.8f));
+                    pc(shade(m, 0.8f));
                     rect.set(-38, -150, 38, -66); c.drawRoundRect(rect, 14, 14, paint);
                     rect.set(-36, -60, -26, 0); c.drawRect(rect, paint);
                     rect.set(26, -60, 36, 0); c.drawRect(rect, paint);
-                    paint.setColor(m);
+                    pc(m);
                     rect.set(-46, -72, 46, -54); c.drawRoundRect(rect, 8, 8, paint);
-                    paint.setColor(Color.argb(70, 255, 255, 255));
+                    pc(Color.argb(70, 255, 255, 255));
                     c.drawCircle(0, -110, 14, paint);
                     break;
                 }
                 case SHELF: {
-                    paint.setColor(m);
+                    pc(m);
                     rect.set(-60, -180, 60, 0); c.drawRoundRect(rect, 8, 8, paint);
-                    paint.setColor(shade(m, 0.6f));
+                    pc(shade(m, 0.6f));
                     for (int i = 0; i < 3; i++) { rect.set(-50, -170 + i * 56, 50, -122 + i * 56); c.drawRect(rect, paint); }
                     for (int i = 0; i < 3; i++) for (int j = 0; j < 5; j++) {
-                        paint.setColor(BOOKS[(i * 2 + j) % 5]);
+                        pc(BOOKS[(i * 2 + j) % 5]);
                         float hb = 34 + ((i + j * 3) % 3) * 6;
                         rect.set(-46 + j * 18, -122 + i * 56 - hb, -32 + j * 18, -122 + i * 56); c.drawRect(rect, paint);
                     }
                     break;
                 }
                 case FRIDGE: {
-                    paint.setColor(m);
+                    pc(m);
                     rect.set(-50, -190, 50, 0); c.drawRoundRect(rect, 18, 18, paint);
                     stroke.setColor(shade(m, 0.75f)); stroke.setStrokeWidth(4);
                     c.drawLine(-50, -120, 50, -120, stroke);
                     if (onK > 0.05f) {   // 开门：里面亮亮的，有好吃的
-                        paint.setColor(Color.rgb(255, 253, 231));
+                        pc(Color.rgb(255, 253, 231));
                         rect.set(-42, -112, 42, -8); c.drawRect(rect, paint);
-                        paint.setColor(Color.rgb(239, 83, 80)); c.drawCircle(-18, -86, 12, paint);
-                        paint.setColor(Color.rgb(255, 202, 40)); rect.set(4, -100, 32, -72); c.drawRect(rect, paint);
-                        paint.setColor(Color.rgb(129, 199, 132)); c.drawCircle(0, -36, 14, paint);
+                        pc(Color.rgb(239, 83, 80)); c.drawCircle(-18, -86, 12, paint);
+                        pc(Color.rgb(255, 202, 40)); rect.set(4, -100, 32, -72); c.drawRect(rect, paint);
+                        pc(Color.rgb(129, 199, 132)); c.drawCircle(0, -36, 14, paint);
                         // 门板：转开
-                        paint.setColor(shade(m, 0.92f));
+                        pc(shade(m, 0.92f));
                         float dw = 92 * (1 - easeOutCubic(onK));
                         rect.set(-46 - Math.max(8, 92 - dw) * 0.35f, -116, -46 + Math.max(10, dw), -4); c.drawRoundRect(rect, 12, 12, paint);
                     } else {
-                        paint.setColor(shade(m, 0.6f));
+                        pc(shade(m, 0.6f));
                         rect.set(30, -110, 38, -60); c.drawRoundRect(rect, 4, 4, paint);
                     }
-                    paint.setColor(shade(m, 0.6f));
+                    pc(shade(m, 0.6f));
                     rect.set(30, -176, 38, -136); c.drawRoundRect(rect, 4, 4, paint);
-                    paint.setColor(Color.rgb(240, 98, 146)); c.drawCircle(-20, -160, 9, paint);   // 冰箱贴
-                    paint.setColor(Color.rgb(66, 165, 245)); c.drawCircle(-2, -150, 7, paint);
+                    pc(Color.rgb(240, 98, 146)); c.drawCircle(-20, -160, 9, paint);   // 冰箱贴
+                    pc(Color.rgb(66, 165, 245)); c.drawCircle(-2, -150, 7, paint);
                     break;
                 }
                 case STOVE: {
-                    paint.setColor(m);
+                    pc(m);
                     rect.set(-64, -110, 64, 0); c.drawRoundRect(rect, 12, 12, paint);
-                    paint.setColor(Color.rgb(55, 71, 79));
+                    pc(Color.rgb(55, 71, 79));
                     rect.set(-46, -74, 46, -16); c.drawRoundRect(rect, 10, 10, paint);
-                    paint.setColor(onK > 0.5f ? Color.rgb(255, 167, 38) : Color.rgb(84, 110, 122));
+                    pc(onK > 0.5f ? Color.rgb(255, 167, 38) : Color.rgb(84, 110, 122));
                     rect.set(-38, -66, 38, -24); c.drawRoundRect(rect, 8, 8, paint);
-                    paint.setColor(Color.rgb(38, 50, 56));
+                    pc(Color.rgb(38, 50, 56));
                     rect.set(-64, -118, 64, -106); c.drawRect(rect, paint);
-                    for (int i = 0; i < 4; i++) { paint.setColor(Color.rgb(250, 250, 250)); c.drawCircle(-36 + i * 24, -92, 6, paint); }
+                    for (int i = 0; i < 4; i++) { pc(Color.rgb(250, 250, 250)); c.drawCircle(-36 + i * 24, -92, 6, paint); }
                     if (onK > 0.05f) {   // 小火苗 + 锅里冒热气
-                        paint.setColor(Color.rgb(84, 110, 122));
+                        pc(Color.rgb(84, 110, 122));
                         rect.set(-40, -150, 30, -118); c.drawRoundRect(rect, 10, 10, paint);
                         for (int i = 0; i < 3; i++) {
                             float f = (float) Math.sin(time * 12 + i * 2) * 4;
-                            paint.setColor(Color.argb((int) (220 * onK), 255, 138, 50));
+                            pc(Color.argb((int) (220 * onK), 255, 138, 50));
                             c.drawCircle(-24 + i * 20, -116 + f * 0.3f, 7 + f * 0.4f, paint);
                         }
                         for (int i = 0; i < 3; i++) {
                             float t = (time * 0.7f + i / 3f) % 1;
-                            paint.setColor(Color.argb((int) (120 * (1 - t) * onK), 255, 255, 255));
+                            pc(Color.argb((int) (120 * (1 - t) * onK), 255, 255, 255));
                             c.drawCircle(-10 + (float) Math.sin(t * 8 + i) * 10, -160 - t * 80, 10 + t * 12, paint);
                         }
                     }
                     break;
                 }
                 case BENCH: {
-                    paint.setColor(Color.rgb(84, 110, 122));
+                    pc(Color.rgb(84, 110, 122));
                     rect.set(-80, -60, -68, 0); c.drawRect(rect, paint);
                     rect.set(68, -60, 80, 0); c.drawRect(rect, paint);
-                    paint.setColor(m);
+                    pc(m);
                     for (int i = 0; i < 3; i++) { rect.set(-94, -126 + i * 22, 94, -112 + i * 22); c.drawRoundRect(rect, 6, 6, paint); }
                     rect.set(-94, -64, 94, -48); c.drawRoundRect(rect, 6, 6, paint);
                     break;
                 }
                 case LAMP: {
-                    paint.setColor(Color.rgb(93, 64, 55));
+                    pc(Color.rgb(93, 64, 55));
                     rect.set(-30, -10, 30, 0); c.drawRoundRect(rect, 5, 5, paint);
                     rect.set(-4, -150, 4, -8); c.drawRect(rect, paint);
                     if (onK > 0.02f) {   // 灯光
-                        paint.setColor(Color.argb((int) (90 * onK), 255, 241, 118));
+                        pc(Color.argb((int) (90 * onK), 255, 241, 118));
                         path.reset(); path.moveTo(-34, -146); path.lineTo(34, -146); path.lineTo(70, -10); path.lineTo(-70, -10); path.close();
                         c.drawPath(path, paint);
                     }
-                    paint.setColor(onK > 0.5f ? Color.rgb(255, 245, 157) : m);
+                    pc(onK > 0.5f ? Color.rgb(255, 245, 157) : m);
                     path.reset(); path.moveTo(-24, -200); path.lineTo(24, -200); path.lineTo(44, -144); path.lineTo(-44, -144); path.close();
                     c.drawPath(path, paint);
-                    paint.setColor(shade(m, 0.8f));
+                    pc(shade(m, 0.8f));
                     rect.set(-46, -150, 46, -142); c.drawRoundRect(rect, 4, 4, paint);
                     break;
                 }
                 case TV: {
-                    paint.setColor(Color.rgb(121, 85, 72));
+                    pc(Color.rgb(121, 85, 72));
                     rect.set(-70, -50, 70, 0); c.drawRoundRect(rect, 8, 8, paint);
-                    paint.setColor(m);
+                    pc(m);
                     rect.set(-74, -150, 74, -56); c.drawRoundRect(rect, 12, 12, paint);
-                    paint.setColor(Color.rgb(38, 50, 56));
+                    pc(Color.rgb(38, 50, 56));
                     rect.set(-64, -142, 64, -64); c.drawRoundRect(rect, 8, 8, paint);
                     if (onK > 0.05f) {   // 开着：小太阳在彩色山坡上蹦
                         c.save();
                         c.clipRect(-64, -142, 64, -64);
-                        paint.setColor(Color.argb((int) (255 * onK), 129, 212, 250)); c.drawRect(-64, -142, 64, -64, paint);
-                        paint.setColor(Color.argb((int) (255 * onK), 129, 199, 132)); c.drawCircle(-30, -40, 50, paint); c.drawCircle(40, -44, 46, paint);
+                        pc(Color.argb((int) (255 * onK), 129, 212, 250)); c.drawRect(-64, -142, 64, -64, paint);
+                        pc(Color.argb((int) (255 * onK), 129, 199, 132)); c.drawCircle(-30, -40, 50, paint); c.drawCircle(40, -44, 46, paint);
                         float by = -100 - Math.abs((float) Math.sin(time * 4)) * 26;
-                        paint.setColor(Color.argb((int) (255 * onK), 255, 202, 40)); c.drawCircle((float) Math.sin(time * 1.3f) * 30, by, 12, paint);
+                        pc(Color.argb((int) (255 * onK), 255, 202, 40)); c.drawCircle((float) Math.sin(time * 1.3f) * 30, by, 12, paint);
                         c.restore();
                     }
                     stroke.setColor(Color.rgb(84, 110, 122)); stroke.setStrokeWidth(4);
@@ -1104,13 +1173,13 @@ public class RoomActivity extends Activity {
                     break;
                 }
                 case MUSH: {
-                    paint.setColor(Color.rgb(255, 243, 224));
+                    pc(Color.rgb(255, 243, 224));
                     rect.set(-20, -70, 20, 0); c.drawRoundRect(rect, 12, 12, paint);
-                    paint.setColor(onK > 0.5f ? lighten(m) : m);
+                    pc(onK > 0.5f ? lighten(m) : m);
                     rect.set(-66, -140, 66, -40); c.drawArc(rect, 180, 180, true, paint);
-                    paint.setColor(Color.WHITE);
+                    pc(Color.WHITE);
                     c.drawCircle(-30, -104, 10, paint); c.drawCircle(8, -118, 12, paint); c.drawCircle(36, -98, 8, paint);
-                    paint.setColor(Color.rgb(62, 39, 35));
+                    pc(Color.rgb(62, 39, 35));
                     c.drawCircle(-8, -40, 3.5f, paint); c.drawCircle(8, -40, 3.5f, paint);
                     break;
                 }
@@ -1122,32 +1191,32 @@ public class RoomActivity extends Activity {
                     float sway = (float) Math.sin(time * 1.2f + ph) * 2 + (anim < 1.2f ? (float) Math.sin(anim * 14) * (1 - anim / 1.2f) * 6 : 0);
                     c.save();
                     c.rotate(sway, 0, 0);
-                    paint.setColor(Color.rgb(121, 85, 72));
+                    pc(Color.rgb(121, 85, 72));
                     rect.set(-14, -110, 14, 0); c.drawRoundRect(rect, 6, 6, paint);
-                    paint.setColor(m);
+                    pc(m);
                     c.drawCircle(-36, -140, 52, paint); c.drawCircle(36, -140, 52, paint); c.drawCircle(0, -190, 60, paint);
-                    paint.setColor(Color.rgb(239, 83, 80));
+                    pc(Color.rgb(239, 83, 80));
                     c.drawCircle(-40, -130, 9, paint); c.drawCircle(30, -170, 9, paint); c.drawCircle(10, -120, 9, paint);
                     c.restore();
                     break;
                 }
                 case BALL: {
                     float jump = anim < 1.0f ? Math.abs((float) Math.sin(anim * Math.PI * 3)) * (1 - anim) * 140 : 0;
-                    paint.setColor(Color.argb(50, 0, 0, 0));
+                    pc(Color.argb(50, 0, 0, 0));
                     c.drawCircle(0, -2, 30 - jump * 0.1f, paint);
                     c.save();
                     c.translate(0, -36 - jump);
                     c.rotate(anim < 1 ? anim * 720 : 0);
-                    paint.setColor(m); c.drawCircle(0, 0, 36, paint);
-                    paint.setColor(Color.WHITE);
+                    pc(m); c.drawCircle(0, 0, 36, paint);
+                    pc(Color.WHITE);
                     rect.set(-36, -36, 36, 36); c.drawArc(rect, 0, 60, true, paint); c.drawArc(rect, 120, 60, true, paint); c.drawArc(rect, 240, 60, true, paint);
-                    paint.setColor(Color.rgb(255, 213, 79)); c.drawCircle(0, 0, 8, paint);
+                    pc(Color.rgb(255, 213, 79)); c.drawCircle(0, 0, 8, paint);
                     c.restore();
                     break;
                 }
                 case TEDDY: {
                     int fur = m;
-                    paint.setColor(fur);
+                    pc(fur);
                     c.drawCircle(-40, -16, 18, paint); c.drawCircle(40, -16, 18, paint);
                     rect.set(-42, -96, 42, -6); c.drawOval(rect, paint);
                     c.drawCircle(-32, -150, 16, paint); c.drawCircle(32, -150, 16, paint);
@@ -1158,12 +1227,12 @@ public class RoomActivity extends Activity {
                     rect.set(30, -82, 76, -58); c.drawRoundRect(rect, 12, 12, paint);
                     c.restore();
                     rect.set(-76, -82, -30, -58); c.drawRoundRect(rect, 12, 12, paint);
-                    paint.setColor(lighten(fur));
+                    pc(lighten(fur));
                     rect.set(-24, -76, 24, -26); c.drawOval(rect, paint);
                     rect.set(-18, -120, 18, -96); c.drawOval(rect, paint);
-                    paint.setColor(Color.rgb(62, 39, 35));
+                    pc(Color.rgb(62, 39, 35));
                     c.drawCircle(-14, -134, 5, paint); c.drawCircle(14, -134, 5, paint); c.drawCircle(0, -112, 6, paint);
-                    paint.setColor(Color.rgb(229, 57, 53));
+                    pc(Color.rgb(229, 57, 53));
                     path.reset(); path.moveTo(-14, -92); path.lineTo(14, -80); path.lineTo(14, -92); path.lineTo(-14, -80); path.close();
                     c.drawPath(path, paint);
                     break;
@@ -1174,7 +1243,7 @@ public class RoomActivity extends Activity {
                         float bx = i == 2 ? 0 : (i == 0 ? -26 : 26), by = i == 2 ? -100 : -50;
                         c.save();
                         c.rotate(tumble * (i - 1), bx, by + 25);
-                        paint.setColor(i == 0 ? m : BOOKS[2 + i]);
+                        pc(i == 0 ? m : BOOKS[2 + i]);
                         rect.set(bx - 25, by, bx + 25, by + 50); c.drawRoundRect(rect, 6, 6, paint);
                         text.setTextSize(34); text.setColor(Color.WHITE);
                         c.drawText(LETTERS[i], bx, by + 37, text);
@@ -1185,34 +1254,41 @@ public class RoomActivity extends Activity {
                 case ROCKET: {
                     float fly = 0;
                     if (anim < 1.6f) { float t = anim / 1.6f; fly = (t < 0.5f ? easeInCubic(t * 2) : 1 - easeOutCubic((t - 0.5f) * 2)) * -380; }
-                    paint.setColor(Color.rgb(120, 144, 156));
+                    pc(Color.rgb(120, 144, 156));
                     rect.set(-34, -12, 34, 0); c.drawRoundRect(rect, 5, 5, paint);
                     c.save();
                     c.translate(0, fly);
                     if (anim < 1.6f) {
-                        paint.setColor(Color.rgb(255, 167, 38));
+                        pc(Color.rgb(255, 167, 38));
                         float fl = 20 + (float) Math.sin(time * 30) * 6;
                         path.reset(); path.moveTo(-12, -16); path.lineTo(12, -16); path.lineTo(0, -16 + fl); path.close();
                         c.drawPath(path, paint);
                     }
-                    paint.setColor(m);
+                    pc(m);
                     path.reset(); path.moveTo(-34, -16); path.lineTo(-20, -60); path.lineTo(-20, -16); path.close(); c.drawPath(path, paint);
                     path.reset(); path.moveTo(34, -16); path.lineTo(20, -60); path.lineTo(20, -16); path.close(); c.drawPath(path, paint);
-                    paint.setColor(Color.rgb(236, 239, 241));
+                    pc(Color.rgb(236, 239, 241));
                     rect.set(-22, -150, 22, -16); c.drawRoundRect(rect, 22, 22, paint);
-                    paint.setColor(m);
+                    pc(m);
                     path.reset(); path.moveTo(-22, -120); path.quadTo(0, -190, 22, -120); path.close(); c.drawPath(path, paint);
-                    paint.setColor(Color.rgb(66, 165, 245)); c.drawCircle(0, -90, 11, paint);
+                    pc(Color.rgb(66, 165, 245)); c.drawCircle(0, -90, 11, paint);
                     c.restore();
                     break;
                 }
-                case CAT: case DOG: case BUNNY: pet(c, kind, m, anim, ph); break;
+                case CAT: case DOG: case BUNNY: {
+                    if (ol) break;
+                    Critter p = curPet != null ? curPet : iconPet(kind);
+                    float jump = anim < 0.7f ? (float) Math.sin(anim / 0.7f * Math.PI) * 60 : 0;
+                    p.shadow = false;
+                    p.draw(c, 0, -jump, kind == BUNNY ? 165 : 150);
+                    break;
+                }
                 case FISH: {
-                    paint.setColor(Color.rgb(161, 110, 72));
+                    pc(Color.rgb(161, 110, 72));
                     rect.set(-40, -40, 40, 0); c.drawRoundRect(rect, 6, 6, paint);
-                    paint.setColor(Color.argb(120, 179, 229, 252));
+                    pc(Color.argb(120, 179, 229, 252));
                     c.drawCircle(0, -94, 56, paint);
-                    paint.setColor(Color.argb(160, 79, 195, 247));
+                    pc(Color.argb(160, 79, 195, 247));
                     rect.set(-52, -110, 52, -42); c.drawArc(rect, 0, 180, true, paint);
                     rect.set(-52, -86, 52, -64); c.drawOval(rect, paint);
                     float sp = anim < 1.5f ? 4 : 1.2f;
@@ -1220,28 +1296,24 @@ public class RoomActivity extends Activity {
                     c.save();
                     c.translate(fxp, -84 + (float) Math.sin(time * 2.3f) * 4);
                     c.scale(dir, 1);
-                    paint.setColor(m);
+                    pc(m);
                     rect.set(-16, -9, 12, 9); c.drawOval(rect, paint);
                     path.reset(); path.moveTo(-12, 0); path.lineTo(-26, -10); path.lineTo(-26, 10); path.close(); c.drawPath(path, paint);
-                    paint.setColor(Color.rgb(33, 33, 33)); c.drawCircle(5, -2, 2.5f, paint);
+                    pc(Color.rgb(33, 33, 33)); c.drawCircle(5, -2, 2.5f, paint);
                     c.restore();
                     stroke.setColor(Color.argb(150, 255, 255, 255)); stroke.setStrokeWidth(4);
                     rect.set(-40, -140, 0, -100); c.drawArc(rect, 200, 60, false, stroke);
                     break;
                 }
                 case BIRD: {
-                    paint.setColor(Color.rgb(161, 110, 72));
+                    pc(Color.rgb(161, 110, 72));
                     rect.set(-36, -18, 36, 0); c.drawRoundRect(rect, 6, 6, paint);
-                    float hop = anim < 1.2f ? Math.abs((float) Math.sin(anim * 12)) * 16 : Math.abs((float) Math.sin(time * 3 + ph)) * 3;
-                    c.save();
-                    c.translate(0, -40 - hop);
-                    paint.setColor(m);
-                    rect.set(-18, -22, 18, 10); c.drawOval(rect, paint);
-                    c.drawCircle(12, -24, 12, paint);
-                    paint.setColor(Color.rgb(255, 143, 0));
-                    path.reset(); path.moveTo(22, -26); path.lineTo(32, -22); path.lineTo(22, -18); path.close(); c.drawPath(path, paint);
-                    paint.setColor(Color.rgb(33, 33, 33)); c.drawCircle(15, -27, 2.5f, paint);
-                    c.restore();
+                    if (!ol) {
+                        float hop = anim < 1.2f ? Math.abs((float) Math.sin(anim * 12)) * 16 : 0;
+                        Critter p = curPet != null ? curPet : iconPet(kind);
+                        p.shadow = false;
+                        p.draw(c, 0, -16 - hop, 78);
+                    }
                     stroke.setColor(Color.rgb(255, 202, 40)); stroke.setStrokeWidth(4);
                     for (int i = -3; i <= 3; i++) c.drawLine(i * 12, -16, i * 7, -132 + Math.abs(i) * 6, stroke);
                     rect.set(-42, -170, 42, -60); c.drawArc(rect, 180, 180, false, stroke);
@@ -1249,48 +1321,48 @@ public class RoomActivity extends Activity {
                     break;
                 }
                 case WINDOW: {
-                    paint.setColor(Color.rgb(250, 245, 235));
+                    pc(Color.rgb(250, 245, 235));
                     rect.set(-76, -76, 76, 76); c.drawRoundRect(rect, 10, 10, paint);
                     int sky = blend(Color.rgb(129, 212, 250), Color.rgb(26, 35, 126), nightK);
-                    paint.setColor(sky);
+                    pc(sky);
                     rect.set(-64, -64, 64, 64); c.drawRect(rect, paint);
-                    if (nightK < 0.5f) { paint.setColor(Color.rgb(255, 213, 79)); c.drawCircle(24, -24, 18, paint); }
+                    if (nightK < 0.5f) { pc(Color.rgb(255, 213, 79)); c.drawCircle(24, -24, 18, paint); }
                     else {
-                        paint.setColor(Color.rgb(255, 249, 196)); c.drawCircle(22, -26, 16, paint);
-                        paint.setColor(sky); c.drawCircle(30, -32, 13, paint);
+                        pc(Color.rgb(255, 249, 196)); c.drawCircle(22, -26, 16, paint);
+                        pc(sky); c.drawCircle(30, -32, 13, paint);
                         text.setTextSize(16); text.setColor(Color.WHITE);
                         c.drawText("✦", -36, -30, text); c.drawText("✦", -10, 10, text); c.drawText("✦", 40, 30, text);
                     }
-                    paint.setColor(Color.rgb(250, 245, 235));
+                    pc(Color.rgb(250, 245, 235));
                     rect.set(-4, -64, 4, 64); c.drawRect(rect, paint);
                     rect.set(-64, -4, 64, 4); c.drawRect(rect, paint);
                     // 窗帘
-                    paint.setColor(m);
+                    pc(m);
                     float cw = 26 + (anim < 0.8f ? (float) Math.sin(anim / 0.8f * Math.PI) * 30 : 0);
                     path.reset(); path.moveTo(-84, -86); path.lineTo(-84 + cw + 14, -86); path.quadTo(-84 + cw, 0, -84 + cw + 10, 86); path.lineTo(-84, 86); path.close(); c.drawPath(path, paint);
                     path.reset(); path.moveTo(84, -86); path.lineTo(84 - cw - 14, -86); path.quadTo(84 - cw, 0, 84 - cw - 10, 86); path.lineTo(84, 86); path.close(); c.drawPath(path, paint);
-                    paint.setColor(Color.rgb(161, 110, 72));
+                    pc(Color.rgb(161, 110, 72));
                     rect.set(-96, -96, 96, -84); c.drawRoundRect(rect, 6, 6, paint);
                     break;
                 }
                 case CLOCK: {
                     float bob = anim < 1 ? (float) Math.sin(anim * 20) * (1 - anim) * 0.12f : 0;
                     c.save(); c.scale(1 + bob, 1 - bob);
-                    paint.setColor(m); c.drawCircle(0, 0, 60, paint);
-                    paint.setColor(Color.WHITE); c.drawCircle(0, 0, 48, paint);
-                    paint.setColor(Color.rgb(93, 64, 55));
+                    pc(m); c.drawCircle(0, 0, 60, paint);
+                    pc(Color.WHITE); c.drawCircle(0, 0, 48, paint);
+                    pc(Color.rgb(93, 64, 55));
                     for (int i = 0; i < 12; i++) { double a = i * Math.PI / 6; c.drawCircle((float) Math.cos(a) * 40, (float) Math.sin(a) * 40, i % 3 == 0 ? 4 : 2.2f, paint); }
                     stroke.setColor(Color.rgb(62, 39, 35)); stroke.setStrokeWidth(5);
                     double am = time * 0.6, ah = time * 0.05;
                     c.drawLine(0, 0, (float) Math.sin(am) * 34, -(float) Math.cos(am) * 34, stroke);
                     stroke.setStrokeWidth(7);
                     c.drawLine(0, 0, (float) Math.sin(ah) * 22, -(float) Math.cos(ah) * 22, stroke);
-                    paint.setColor(Color.rgb(229, 57, 53)); c.drawCircle(0, 0, 5, paint);
+                    pc(Color.rgb(229, 57, 53)); c.drawCircle(0, 0, 5, paint);
                     c.restore();
                     if (anim < 1.2f) {   // 布谷！小鸟探出来
                         float o = (float) Math.sin(Math.min(1, anim / 1.2f) * Math.PI);
-                        paint.setColor(Color.rgb(255, 213, 79)); c.drawCircle(0, -64 - 30 * o, 14 * o, paint);
-                        paint.setColor(Color.rgb(255, 143, 0)); c.drawCircle(12 * o, -64 - 30 * o, 5 * o, paint);
+                        pc(Color.rgb(255, 213, 79)); c.drawCircle(0, -64 - 30 * o, 14 * o, paint);
+                        pc(Color.rgb(255, 143, 0)); c.drawCircle(12 * o, -64 - 30 * o, 5 * o, paint);
                     }
                     break;
                 }
@@ -1299,12 +1371,12 @@ public class RoomActivity extends Activity {
                     c.save(); c.rotate(tilt, 0, -70);
                     stroke.setColor(Color.rgb(121, 85, 72)); stroke.setStrokeWidth(3);
                     c.drawLine(-30, -54, 0, -78, stroke); c.drawLine(30, -54, 0, -78, stroke);
-                    paint.setColor(m); rect.set(-76, -56, 76, 56); c.drawRoundRect(rect, 6, 6, paint);
-                    paint.setColor(Color.rgb(179, 229, 252)); rect.set(-62, -42, 62, 42); c.drawRect(rect, paint);
-                    paint.setColor(Color.rgb(129, 199, 132));
+                    pc(m); rect.set(-76, -56, 76, 56); c.drawRoundRect(rect, 6, 6, paint);
+                    pc(Color.rgb(179, 229, 252)); rect.set(-62, -42, 62, 42); c.drawRect(rect, paint);
+                    pc(Color.rgb(129, 199, 132));
                     path.reset(); path.moveTo(-62, 42); path.lineTo(-20, -12); path.lineTo(10, 20); path.lineTo(34, -4); path.lineTo(62, 26); path.lineTo(62, 42); path.close();
                     c.drawPath(path, paint);
-                    paint.setColor(Color.rgb(255, 213, 79)); c.drawCircle(36, -22, 10, paint);
+                    pc(Color.rgb(255, 213, 79)); c.drawCircle(36, -22, 10, paint);
                     c.restore();
                     break;
                 }
@@ -1316,8 +1388,8 @@ public class RoomActivity extends Activity {
                         float t = (i + 0.5f) / 7, bx = -94 + 188 * t, by = -30 + 140 * t * (1 - t) * 0.5f * 2 + 8;
                         boolean lit = onK > 0.5f && ((int) (time * 3) + i) % 3 != 0;
                         int bc = i % 5 == 4 ? m : BOOKS[i % 5];
-                        if (lit) { paint.setColor((bc & 0x00FFFFFF) | 0x66000000); c.drawCircle(bx, by + 10, 18, paint); }
-                        paint.setColor(lit ? lighten(bc) : shade(bc, 0.7f));
+                        if (lit) { pc((bc & 0x00FFFFFF) | 0x66000000); c.drawCircle(bx, by + 10, 18, paint); }
+                        pc(lit ? lighten(bc) : shade(bc, 0.7f));
                         rect.set(bx - 8, by, bx + 8, by + 22); c.drawOval(rect, paint);
                     }
                     break;
@@ -1328,16 +1400,16 @@ public class RoomActivity extends Activity {
         private void plant(Canvas c, int kind, int m, float anim, float ph) {
             float sway = (float) Math.sin(time * 1.6f + ph) * 3 + (anim < 1.2f ? (float) Math.sin(anim * 16) * (1 - anim / 1.2f) * 10 : 0);
             int pot = kind == FLOWERS ? m : Color.rgb(205, 120, 80);
-            paint.setColor(pot);
+            pc(pot);
             path.reset(); path.moveTo(-32, -56); path.lineTo(32, -56); path.lineTo(24, 0); path.lineTo(-24, 0); path.close();
             c.drawPath(path, paint);
-            paint.setColor(shade(pot, 0.85f));
+            pc(shade(pot, 0.85f));
             rect.set(-36, -62, 36, -50); c.drawRoundRect(rect, 5, 5, paint);
             c.save();
             c.rotate(sway, 0, -56);
             switch (kind) {
                 case POT: {
-                    paint.setColor(kind == POT && m != MAIN[POT] ? m : Color.rgb(76, 175, 80));
+                    pc(kind == POT && m != MAIN[POT] ? m : Color.rgb(76, 175, 80));
                     for (int i = 0; i < 5; i++) {
                         c.save(); c.rotate(-60 + i * 30, 0, -60);
                         rect.set(-14, -150, 14, -60); c.drawOval(rect, paint);
@@ -1351,100 +1423,42 @@ public class RoomActivity extends Activity {
                     for (int i = -1; i <= 1; i++) {
                         float tx = i * 26, ty = -130 + Math.abs(i) * 18;
                         c.drawLine(0, -58, tx, ty, stroke);
-                        paint.setColor(PETALS[i + 1]);
+                        pc(PETALS[i + 1]);
                         for (int p = 0; p < 5; p++) {
                             double a = p * Math.PI * 2 / 5 + time * 0.3;
                             c.drawCircle(tx + (float) Math.cos(a) * 11 * bloom, ty + (float) Math.sin(a) * 11 * bloom, 9 * bloom, paint);
                         }
-                        paint.setColor(Color.rgb(255, 241, 118)); c.drawCircle(tx, ty, 7, paint);
+                        pc(Color.rgb(255, 241, 118)); c.drawCircle(tx, ty, 7, paint);
                     }
                     break;
                 }
                 case CACTUS: {
-                    paint.setColor(m == MAIN[CACTUS] ? Color.rgb(102, 187, 106) : m);
+                    pc(m == MAIN[CACTUS] ? Color.rgb(102, 187, 106) : m);
                     rect.set(-18, -150, 18, -56); c.drawRoundRect(rect, 18, 18, paint);
                     rect.set(-46, -120, -26, -80); c.drawRoundRect(rect, 10, 10, paint);
                     rect.set(-46, -92, -14, -78); c.drawRoundRect(rect, 7, 7, paint);
                     rect.set(26, -134, 46, -96); c.drawRoundRect(rect, 10, 10, paint);
                     rect.set(14, -108, 46, -94); c.drawRoundRect(rect, 7, 7, paint);
-                    paint.setColor(Color.rgb(240, 98, 146)); c.drawCircle(0, -152, 9, paint);
+                    pc(Color.rgb(240, 98, 146)); c.drawCircle(0, -152, 9, paint);
                     break;
                 }
                 default: {   // 向日葵
                     stroke.setColor(Color.rgb(76, 175, 80)); stroke.setStrokeWidth(8);
                     c.drawLine(0, -58, 0, -170, stroke);
-                    paint.setColor(Color.rgb(102, 187, 106));
+                    pc(Color.rgb(102, 187, 106));
                     rect.set(0, -120, 40, -100); c.drawOval(rect, paint);
-                    paint.setColor(m);
+                    pc(m);
                     for (int p = 0; p < 12; p++) {
                         double a = p * Math.PI / 6 + time * 0.2;
                         c.drawCircle((float) Math.cos(a) * 28, -190 + (float) Math.sin(a) * 28, 13, paint);
                     }
-                    paint.setColor(Color.rgb(121, 85, 72)); c.drawCircle(0, -190, 22, paint);
-                    paint.setColor(Color.rgb(62, 39, 35));
+                    pc(Color.rgb(121, 85, 72)); c.drawCircle(0, -190, 22, paint);
+                    pc(Color.rgb(62, 39, 35));
                     c.drawCircle(-7, -194, 3, paint); c.drawCircle(7, -194, 3, paint);
                     stroke.setColor(Color.rgb(62, 39, 35)); stroke.setStrokeWidth(3);
                     rect.set(-8, -192, 8, -180); c.drawArc(rect, 20, 140, false, stroke);
                     break;
                 }
-            }
-            c.restore();
-        }
-
-        private void pet(Canvas c, int kind, int m, float anim, float ph) {
-            float jump = anim < 0.7f ? (float) Math.sin(anim / 0.7f * Math.PI) * 60 : 0;
-            float breathe = (float) Math.sin(time * 3 + ph) * 0.02f;
-            float blink = ((time + ph) % 3.5f) < 0.15f ? 0.15f : 1;
-            c.save();
-            c.translate(0, -jump);
-            c.scale(1 + breathe, 1 - breathe, 0, 0);
-            int light = lighten(m);
-            if (kind == CAT || kind == DOG) {
-                // 尾巴
-                stroke.setColor(m); stroke.setStrokeWidth(12);
-                float wag = (float) Math.sin(time * (kind == DOG ? 10 : 2.5f) + ph) * (kind == DOG ? 18 : 10);
-                path.reset(); path.moveTo(-30, -20); path.quadTo(-70, -30 + wag * 0.3f, -66 + wag, -76);
-                c.drawPath(path, stroke);
-            } else {
-                paint.setColor(Color.WHITE); c.drawCircle(-36, -22, 14, paint);
-            }
-            paint.setColor(m);
-            rect.set(-40, -80, 40, 0); c.drawOval(rect, paint);
-            paint.setColor(light);
-            rect.set(-20, -60, 20, -6); c.drawOval(rect, paint);
-            // 头
-            float hy = -104;
-            if (kind == CAT) {
-                paint.setColor(m);
-                path.reset(); path.moveTo(-36, hy - 10); path.lineTo(-30, hy - 52); path.lineTo(-8, hy - 30); path.close(); c.drawPath(path, paint);
-                path.reset(); path.moveTo(36, hy - 10); path.lineTo(30, hy - 52); path.lineTo(8, hy - 30); path.close(); c.drawPath(path, paint);
-            } else if (kind == BUNNY) {
-                paint.setColor(m);
-                rect.set(-28, hy - 96, -8, hy - 20); c.drawOval(rect, paint);
-                rect.set(8, hy - 96, 28, hy - 20); c.drawOval(rect, paint);
-                paint.setColor(Color.rgb(248, 187, 208));
-                rect.set(-23, hy - 86, -13, hy - 30); c.drawOval(rect, paint);
-                rect.set(13, hy - 86, 23, hy - 30); c.drawOval(rect, paint);
-            }
-            paint.setColor(m);
-            c.drawCircle(0, hy, 38, paint);
-            if (kind == DOG) {   // 垂耳朵
-                paint.setColor(shade(m, 0.7f));
-                rect.set(-46, hy - 30, -24, hy + 22); c.drawOval(rect, paint);
-                rect.set(24, hy - 30, 46, hy + 22); c.drawOval(rect, paint);
-                paint.setColor(light);
-                rect.set(-18, hy, 18, hy + 26); c.drawOval(rect, paint);
-            }
-            paint.setColor(Color.rgb(33, 33, 33));
-            rect.set(-20, hy - 12 - 6 * blink, -8, hy - 12 + 6 * blink); c.drawOval(rect, paint);
-            rect.set(8, hy - 12 - 6 * blink, 20, hy - 12 + 6 * blink); c.drawOval(rect, paint);
-            paint.setColor(kind == DOG ? Color.rgb(33, 33, 33) : Color.rgb(240, 98, 146));
-            c.drawCircle(0, hy + 4, 5, paint);
-            paint.setColor(Color.argb(90, 255, 82, 82));
-            c.drawCircle(-24, hy + 6, 7, paint); c.drawCircle(24, hy + 6, 7, paint);
-            if (kind == CAT) {
-                stroke.setColor(Color.argb(140, 62, 39, 35)); stroke.setStrokeWidth(2);
-                c.drawLine(10, hy + 6, 34, hy + 2, stroke); c.drawLine(-10, hy + 6, -34, hy + 2, stroke);
             }
             c.restore();
         }
@@ -1586,37 +1600,11 @@ public class RoomActivity extends Activity {
             c.restore();
         }
 
-        private void pill(Canvas c, float x, float cy, String str, float size, int fg, float k, float pw) {
-            text.setTextSize(size);
-            float ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, x + pw / 2, cy);
-            paint.setColor(Color.argb(110, 0, 0, 0));
-            rect.set(x, cy - ph / 2, x + pw, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);   // 固定宽度 + 靠左：数字变化时不晃
-            c.drawText(str, x + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c) {
             if (state == TITLE) return;
-            float size = 32 * s, cy = Y(46), x = X(30);
-            String a = ROOM_ICON[roomI] + " " + ROOM_NAME[roomI];
-            float wa = pw("🛏 卧室", size);
-            pill(c, x, cy, a, size, Color.WHITE, 1, wa);
-            String b = "🏠 " + Math.round(shownCount);
-            float wb = pw("🏠 88", size);
-            pill(c, x + wa + size * 0.5f, cy, b, size, Color.rgb(255, 224, 130), 1 + 0.08f * (float) Math.sin(countPulse * Math.PI), wb);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, X(1570) - wbb, cy, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            ui.pill(c, 30, 14, 230, ROOM_ICON[roomI], ROOM_NAME[roomI], 0xFF8D6E63, 0);
+            ui.pill(c, 280, 14, 190, "🏠", String.valueOf(Math.round(shownCount)), 0xFFFFA726, countPulse);
+            if (baby) ui.pill(c, 1300, 14, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
         private void drawBits(Canvas c) {
@@ -1633,59 +1621,35 @@ public class RoomActivity extends Activity {
         }
 
         private void drawCard(Canvas c, int w, int h) {
-            float t = clamp01(cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = 960, ch = 580, cx = 800, cy = 450;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, X(cx), Y(cy));
-            paint.setColor(Color.argb(244, 255, 248, 225));
-            rect.set(X(cx - cw / 2), Y(cy - ch / 2), X(cx + cw / 2), Y(cy + ch / 2));
-            c.drawRoundRect(rect, 44 * s, 44 * s, paint);
-            float top = cy - ch / 2;
-            text.setTextSize(76 * s);
-            text.setColor(Color.rgb(141, 103, 70));
+            float t = cardT;
+            ui.beginCard(c, t, 980, 620, 0xFFFFA726);
             if (state == TITLE) {
-                c.drawText("我的小房间 🏠", X(cx), Y(top + 100), text);
+                kid.pose = Toon.WAVE; kid.face = 1;
+                kid.draw(c, X(405), Y(300), 140 * s);
+                ui.title(c, "我的小房间 🏠", 800, 262, 72, 0xFF8D6741);
                 for (int i = 0; i < 4; i++) {
-                    float bx = cx + (i - 1.5f) * 215, by = top + 270;
+                    float bx = 800 + (i - 1.5f) * 215, by = 420;
                     boolean sel = i == roomI;
                     float k = roomK[i] * (sel ? 1.12f : 0.9f);
                     c.save();
                     c.scale(k, k, X(bx), Y(by));
-                    paint.setColor(sel ? Color.rgb(255, 204, 128) : Color.argb(80, 141, 103, 70));
-                    rect.set(X(bx - 95), Y(by - 100), X(bx + 95), Y(by + 100));
-                    c.drawRoundRect(rect, 30 * s, 30 * s, paint);
-                    text.setTextSize(86 * s); text.setColor(Color.BLACK);
-                    c.drawText(ROOM_ICON[i], X(bx), Y(by + 14), text);
-                    text.setTextSize(36 * s); text.setColor(sel ? Color.rgb(121, 85, 72) : Color.rgb(161, 136, 127));
-                    c.drawText(ROOM_NAME[i], X(bx), Y(by + 80), text);
+                    ui.panel(c, bx - 92, by - 98, bx + 92, by + 98, 30, sel ? 0xFFFFCC80 : 0xFFF3ECE8);
+                    ui.center(c, ROOM_ICON[i], bx, by + 10, 84, Color.BLACK);
+                    ui.center(c, ROOM_NAME[i], bx, by + 78, 34, sel ? 0xFF795548 : 0xFFA1887F);
                     c.restore();
                 }
-                hints(c, top, ch, "◀ ▶ 选房间　OK 进去");
+                ui.hints(c, 590, "◀ ▶ 选房间", "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+                ui.button(c, 800, 676, 280, 80, "OK 进去", 0xFFFF8A65, 1);
             } else {
-                c.drawText("休息一下 ☕", X(cx), Y(top + 100), text);
-                text.setTextSize(40 * s); text.setColor(Color.rgb(121, 85, 72));
-                c.drawText("OK 继续", X(cx), Y(top + 200), text);
-                text.setTextSize(34 * s);
-                c.drawText("◀ 换房间　　房间会自动保存", X(cx), Y(top + 270), text);
-                c.drawText("再按 返回 退出", X(cx), Y(top + 325), text);
-                hints(c, top, ch, null);
+                kid.pose = Toon.HAPPY; kid.face = 1;
+                kid.draw(c, X(405), Y(320), 150 * s);
+                ui.title(c, "休息一下 ☕", 800, 270, 72, 0xFF8D6741);
+                ui.center(c, "◀ 换房间　　房间会自动保存", 800, 400, 34, 0xFF795548);
+                ui.center(c, "再按 返回 退出", 800, 460, 34, 0xFF795548);
+                ui.hints(c, 590, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+                ui.button(c, 800, 676, 280, 80, "OK 继续", 0xFFFF8A65, 1);
             }
-            c.restore();
-        }
-
-        private void hints(Canvas c, float top, float ch, String main) {
-            text.setTextSize(30 * s);
-            text.setColor(Color.rgb(161, 136, 127));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), X(800), Y(top + ch - 110), text);
-            if (main != null) {
-                text.setTextSize(44 * s);
-                text.setColor(Color.rgb(230, 81, 0));
-                c.drawText(main, X(800), Y(top + ch - 45), text);
-            }
+            ui.endCard(c);
         }
     }
 }

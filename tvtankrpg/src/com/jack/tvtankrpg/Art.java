@@ -18,8 +18,6 @@ final class Art {
     final RectF rect = new RectF();
     final Path path = new Path();
     float s = 1, ox, oy, time;
-    /** 被打中时怪物闪白（0~1）。 */
-    float flash;
 
     Art() {
         text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
@@ -45,13 +43,7 @@ final class Art {
         t -= 2.625f / d; return n * t * t + 0.984375f;
     }
 
-    /** 颜色：闪白时往白色混。 */
-    int col(int c) {
-        if (flash <= 0) return c;
-        float f = Math.min(1, flash);
-        int r = Color.red(c), g = Color.green(c), b = Color.blue(c);
-        return Color.argb(Color.alpha(c), (int) (r + (255 - r) * f), (int) (g + (255 - g) * f), (int) (b + (255 - b) * f));
-    }
+    int col(int c) { return c; }
 
     static int dark(int c, float k) {
         return Color.argb(Color.alpha(c), (int) (Color.red(c) * k), (int) (Color.green(c) * k), (int) (Color.blue(c) * k));
@@ -72,6 +64,21 @@ final class Art {
 
     void circle(Canvas c, float x, float y, float r, int color) { fill(color); c.drawCircle(x, y, r, paint); }
 
+    /** 统一画风：先画一圈深色描边（Toon.OUTLINE），再填色。o 是描边宽度（局部单位）。 */
+    void orrect(Canvas c, float l, float t, float r, float b, float rad, int color, float o) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Toon.OUTLINE);
+        rect.set(l - o, t - o, r + o, b + o); c.drawRoundRect(rect, rad + o, rad + o, paint);
+        rrect(c, l, t, r, b, rad, color);
+    }
+
+    void ocircle(Canvas c, float x, float y, float rr, int color, float o) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Toon.OUTLINE);
+        c.drawCircle(x, y, rr + o, paint);
+        circle(c, x, y, rr, color);
+    }
+
     void line(Canvas c, float x0, float y0, float x1, float y1, float w, int color) {
         paint.setStyle(Paint.Style.STROKE); paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeWidth(w); paint.setColor(col(color));
@@ -84,25 +91,6 @@ final class Art {
         paint.setStrokeWidth(w); paint.setColor(col(color));
         rect.set(l, t, r, b); c.drawArc(rect, start, sweep, false, paint);
         paint.setStyle(Paint.Style.FILL);
-    }
-
-    /** 一双圆眼睛（会眨眼）。 */
-    void eyes(Canvas c, float x, float y, float r, float gap, float seed) {
-        boolean blink = ((time + seed) % 3.4f) < 0.12f;
-        for (int sd = -1; sd <= 1; sd += 2) {
-            float ex = x + sd * gap / 2;
-            if (blink) { line(c, ex - r, y, ex + r, y, r * 0.35f, Color.rgb(40, 40, 40)); continue; }
-            circle(c, ex, y, r, Color.WHITE);
-            circle(c, ex + r * 0.15f, y + r * 0.1f, r * 0.62f, Color.rgb(40, 40, 50));
-            circle(c, ex + r * 0.35f, y - r * 0.25f, r * 0.24f, Color.WHITE);
-        }
-    }
-
-    void smile(Canvas c, float x, float y, float w) { arc(c, x - w, y - w * 0.6f, x + w, y + w * 0.6f, 20, 140, w * 0.28f, Color.rgb(60, 40, 40)); }
-
-    void cheeks(Canvas c, float x, float y, float gap, float r) {
-        circle(c, x - gap / 2, y, r, Color.argb(120, 255, 138, 128));
-        circle(c, x + gap / 2, y, r, Color.argb(120, 255, 138, 128));
     }
 
     // ---------------------------------------------------------------- HUD
@@ -471,45 +459,78 @@ final class Art {
 
     // ---------------------------------------------------------------- 宝箱（局部坐标，一格 = 100）
     void chest(Canvas c, boolean open) {
-        rrect(c, -34, -10, 34, 34, 8, Color.rgb(161, 110, 70));
+        orrect(c, -34, -10, 34, 34, 8, Color.rgb(161, 110, 70), 3);
+        rrect(c, -30, 20, 30, 30, 5, Color.argb(50, 40, 20, 10));   // 下半边暗一点
         if (open) {
-            rrect(c, -34, -34, 34, -14, 8, Color.rgb(121, 80, 50));
+            orrect(c, -34, -34, 34, -14, 8, Color.rgb(121, 80, 50), 3);
             circle(c, 0, -14, 10, Color.argb(160, 255, 235, 59));
         } else {
-            rrect(c, -36, -28, 36, -2, 10, Color.rgb(188, 130, 80));
-            rrect(c, -6, -10, 6, 8, 3, Color.rgb(255, 213, 79));
+            orrect(c, -36, -28, 36, -2, 10, Color.rgb(188, 130, 80), 3);
+            rrect(c, -28, -25, 10, -19, 3, Color.argb(110, 255, 255, 255));   // 小高光
+            orrect(c, -6, -10, 6, 8, 3, Color.rgb(255, 213, 79), 2);
         }
         line(c, -34, 6, 34, 6, 4, Color.rgb(121, 80, 50));
     }
 
-    // ---------------------------------------------------------------- 小星（局部坐标，原点在脚下中间，大约 90 高）
+    // ---------------------------------------------------------------- 角色库：小人用 Toon，小动物 / 怪物用 Critter
+    // 调用前画布已经 translate + scale 到局部坐标（原点在脚下中间），这里直接按局部单位画。
+    final Toon heroT = makeHero();
+    private final Toon[] npcT = new Toon[11];
+    final Critter dogC = makeDog();
+    private final Critter[] monC = new Critter[20];
+
+    /** 每帧推进所有角色的动画（关节缓动、眨眼、挤压回弹）。 */
+    void tick(float dt) {
+        heroT.update(dt);
+        dogC.update(dt);
+        for (Toon t : npcT) if (t != null) t.update(dt);
+        for (Critter k : monC) if (k != null) k.update(dt);
+    }
+
+    private static Toon makeHero() {   // 小星：红帽子、蓝衣服
+        Toon t = new Toon();
+        t.hat = Toon.HAT_CAP; t.hatColor = Color.rgb(229, 57, 53);
+        t.shirt = Color.rgb(66, 165, 245); t.pants = Color.rgb(66, 66, 110); t.shoes = Color.rgb(255, 202, 40);
+        t.rebuild();
+        return t;
+    }
+
+    private static Critter makeDog() {   // 豆豆
+        Critter k = Critter.dog();
+        k.body = Color.rgb(255, 204, 128); k.belly = Color.rgb(255, 243, 224); k.inner = Color.rgb(141, 110, 99);
+        k.rebuild();
+        k.face = -1;
+        return k;
+    }
+
+    Toon npcToon(int look) {
+        if (npcT[look] != null) return npcT[look];
+        Toon t = new Toon();
+        switch (look) {
+            case MapData.L_GRANNY: t.shirt = Color.rgb(171, 71, 188); t.hair = Color.rgb(238, 238, 238); t.hairStyle = Toon.HAIR_BUN; t.skirt = true; break;
+            case MapData.L_KID: t.shirt = Color.rgb(255, 112, 67); t.hair = Color.rgb(93, 64, 55); t.hairStyle = Toon.HAIR_SPIKY; t.shorts = true; break;
+            case MapData.L_GIRL: t.shirt = Color.rgb(240, 98, 146); t.hair = Color.rgb(78, 52, 46); t.hairStyle = Toon.HAIR_PIGTAIL; t.skirt = true; break;
+            case MapData.L_KEEPER: t.shirt = Color.rgb(102, 187, 106); t.hair = Color.rgb(62, 39, 35); t.pants = Color.rgb(121, 85, 72); break;
+            case MapData.L_MECH: t.shirt = Color.rgb(84, 110, 122); t.hair = Color.rgb(33, 33, 33); t.hat = Toon.HAT_HELMET; t.hatColor = Color.rgb(255, 193, 7); break;
+            case MapData.L_INNKEEP: t.shirt = Color.rgb(255, 183, 77); t.hair = Color.rgb(121, 85, 72); t.hat = Toon.HAT_CHEF; break;
+            case MapData.L_MEI: t.shirt = Color.rgb(255, 138, 101); t.hair = Color.rgb(255, 167, 38); t.hairStyle = Toon.HAIR_BOB; t.pants = Color.rgb(84, 110, 122); break;
+            case MapData.L_ROBOT: t.skin = Color.rgb(176, 190, 197); t.shirt = Color.rgb(144, 164, 174); t.pants = Color.rgb(96, 125, 139);
+                t.hairStyle = Toon.HAIR_NONE; t.hat = Toon.HAT_HELMET; t.hatColor = Color.rgb(120, 144, 156); t.shoes = Color.rgb(84, 110, 122); break;
+            case MapData.L_OLD: t.shirt = Color.rgb(141, 110, 99); t.hair = Color.rgb(224, 224, 224); t.pants = Color.rgb(93, 64, 55); break;
+            case MapData.L_FISHER: t.shirt = Color.rgb(77, 182, 172); t.hair = Color.rgb(97, 97, 97); t.hat = Toon.HAT_CAP; t.hatColor = Color.rgb(255, 213, 79); break;
+            default: t.shirt = Color.WHITE; t.hair = Color.rgb(250, 250, 250); t.hairStyle = Toon.HAIR_SPIKY; t.pants = Color.rgb(96, 125, 139); break;   // 博士
+        }
+        t.rebuild();
+        npcT[look] = t;
+        return t;
+    }
+
+    /** 小星（局部坐标，原点在脚下中间，大约 100 高）。dir：0 上 1 右 2 下 3 左。 */
     void hero(Canvas c, int dir, float walk) {
-        float bob = (float) Math.abs(Math.sin(walk * Math.PI)) * -5;
-        oval(c, -22, -6, 22, 6, Color.argb(60, 0, 0, 0));
-        // 腿
-        float lg = (float) Math.sin(walk * Math.PI) * 6;
-        rrect(c, -13, -26 + bob, -3, -2 + (dir == 1 || dir == 3 ? lg : 0), 4, Color.rgb(66, 66, 110));
-        rrect(c, 3, -26 + bob, 13, -2 - (dir == 1 || dir == 3 ? lg : 0), 4, Color.rgb(66, 66, 110));
-        // 身体
-        rrect(c, -18, -52 + bob, 18, -22 + bob, 10, Color.rgb(66, 165, 245));
-        rrect(c, -18, -34 + bob, 18, -22 + bob, 6, Color.rgb(255, 202, 40));   // 腰带
-        // 头
-        circle(c, 0, -70 + bob, 22, Color.rgb(255, 224, 189));
-        if (dir == 0) {   // 背面：帽子盖住
-            oval(c, -24, -96 + bob, 24, -64 + bob, Color.rgb(229, 57, 53));
-            return;
-        }
-        oval(c, -24, -96 + bob, 24, -70 + bob, Color.rgb(229, 57, 53));
-        if (dir == 2) {
-            rrect(c, -24, -76 + bob, 24, -68 + bob, 4, Color.rgb(198, 40, 40));
-            eyes(c, 0, -62 + bob, 4.5f, 18, 0.3f);
-            cheeks(c, 0, -55 + bob, 28, 4);
-        } else {
-            float sd = dir == 1 ? 1 : -1;
-            rrect(c, sd > 0 ? 0 : -34, -76 + bob, sd > 0 ? 34 : 0, -68 + bob, 4, Color.rgb(198, 40, 40));
-            circle(c, sd * 9, -63 + bob, 4, Color.rgb(40, 40, 50));
-            circle(c, sd * 12, -55 + bob, 4, Color.argb(120, 255, 138, 128));
-        }
+        heroT.pose = walk != 0 ? Toon.WALK : Toon.IDLE;
+        if (dir == 1) heroT.face = 1; else if (dir == 3) heroT.face = -1;
+        heroT.lookFront = dir == 0 || dir == 2;
+        heroT.draw(c, 0, 0, 100);
     }
 
     // ---------------------------------------------------------------- 坦克（俯视，局部坐标，朝右画，原点在中心，大约 90 长）
@@ -520,21 +541,23 @@ final class Art {
         int body = armorColor(armorLv);
         // 履带
         for (int sd = -1; sd <= 1; sd += 2) {
-            rrect(c, -46, sd * 30 - 10, 46, sd * 30 + 10, 10, Color.rgb(66, 66, 66));
+            orrect(c, -46, sd * 30 - 10, 46, sd * 30 + 10, 10, Color.rgb(66, 66, 66), 3);
             for (int i = 0; i < 6; i++) {
                 float x = -40 + ((i * 16 + tread * 16) % 96);
                 if (x > 38) continue;
                 line(c, x, sd * 30 - 8, x, sd * 30 + 8, 3, Color.rgb(110, 110, 110));
             }
         }
-        rrect(c, -40, -26, 40, 26, 16, body);
+        orrect(c, -40, -26, 40, 26, 16, body, 3);
         rrect(c, -40, -26, 40, -10, 12, light(body, 0.25f));
+        rrect(c, -36, 12, 36, 24, 10, Color.argb(45, 40, 20, 40));
         // 炮管
         float len = 34 + cannonLv * 4, th = 6 + cannonLv * 0.8f;
-        rrect(c, 8, -th, 8 + len, th, th, dark(body, 0.7f));
-        rrect(c, 4 + len, -th - 2, 12 + len, th + 2, 3, dark(body, 0.55f));
-        circle(c, 0, 0, 20, dark(body, 0.85f));
+        orrect(c, 8, -th, 8 + len, th, th, dark(body, 0.7f), 3);
+        orrect(c, 4 + len, -th - 2, 12 + len, th + 2, 3, dark(body, 0.55f), 3);
+        ocircle(c, 0, 0, 20, dark(body, 0.85f), 3);
         circle(c, 0, 0, 15, body);
+        circle(c, -6, -6, 5, Color.argb(120, 255, 255, 255));
         c.restore();
         if (heroIn) {   // 舱口探出小星的红帽子
             circle(c, -2, -2, 9, Color.rgb(255, 224, 189));
@@ -562,7 +585,7 @@ final class Art {
         int body = armorColor(armorLv);
         oval(c, -150, -14, 150, 14, Color.argb(70, 0, 0, 0));
         // 履带
-        rrect(c, -140, -60, 140, 0, 30, Color.rgb(66, 66, 66));
+        orrect(c, -140, -60, 140, 0, 30, Color.rgb(66, 66, 66), 5);
         for (int i = 0; i < 6; i++) {
             float x = -110 + i * 44;
             circle(c, x, -30, 20, Color.rgb(120, 120, 120));
@@ -573,8 +596,12 @@ final class Art {
         // 车身
         path.reset();
         path.moveTo(-150, -56); path.lineTo(-120, -110); path.lineTo(130, -110); path.lineTo(150, -56); path.close();
+        paint.setColor(Toon.OUTLINE);
+        paint.setStyle(Paint.Style.FILL_AND_STROKE); paint.setStrokeWidth(10); paint.setStrokeJoin(Paint.Join.ROUND);
+        c.drawPath(path, paint);
         fill(body);
         c.drawPath(path, paint);
+        rrect(c, -136, -70, 140, -58, 6, Color.argb(45, 40, 20, 40));
         rrect(c, -118, -110, 128, -96, 6, light(body, 0.3f));
         // 装甲板（等级高了多几块铆钉）
         for (int i = 0; i < Math.min(6, armorLv); i++) circle(c, -96 + i * 38, -78, 5, dark(body, 0.7f));
@@ -588,13 +615,17 @@ final class Art {
         // 炮管
         float len = 120 + cannonLv * 12, th = 9 + cannonLv * 1.2f;
         float bx = -30 + recoil * 26;
-        rrect(c, bx - len, -158 - th, bx, -158 + th, th, dark(body, 0.65f));
-        rrect(c, bx - len - 10, -158 - th - 5, bx - len + 14, -158 + th + 5, 5, dark(body, 0.5f));
+        orrect(c, bx - len, -158 - th, bx, -158 + th, th, dark(body, 0.65f), 5);
+        orrect(c, bx - len - 10, -158 - th - 5, bx - len + 14, -158 + th + 5, 5, dark(body, 0.5f), 5);
         if (cannonLv >= 5) line(c, bx - len + 20, -158, bx - 10, -158, 3, Color.argb(160, 255, 255, 255));
         // 炮塔
+        rect.set(-85, -215, 95, -95);
+        paint.setColor(Toon.OUTLINE);
+        c.drawArc(rect, 180, 180, true, paint);
         rect.set(-80, -210, 90, -100);
         fill(dark(body, 0.88f));
         c.drawArc(rect, 180, 180, true, paint);
+        oval(c, -50, -196, -10, -176, Color.argb(110, 255, 255, 255));
         rrect(c, -82, -120, 92, -100, 8, dark(body, 0.8f));
         // 名字小牌子
         rrect(c, -30, -150, 40, -128, 6, Color.argb(200, 255, 255, 255));
@@ -615,336 +646,84 @@ final class Art {
     }
 
     // ---------------------------------------------------------------- 村民（局部坐标，原点在脚下中间）
-    void npc(Canvas c, int look, float t) {
-        float bob = (float) Math.sin(t * 2.4f) * 2;
-        oval(c, -22, -6, 22, 6, Color.argb(60, 0, 0, 0));
-        if (look == MapData.L_ROBOT) {
-            rrect(c, -22, -60 + bob, 22, -4, 10, Color.rgb(144, 164, 174));
-            rrect(c, -20, -98 + bob, 20, -62 + bob, 10, Color.rgb(176, 190, 197));
-            line(c, 0, -98 + bob, 0, -112 + bob, 3, Color.rgb(120, 120, 120));
-            circle(c, 0, -114 + bob, 5, Color.rgb(255, 82, 82));
-            rrect(c, -14, -88 + bob, 14, -72 + bob, 6, Color.rgb(38, 50, 56));
-            circle(c, -6, -80 + bob, 3.5f, Color.rgb(128, 222, 234));
-            circle(c, 6, -80 + bob, 3.5f, Color.rgb(128, 222, 234));
-            return;
-        }
-        int shirt, hair, skin = Color.rgb(255, 224, 189);
-        switch (look) {
-            case MapData.L_GRANNY: shirt = Color.rgb(171, 71, 188); hair = Color.rgb(238, 238, 238); break;
-            case MapData.L_KID: shirt = Color.rgb(255, 112, 67); hair = Color.rgb(93, 64, 55); break;
-            case MapData.L_GIRL: shirt = Color.rgb(240, 98, 146); hair = Color.rgb(78, 52, 46); break;
-            case MapData.L_KEEPER: shirt = Color.rgb(102, 187, 106); hair = Color.rgb(62, 39, 35); break;
-            case MapData.L_MECH: shirt = Color.rgb(84, 110, 122); hair = Color.rgb(33, 33, 33); break;
-            case MapData.L_INNKEEP: shirt = Color.rgb(255, 183, 77); hair = Color.rgb(121, 85, 72); break;
-            case MapData.L_MEI: shirt = Color.rgb(255, 138, 101); hair = Color.rgb(255, 167, 38); break;
-            case MapData.L_OLD: shirt = Color.rgb(141, 110, 99); hair = Color.rgb(224, 224, 224); break;
-            case MapData.L_FISHER: shirt = Color.rgb(77, 182, 172); hair = Color.rgb(97, 97, 97); break;
-            default: shirt = Color.WHITE; hair = Color.rgb(250, 250, 250); break;   // 博士：白大褂、乱头发
-        }
-        rrect(c, -18, -54 + bob, 18, -4, 12, shirt);
-        if (look == MapData.L_KEEPER || look == MapData.L_INNKEEP) rrect(c, -12, -44 + bob, 12, -6, 6, Color.WHITE);   // 围裙
-        circle(c, 0, -72 + bob, 21, skin);
-        switch (look) {
-            case MapData.L_GRANNY: circle(c, 0, -96 + bob, 11, hair); oval(c, -22, -94 + bob, 22, -72 + bob, hair); break;
-            case MapData.L_GIRL: oval(c, -22, -94 + bob, 22, -74 + bob, hair); circle(c, -24, -74 + bob, 8, hair); circle(c, 24, -74 + bob, 8, hair); break;
-            case MapData.L_MECH: oval(c, -23, -96 + bob, 23, -74 + bob, Color.rgb(255, 193, 7)); rrect(c, -4, -98 + bob, 4, -90 + bob, 2, Color.rgb(255, 160, 0)); break;
-            case MapData.L_MEI:
-                oval(c, -22, -95 + bob, 22, -74 + bob, hair); circle(c, 22, -80 + bob, 9, hair);
-                rrect(c, -20, -90 + bob, 20, -82 + bob, 4, Color.rgb(84, 110, 122));
-                circle(c, -8, -86 + bob, 6, Color.rgb(129, 212, 250)); circle(c, 8, -86 + bob, 6, Color.rgb(129, 212, 250));
-                break;
-            case MapData.L_OLD: oval(c, -20, -92 + bob, 20, -80 + bob, hair); oval(c, -12, -62 + bob, 12, -46 + bob, hair); break;
-            case MapData.L_FISHER: oval(c, -30, -90 + bob, 30, -80 + bob, Color.rgb(255, 213, 79)); oval(c, -16, -102 + bob, 16, -84 + bob, Color.rgb(255, 213, 79)); break;
-            case MapData.L_DOCTOR:
-                for (int i = 0; i < 6; i++) circle(c, -20 + i * 8, -92 + bob - (i % 2) * 6, 9, hair);
-                circle(c, -8, -74 + bob, 7, Color.rgb(179, 229, 252)); circle(c, 8, -74 + bob, 7, Color.rgb(179, 229, 252));
-                break;
-            default: oval(c, -22, -94 + bob, 22, -76 + bob, hair);
-        }
-        if (look != MapData.L_DOCTOR) eyes(c, 0, -70 + bob, 4, 16, look * 0.7f);
-        else { circle(c, -8, -74 + bob, 3, Color.rgb(40, 40, 50)); circle(c, 8, -74 + bob, 3, Color.rgb(40, 40, 50)); }
-        if (look != MapData.L_OLD) smile(c, 0, -60 + bob, 6);
-        cheeks(c, 0, -62 + bob, 28, 4);
+    void npc(Canvas c, int look, float t) { npc(c, look, t, Toon.IDLE); }
+
+    void npc(Canvas c, int look, float t, int pose) {
+        Toon n = npcToon(look);
+        n.pose = pose;
+        n.lookFront = true;
+        n.draw(c, 0, 0, 100);
     }
 
     // ---------------------------------------------------------------- 豆豆（局部坐标，原点在脚下中间，朝左）
-    void dog(Canvas c, float t, boolean jump) {
-        float hop = jump ? -Math.abs((float) Math.sin(t * 9)) * 20 : 0;
-        oval(c, -34, -6, 34, 6, Color.argb(60, 0, 0, 0));
-        int fur = Color.rgb(255, 204, 128);
-        rrect(c, -30, -44 + hop, 30, -12 + hop, 16, fur);
-        for (int i = 0; i < 4; i++) rrect(c, -26 + i * 15, -18 + hop, -18 + i * 15, 0 + hop, 4, dark(fur, 0.85f));
-        float wag = (float) Math.sin(t * 12) * 12;
-        line(c, 28, -36 + hop, 40, -54 + hop + wag * 0.3f, 7, fur);
-        circle(c, -30, -52 + hop, 20, fur);
-        oval(c, -50, -70 + hop, -36, -40 + hop, Color.rgb(141, 110, 99));
-        oval(c, -24, -72 + hop, -10, -44 + hop, Color.rgb(141, 110, 99));
-        circle(c, -38, -54 + hop, 3.5f, Color.rgb(40, 40, 50));
-        circle(c, -24, -54 + hop, 3.5f, Color.rgb(40, 40, 50));
-        circle(c, -44, -44 + hop, 4.5f, Color.rgb(40, 40, 50));
-        rrect(c, -40, -36 + hop, -18, -30 + hop, 3, Color.rgb(229, 57, 53));   // 红项圈
+    void dog(Canvas c, int pose) {
+        dogC.pose = pose;
+        dogC.face = -1;
+        dogC.draw(c, 0, 0, 92);
     }
 
     /** 站着的人（战斗里下车时用）：小星 / 小美。原点在脚下，朝左。 */
-    void person(Canvas c, boolean mei, float t) {
-        if (mei) { npc(c, MapData.L_MEI, t); return; }
-        hero(c, 3, 0);
+    void person(Canvas c, boolean mei, int pose) {
+        Toon p = mei ? npcToon(MapData.L_MEI) : heroT;
+        p.pose = pose;
+        p.face = -1;
+        p.lookFront = false;
+        p.draw(c, 0, 0, 100);
     }
 
-    // ---------------------------------------------------------------- 怪物（局部坐标，原点在脚下中间，大约 160 宽 150 高，面朝右边的玩家）
-    void monster(Canvas c, int kind, int color, float t) {
-        float br = (float) Math.sin(t * 3) * 0.04f;
-        oval(c, -70, -10, 70, 10, Color.argb(60, 0, 0, 0));
+    // ---------------------------------------------------------------- 怪物（局部坐标，原点在脚下中间，面朝右边的玩家）
+    /** 各种怪物都用 Critter：靠形状、耳朵和颜色区分。 */
+    static Critter makeMonster(int kind) {
+        Critter k;
         switch (kind) {
-            case Data.K_GOO: {
-                c.save(); c.scale(1 + br, 1 - br, 0, 0);
-                path.reset();
-                path.moveTo(-72, 0);
-                path.cubicTo(-80, -70, -40, -120, 0, -120);
-                path.cubicTo(40, -120, 80, -70, 72, 0);
-                path.close();
-                fill(color); c.drawPath(path, paint);
-                oval(c, -40, -104, -10, -80, Color.argb(120, 255, 255, 255));
-                eyes(c, 10, -62, 12, 40, 0.2f);
-                smile(c, 10, -38, 12);
-                cheeks(c, 10, -44, 64, 7);
-                c.restore();
-                return;
-            }
-            case Data.K_BUG: {
-                for (int i = -1; i <= 1; i++) {
-                    float lg = (float) Math.sin(t * 10 + i) * 4;
-                    line(c, i * 24, -30, i * 30 - 10, -4 + lg, 5, dark(color, 0.6f));
-                    line(c, i * 24, -30, i * 30 + 10, -4 - lg, 5, dark(color, 0.6f));
-                }
-                oval(c, -56, -80, 56, -24, color);
-                oval(c, -40, -74, 10, -50, Color.argb(90, 255, 255, 255));
-                line(c, 30, -76, 44, -110, 4, dark(color, 0.6f));
-                circle(c, 44, -112, 8, Color.rgb(255, 213, 79));
-                rrect(c, 4, -70, 54, -40, 12, Color.rgb(38, 50, 56));
-                circle(c, 18, -55, 6, Color.rgb(128, 222, 234));
-                circle(c, 40, -55, 6, Color.rgb(128, 222, 234));
-                return;
-            }
-            case Data.K_SHROOM: {
-                c.save(); c.scale(1 - br, 1 + br, 0, 0);
-                rrect(c, -34, -70, 34, 0, 20, Color.rgb(255, 236, 179));
-                path.reset(); rect.set(-80, -150, 80, -40); path.addArc(rect, 180, 180); path.close();
-                fill(color); c.drawPath(path, paint);
-                circle(c, -40, -110, 12, Color.WHITE); circle(c, 10, -128, 10, Color.WHITE); circle(c, 44, -100, 13, Color.WHITE);
-                eyes(c, 6, -44, 8, 26, 1.1f);
-                smile(c, 6, -26, 8);
-                c.restore();
-                return;
-            }
-            case Data.K_BAT: {
-                float fl = (float) Math.sin(t * 12) * 26, hv = (float) Math.sin(t * 3) * 8;
-                for (int sd = -1; sd <= 1; sd += 2) {
-                    path.reset();
-                    path.moveTo(sd * 30, -90 + hv); path.lineTo(sd * 96, -120 + hv - fl); path.lineTo(sd * 80, -70 + hv); path.lineTo(sd * 56, -84 + hv); path.close();
-                    fill(Color.rgb(121, 85, 72)); c.drawPath(path, paint);
-                }
-                rrect(c, -12, -140 + hv, 12, -126 + hv, 4, Color.rgb(93, 64, 55));
-                circle(c, 0, -90 + hv, 40, color);
-                circle(c, 0, -90 + hv, 26, Color.argb(130, 255, 255, 200));
-                eyes(c, 6, -92 + hv, 8, 28, 0.6f);
-                return;
-            }
-            case Data.K_ROCK: {
-                path.reset();
-                path.moveTo(-70, 0); path.lineTo(-76, -50); path.lineTo(-40, -96); path.lineTo(20, -104); path.lineTo(66, -70); path.lineTo(72, 0); path.close();
-                fill(color); c.drawPath(path, paint);
-                circle(c, -34, -70, 10, light(color, 0.3f));
-                arc(c, -4, -60, 16, -50, 0, 180, 4, Color.rgb(60, 40, 40));
-                arc(c, 26, -60, 46, -50, 0, 180, 4, Color.rgb(60, 40, 40));
-                smile(c, 22, -34, 8);
-                return;
-            }
-            case Data.K_BIRD: {
-                float hop = -Math.abs((float) Math.sin(t * 4)) * 10;
-                line(c, -14, -30 + hop, -18, 0, 5, Color.rgb(255, 160, 0));
-                line(c, 14, -30 + hop, 18, 0, 5, Color.rgb(255, 160, 0));
-                rrect(c, -46, -120 + hop, 46, -28 + hop, 20, color);
-                for (int i = 0; i < 3; i++) line(c, -46, -100 + i * 26 + hop, 46, -100 + i * 26 + hop, 3, dark(color, 0.8f));
-                path.reset(); path.moveTo(44, -88 + hop); path.lineTo(76, -78 + hop); path.lineTo(44, -68 + hop); path.close();
-                fill(Color.rgb(255, 167, 38)); c.drawPath(path, paint);
-                oval(c, -64, -90 + hop + (float) Math.sin(t * 10) * 6, -36, -56 + hop, dark(color, 0.85f));
-                eyes(c, 16, -96 + hop, 9, 30, 0.9f);
-                return;
-            }
-            case Data.K_STUMP: {
-                rrect(c, -60, -110, 60, 0, 24, color);
-                oval(c, -60, -126, 60, -96, light(color, 0.35f));
-                arc(c, -40, -120, 40, -102, 0, 360, 3, color);
-                line(c, 30, -118, 44, -150, 5, Color.rgb(104, 159, 56));
-                oval(c, 40, -166, 70, -146, Color.rgb(139, 195, 74));
-                eyes(c, 6, -66, 10, 34, 1.7f);
-                smile(c, 6, -42, 10);
-                return;
-            }
-            case Data.K_WORM: {
-                oval(c, -86, -26, 86, 8, Color.rgb(215, 180, 110));
-                for (int i = 3; i >= 0; i--) {
-                    float a = (float) (Math.PI * (0.15 + i * 0.22)), wob = (float) Math.sin(t * 3 + i) * 4;
-                    float x = -60 + i * 34, y = -30 - (float) Math.sin(a) * 70 + wob;
-                    circle(c, x, y, 30 - i * 1.5f, i % 2 == 0 ? color : dark(color, 0.9f));
-                }
-                circle(c, 46, -116, 36, color);
-                eyes(c, 54, -124, 10, 32, 2.1f);
-                smile(c, 56, -100, 10);
-                cheeks(c, 56, -106, 52, 6);
-                return;
-            }
-            case Data.K_CACTUS: {
-                float roll = (float) Math.sin(t * 2) * 6;
-                c.save(); c.rotate(roll, 0, -60);
-                for (int i = 0; i < 12; i++) {
-                    double a = i * Math.PI / 6;
-                    line(c, (float) Math.cos(a) * 54, -60 + (float) Math.sin(a) * 54, (float) Math.cos(a) * 70, -60 + (float) Math.sin(a) * 70, 4, Color.rgb(255, 245, 157));
-                }
-                circle(c, 0, -60, 58, color);
-                for (int i = 0; i < 5; i++) circle(c, (float) Math.cos(i * 1.26) * 10, -122 + (float) Math.sin(i * 1.26) * 10, 9, Color.rgb(244, 143, 177));
-                circle(c, 0, -122, 6, Color.rgb(255, 235, 59));
-                eyes(c, 8, -64, 9, 30, 2.6f);
-                smile(c, 8, -42, 8);
-                c.restore();
-                return;
-            }
-            case Data.K_SOLAR: {
-                rrect(c, -44, -96, 44, -10, 14, color);
-                rrect(c, -34, -10, -14, 0, 4, dark(color, 0.6f)); rrect(c, 14, -10, 34, 0, 4, dark(color, 0.6f));
-                c.save(); c.rotate((float) Math.sin(t * 2) * 8, 0, -100);
-                rrect(c, -64, -132, 64, -104, 4, Color.rgb(48, 63, 159));
-                for (int i = 1; i < 4; i++) line(c, -64 + i * 32, -132, -64 + i * 32, -104, 2, Color.rgb(121, 134, 203));
-                c.restore();
-                line(c, 0, -104, 0, -96, 6, Color.GRAY);
-                rrect(c, -24, -80, 36, -50, 10, Color.rgb(38, 50, 56));
-                circle(c, -6, -65, 6, Color.rgb(255, 241, 118)); circle(c, 18, -65, 6, Color.rgb(255, 241, 118));
-                line(c, -44, -60, -66, -40 + (float) Math.sin(t * 5) * 8, 7, dark(color, 0.7f));
-                return;
-            }
-            case Data.K_DRILL: {
-                oval(c, -66, -110, 40, -6, color);
-                path.reset(); path.moveTo(30, -84); path.lineTo(96, -58); path.lineTo(30, -32); path.close();
-                fill(Color.rgb(176, 190, 197)); c.drawPath(path, paint);
-                float sp = (t * 8) % 1f;
-                for (int i = 0; i < 3; i++) { float x = 36 + ((i / 3f + sp) % 1f) * 56; line(c, x, -80 + (x - 30) * 0.4f, x + 6, -36 - (x - 30) * 0.4f, 3, Color.rgb(120, 144, 156)); }
-                eyes(c, 2, -72, 9, 30, 3.1f);
-                circle(c, 26, -50, 6, Color.rgb(240, 98, 146));
-                oval(c, -50, -20, -24, 0, dark(color, 0.8f)); oval(c, -4, -20, 22, 0, dark(color, 0.8f));
-                return;
-            }
-            case Data.K_DOGBOT: {
-                rrect(c, -60, -76, 36, -24, 18, color);
-                for (int i = 0; i < 4; i++) rrect(c, -54 + i * 24, -30, -42 + i * 24, 0, 4, dark(color, 0.7f));
-                rrect(c, 14, -112, 74, -56, 16, color);
-                oval(c, 16, -124, 34, -96, dark(color, 0.75f)); oval(c, 54, -124, 72, -96, dark(color, 0.75f));
-                circle(c, 70, -76, 6, Color.rgb(40, 40, 50));
-                eyes(c, 46, -88, 7, 22, 3.3f);
-                c.save(); c.rotate(t * 200, -64, -70);
-                rrect(c, -90, -76, -64, -64, 4, Color.rgb(255, 213, 79)); rrect(c, -82, -96, -72, -44, 4, Color.rgb(255, 213, 79));
-                c.restore();
-                return;
-            }
-            case Data.K_DUCK: {
-                oval(c, -66, -84, 50, -10, color);
-                circle(c, 36, -100, 32, color);
-                path.reset(); path.moveTo(62, -100); path.lineTo(96, -92); path.lineTo(62, -84); path.close();
-                fill(Color.rgb(255, 152, 0)); c.drawPath(path, paint);
-                for (int i = 0; i < 4; i++) circle(c, -40 + i * 22, -50, 4, dark(color, 0.7f));
-                oval(c, -40, -70, 0, -40, dark(color, 0.9f));
-                eyes(c, 40, -106, 8, 22, 3.7f);
-                rrect(c, -10, -10, 2, 0, 3, Color.rgb(255, 152, 0)); rrect(c, 14, -10, 26, 0, 3, Color.rgb(255, 152, 0));
-                return;
-            }
-            case Data.K_BOX: {
-                float sq = (float) Math.abs(Math.sin(t * 4)), up = sq * -24;
-                for (int i = 0; i < 4; i++) line(c, -20, -6 - i * (8 + sq * 6), 20, -10 - i * (8 + sq * 6), 6, Color.rgb(158, 158, 158));
-                rrect(c, -60, -140 + up, 60, -40 + up, 14, color);
-                rrect(c, -64, -148 + up, 64, -128 + up, 8, dark(color, 0.8f));
-                line(c, 0, -128 + up, 0, -40 + up, 4, Color.rgb(255, 213, 79));
-                eyes(c, 6, -94 + up, 10, 40, 4.1f);
-                smile(c, 6, -66 + up, 10);
-                return;
-            }
-            case Data.K_GUARD: {
-                rrect(c, -46, -150, 46, -20, 22, color);
-                rrect(c, -40, -20, -14, 0, 6, dark(color, 0.6f)); rrect(c, 14, -20, 40, 0, 6, dark(color, 0.6f));
-                rrect(c, -34, -134, 40, -100, 16, Color.rgb(38, 50, 56));
-                float sweep = (float) Math.sin(t * 2) * 18;
-                circle(c, 4 + sweep, -117, 9, Color.rgb(128, 222, 234));
-                line(c, -46, -90, -72, -60 + (float) Math.sin(t * 4) * 10, 9, dark(color, 0.75f));
-                line(c, 46, -90, 72, -60 - (float) Math.sin(t * 4) * 10, 9, dark(color, 0.75f));
-                circle(c, 0, -60, 12, Color.rgb(255, 213, 79));
-                return;
-            }
-            case Data.K_UFO: {
-                float hv = (float) Math.sin(t * 3) * 10;
-                oval(c, -40, -150 + hv, 40, -86 + hv, Color.argb(170, 178, 235, 242));
-                eyes(c, 0, -112 + hv, 8, 24, 4.5f);
-                oval(c, -84, -100 + hv, 84, -60 + hv, color);
-                for (int i = 0; i < 5; i++) circle(c, -56 + i * 28, -80 + hv, 6, ((int) (t * 4) + i) % 2 == 0 ? Color.rgb(255, 241, 118) : Color.WHITE);
-                return;
-            }
-            case Data.K_BEAR: {
-                circle(c, -50, -170, 24, dark(color, 0.85f)); circle(c, 50, -170, 24, dark(color, 0.85f));
-                rrect(c, -80, -150, 80, 0, 60, color);
-                oval(c, -50, -100, 50, -10, light(color, 0.35f));
-                circle(c, 0, -110, 26, light(color, 0.5f));
-                circle(c, 0, -118, 9, Color.rgb(60, 60, 70));
-                boolean sleepy = ((int) (t / 2)) % 2 == 0;
-                if (sleepy) { arc(c, -40, -140, -18, -128, 0, 180, 4, Color.rgb(40, 40, 50)); arc(c, 18, -140, 40, -128, 0, 180, 4, Color.rgb(40, 40, 50)); }
-                else eyes(c, 0, -134, 8, 58, 5.1f);
-                for (int i = 0; i < 4; i++) circle(c, -60 + i * 40, -20, 6, dark(color, 0.6f));
-                return;
-            }
-            case Data.K_BLIMP: {
-                float hv = (float) Math.sin(t * 2) * 10;
-                path.reset(); path.moveTo(-110, -150 + hv); path.lineTo(-150, -190 + hv); path.lineTo(-150, -110 + hv); path.close();
-                fill(dark(color, 0.8f)); c.drawPath(path, paint);
-                oval(c, -130, -200 + hv, 120, -100 + hv, color);
-                oval(c, -90, -190 + hv, 40, -164 + hv, Color.argb(90, 255, 255, 255));
-                path.reset(); path.moveTo(-10, -180 + hv); path.lineTo(-30, -146 + hv); path.lineTo(-10, -148 + hv); path.lineTo(-24, -116 + hv); path.lineTo(14, -156 + hv); path.lineTo(-4, -154 + hv); path.close();
-                fill(Color.rgb(255, 235, 59)); c.drawPath(path, paint);
-                rrect(c, -40, -100 + hv, 40, -70 + hv, 10, Color.rgb(121, 85, 72));
-                eyes(c, 70, -156 + hv, 12, 36, 5.5f);
-                smile(c, 72, -128 + hv, 12);
-                return;
-            }
-            case Data.K_CRAB: {
-                for (int i = 0; i < 3; i++) for (int sd = -1; sd <= 1; sd += 2)
-                    line(c, sd * (30 + i * 20), -40, sd * (60 + i * 26), (float) Math.sin(t * 8 + i) * 4, 7, dark(color, 0.75f));
-                oval(c, -100, -120, 100, -20, color);
-                oval(c, -70, -110, 10, -80, Color.argb(80, 255, 255, 255));
-                float snip = (float) Math.abs(Math.sin(t * 3)) * 18;
-                for (int sd = -1; sd <= 1; sd += 2) {
-                    line(c, sd * 90, -90, sd * 130, -140, 12, dark(color, 0.85f));
-                    c.save(); c.rotate(sd * snip, sd * 130, -150);
-                    oval(c, sd * 130 - 36, -200, sd * 130 + 36, -140, color);
-                    c.restore();
-                    fill(Color.argb(0, 0, 0, 0));
-                }
-                line(c, -20, -116, -26, -150, 6, dark(color, 0.8f)); line(c, 20, -116, 26, -150, 6, dark(color, 0.8f));
-                eyes(c, 0, -158, 12, 52, 6.1f);
-                smile(c, 0, -70, 14);
-                return;
-            }
-            default: {   // 咕噜巨像
-                float hv = (float) Math.sin(t * 1.5f) * 6;
-                rrect(c, -70, -60, -26, 0, 12, dark(color, 0.6f)); rrect(c, 26, -60, 70, 0, 12, dark(color, 0.6f));
-                rrect(c, -100, -230 + hv, 100, -50, 40, color);
-                line(c, -100, -190 + hv, -150, -100 + (float) Math.sin(t * 2) * 20, 26, dark(color, 0.75f));
-                line(c, 100, -190 + hv, 150, -100 - (float) Math.sin(t * 2) * 20, 26, dark(color, 0.75f));
-                circle(c, -150, -96, 24, light(color, 0.2f)); circle(c, 150, -96, 24, light(color, 0.2f));
-                rrect(c, -70, -320 + hv, 70, -220 + hv, 30, light(color, 0.15f));
-                line(c, 0, -320 + hv, 0, -350 + hv, 6, Color.GRAY);
-                circle(c, 0, -356 + hv, 10, Color.rgb(255, 82, 82));
-                eyes(c, 0, -276 + hv, 18, 64, 6.7f);
-                smile(c, 0, -246 + hv, 16);
-                float glow = 0.6f + 0.4f * (float) Math.sin(t * 4);
-                circle(c, 0, -150 + hv, 34, Color.argb((int) (255 * glow), 255, 213, 79));
-                circle(c, 0, -150 + hv, 18, Color.WHITE);
-            }
+            case Data.K_GOO: k = Critter.slime(); k.ears = Critter.EAR_NONE; break;
+            case Data.K_BUG: k = Critter.slime(); k.legs = 2; k.ears = Critter.EAR_ANTENNA; break;
+            case Data.K_SHROOM: k = Critter.monster(); k.ears = Critter.EAR_TUFT; break;
+            case Data.K_BAT: k = Critter.monster(); k.ears = Critter.EAR_CAT; k.wings = true; break;
+            case Data.K_ROCK: k = Critter.bear(); k.ears = Critter.EAR_NONE; k.tail = Critter.TAIL_NONE; k.snout = false; break;
+            case Data.K_BIRD: k = Critter.chick(); break;
+            case Data.K_STUMP: k = Critter.bear(); k.ears = Critter.EAR_TUFT; k.tail = Critter.TAIL_NONE; break;
+            case Data.K_WORM: k = Critter.frog(); k.ears = Critter.EAR_NONE; break;
+            case Data.K_CACTUS: k = Critter.frog(); k.ears = Critter.EAR_TUFT; k.accent = Color.rgb(244, 143, 177); break;
+            case Data.K_SOLAR: k = Critter.mouse(); k.ears = Critter.EAR_ANTENNA; k.whiskers = false; k.tail = Critter.TAIL_NONE; break;
+            case Data.K_DRILL: k = Critter.mouse(); k.snout = true; break;
+            case Data.K_DOGBOT: k = Critter.dog(); k.ears = Critter.EAR_ANTENNA; break;
+            case Data.K_DUCK: k = Critter.chick(); k.ears = Critter.EAR_NONE; break;
+            case Data.K_BOX: k = Critter.bear(); k.ears = Critter.EAR_NONE; k.tail = Critter.TAIL_NONE; break;
+            case Data.K_GUARD: k = Critter.bear(); k.ears = Critter.EAR_HORNS; k.tail = Critter.TAIL_NONE; k.snout = false; break;
+            case Data.K_UFO: k = Critter.slime(); break;
+            case Data.K_BEAR: k = Critter.bear(); break;
+            case Data.K_BLIMP: k = Critter.monster(); k.ears = Critter.EAR_NONE; k.wings = true; break;
+            case Data.K_CRAB: k = Critter.monster(); k.ears = Critter.EAR_ANTENNA; break;
+            default: k = Critter.monster(); break;   // 咕噜巨像
+        }
+        k.rebuild();
+        return k;
+    }
+
+    static float monsterSize(int kind) {
+        switch (kind) {
+            case Data.K_GIANT: return 360;
+            case Data.K_BEAR: return 200;
+            case Data.K_BLIMP: case Data.K_CRAB: return 200;
+            default: return 160;
         }
     }
+
+    void monster(Canvas c, int kind, int color, float t) {
+        if (monC[kind] == null) monC[kind] = makeMonster(kind);
+        monster(c, monC[kind], kind, color);
+    }
+
+    /** 画一只指定的怪物（战斗里每个位置有自己的一份，受伤闪白各管各的）。 */
+    void monster(Canvas c, Critter k, int kind, int color) {
+        if (k.body != color) {
+            k.body = color;
+            k.belly = light(color, 0.6f);
+            if (kind == Data.K_BEAR || kind == Data.K_DOGBOT) k.inner = light(color, 0.6f);
+            k.rebuild();
+        }
+        k.draw(c, 0, 0, monsterSize(kind));
+    }
+
 }

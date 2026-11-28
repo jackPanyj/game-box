@@ -109,12 +109,11 @@ public class HanziActivity extends Activity {
         private static final float[] NODE_Y = {370, 370, 370, 370, 680, 680, 680, 680};
         private static final float[] BABY_X = {560, 1040}, BABY_Y = {520, 520};
 
-        static final class Bit { float x, y, vx, vy, life, max; int color; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
         static final class Bub { float x, y, vx, vy, ph, popT, noHit, appear; int ch; boolean bouncing, popping; }
 
-        private final ArrayList<Bit> bits = new ArrayList<>(), freeBits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Critter panda = Critter.bear();   // 地图上的小熊猫（共享角色库）
+        private final Paint ol = new Paint(Paint.ANTI_ALIAS_FLAG);   // 深色描边笔
         private final ArrayList<Bub> bubs = new ArrayList<>(), freeBubs = new ArrayList<>();
         private final Random random = new Random();
         private final SharedPreferences prefs;
@@ -172,8 +171,6 @@ public class HanziActivity extends Activity {
         private boolean newBest;
         private float progPulse, resT;
 
-        private Shader skyMap, skyPlay;
-        private int shaderH = -1;
 
         GameView(Context context) {
             super(context);
@@ -186,6 +183,11 @@ public class HanziActivity extends Activity {
             recount();
             shownStars = totalStars;
             unlockedShown = prefs.getInt("unl" + sfxKey, 1);
+            panda.body = Color.rgb(250, 250, 250); panda.belly = Color.WHITE; panda.inner = Color.rgb(66, 66, 66);
+            panda.rebuild();
+            ol.setColor(Toon.OUTLINE);
+            ol.setStyle(Paint.Style.FILL_AND_STROKE);
+            ol.setStrokeJoin(Paint.Join.ROUND);
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             text.setFontFeatureSettings("tnum");   // 等宽数字，数字变化时 HUD 不晃
             text.setTextAlign(Paint.Align.CENTER);
@@ -236,7 +238,7 @@ public class HanziActivity extends Activity {
 
         private void startRound(int m) {
             mode = m; state = PLAY; cardT = 0;
-            bits.clear(); pops.clear(); bubs.clear();
+            ui.fx.clear(); bubs.clear();
             prefs.edit().putInt("last" + sfxKey, group).apply();
             for (int i = 0; i < 10; i++) order[i] = group * 10 + i;
             for (int i = 9; i > 0; i--) { int j = random.nextInt(i + 1); int t = order[i]; order[i] = order[j]; order[j] = t; }
@@ -434,6 +436,8 @@ public class HanziActivity extends Activity {
             float t = avT >= 1 ? 1 : easeInOutCubic(avT);
             float cx = avFromX + (nodeX(mapSel) - avFromX) * t, cy = avFromY + (nodeY(mapSel) - avFromY) * t;
             avFromX = cx; avFromY = cy; avT = 0;
+            if (nodeX(n) != cx) panda.face = nodeX(n) > cx ? 1 : -1;
+            panda.jump(1);
             mapSel = n;
         }
 
@@ -494,20 +498,21 @@ public class HanziActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.38f);
+            cardT += dt;
             resT += dt;
-            for (int i = pops.size() - 1; i >= 0; i--) { Pop p = pops.get(i); p.age += dt; if (p.age >= p.life) pops.remove(i); }
-            for (int i = bits.size() - 1; i >= 0; i--) {
-                Bit b = bits.get(i);
-                b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 900 * dt; b.vx *= 1 - Math.min(1, dt * 1.5f);
-                if (b.life <= 0) { bits.remove(i); freeBits.add(b); }
-            }
+            ui.fx.update(dt);
             starPulse = Math.max(0, starPulse - dt * 3);
             progPulse = Math.max(0, progPulse - dt * 3);
             nodeShake = Math.max(0, nodeShake - dt * 2.5f);
             shownStars += (totalStars - shownStars) * Math.min(1, dt * 8);
             if (Math.abs(totalStars - shownStars) < 0.05f) shownStars = totalStars;
+            float avBefore = avT;
             avT = Math.min(1, avT + dt / 0.42f);
+            if (avBefore < 1 && avT >= 1) panda.land(1);
+            if (state == RESULT) panda.pose = resultStars >= 2 ? Toon.HAPPY : Toon.SAD;
+            else if (avT < 1) panda.pose = Toon.JUMP;
+            else panda.pose = Toon.IDLE;
+            panda.update(dt);
             for (int g = 0; g < 8; g++) if (nodePop[g] > 0) {
                 float before = nodePop[g];
                 nodePop[g] = Math.min(1, nodePop[g] + dt / 0.7f);
@@ -656,20 +661,9 @@ public class HanziActivity extends Activity {
 
         private float hopOffset() { return hopT < 0.4f ? -60 * (float) Math.sin(hopT / 0.4f * Math.PI) : 0; }
 
-        private void sparks(float x, float y, int n, int color) {
-            for (int i = 0; i < n && bits.size() < 220; i++) {
-                Bit b = freeBits.isEmpty() ? new Bit() : freeBits.remove(freeBits.size() - 1);
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 220 + random.nextFloat() * 420;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 200;
-                b.max = b.life = 0.5f + random.nextFloat() * 0.4f; b.color = color; b.star = i % 3 == 0;
-                bits.add(b);
-            }
-        }
+        private void sparks(float x, float y, int n, int color) { ui.fx.burst(x, y, color, n); }
 
-        private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 0.95f; pops.add(p);
-        }
+        private void pop(float x, float y, String s, int color, float size) { ui.fx.text(x, y, s, color, size); }
 
         // ------------------------------------------------------------ 缓动
 
@@ -699,20 +693,18 @@ public class HanziActivity extends Activity {
         // ------------------------------------------------------------ 绘制
 
         @Override
-        protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
-            if (shaderH != h) {
-                skyMap = new LinearGradient(0, 0, 0, h, Color.rgb(178, 235, 242), Color.rgb(197, 225, 165), Shader.TileMode.CLAMP);
-                skyPlay = new LinearGradient(0, 0, 0, h, Color.rgb(187, 222, 251), Color.rgb(255, 243, 224), Shader.TileMode.CLAMP);
-                shaderH = h;
-            }
+            ui.frame(s, ox, oy, w, h);
+            ol.setStrokeWidth(7 * s);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
             boolean onMap = state == MAP || state == MODE || state == RESULT;
-            paint.setColor(Color.WHITE);   // 防止上一帧残留的半透明颜色让背景变暗
-            paint.setShader(onMap ? skyMap : skyPlay);
-            c.drawRect(0, 0, w, h, paint);
-            paint.setShader(null);
+            if (onMap) ui.sky(c, Color.rgb(178, 235, 242), Color.rgb(197, 225, 165));
+            else ui.sky(c, Color.rgb(187, 222, 251), Color.rgb(255, 243, 224));
             drawClouds(c);
 
             if (onMap) drawMap(c);
@@ -720,45 +712,17 @@ public class HanziActivity extends Activity {
             else if (mode == BUBBLE) drawBubbles(c);
             else drawQuiz(c);
 
-            for (Bit b : bits) {
-                float a = Math.min(1, b.life / b.max * 1.5f);
-                if (b.star) {
-                    hz.setTextSize(30 * s);
-                    hz.setColor(alpha(b.color, a));
-                    c.drawText("★", X(b.x), Y(b.y) + 10 * s, hz);
-                } else {
-                    paint.setColor(alpha(b.color, a));
-                    c.drawCircle(X(b.x), Y(b.y), 7 * s * (0.5f + 0.5f * a), paint);
-                }
-            }
-            for (Pop p : pops) {   // 飘字：弹出 → 减速上浮 → 淡出
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 80 * easeOutCubic(t);
-                float a = t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f;
-                hz.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                hz.setColor(alpha(Color.BLACK, a * 0.3f));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, hz);
-                hz.setColor(alpha(p.color, a));
-                c.drawText(p.s, X(p.x), Y(y), hz);
-                c.restore();
-            }
-            drawHud(c, w, h);
+            ui.fx.draw(c);
+            drawHud(c);
             if (state == MODE || state == PAUSE || state == RESULT) {
-                if (cardT > 0) drawCard(c, w, h);
+                if (cardT > 0) drawCard(c);
             }
         }
 
         private void drawClouds(Canvas c) {
-            paint.setColor(Color.argb(200, 255, 255, 255));
             for (int i = 0; i < 4; i++) {
                 float cx = ((i * 470 + time * (10 + i * 4)) % 2000) - 200, cy = 70 + (i % 2) * 70;
-                c.drawCircle(X(cx), Y(cy), 28 * s, paint);
-                c.drawCircle(X(cx + 34), Y(cy - 14), 38 * s, paint);
-                c.drawCircle(X(cx + 72), Y(cy), 28 * s, paint);
-                rect.set(X(cx), Y(cy), X(cx + 72), Y(cy + 28));
-                c.drawRect(rect, paint);
+                ui.cloud(c, cx + 36, cy, 140, 200);
             }
         }
 
@@ -803,9 +767,15 @@ public class HanziActivity extends Activity {
             paint.setColor(Color.argb(45, 0, 0, 0));
             rect.set(X(cx - size / 2 + 6), Y(cy - size / 2 + 10), X(cx + size / 2 + 6), Y(cy + size / 2 + 10));
             c.drawRoundRect(rect, rad * s, rad * s, paint);
-            paint.setColor(fill);
             rect.set(X(cx - size / 2), Y(cy - size / 2), X(cx + size / 2), Y(cy + size / 2));
+            ol.setAlpha(Color.alpha(fill));
+            c.drawRoundRect(rect, rad * s, rad * s, ol);
+            ol.setAlpha(255);
+            paint.setColor(fill);
             c.drawRoundRect(rect, rad * s, rad * s, paint);
+            paint.setColor(Color.argb(Color.alpha(fill) * 90 / 255, 255, 255, 255));   // 顶部高光条
+            rect.set(X(cx - size / 2 + rad * 0.7f), Y(cy - size / 2 + 8), X(cx + size / 2 - rad * 0.7f), Y(cy - size / 2 + 8 + size * 0.04f));
+            c.drawRoundRect(rect, size * 0.02f * s, size * 0.02f * s, paint);
         }
 
         private void tianGrid(Canvas c, float cx, float cy, float size, float a) {
@@ -870,31 +840,26 @@ public class HanziActivity extends Activity {
             drawAvatar(c);
 
             // 标题
-            hz.setTextSize(78 * s);
-            hz.setColor(Color.argb(60, 0, 0, 0));
-            c.drawText("认字卡片", X(800) + 4 * s, Y(150) + 4 * s, hz);
-            hz.setColor(Color.rgb(230, 81, 0));
-            c.drawText("认字卡片", X(800), Y(150), hz);
+            ui.title(c, "认字卡片", 800, 150, 78, Color.rgb(230, 81, 0));
 
             // 当前关的 10 个字：认识过的有颜色
             if (state == MAP) {
                 float y0 = 846, step = 92, x0 = 800 - step * 4.5f;
                 for (int i = 0; i < 10; i++) {
                     int idx = mapSel * 10 + i;
-                    float x = x0 + i * step, k = easeOutBack(clamp01(cardT * 2 - i * 0.06f));
+                    float x = x0 + i * step, k = easeOutBack(clamp01(cardT * 5 - i * 0.06f));
                     c.save();
                     c.scale(k, k, X(x), Y(y0));
-                    paint.setColor(seen[idx] ? CREAM : Color.argb(150, 255, 255, 255));
-                    rect.set(X(x - 38), Y(y0 - 38), X(x + 38), Y(y0 + 38));
-                    c.drawRoundRect(rect, 14 * s, 14 * s, paint);
+                    ui.panel(c, x - 36, y0 - 36, x + 36, y0 + 36, 14, seen[idx] ? CREAM : Color.rgb(236, 239, 241));
                     hz.setTextSize(52 * s);
-                    hz.setColor(seen[idx] ? GROUP_COL[mapSel] : Color.argb(120, 120, 120, 120));
+                    hz.setColor(seen[idx] ? GROUP_COL[mapSel] : Color.rgb(176, 176, 176));
                     c.drawText(Pics.ch(idx), X(x), Y(y0 + 18), hz);
                     c.restore();
                 }
                 // OK 提示
                 float bob = (float) Math.sin(time * 4) * 6;
-                paint.setColor(Color.argb(200, 46, 125, 50));
+                c.drawCircle(X(nodeX(mapSel) + 92), Y(nodeY(mapSel) + 70 + bob), 34 * s, ol);
+                paint.setColor(Color.rgb(67, 160, 71));
                 c.drawCircle(X(nodeX(mapSel) + 92), Y(nodeY(mapSel) + 70 + bob), 34 * s, paint);
                 label(c, "OK", nodeX(mapSel) + 92, nodeY(mapSel) + 80 + bob, 28, Color.WHITE);
             }
@@ -918,10 +883,16 @@ public class HanziActivity extends Activity {
                 c.drawCircle(X(x), Y(y), 104 * s, paint);
             }
             int col = open ? GROUP_COL[g] : Color.rgb(176, 190, 197);
+            c.drawCircle(X(x), Y(y), 86 * s, ol);
             paint.setColor(col);
             c.drawCircle(X(x), Y(y), 86 * s, paint);
-            paint.setColor(Color.argb(70, 255, 255, 255));
-            c.drawCircle(X(x - 22), Y(y - 26), 40 * s, paint);
+            paint.setColor(Toon.dark(col, 0.85f));   // 下半边暗一点
+            c.save();
+            c.clipRect(X(x - 90), Y(y + 22), X(x + 90), Y(y + 90));
+            c.drawCircle(X(x), Y(y), 86 * s, paint);
+            c.restore();
+            paint.setColor(Color.argb(80, 255, 255, 255));
+            c.drawCircle(X(x - 36), Y(y - 42), 16 * s, paint);
             if (open) {
                 hz.setTextSize(96 * s);
                 hz.setColor(Color.WHITE);
@@ -951,33 +922,8 @@ public class HanziActivity extends Activity {
             float tx = nodeX(mapSel), ty = nodeY(mapSel);
             float x = avFromX + (tx - avFromX) * t, y = avFromY + (ty - avFromY) * t;
             if (avFromX == 0 && avFromY == 0) { x = tx; y = ty; }
-            float hop = avT < 1 ? -90 * (float) Math.sin(avT * Math.PI) : -6 * Math.abs((float) Math.sin(time * 3));
-            float sq = avT < 1 ? 0 : 0.04f * (float) Math.sin(time * 6);
-            drawPanda(c, x - 70, y - 110 + hop, 1, sq);
-        }
-
-        private void drawPanda(Canvas c, float x, float y, float k, float sq) {
-            c.save();
-            c.translate(X(x), Y(y));
-            c.scale(s * k * (1 + sq), s * k * (1 - sq));
-            int black = Color.rgb(50, 50, 50);
-            paint.setColor(black);
-            c.drawCircle(-30, -30, 15, paint);
-            c.drawCircle(30, -30, 15, paint);
-            paint.setColor(Color.WHITE);
-            c.drawCircle(0, 0, 42, paint);
-            paint.setColor(black);
-            rect.set(-28, -12, -8, 12); c.save(); c.rotate(-25, -18, 0); c.drawOval(rect, paint); c.restore();
-            rect.set(8, -12, 28, 12); c.save(); c.rotate(25, 18, 0); c.drawOval(rect, paint); c.restore();
-            paint.setColor(Color.WHITE);
-            c.drawCircle(-16, -2, 4, paint);
-            c.drawCircle(16, -2, 4, paint);
-            paint.setColor(black);
-            rect.set(-7, 10, 7, 19); c.drawOval(rect, paint);
-            paint.setColor(Color.rgb(255, 171, 145));
-            c.drawCircle(-26, 16, 6, paint);
-            c.drawCircle(26, 16, 6, paint);
-            c.restore();
+            float hop = avT < 1 ? -90 * (float) Math.sin(avT * Math.PI) : 0;
+            panda.draw(c, X(x - 70), Y(y - 62 + hop), 130 * s);
         }
 
         // ---------------------------------------------------- 学一学
@@ -1183,9 +1129,15 @@ public class HanziActivity extends Activity {
 
         private void drawBasket(Canvas c) {
             // 原点在篮子口中间
-            paint.setColor(Color.rgb(161, 110, 60));
+            float olw = ol.getStrokeWidth();
+            ol.setStrokeWidth(9);
             path.reset();
             path.moveTo(-118, 0); path.lineTo(118, 0); path.lineTo(92, 92); path.lineTo(-92, 92); path.close();
+            c.drawPath(path, ol);
+            rect.set(-128, -14, 128, 12);
+            c.drawRoundRect(rect, 12, 12, ol);
+            ol.setStrokeWidth(olw);
+            paint.setColor(Color.rgb(161, 110, 60));
             c.drawPath(path, paint);
             paint.setColor(Color.rgb(188, 136, 80));
             for (int i = 0; i < 4; i++) {
@@ -1195,6 +1147,9 @@ public class HanziActivity extends Activity {
             paint.setColor(Color.rgb(121, 78, 40));
             rect.set(-128, -14, 128, 12);
             c.drawRoundRect(rect, 12, 12, paint);
+            paint.setColor(Color.argb(90, 255, 255, 255));
+            rect.set(-100, -9, 40, -3);
+            c.drawRoundRect(rect, 3, 3, paint);
             // 笑脸
             paint.setColor(Color.rgb(62, 39, 35));
             c.drawCircle(-30, 46, 7, paint);
@@ -1209,58 +1164,29 @@ public class HanziActivity extends Activity {
             c.drawCircle(52, 62, 8, paint);
         }
 
-        // ---------------------------------------------------- HUD
+        // ---------------------------------------------------- HUD（共享界面库：固定宽度胶囊）
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {   // 固定宽度：文字靠左，位数变化时不挪动
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
-        private void drawHud(Canvas c, int w, int h) {
-            float size = h * 0.038f, cy = h * 0.06f, left = w * 0.03f;
-            String a = "★ " + Math.round(shownStars);
-            float wa = Math.max(pw("★ 888", size), pw(a, size));
-            pill(c, left + wa / 2, cy, a, size, Color.rgb(255, 213, 79), 1 + 0.08f * (float) Math.sin(starPulse * Math.PI), wa);
-            float y2 = cy + size * 2.1f;
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, left + wbb / 2, y2, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
+        private void drawHud(Canvas c) {
+            ui.pill(c, 30, 20, 200, "⭐", String.valueOf(Math.round(shownStars)), Color.rgb(255, 159, 67), starPulse);
+            if (baby) ui.pill(c, 30, 98, 280, "👶", "宝宝模式", Color.rgb(126, 140, 224), 0);
             // 地图上：右上角显示音乐 / 音效开关
-            if (state == MAP) {
-                float right = w * 0.97f;
-                String ms = "▲ " + (musicOn ? "🎵" : "🔇") + "   ▼ " + (soundOn ? "🔊" : "🔈");
-                float wm = pw("▲ 🎵   ▼ 🔊", size);
-                pill(c, right - wm / 2, cy, ms, size, Color.WHITE, 1, wm);
-            }
+            if (state == MAP)
+                ui.pill(c, W - 30 - 250, 20, 250, null, "▲ " + (musicOn ? "🎵" : "🔇") + "   ▼ " + (soundOn ? "🔊" : "🔈"), Color.rgb(66, 165, 245), 0);
             // 游戏中：右上角一排进度圆点
             if (state == PLAY || state == PAUSE) {
                 int n = qCount, done = mode == LEARN ? countSeenRound() : mode == BUBBLE ? caught : Math.max(0, qi + (phase == GOOD && mergedFx ? 1 : 0));
-                float r = h * 0.014f, gap = r * 3.2f, right = w * 0.97f;
-                float x0 = right - gap * (n - 1) - r;
-                paint.setColor(Color.argb(90, 0, 0, 0));
-                rect.set(x0 - r * 2, cy - r * 2, right + r, cy + r * 2);
-                c.drawRoundRect(rect, r * 2, r * 2, paint);
+                float r = 12, gap = 38, right = W - 64;
+                float x0 = right - gap * (n - 1);
+                ui.panel(c, x0 - 34, 20, right + 34, 84, 32, Color.rgb(126, 140, 224));
                 for (int i = 0; i < n; i++) {
                     boolean on = mode == LEARN ? seenRound[i] : i < done;
                     float k = on && i == done - 1 ? 1 + 0.35f * (float) Math.sin(progPulse * Math.PI) : 1;
+                    if (on) {
+                        ui.p.setColor(Toon.OUTLINE);
+                        c.drawCircle(X(x0 + i * gap), Y(52), (r * k + 3.5f) * s, ui.p);
+                    }
                     paint.setColor(on ? Color.rgb(255, 213, 79) : Color.argb(120, 255, 255, 255));
-                    c.drawCircle(x0 + i * gap, cy, r * k, paint);
+                    c.drawCircle(X(x0 + i * gap), Y(52), r * k * s, paint);
                 }
             }
         }
@@ -1269,28 +1195,26 @@ public class HanziActivity extends Activity {
 
         // ---------------------------------------------------- 卡片
 
-        private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = state == MODE ? 1300 : 860, ch = state == MODE ? 640 : 560;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, X(800), Y(450));
-            paint.setColor(Color.argb(242, 46, 34, 30));
-            rect.set(X(800 - cw / 2), Y(450 - ch / 2), X(800 + cw / 2), Y(450 + ch / 2));
-            c.drawRoundRect(rect, 40 * s, 40 * s, paint);
+        private void drawCard(Canvas c) {
+            float cw = state == MODE ? 1300 : 860, ch = state == MODE ? 640 : state == RESULT ? 600 : 520;
+            int accent = state == MODE ? GROUP_COL[group] : state == PAUSE ? Color.rgb(66, 165, 245) : Color.rgb(255, 159, 67);
+            ui.beginCard(c, cardT, cw, ch, accent);
             float top = 450 - ch / 2;
-            if (state == MODE) drawModeCard(c, top);
-            else if (state == PAUSE) {
-                hz.setTextSize(80 * s); hz.setColor(Color.rgb(255, 213, 79));
-                c.drawText("暂停", X(800), Y(top + 130), hz);
-                label(c, "OK 继续", 800, top + 240, 46, Color.WHITE);
-                label(c, "◀ 回地图　　返回 退出", 800, top + 320, 36, Color.argb(220, 255, 255, 255));
-            } else drawResultCard(c, top);
-            label(c, "▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), 800, top + ch - 40, 28, Color.argb(190, 255, 255, 255));
-            c.restore();
+            String mu = "▲ " + (musicOn ? "🎵" : "🔇"), so = "▼ " + (soundOn ? "🔊" : "🔈");
+            float pulse = 0.6f + 0.4f * (float) Math.sin(time * 4);
+            if (state == MODE) {
+                drawModeCard(c, top);
+                ui.hints(c, top + ch - 44, "◀ ▶ 选玩法", "OK 开始", mu, so, "返回 地图");
+            } else if (state == PAUSE) {
+                ui.title(c, "暂停", 800, top + 140, 80, Color.rgb(66, 165, 245));
+                ui.button(c, 800, top + 250, 300, 84, "OK 继续", Color.rgb(76, 175, 80), pulse);
+                ui.center(c, "◀ 回地图", 800, top + 365, 36, Color.rgb(109, 90, 99));
+                ui.hints(c, top + ch - 48, mu, so, "返回 退出");
+            } else {
+                drawResultCard(c, top);
+                ui.hints(c, top + ch - 48, mu, so, "返回 地图");
+            }
+            ui.endCard(c);
         }
 
         private void drawModeCard(Canvas c, float top) {
@@ -1299,24 +1223,22 @@ public class HanziActivity extends Activity {
             for (int i = 0; i < 10; i++) {
                 int idx = group * 10 + i;
                 hz.setTextSize(64 * s);
-                hz.setColor(seen[idx] ? GROUP_COL[group] : Color.argb(170, 255, 255, 255));
-                c.drawText(Pics.ch(idx), X(x0 + i * step), Y(top + 100), hz);
+                hz.setColor(seen[idx] ? GROUP_COL[group] : Color.rgb(200, 200, 200));
+                c.drawText(Pics.ch(idx), X(x0 + i * step), Y(top + 110), hz);
             }
             int ic = group * 10 + ((int) (time / 2.2f) % 10);   // 图标上轮流换字
             for (int m = 0; m < 4; m++) {
                 float x = 800 + (m - 1.5f) * 300, y = top + 300;
                 boolean on = m == modeSel;
-                float k = on ? 1.12f + 0.02f * (float) Math.sin(time * 5) : 0.95f;
+                float k = on ? 1.1f + 0.02f * (float) Math.sin(time * 5) : 0.95f;
                 c.save();
                 c.scale(k, k, X(x), Y(y));
                 if (on) {
                     paint.setColor(Color.argb((int) (170 + 60 * Math.sin(time * 6)), 255, 213, 79));
-                    rect.set(X(x - 128), Y(y - 128), X(x + 128), Y(y + 128));
-                    c.drawRoundRect(rect, 36 * s, 36 * s, paint);
+                    rect.set(X(x - 134), Y(y - 134), X(x + 134), Y(y + 134));
+                    c.drawRoundRect(rect, 40 * s, 40 * s, paint);
                 }
-                paint.setColor(CREAM);
-                rect.set(X(x - 118), Y(y - 118), X(x + 118), Y(y + 118));
-                c.drawRoundRect(rect, 30 * s, 30 * s, paint);
+                ui.panel(c, x - 118, y - 118, x + 118, y + 118, 30, CREAM);
                 float loop = (time % 2.2f) / 2.2f;
                 if (m == LEARN) {
                     float mm = clamp01((loop - 0.2f) / 0.5f);
@@ -1351,52 +1273,31 @@ public class HanziActivity extends Activity {
                 c.restore();
                 // 这个玩法的最好成绩
                 int bst = best[group * 4 + m];
-                for (int i = 0; i < 3; i++) {
-                    hz.setTextSize(44 * s);
-                    hz.setColor(i < bst ? Color.rgb(255, 213, 79) : Color.argb(80, 255, 255, 255));
-                    c.drawText("★", X(x - 46 + i * 46), Y(y + 180), hz);
-                }
+                for (int i = 0; i < 3; i++) ui.star(c, x - 46 + i * 46, y + 168, 19, i < bst, 0);
             }
             String[] names = {"学一学", "看图找字", "看字找图", "接泡泡"};
-            label(c, names[modeSel], 800, top + 555, 40, Color.WHITE);
-            float bob = (float) Math.sin(time * 4) * 4;
-            label(c, "◀ ▶　OK", 800, top + 600 + bob * 0, 30, Color.argb(200, 178, 255, 89));
+            ui.title(c, names[modeSel], 800, top + 545, 44, GROUP_COL[group]);
         }
 
         private void drawResultCard(Canvas c, float top) {
             String[] words = {"加油！", "很好！", "真棒！"};
-            hz.setTextSize(84 * s);
-            hz.setColor(Color.rgb(178, 255, 89));
-            c.drawText(words[resultStars - 1], X(800), Y(top + 110), hz);
-            for (int i = 0; i < 3; i++) {
-                float st = clamp01((resT - 0.45f - i * 0.25f) / 0.35f);
-                float k = i < resultStars ? easeOutBack(st) : 1;
-                float x = 680 + i * 120, y = top + 250 - (i == 1 ? 24 : 0);
-                hz.setTextSize(110 * s);
-                hz.setColor(Color.argb(70, 255, 255, 255));
-                c.drawText("★", X(x), Y(y + 38), hz);
-                if (i < resultStars && k > 0.01f) {
-                    c.save();
-                    c.scale(k, k, X(x), Y(y));
-                    hz.setColor(Color.rgb(255, 213, 79));
-                    c.drawText("★", X(x), Y(y + 38), hz);
-                    c.restore();
-                }
-            }
+            ui.title(c, words[resultStars - 1], 800, top + 110, 84, Color.rgb(255, 112, 67));
+            ui.stars(c, 800, top + 210, resultStars, 3, resT - 0.1f);
+            // 吉祥物小熊猫：拿满星星开心跳，差一点就有点难过
+            panda.draw(c, X(560), Y(top + 440), 150 * s);
             // 贴纸：这一关里的一个字的小图
             float sk = easeOutBounce(clamp01((resT - 1.3f) / 0.6f));
             if (resT > 1.3f) {
+                float sy = top + 345;
                 c.save();
-                c.rotate(-8 + (float) Math.sin(time * 2) * 3, X(800), Y(top + 390));
-                c.scale(sk, sk, X(800), Y(top + 390));
-                paint.setColor(Color.WHITE);
-                rect.set(X(800 - 82), Y(top + 390 - 82), X(800 + 82), Y(top + 390 + 82));
-                c.drawRoundRect(rect, 30 * s, 30 * s, paint);
-                drawMorph(c, sticker, 800, top + 390, 130, 0, 1);
+                c.rotate(-8 + (float) Math.sin(time * 2) * 3, X(800), Y(sy));
+                c.scale(sk, sk, X(800), Y(sy));
+                ui.panel(c, 800 - 72, sy - 72, 800 + 72, sy + 72, 28, Color.WHITE);
+                drawMorph(c, sticker, 800, sy, 115, 0, 1);
                 c.restore();
-                if (newBest) label(c, "新纪录！", 1020, top + 400, 36, Color.rgb(255, 213, 79));
+                if (newBest) ui.title(c, "新纪录！", 1030, sy + 14, 38, Color.rgb(255, 143, 0));
             }
-            label(c, "OK", 800, top + 500, 40, Color.WHITE);
+            ui.button(c, 800, top + 485, 240, 70, "OK", Color.rgb(76, 175, 80), 0.6f + 0.4f * (float) Math.sin(time * 4));
         }
     }
 }

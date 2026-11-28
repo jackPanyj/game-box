@@ -172,6 +172,10 @@ public class MirrorActivity extends Activity {
         private boolean left, right, up, down, okHeld, penDown;
         private Shader bgShader;
         private int bgH = -1;
+        // 共享界面库 + 小画家吉祥物
+        private final Ui ui = new Ui();
+        private final Toon kid = new Toon();
+        private final float[] menuFocus = new float[3];
 
         GameView(Context context) {
             super(context);
@@ -204,6 +208,27 @@ public class MirrorActivity extends Activity {
             star.close();
             tri.moveTo(-0.6f, -0.8f); tri.lineTo(0.9f, 0); tri.lineTo(-0.6f, 0.8f); tri.close();
             buildTools();
+            // 小画家：戴毛线帽，手里拿一支和当前颜色一样的画笔
+            kid.hairStyle = Toon.HAIR_BOB; kid.hat = Toon.HAT_BEANIE; kid.hatColor = 0xFF7E57C2;
+            kid.shirt = 0xFFFFCA28; kid.pants = 0xFF5C6BC0; kid.shoes = 0xFFFF7043; kid.skirt = true;
+            kid.rebuild();
+            kid.holding = true; kid.aim = 35;
+            kid.hand = new Toon.Hand() {
+                @Override public void draw(Canvas c, Paint p) {
+                    p.setStyle(Paint.Style.FILL);
+                    p.setColor(Toon.OUTLINE);
+                    c.drawRoundRect(-4, -9, 62, 9, 9, 9, p);
+                    c.drawCircle(66, 0, 12, p);
+                    p.setColor(0xFF7E57C2);
+                    c.drawRoundRect(0, -5, 44, 5, 5, 5, p);
+                    p.setColor(0xFFB0BEC5);
+                    c.drawRect(42, -6, 52, 6, p);
+                    p.setColor(COLORS[color] == Color.WHITE ? 0xFFFFF59D : COLORS[color]);
+                    c.drawCircle(64, 0, 8, p);
+                    p.setColor(Color.argb(120, 255, 255, 255));
+                    c.drawCircle(61, -3, 3, p);
+                }
+            };
             setFocusable(true);
         }
 
@@ -646,7 +671,7 @@ public class MirrorActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            galleryT += dt; enterT = Math.min(1, enterT + dt / 0.45f); cardT = Math.min(1, cardT + dt / 0.38f);
+            galleryT += dt; enterT = Math.min(1, enterT + dt / 0.45f); cardT += dt;
             flashT += dt; penT += dt; clearT += dt; pressT += dt; fullT += dt;
             guideT = Math.min(1, guideT + dt / 0.4f);
             bgT = Math.min(1, bgT + dt / 0.5f);
@@ -654,6 +679,9 @@ public class MirrorActivity extends Activity {
             if (state == GALLERY) {   // 缩略图一帧只画一张，不卡
                 for (int i = 0; i < SLOTS; i++) if (thumbDirty[i]) { renderThumb(i); break; }
             }
+            kid.update(dt);
+            ui.fx.update(dt);
+            for (int i = 0; i < 3; i++) menuFocus[i] = Ui.approach(menuFocus[i], i == menuSel ? 1 : 0, 14, dt);
             int hover = state == DRAW && !playing && !inArt() ? hitTool(cx, cy) : -1;
             for (int i = 0; i < toolN; i++) {
                 boolean on = isActive(i);
@@ -723,6 +751,13 @@ public class MirrorActivity extends Activity {
         private float Y(float y) { return oy + y * s; }
 
         @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            s = Math.min(w / W, h / H);
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
+
+        @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
             s = Math.min(w / W, h / H);
@@ -775,6 +810,12 @@ public class MirrorActivity extends Activity {
             text.setColor(withAlpha(Color.rgb(94, 53, 177), (int) (255 * head)));
             c.drawText("对称画画", X(170), Y(115 - 30 * (1 - head)), text);
             text.setTextAlign(Paint.Align.CENTER);
+            // 右上角的小画家：选空画框时挥手，选到画好的画时开心
+            kid.pose = slots[sel].isEmpty() ? Toon.WAVE : Toon.HAPPY;
+            kid.face = -1;
+            kid.alpha = head;
+            kid.draw(c, X(1460), Y(182 - 30 * (1 - head)), 160 * s);
+            kid.alpha = 1;
             float tw = 330, th = 226;
             for (int i = 0; i < SLOTS; i++) {
                 float a = Math.max(0, Math.min(1, (galleryT - 0.06f * i) / 0.5f));
@@ -792,6 +833,9 @@ public class MirrorActivity extends Activity {
                 paint.setColor(Color.argb(50, 0, 0, 0));
                 rect.set(X(l + 6), Y(t + 10), X(l + tw + 6), Y(t + th + 10));
                 c.drawRoundRect(rect, 18 * s, 18 * s, paint);
+                paint.setColor(Toon.OUTLINE);   // 统一的深色描边
+                rect.set(X(l) - 4 * s, Y(t) - 4 * s, X(l + tw) + 4 * s, Y(t + th) + 4 * s);
+                c.drawRoundRect(rect, 22 * s, 22 * s, paint);
                 rect.set(X(l), Y(t), X(l + tw), Y(t + th));
                 if (slots[i].isEmpty()) {
                     paint.setColor(Color.argb(200, 255, 255, 255));
@@ -811,9 +855,7 @@ public class MirrorActivity extends Activity {
                 }
                 c.restore();
             }
-            text.setTextSize(30 * s);
-            text.setColor(withAlpha(Color.rgb(94, 53, 177), (int) (190 * head)));
-            c.drawText("◀ ▶ ▲ ▼ 选画框 · OK 开始画", X(W / 2), Y(860), text);
+            ui.label(c, "◀ ▶ ▲ ▼ 选画框 · OK 开始画", W / 2, 860, 30, withAlpha(Color.rgb(94, 53, 177), (int) (220 * head)), withAlpha(Color.WHITE, (int) (200 * head)), Paint.Align.CENTER);
         }
 
         private void drawDraw(Canvas c) {
@@ -882,9 +924,11 @@ public class MirrorActivity extends Activity {
             float slide = (1 - easeOutCubic(enterT)) * 420;
             c.save();
             c.translate(slide * s, 0);
-            paint.setColor(Color.argb(playing ? 120 : 210, 255, 255, 255));
-            rect.set(X(1262), Y(40), X(1578), Y(860));
-            c.drawRoundRect(rect, 28 * s, 28 * s, paint);
+            if (playing) {
+                paint.setColor(Color.argb(120, 255, 255, 255));
+                rect.set(X(1262), Y(40), X(1578), Y(860));
+                c.drawRoundRect(rect, 28 * s, 28 * s, paint);
+            } else ui.panel(c, 1262, 40, 1578, 860, 28, Color.argb(235, 255, 255, 255));
             for (int i = 0; i < toolN; i++) drawTool(c, i);
             text.setTextSize(24 * s);
             text.setColor(Color.argb(170, 94, 53, 177));
@@ -892,18 +936,7 @@ public class MirrorActivity extends Activity {
             c.drawText("返回 = 菜单", X(1420), Y(835), text);
             c.restore();
 
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                text.setTextSize(26 * s);
-                float pw = text.measureText(bs) + 36 * s;
-                paint.setColor(Color.argb(110, 0, 0, 0));
-                rect.set(X(AX + 18), Y(AY + 16), X(AX + 18) + pw, Y(AY + 60));
-                c.drawRoundRect(rect, 22 * s, 22 * s, paint);
-                text.setTextAlign(Paint.Align.LEFT);
-                text.setColor(Color.rgb(255, 205, 210));
-                c.drawText(bs, X(AX + 18) + 18 * s, Y(AY + 47), text);
-                text.setTextAlign(Paint.Align.CENTER);
-            }
+            if (baby) ui.pill(c, AX + 18, AY + 16, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
             if (playing) {   // 播放中：画布上方一个跳动的 ▶
                 float pk = 1 + 0.08f * (float) Math.sin(time * 6);
                 c.save();
@@ -1074,42 +1107,15 @@ public class MirrorActivity extends Activity {
         }
 
         private void drawMenu(Canvas c, int w, int h) {
-            float t = cardT, e = easeOutBack(t);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float cw = w * 0.5f, ch = h * 0.48f, mx = w / 2f, my = h * 0.5f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, mx, my);
-            paint.setColor(Color.argb(245, 255, 255, 255));
-            rect.set(mx - cw / 2, my - ch / 2, mx + cw / 2, my + ch / 2);
-            c.drawRoundRect(rect, h * 0.04f, h * 0.04f, paint);
-            float y = my - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(h * 0.075f);
-            text.setColor(Color.rgb(94, 53, 177));
-            c.drawText("休息一下", mx, y + ch * 0.22f, text);
+            ui.beginCard(c, cardT, 920, 540, 0xFF7E57C2);
+            kid.pose = Toon.WAVE; kid.face = 1;
+            kid.draw(c, X(540), Y(345), 130 * s);
+            ui.title(c, "休息一下", 800, 312, 76, 0xFF5E35B1);
             String[] items = {"✏️ 继续画", "▶ 播放", "🖼 画册"};
-            float iw = cw * 0.29f, ih = ch * 0.17f;
-            for (int i = 0; i < 3; i++) {
-                float ix = mx + (i - 1) * iw * 1.1f;
-                boolean on = i == menuSel;
-                float kk = on ? 1 + 0.04f * (float) Math.sin(time * 5) : 1;
-                c.save();
-                c.scale(kk, kk, ix, y + ch * 0.38f + ih / 2);
-                paint.setColor(on ? Color.rgb(126, 87, 194) : Color.argb(40, 126, 87, 194));
-                rect.set(ix - iw / 2, y + ch * 0.38f, ix + iw / 2, y + ch * 0.38f + ih);
-                c.drawRoundRect(rect, ih / 2, ih / 2, paint);
-                text.setTextSize(ih * 0.4f);
-                text.setColor(on ? Color.WHITE : Color.rgb(94, 53, 177));
-                c.drawText(items[i], ix, y + ch * 0.38f + ih * 0.64f, text);
-                c.restore();
-            }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(190, 94, 53, 177));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), mx, y + ch * 0.72f, text);
-            c.drawText("◀ ▶ 选择 · OK 确定 · 再按 返回 退出", mx, y + ch * 0.87f, text);
-            c.restore();
+            for (int i = 0; i < 3; i++) ui.button(c, 800 + (i - 1) * 280, 450, 250, 90, items[i], 0xFF7E57C2, menuFocus[i]);
+            ui.hints(c, 568, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+            ui.center(c, "◀ ▶ 选择 · OK 确定 · 再按 返回 退出", 800, 645, 28, 0xFF8D7B83);
+            ui.endCard(c);
         }
     }
 }

@@ -10,7 +10,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Choreographer;
 import android.view.InputDevice;
@@ -20,7 +19,6 @@ import android.view.View;
 import android.view.WindowManager;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.Random;
 
 /**
@@ -100,7 +98,6 @@ public class ArcheryActivity extends Activity {
         private static final int INTRO = 0, READY = 1, DRAW = 2, FLY = 3, HIT = 4;
         private static final int ROUNDS = 6, ARROWS = 3;
         private static final int[] PCOL = {Color.rgb(239, 83, 80), Color.rgb(66, 165, 245), Color.rgb(255, 202, 40), Color.rgb(171, 71, 188)};
-        private static final String[] AVATAR = {"🐻", "🐰", "🐼", "🐯"};
         private static final String[] ROUND_NAME = {"热身", "微风", "远一点", "会动的靶", "气球派对", "大挑战"};
         private static final float[] ROUND_R = {150, 150, 112, 130, 122, 112};
         private static final float[] ROUND_WIND = {0, 1, 1.5f, 1, 2, 2.5f};
@@ -110,19 +107,19 @@ public class ArcheryActivity extends Activity {
         private static final int[] RING = {Color.rgb(250, 250, 250), Color.rgb(250, 250, 250), Color.rgb(48, 48, 56), Color.rgb(48, 48, 56),
                 Color.rgb(41, 182, 246), Color.rgb(41, 182, 246), Color.rgb(239, 83, 80), Color.rgb(239, 83, 80), Color.rgb(255, 213, 79), Color.rgb(255, 213, 79)};
 
-        static final class Bit { float x, y, vx, vy, life, max, size, rot, vr; int color; int kind; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
         static final class Stuck { float x, y; boolean onTarget; int color; float rot; }
         static final class Balloon { float x, y, phase, vy, r, respawn; int color; boolean alive; }
 
-        private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
         private final ArrayList<Stuck> stuck = new ArrayList<>();
         private final Balloon[] balloons = new Balloon[6];
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Ui ui = new Ui();
+        /** 每位玩家的小动物：小熊、小兔、熊猫、小老虎。 */
+        private final Critter[] pals = new Critter[4];
+        private int lastGot;
+        private boolean lastBull;
         private final RectF rect = new RectF();
         private final Path path = new Path();
         private Sfx sfx = new Sfx();
@@ -157,9 +154,12 @@ public class ArcheryActivity extends Activity {
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             players = Math.max(1, Math.min(4, prefs.getInt("players", 1)));
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            text.setFontFeatureSettings("tnum");   // 等宽数字，分数变化时不晃
-            text.setTextAlign(Paint.Align.CENTER);
+            pals[0] = Critter.bear();
+            pals[1] = Critter.bunny();
+            pals[2] = Critter.bear();
+            pals[2].body = 0xFFFAFAFA; pals[2].belly = 0xFFFFFFFF; pals[2].inner = 0xFF455A64; pals[2].rebuild();
+            pals[3] = Critter.cat();
+            pals[3].body = 0xFFFFA726; pals[3].belly = 0xFFFFF8E1; pals[3].rebuild();
             for (int i = 0; i < balloons.length; i++) balloons[i] = new Balloon();
             targetR = radiusFor(0);
             setFocusable(true);
@@ -172,7 +172,7 @@ public class ArcheryActivity extends Activity {
         private void newGame() {
             for (int[] r : roundScore) java.util.Arrays.fill(r, 0);
             cur = 0; round = 0; newRecord = false; shownScore = 0;
-            bits.clear(); pops.clear();
+            ui.fx.clear();
             state = PLAY;
             startRound();
             sound(Sfx.START);
@@ -384,7 +384,7 @@ public class ArcheryActivity extends Activity {
         private void release() {
             if (draw < 0.15f) {   // 没怎么拉就松手：不射，提示一下
                 phase = READY; phaseT = 0.3f; drawT = 0; draw = 0;
-                pop(rx, ry - 70, "按住 OK 拉满再松手哦", Color.WHITE, 34);
+                pop(rx, ry - 70, "按住 OK 拉满再松手哦", 0xFFFF7043, 34);
                 return;
             }
             flyDraw = draw;
@@ -413,7 +413,7 @@ public class ArcheryActivity extends Activity {
                     b.respawn = 2.2f;
                     got += 5; balloonHit = true;
                     popBalloon(bx, b.y, b.color);
-                    pop(bx, b.y - 50, "+5 气球", Color.rgb(255, 241, 118), 42);
+                    pop(bx, b.y - 50, "+5 气球", 0xFFFF9800, 42);
                     sound(Sfx.POP);
                 }
             }
@@ -441,12 +441,40 @@ public class ArcheryActivity extends Activity {
                 if (!balloonHit) sound(Sfx.MISS);
             }
             if (got > 0) { roundScore[cur][round] += got; scorePulse = 1; }
+            lastGot = got;
+            lastBull = d <= targetR && Math.max(1, 10 - (int) (d / targetR * 10)) == 10;
+            if (lastBull) pals[cur].jump(1.2f); else if (got > 0) pals[cur].poke(); else pals[cur].hurt();
             phase = HIT; phaseT = 0;
         }
 
         private float balloonX(Balloon b) { return b.x + (float) Math.sin(time * 0.9f + b.phase) * 40; }
 
         // ------------------------------------------------------------ 更新
+
+        /** 小动物的动作跟着游戏状态走。 */
+        private void updatePals(float dt) {
+            int win = 0;
+            for (int p = 1; p < players; p++) if (total(p) > total(win)) win = p;
+            for (int i = 0; i < pals.length; i++) {
+                Critter k = pals[i];
+                int pose = Toon.IDLE;
+                if (state == TITLE) pose = i < players ? Toon.HAPPY : Toon.IDLE;
+                else if (state == OVER) pose = players == 1 || i == win ? Toon.HAPPY : Toon.IDLE;
+                else if (state == TURN) pose = i == cur ? Toon.HAPPY : Toon.IDLE;
+                else if (state == PAUSE) pose = Toon.SLEEP;
+                else if (i == cur) {
+                    switch (phase) {
+                        case DRAW: pose = Toon.THINK; break;
+                        case HIT: pose = lastGot > 0 ? Toon.HAPPY : Toon.SAD; break;
+                        default: pose = Toon.IDLE;
+                    }
+                }
+                k.pose = pose;
+                k.face = 1;
+                k.lookFront = state != PLAY;
+                k.update(dt);
+            }
+        }
 
         private void kick() {
             if (!frameScheduled && !hidden) { frameScheduled = true; Choreographer.getInstance().postFrameCallback(this); }
@@ -476,12 +504,8 @@ public class ArcheryActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
-            for (Iterator<Bit> it = bits.iterator(); it.hasNext(); ) {
-                Bit b = it.next(); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vr * dt;
-                if (b.kind == 1) { b.vy += 520 * dt; b.vx *= 1 - dt; } else { b.vx *= 1 - dt * 3; b.vy *= 1 - dt * 3; }
-                if (b.life <= 0) it.remove();
-            }
+            ui.fx.update(dt);
+            updatePals(dt);
             cardT = Math.min(1, cardT + dt / 0.4f);
             shake = Math.max(0, shake - dt);
             pickPulse = Math.max(0, pickPulse - dt * 4);
@@ -559,57 +583,25 @@ public class ArcheryActivity extends Activity {
         }
 
         private void popBalloon(float x, float y, int color) {
-            for (int i = 0; i < 16 && bits.size() < 240; i++) {
-                Bit b = new Bit();
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 200 + random.nextFloat() * 260;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp;
-                b.max = b.life = 0.5f + random.nextFloat() * 0.4f; b.color = color; b.size = 6 + random.nextFloat() * 5; b.kind = 1;
-                b.rot = random.nextFloat() * 360; b.vr = (random.nextFloat() - 0.5f) * 900;
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, color, 14, Ui.Fx.DOT);
+            ui.fx.burst(x, y, color, 4);
         }
 
         private void sparks(float x, float y, int n, int color) {
-            for (int i = 0; i < n && bits.size() < 240; i++) {
-                Bit b = new Bit();
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 150 + random.nextFloat() * 300;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp;
-                b.max = b.life = 0.4f + random.nextFloat() * 0.3f; b.color = color == Color.rgb(250, 250, 250) ? Color.rgb(255, 241, 118) : color; b.size = 6; b.kind = 2;
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, color == Color.rgb(250, 250, 250) ? Color.rgb(255, 213, 79) : color, n);
         }
 
         private void puff(float x, float y, int color) {
-            for (int i = 0; i < 8 && bits.size() < 240; i++) {
-                Bit b = new Bit();
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 60 + random.nextFloat() * 100;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp;
-                b.max = b.life = 0.4f + random.nextFloat() * 0.3f; b.color = color; b.size = 5; b.kind = 0;
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, color, 8, Ui.Fx.DOT);
         }
 
         private void confetti(float x, float y, int n) {
-            int[] cols = {Color.rgb(255, 213, 79), Color.rgb(239, 83, 80), Color.rgb(102, 187, 106), Color.rgb(66, 165, 245), Color.rgb(240, 98, 146), Color.WHITE};
-            for (int i = 0; i < n && bits.size() < 240; i++) {
-                Bit b = new Bit();
-                double a = -Math.PI / 2 + (random.nextFloat() - 0.5f) * 2.8f;
-                float sp = 280 + random.nextFloat() * 480;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp;
-                b.max = b.life = 1.1f + random.nextFloat() * 0.8f; b.color = cols[i % cols.length];
-                b.rot = random.nextFloat() * 360; b.vr = (random.nextFloat() - 0.5f) * 720; b.size = 7 + random.nextFloat() * 6;
-                b.kind = i % 4 == 0 ? 3 : 1;
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, 0, n, Ui.Fx.CONFETTI);
         }
 
         private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.1f; pops.add(p);
+            ui.fx.text(x, y, s, color, size);
         }
-
         // ------------------------------------------------------------ 缓动
 
         private static float easeOutCubic(float t) { float u = 1 - t; return 1 - u * u * u; }
@@ -620,14 +612,34 @@ public class ArcheryActivity extends Activity {
 
         // ------------------------------------------------------------ 绘制
 
-        private float s, ox, oy;
+        private float s = 1, ox, oy, baseOx, baseOy;
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
+            s = Math.min(w / W, h / H);
+            baseOx = (w - W * s) / 2; baseOy = (h - H * s) / 2;
+            ui.frame(s, baseOx, baseOy, w, h);
+        }
+
+        /** 描边笔：先画一遍描边再填色，统一成角色库的风格。 */
+        private void outline(float width) {
+            paint.setColor(Toon.OUTLINE);
+            paint.setStyle(Paint.Style.FILL_AND_STROKE);
+            paint.setStrokeWidth(width);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+        }
+
+        private void fill(int color) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(color);
+        }
 
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
-            s = Math.min(w / W, h / H);
             float shx = shake > 0 ? (random.nextFloat() - 0.5f) * 20 * shake * s : 0, shy = shake > 0 ? (random.nextFloat() - 0.5f) * 20 * shake * s : 0;
-            ox = (w - W * s) / 2 + shx; oy = (h - H * s) / 2 + shy;
+            ox = baseOx + shx; oy = baseOy + shy;
             if (shaderH != h) {
                 sky = new LinearGradient(0, 0, 0, oy + 560 * s, Color.rgb(100, 181, 246), Color.rgb(225, 245, 254), Shader.TileMode.CLAMP);
                 grass = new LinearGradient(0, oy + 520 * s, 0, h, Color.rgb(156, 204, 101), Color.rgb(85, 139, 47), Shader.TileMode.CLAMP);
@@ -640,6 +652,11 @@ public class ArcheryActivity extends Activity {
             paint.setShader(grass);
             c.drawRect(0, oy + 520 * s, w, h, paint);
             paint.setShader(null);
+            // 云
+            for (int i = 0; i < 4; i++) {
+                float cx = ((i * 470 + time * (10 + i * 4)) % 2000) - 200, cy = 90 + i % 2 * 70;
+                ui.cloud(c, cx + 39, cy + 4, 150, 230);
+            }
             c.save();
             c.translate(ox, oy);
             c.scale(s, s);
@@ -647,55 +664,22 @@ public class ArcheryActivity extends Activity {
             drawTarget(c);
             drawBalloons(c);
             for (Stuck st : stuck) if (!st.onTarget) drawStuckArrow(c, st.x, st.y, st.color, st.rot);
-            for (Bit b : bits) {
-                float a = clamp01(b.life / b.max * 1.6f);
-                int col = (b.color & 0x00FFFFFF) | ((int) (255 * a) << 24);
-                if (b.kind == 3 || b.kind == 2) {
-                    text.setTextSize(b.kind == 3 ? b.size * 3 : 26); text.setColor(col);
-                    c.drawText("★", b.x, b.y + 9, text);
-                } else if (b.kind == 1) {
-                    paint.setColor(col);
-                    c.save(); c.rotate(b.rot, b.x, b.y);
-                    c.drawRect(b.x - b.size, b.y - b.size * 0.5f, b.x + b.size, b.y + b.size * 0.5f, paint);
-                    c.restore();
-                } else {
-                    paint.setColor(col);
-                    c.drawCircle(b.x, b.y, b.size * (1.6f - a * 0.6f), paint);
-                }
-            }
             if (state == PLAY && phase == FLY) drawFlyingArrow(c);
             if (state != TITLE && state != OVER) {
+                Critter me = pals[cur];
+                me.shadow = true;
+                me.draw(c, 430, 872, 190);
                 drawBow(c);
                 if (state == PLAY && (phase == READY || phase == DRAW || phase == INTRO)) drawReticle(c);
             }
-            for (Pop p : pops) {   // 飘字：弹出 → 减速上浮 → 淡出
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 60 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size);
-                c.save(); c.scale(k, k, p.x, y);
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, p.x + 3, y + 3, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, p.x, y, text);
-                c.restore();
-            }
+            c.restore();
+            ui.fx.draw(c);
             if (state == PLAY) drawBanner(c);
             if (state == PLAY || state == PAUSE || state == TURN) drawHud(c);
             if (state != PLAY && cardT > 0) drawCard(c);
-            c.restore();
         }
 
         private void drawScenery(Canvas c) {
-            // 云
-            paint.setColor(Color.argb(230, 255, 255, 255));
-            for (int i = 0; i < 4; i++) {
-                float cx = ((i * 470 + time * (10 + i * 4)) % 2000) - 200, cy = 90 + i % 2 * 70;
-                c.drawCircle(cx, cy, 30, paint);
-                c.drawCircle(cx + 36, cy - 14, 40, paint);
-                c.drawCircle(cx + 78, cy, 30, paint);
-                c.drawRect(cx, cy, cx + 78, cy + 30, paint);
-            }
             // 远山
             paint.setColor(Color.rgb(129, 199, 132));
             path.reset();
@@ -707,40 +691,58 @@ public class ArcheryActivity extends Activity {
             paint.setStrokeWidth(3);
             paint.setColor(Color.argb(40, 255, 255, 255));
             for (int i = -6; i <= 6; i++) c.drawLine(800 + i * 60, 540, 800 + i * 330, 900, paint);
-            // 两边的小树
+            // 两边的小树：深色描边 + 上亮下暗 + 小高光
             for (int i = 0; i < 6; i++) {
                 float x = i < 3 ? 70 + i * 120 : W - 70 - (i - 3) * 120, y = 560 + (i % 3) * 18;
-                paint.setColor(Color.rgb(121, 85, 72));
+                outline(6);
                 c.drawRect(x - 7, y - 40, x + 7, y, paint);
-                paint.setColor(Color.rgb(56, 142, 60));
                 c.drawCircle(x, y - 60, 36, paint);
-                paint.setColor(Color.rgb(76, 175, 80));
-                c.drawCircle(x - 10, y - 70, 22, paint);
+                fill(Color.rgb(121, 85, 72));
+                c.drawRect(x - 7, y - 40, x + 7, y, paint);
+                fill(Color.rgb(56, 142, 60));
+                c.drawCircle(x, y - 60, 36, paint);
+                fill(Color.rgb(76, 175, 80));
+                c.drawCircle(x - 6, y - 66, 27, paint);
+                fill(Color.argb(120, 255, 255, 255));
+                c.drawCircle(x - 14, y - 78, 7, paint);
             }
         }
 
         private void drawTarget(Canvas c) {
             float R = targetR;
             // 支架（三脚架）
-            paint.setColor(Color.rgb(141, 103, 70));
-            paint.setStrokeWidth(16);
             paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(Toon.OUTLINE);
+            paint.setStrokeWidth(24);
             c.drawLine(tx - R * 0.55f, TY, tx - R * 0.85f, 650, paint);
             c.drawLine(tx + R * 0.55f, TY, tx + R * 0.85f, 650, paint);
+            paint.setColor(Color.rgb(141, 103, 70));
+            paint.setStrokeWidth(15);
+            c.drawLine(tx - R * 0.55f, TY, tx - R * 0.85f, 650, paint);
+            c.drawLine(tx + R * 0.55f, TY, tx + R * 0.85f, 650, paint);
+            paint.setStyle(Paint.Style.FILL);
             // 草垛
             for (int i = -1; i <= 1; i++) {
                 float hx = tx + i * (R * 0.75f + 50);
                 rect.set(hx - 90, 570, hx + 90, 655);
-                paint.setColor(Color.rgb(230, 190, 90));
+                outline(8);
                 c.drawRoundRect(rect, 22, 22, paint);
-                paint.setColor(Color.rgb(205, 160, 60));
+                fill(Color.rgb(230, 190, 90));
+                c.drawRoundRect(rect, 22, 22, paint);
+                fill(Color.rgb(205, 160, 60));
+                rect.set(hx - 90, 625, hx + 90, 655);
+                c.drawRoundRect(rect, 22, 22, paint);
                 paint.setStrokeWidth(4);
-                for (int q = 0; q < 4; q++) c.drawLine(hx - 76, 588 + q * 18, hx + 76, 588 + q * 18, paint);
+                for (int q = 0; q < 3; q++) c.drawLine(hx - 76, 590 + q * 18, hx + 76, 590 + q * 18, paint);
+                fill(Color.argb(110, 255, 255, 255));
+                rect.set(hx - 70, 578, hx - 20, 586);
+                c.drawRoundRect(rect, 4, 4, paint);
             }
             // 靶上的小旗：跟着风飘
             float fx = tx + R + 10, fy = TY - R - 10;
             paint.setStrokeWidth(5);
-            paint.setColor(Color.rgb(97, 97, 97));
+            paint.setColor(Toon.OUTLINE);
             c.drawLine(fx, fy, fx, fy - 90, paint);
             float wv = Math.max(0.15f, Math.min(1, Math.abs(shownWind) / 2.5f));
             float dir = shownWind >= 0 ? 1 : -1;
@@ -751,7 +753,9 @@ public class ArcheryActivity extends Activity {
             path.quadTo(fx + dir * len * 0.5f, fy - 90 + (float) Math.sin(time * (4 + 6 * wv)) * 6, fx + dir * len, fy - 78 + droop);
             path.lineTo(fx, fy - 60);
             path.close();
-            paint.setColor(Color.rgb(255, 87, 34));
+            outline(6);
+            c.drawPath(path, paint);
+            fill(Color.rgb(255, 87, 34));
             c.drawPath(path, paint);
             // 靶面（被射中时轻轻晃一下）
             float wob = (float) Math.sin(targetWob * Math.PI * 4) * targetWob * 0.05f;
@@ -759,6 +763,8 @@ public class ArcheryActivity extends Activity {
             c.scale(1 + wob, 1 - wob, tx, TY);
             paint.setColor(Color.argb(60, 0, 0, 0));
             c.drawCircle(tx + 8, TY + 10, R + 8, paint);
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(tx, TY, R + 13, paint);
             paint.setColor(Color.rgb(121, 85, 58));
             c.drawCircle(tx, TY, R + 8, paint);
             for (int i = 0; i < 10; i++) {
@@ -771,6 +777,13 @@ public class ArcheryActivity extends Activity {
                 c.drawCircle(tx, TY, rr, paint);
                 paint.setStyle(Paint.Style.FILL);
             }
+            // 上亮下暗 + 一小块高光
+            paint.setColor(Color.argb(40, 40, 20, 40));
+            rect.set(tx - R, TY - R, tx + R, TY + R);
+            c.drawArc(rect, 20, 140, false, paint);
+            paint.setColor(Color.argb(90, 255, 255, 255));
+            rect.set(tx - R * 0.62f, TY - R * 0.8f, tx - R * 0.22f, TY - R * 0.58f);
+            c.drawOval(rect, paint);
             paint.setColor(Color.argb(150, 255, 255, 255));
             c.drawCircle(tx, TY, 3, paint);
             for (Stuck st : stuck) if (st.onTarget) drawStuckArrow(c, tx + st.x, TY + st.y, st.color, st.rot);
@@ -784,15 +797,19 @@ public class ArcheryActivity extends Activity {
             c.rotate(rot * 20);
             paint.setColor(Color.argb(90, 0, 0, 0));
             c.drawCircle(2, 2, 6, paint);
-            paint.setColor(Color.rgb(93, 64, 55));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setColor(Toon.OUTLINE);
+            paint.setStrokeWidth(9);
+            c.drawLine(0, 0, 10, 26, paint);
+            paint.setColor(Color.rgb(141, 103, 70));
             paint.setStrokeWidth(5);
             c.drawLine(0, 0, 10, 26, paint);
-            paint.setColor(color);
             path.reset();
             path.moveTo(10, 26); path.lineTo(2, 40); path.lineTo(14, 34); path.close();
-            c.drawPath(path, paint);
-            path.reset();
             path.moveTo(10, 26); path.lineTo(22, 36); path.lineTo(12, 40); path.close();
+            outline(4);
+            c.drawPath(path, paint);
+            fill(color);
             c.drawPath(path, paint);
             c.restore();
         }
@@ -802,8 +819,8 @@ public class ArcheryActivity extends Activity {
                 if (!b.alive || b.respawn > 0) continue;
                 float x = balloonX(b), y = b.y;
                 float sq = (float) Math.sin(time * 2 + b.phase) * 0.03f;
-                paint.setColor(Color.argb(150, 255, 255, 255));
-                paint.setStrokeWidth(2);
+                paint.setColor(Color.argb(170, 80, 60, 70));
+                paint.setStrokeWidth(2.5f);
                 path.reset();
                 path.moveTo(x, y + b.r * 1.15f);
                 path.quadTo(x - 12, y + b.r * 1.15f + 40, x + (float) Math.sin(time * 2 + b.phase) * 8, y + b.r * 1.15f + 90);
@@ -812,17 +829,46 @@ public class ArcheryActivity extends Activity {
                 paint.setStyle(Paint.Style.FILL);
                 c.save();
                 c.scale(1 + sq, 1 - sq, x, y);
-                paint.setColor(b.color);
                 rect.set(x - b.r, y - b.r * 1.15f, x + b.r, y + b.r * 1.15f);
-                c.drawOval(rect, paint);
                 path.reset();
                 path.moveTo(x, y + b.r * 1.1f); path.lineTo(x - 8, y + b.r * 1.3f); path.lineTo(x + 8, y + b.r * 1.3f); path.close();
+                outline(7);
+                c.drawOval(rect, paint);
                 c.drawPath(path, paint);
-                paint.setColor(Color.argb(140, 255, 255, 255));
+                fill(b.color);
+                c.drawOval(rect, paint);
+                c.drawPath(path, paint);
+                paint.setColor(Color.argb(50, 40, 20, 40));
+                c.drawArc(rect, 15, 150, false, paint);
+                paint.setColor(Color.argb(150, 255, 255, 255));
                 rect.set(x - b.r * 0.55f, y - b.r * 0.8f, x - b.r * 0.2f, y - b.r * 0.25f);
                 c.drawOval(rect, paint);
                 c.restore();
             }
+        }
+
+        private void drawArrowShape(Canvas c, int fletch) {
+            // 箭杆 + 箭头 + 羽毛：先整体描边再填色
+            path.reset();
+            path.addRect(-4, -60, 4, 70, Path.Direction.CW);
+            path.moveTo(0, -84); path.lineTo(-11, -58); path.lineTo(11, -58); path.close();
+            path.moveTo(-4, 44); path.lineTo(-18, 76); path.lineTo(-4, 70); path.close();
+            path.moveTo(4, 44); path.lineTo(18, 76); path.lineTo(4, 70); path.close();
+            outline(6);
+            c.drawPath(path, paint);
+            fill(Color.rgb(160, 115, 75));
+            c.drawRect(-4, -60, 4, 70, paint);
+            paint.setColor(Color.argb(90, 255, 255, 255));
+            c.drawRect(-4, -60, -1, 70, paint);
+            paint.setColor(Color.rgb(176, 190, 197));
+            path.reset();
+            path.moveTo(0, -84); path.lineTo(-11, -58); path.lineTo(11, -58); path.close();
+            c.drawPath(path, paint);
+            paint.setColor(fletch);
+            path.reset();
+            path.moveTo(-4, 44); path.lineTo(-18, 76); path.lineTo(-4, 70); path.close();
+            path.moveTo(4, 44); path.lineTo(18, 76); path.lineTo(4, 70); path.close();
+            c.drawPath(path, paint);
         }
 
         private void drawFlyingArrow(Canvas c) {
@@ -833,19 +879,7 @@ public class ArcheryActivity extends Activity {
             c.scale(k, k);
             paint.setColor(Color.argb(60, 0, 0, 0));
             c.drawRect(-3, -60, 5, 70, paint);
-            paint.setColor(Color.rgb(141, 103, 70));
-            c.drawRect(-4, -60, 4, 70, paint);
-            paint.setColor(Color.rgb(158, 158, 158));
-            path.reset();
-            path.moveTo(0, -84); path.lineTo(-11, -58); path.lineTo(11, -58); path.close();
-            c.drawPath(path, paint);
-            paint.setColor(PCOL[cur]);
-            path.reset();
-            path.moveTo(-4, 44); path.lineTo(-18, 76); path.lineTo(-4, 70); path.close();
-            c.drawPath(path, paint);
-            path.reset();
-            path.moveTo(4, 44); path.lineTo(18, 76); path.lineTo(4, 70); path.close();
-            c.drawPath(path, paint);
+            drawArrowShape(c, PCOL[cur]);
             c.restore();
         }
 
@@ -859,42 +893,62 @@ public class ArcheryActivity extends Activity {
             float pull = draw * 90;
             float tipL = BOW_X - 190, tipR = BOW_X + 190, tipY = BOW_Y + 20 + draw * 14;
             // 弦
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setColor(Toon.OUTLINE);
+            paint.setStrokeWidth(7);
+            c.drawLine(tipL, tipY, BOW_X, BOW_Y + 30 + pull, paint);
+            c.drawLine(tipR, tipY, BOW_X, BOW_Y + 30 + pull, paint);
             paint.setColor(Color.rgb(250, 250, 250));
-            paint.setStrokeWidth(4);
+            paint.setStrokeWidth(3.5f);
             c.drawLine(tipL, tipY, BOW_X, BOW_Y + 30 + pull, paint);
             c.drawLine(tipR, tipY, BOW_X, BOW_Y + 30 + pull, paint);
             // 弓身
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeWidth(22);
-            paint.setColor(Color.rgb(121, 85, 58));
             path.reset();
             path.moveTo(tipL, tipY);
             path.quadTo(BOW_X - 110, BOW_Y - 80 - draw * 10, BOW_X, BOW_Y - 40);
             path.quadTo(BOW_X + 110, BOW_Y - 80 - draw * 10, tipR, tipY);
+            paint.setStrokeWidth(30);
+            paint.setColor(Toon.OUTLINE);
+            c.drawPath(path, paint);
+            paint.setStrokeWidth(21);
+            paint.setColor(Color.rgb(121, 85, 58));
             c.drawPath(path, paint);
             paint.setStrokeWidth(8);
             paint.setColor(Color.rgb(188, 143, 98));
+            c.save();
+            c.translate(0, -4);
             c.drawPath(path, paint);
+            c.restore();
             paint.setStyle(Paint.Style.FILL);
             // 握把
-            paint.setColor(Color.rgb(198, 40, 40));
             rect.set(BOW_X - 24, BOW_Y - 56, BOW_X + 24, BOW_Y - 24);
+            outline(8);
             c.drawRoundRect(rect, 10, 10, paint);
+            fill(Color.rgb(198, 40, 40));
+            c.drawRoundRect(rect, 10, 10, paint);
+            paint.setColor(Color.argb(100, 255, 255, 255));
+            rect.set(BOW_X - 16, BOW_Y - 52, BOW_X + 6, BOW_Y - 46);
+            c.drawRoundRect(rect, 3, 3, paint);
             // 搭在弦上的箭（飞出去以后就没了）
             if (state == PLAY && (phase == READY || phase == DRAW || phase == INTRO)) {
-                paint.setColor(Color.rgb(141, 103, 70));
-                c.drawRect(BOW_X - 4, BOW_Y - 120, BOW_X + 4, BOW_Y + 30 + pull, paint);
-                paint.setColor(Color.rgb(158, 158, 158));
+                float ny = BOW_Y + 30 + pull;
+                path.reset();
+                path.addRect(BOW_X - 4, BOW_Y - 120, BOW_X + 4, ny, Path.Direction.CW);
+                path.moveTo(BOW_X, BOW_Y - 146); path.lineTo(BOW_X - 12, BOW_Y - 116); path.lineTo(BOW_X + 12, BOW_Y - 116); path.close();
+                path.moveTo(BOW_X - 4, ny - 30); path.lineTo(BOW_X - 18, ny + 2); path.lineTo(BOW_X - 4, ny - 4); path.close();
+                path.moveTo(BOW_X + 4, ny - 30); path.lineTo(BOW_X + 18, ny + 2); path.lineTo(BOW_X + 4, ny - 4); path.close();
+                outline(6);
+                c.drawPath(path, paint);
+                fill(Color.rgb(160, 115, 75));
+                c.drawRect(BOW_X - 4, BOW_Y - 120, BOW_X + 4, ny, paint);
+                paint.setColor(Color.rgb(176, 190, 197));
                 path.reset();
                 path.moveTo(BOW_X, BOW_Y - 146); path.lineTo(BOW_X - 12, BOW_Y - 116); path.lineTo(BOW_X + 12, BOW_Y - 116); path.close();
                 c.drawPath(path, paint);
                 paint.setColor(PCOL[cur]);
-                float ny = BOW_Y + 30 + pull;
                 path.reset();
                 path.moveTo(BOW_X - 4, ny - 30); path.lineTo(BOW_X - 18, ny + 2); path.lineTo(BOW_X - 4, ny - 4); path.close();
-                c.drawPath(path, paint);
-                path.reset();
                 path.moveTo(BOW_X + 4, ny - 30); path.lineTo(BOW_X + 18, ny + 2); path.lineTo(BOW_X + 4, ny - 4); path.close();
                 c.drawPath(path, paint);
             }
@@ -908,29 +962,37 @@ public class ArcheryActivity extends Activity {
             // 拉弓进度圈
             if (phase == DRAW) {
                 paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(9);
+                paint.setStrokeWidth(13);
                 paint.setStrokeCap(Paint.Cap.ROUND);
-                paint.setColor(Color.argb(90, 0, 0, 0));
+                paint.setColor(Color.argb(150, 59, 42, 47));
                 c.drawCircle(x, y, r + 16, paint);
                 boolean full = drawT >= 0.9f;
                 float glow = full ? 0.5f + 0.5f * (float) Math.sin(time * 10) : 0;
+                paint.setStrokeWidth(8);
                 paint.setColor(full ? Color.rgb(255, (int) (213 + 42 * glow), (int) (79 + 100 * glow)) : Color.rgb(178, 255, 89));
                 rect.set(x - r - 16, y - r - 16, x + r + 16, y + r + 16);
                 c.drawArc(rect, -90, 360 * draw, false, paint);
                 paint.setStyle(Paint.Style.FILL);
             }
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(5);
-            paint.setColor(Color.argb((int) (120 * appear), 0, 0, 0));
-            c.drawCircle(x + 2, y + 2, r, paint);
-            paint.setColor(Color.argb((int) (255 * appear), 255, 255, 255));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(9);
+            paint.setColor(Color.argb((int) (200 * appear), 59, 42, 47));
             c.drawCircle(x, y, r, paint);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setStrokeWidth(4);
             c.drawLine(x - r - 12, y, x - r * 0.4f, y, paint);
             c.drawLine(x + r * 0.4f, y, x + r + 12, y, paint);
             c.drawLine(x, y - r - 12, x, y - r * 0.4f, paint);
             c.drawLine(x, y + r * 0.4f, x, y + r + 12, paint);
+            paint.setStrokeWidth(4.5f);
+            paint.setColor(Color.argb((int) (255 * appear), 255, 255, 255));
+            c.drawCircle(x, y, r, paint);
+            c.drawLine(x - r - 12, y, x - r * 0.4f, y, paint);
+            c.drawLine(x + r * 0.4f, y, x + r + 12, y, paint);
+            c.drawLine(x, y - r - 12, x, y - r * 0.4f, paint);
+            c.drawLine(x, y + r * 0.4f, x, y + r + 12, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.argb((int) (255 * appear), 59, 42, 47));
+            c.drawCircle(x, y, 7.5f, paint);
             paint.setColor(Color.argb((int) (255 * appear), 255, 82, 82));
             c.drawCircle(x, y, 5, paint);
         }
@@ -949,19 +1011,13 @@ public class ArcheryActivity extends Activity {
             float a = t > life - 0.3f ? clamp01((life - t) / 0.3f) : 1;
             float y = phase == INTRO ? 260 : 175;
             y -= 20 * easeOutCubic(clamp01(t / life));
+            int al = (int) (255 * a);
             c.save();
-            c.scale(k, k, 800, y);
-            text.setTextSize(phase == INTRO ? 84 : 70);
-            text.setColor(Color.argb((int) (120 * a), 0, 0, 0));
-            c.drawText(big, 805, y + 5, text);
+            c.scale(k, k, ui.X(800), ui.Y(y));
             int col = phase == HIT ? hitColor : Color.WHITE;
-            text.setColor((col & 0x00FFFFFF) | ((int) (255 * a) << 24));
-            c.drawText(big, 800, y, text);
-            if (small != null && small.length() > 0) {
-                text.setTextSize(40);
-                text.setColor(Color.argb((int) (240 * a), 255, 241, 118));
-                c.drawText(small, 800, y + 62, text);
-            }
+            ui.label(c, big, 800, y, phase == INTRO ? 84 : 70, (col & 0x00FFFFFF) | (al << 24), (Toon.OUTLINE & 0x00FFFFFF) | (al << 24), Paint.Align.CENTER);
+            if (small != null && small.length() > 0)
+                ui.label(c, small, 800, y + 62, 40, Color.argb(al, 255, 241, 118), (Toon.OUTLINE & 0x00FFFFFF) | (al << 24), Paint.Align.CENTER);
             c.restore();
         }
 
@@ -976,193 +1032,181 @@ public class ArcheryActivity extends Activity {
 
         // ------------------------------------------------------------ HUD
 
-        private static final int PILL_BG = Color.argb(100, 0, 0, 0);
-
-        private void pill(Canvas c, float x, float cy, String str, float size, int fg, float k, float pw, int bgc) {
-            float ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, x + pw / 2, cy);
-            paint.setColor(bgc);
-            rect.set(x, cy - ph / 2, x + pw, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextSize(size);
-            text.setTextAlign(Paint.Align.LEFT);   // 固定宽度 + 靠左：数字变了也不左右晃
-            c.drawText(str, x + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
+        /** HUD 胶囊宽度：按最长的样子算，数字变了也不晃。 */
+        private float pw(String longest, boolean icon) {
+            ui.text.setTextSize(36);
+            return ui.text.measureText(longest) + (icon ? 64 + 4 : 22) + 30;
         }
 
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
+        private void critterIcon(Canvas c, int who, float x, float y, float size) {
+            Critter k = pals[who];
+            boolean sh = k.shadow;
+            k.shadow = false;
+            k.draw(c, ui.X(x), ui.Y(y), size * s);
+            k.shadow = sh;
+        }
 
         private void drawHud(Canvas c) {
-            float size = 34, cy = 52, x = 40;
-            String p = AVATAR[cur] + " " + (cur + 1) + "P";
-            float wp = pw("🐻 8P", size);
-            pill(c, x, cy, p, size, Color.WHITE, 1, wp, (PCOL[cur] & 0x00FFFFFF) | 0xCC000000);
+            float y = 22, x = 30;
+            float wp = pw("8P", true);
+            ui.pill(c, x, y, wp, " ", (cur + 1) + "P", PCOL[cur], 0);
+            critterIcon(c, cur, x + 32, y + 57, 58);
             x += wp + 14;
-            String r = "第 " + (round + 1) + " 轮";
-            float wr = pw("第 8 轮", size);
-            pill(c, x, cy, r, size, Color.WHITE, 1, wr, PILL_BG);
+            float wr = pw("第 8 轮", true);
+            ui.pill(c, x, y, wr, "🎯", "第 " + (round + 1) + " 轮", 0xFF7E8CE0, 0);
             x += wr + 14;
-            // 剩下的箭：固定宽度的胶囊里画 3 支小箭，用掉的变暗
+            // 剩下的箭：固定宽度的胶囊里画 3 支小箭，用掉的变淡
             float wa = 3 * 44 + 30;
-            paint.setColor(PILL_BG);
-            rect.set(x, cy - size * 0.85f, x + wa, cy + size * 0.85f);
-            c.drawRoundRect(rect, size * 0.85f, size * 0.85f, paint);
+            ui.panel(c, x, y, x + wa, y + 64, 32, 0xFF8D6E63);
+            c.save();
+            c.translate(ui.ox, ui.oy);
+            c.scale(s, s);
+            float cy = y + 32;
             for (int i = 0; i < ARROWS; i++) {
                 boolean left = i >= arrow + (phase == FLY || phase == HIT ? 1 : 0);
-                int col = left ? PCOL[cur] : Color.argb(70, 255, 255, 255);
                 float ax = x + 22 + i * 44 + 10;
-                paint.setColor(left ? Color.rgb(222, 184, 135) : Color.argb(70, 255, 255, 255));
-                paint.setStrokeWidth(4);
-                c.drawLine(ax, cy + 18, ax, cy - 14, paint);
-                paint.setColor(left ? Color.rgb(200, 200, 200) : Color.argb(70, 255, 255, 255));
-                path.reset(); path.moveTo(ax, cy - 24); path.lineTo(ax - 7, cy - 12); path.lineTo(ax + 7, cy - 12); path.close();
-                c.drawPath(path, paint);
-                paint.setColor(col);
-                c.drawRect(ax - 7, cy + 10, ax - 2, cy + 22, paint);
-                c.drawRect(ax + 2, cy + 10, ax + 7, cy + 22, paint);
+                c.save();
+                c.translate(ax, cy);
+                c.scale(0.3f, 0.3f);
+                if (!left) c.saveLayerAlpha(-40, -100, 40, 100, 70);
+                drawArrowShape(c, PCOL[cur]);
+                if (!left) c.restore();
+                c.restore();
             }
+            c.restore();
             // 右上：得分
-            String sc = "得分 " + Math.round(shownScore);
-            float ws = pw("得分 888", size);
-            pill(c, W - 40 - ws, cy, sc, size, Color.rgb(255, 235, 59), 1 + 0.08f * (float) Math.sin(scorePulse * Math.PI), ws, PILL_BG);
+            float ws = pw("得分 888", true);
+            ui.pill(c, W - 30 - ws, y, ws, "⭐", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
             // 中间：风
-            float wwid = 260;
-            float wx = W / 2 - wwid / 2;
-            paint.setColor(PILL_BG);
-            rect.set(wx, cy - size * 0.85f, wx + wwid, cy + size * 0.85f);
-            c.drawRoundRect(rect, size * 0.85f, size * 0.85f, paint);
-            text.setTextSize(30);
-            text.setColor(Color.WHITE);
-            text.setTextAlign(Paint.Align.LEFT);
-            c.drawText("风", wx + 22, cy + 11, text);
-            text.setTextAlign(Paint.Align.CENTER);
+            float wwid = 280;
+            float wx = W / 2 - wwid / 2 + 40;
+            ui.panel(c, wx, y, wx + wwid, y + 64, 32, 0xFF4FA3D9);
+            ui.label(c, "风", wx + 22, cy + 12, 32, Color.WHITE, Toon.dark(0xFF4FA3D9, 0.6f), Paint.Align.LEFT);
             float mag = Math.abs(shownWind);
             if (mag < 0.15f) {
-                text.setTextSize(28);
-                text.setColor(Color.rgb(200, 230, 201));
-                c.drawText(baby ? "宝宝模式没有风" : "没有风", wx + wwid / 2 + 30, cy + 10, text);
+                ui.label(c, baby ? "宝宝模式没有风" : "没有风", wx + wwid / 2 + 26, cy + 10, 27, Color.WHITE, Toon.dark(0xFF4FA3D9, 0.6f), Paint.Align.CENTER);
             } else {
                 int n = Math.max(1, Math.min(5, Math.round(mag * 2)));
                 float dir = shownWind > 0 ? 1 : -1;
                 float startX = wx + 80;
+                c.save();
+                c.translate(ui.ox, ui.oy);
+                c.scale(s, s);
                 for (int i = 0; i < 5; i++) {
-                    float cxp = startX + 14 + i * 32;
+                    float cxp = startX + 14 + i * 34;
                     boolean on = i < n;
                     float pulse = on ? 0.6f + 0.4f * (float) Math.sin(time * 6 - i * dir) : 0;
-                    paint.setColor(on ? Color.argb((int) (150 + 105 * pulse), 129, 212, 250) : Color.argb(50, 255, 255, 255));
                     path.reset();
                     path.moveTo(cxp + dir * 10, cy);
                     path.lineTo(cxp - dir * 6, cy - 13);
                     path.lineTo(cxp - dir * 6 + dir * 6, cy);
                     path.lineTo(cxp - dir * 6, cy + 13);
                     path.close();
+                    if (on) { outline(5); c.drawPath(path, paint); }
+                    fill(on ? Color.argb(255, (int) (200 + 55 * pulse), 255, 255) : Color.argb(70, 255, 255, 255));
                     c.drawPath(path, paint);
                 }
+                c.restore();
             }
-            if (baby) pill(c, 40, cy + 62, "👶 宝宝模式", 28, Color.rgb(255, 205, 210), 1, pw("👶 宝宝模式", 28), PILL_BG);
+            if (baby) ui.pill(c, 30, y + 76, pw("宝宝模式", true), "👶", "宝宝模式", 0xFF7E8CE0, 0);
             // 底部提示
             if (state == PLAY && phase == READY) {
-                text.setTextSize(30);
-                text.setColor(Color.argb(230, 255, 255, 255));
-                c.drawText("方向键瞄准　　按住 OK 拉弓，松开放箭", 800, 885, text);
+                ui.label(c, "方向键瞄准　　按住 OK 拉弓，松开放箭", 800, 884, 30, Color.WHITE, Toon.OUTLINE, Paint.Align.CENTER);
             } else if (state == PLAY && phase == DRAW) {
-                text.setTextSize(30);
-                text.setColor(Color.argb(230, 255, 255, 255));
-                c.drawText(drawT >= 0.9f ? "拉满啦！松开 OK 放箭" : "继续按住……", 800, 885, text);
+                ui.label(c, drawT >= 0.9f ? "拉满啦！松开 OK 放箭" : "继续按住……", 800, 884, 30, Color.WHITE, Toon.OUTLINE, Paint.Align.CENTER);
             }
         }
 
         // ------------------------------------------------------------ 卡片
 
-        private void drawCard(Canvas c) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(-ox / s, -oy / s, W + ox / s, H + oy / s, paint);
-            float e = easeOutBack(t);
-            boolean wide = state == OVER;
-            float cw = wide ? 1100 : 880, ch = wide ? 660 : (state == TURN ? 580 : 540), cx = W / 2, cy = H * 0.52f;
+        private static final int CARD_INK = 0xFF6D5A63;
+
+        private void cardButton(Canvas c, float y, String str, int color) {
+            ui.text.setTextSize(38);
+            float bw = Math.max(300, ui.text.measureText(str) + 90);
+            float hk = 1 + 0.03f * (float) Math.sin(time * 4);
             c.save();
-            c.translate(0, (1 - e) * 110);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(242, 38, 50, 56));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, 40, 40, paint);
-            float top = cy - ch / 2;
+            c.scale(hk, hk, ui.X(800), ui.Y(y));
+            ui.button(c, 800, y, bw, 80, str, color, 1);
+            c.restore();
+        }
+
+        private void soft(Canvas c, float l, float t, float r, float b, int color) {
+            ui.p.setColor(color);
+            ui.rf.set(ui.X(l), ui.Y(t), ui.X(r), ui.Y(b));
+            c.drawRoundRect(ui.rf, 14 * s, 14 * s, ui.p);
+        }
+
+        private void drawCard(Canvas c) {
+            float cw, ch;
+            switch (state) {
+                case OVER: cw = 1100; ch = 660; break;
+                case TURN: cw = 900; ch = 680; break;
+                case TITLE: cw = 900; ch = 600; break;
+                default: cw = 880; ch = 540;
+            }
+            int accent = state == TURN ? PCOL[cur] : 0xFFFF9F43;
+            ui.beginCard(c, Math.max(0, cardT) * 0.4f, cw, ch, accent);
+            float top = H / 2 - ch / 2, cx = W / 2;
             String hint = "";
             switch (state) {
                 case TITLE: {
-                    title(c, "射箭", top + 110, Color.rgb(255, 213, 79));
-                    sub(c, "瞄准靶心，看准风向", top + 175);
+                    ui.title(c, "射箭", cx, top + 105, 84, 0xFFFF7043);
+                    ui.center(c, "瞄准靶心，看准风向", cx, top + 160, 36, CARD_INK);
                     float k = 1 + 0.08f * (float) Math.sin(pickPulse * Math.PI);
-                    c.save(); c.scale(k, k, cx, top + 265);
-                    text.setTextSize(52); text.setColor(Color.WHITE);
-                    c.drawText("◀  " + players + " 人  ▶", cx, top + 265, text);
+                    c.save(); c.scale(k, k, ui.X(cx), ui.Y(top + 228));
+                    ui.center(c, "◀  " + players + " 人  ▶", cx, top + 228, 50, Toon.OUTLINE);
                     c.restore();
-                    StringBuilder sb = new StringBuilder();
-                    for (int i = 0; i < players; i++) sb.append(AVATAR[i]).append(i + 1 < players ? "  " : "");
-                    text.setTextSize(44);
-                    c.drawText(sb.toString(), cx, top + 330, text);
-                    small(c, "方向键瞄准 · 按住 OK 拉弓 · 松开放箭", top + 380);
-                    small(c, "6 轮，每轮 3 支箭" + (best > 0 ? " · 最高分 " + best : ""), top + 420);
+                    for (int i = 0; i < players; i++) {
+                        float px = cx + (i - (players - 1) / 2f) * 120;
+                        pals[i].draw(c, ui.X(px), ui.Y(top + 335), 92 * s);
+                    }
+                    ui.center(c, "方向键瞄准 · 按住 OK 拉弓 · 松开放箭", cx, top + 380, 28, CARD_INK);
+                    ui.center(c, "6 轮，每轮 3 支箭" + (best > 0 ? " · 最高分 " + best : ""), cx, top + 418, 28, CARD_INK);
                     hint = "按 OK 开始";
                     break;
                 }
                 case TURN: {
-                    paint.setColor(PCOL[cur]);
-                    c.drawCircle(cx, top + 120, 64, paint);
-                    text.setTextSize(74);
-                    c.drawText(AVATAR[cur], cx, top + 146, text);
-                    title(c, "轮到 " + (cur + 1) + "P 啦！", top + 262, Color.WHITE);
-                    sub(c, "把遥控器交给 " + AVATAR[cur] + " · 第 " + (round + 1) + " 轮 " + ROUND_NAME[round], top + 320);
-                    ranking(c, top + 370, false);
+                    pals[cur].draw(c, ui.X(cx), ui.Y(top + 200), 150 * s);
+                    ui.title(c, "轮到 " + (cur + 1) + "P 啦！", cx, top + 268, 70, PCOL[cur]);
+                    ui.center(c, "把遥控器交给 " + (cur + 1) + "P · 第 " + (round + 1) + " 轮 " + ROUND_NAME[round], cx, top + 318, 32, CARD_INK);
+                    ranking(c, top + 360);
                     hint = "按 OK 开始射";
                     break;
                 }
                 case OVER: {
                     int win = 0;
                     for (int p = 1; p < players; p++) if (total(p) > total(win)) win = p;
-                    title(c, players > 1 ? AVATAR[win] + " " + (win + 1) + "P 获胜！" : "6 轮射完啦！", top + 95, Color.rgb(255, 213, 79));
-                    sub(c, players > 1 ? "大家都很棒！" + (newRecord ? " · 新纪录！" : "") : total(0) + " 分" + (newRecord ? " · 新纪录！" : ""), top + 155);
-                    drawTable(c, top + 200, cw - 80);
+                    ui.title(c, players > 1 ? (win + 1) + "P 获胜！" : "6 轮射完啦！", cx, top + 95, 72, 0xFFFF7043);
+                    ui.center(c, players > 1 ? "大家都很棒！" + (newRecord ? " · 新纪录！" : "") : total(0) + " 分" + (newRecord ? " · 新纪录！" : ""), cx, top + 150, 36, CARD_INK);
+                    if (players > 1) pals[win].draw(c, ui.X(cx - 300), ui.Y(top + 120), 90 * s);
+                    drawTable(c, top + 180, cw - 80);
                     hint = "真棒！按 OK 再来一次";
                     break;
                 }
                 case PAUSE: {
-                    title(c, "暂停", top + 120, Color.rgb(255, 213, 79));
-                    sub(c, AVATAR[cur] + " " + (cur + 1) + "P · 第 " + (round + 1) + " 轮 · " + total(cur) + " 分", top + 190);
-                    small(c, "◀ 重新开始　　再按 返回 退出", top + 270);
+                    ui.title(c, "暂停", cx, top + 110, 80, 0xFFFF7043);
+                    pals[cur].draw(c, ui.X(cx), ui.Y(top + 262), 110 * s);
+                    ui.center(c, (cur + 1) + "P · 第 " + (round + 1) + " 轮 · " + total(cur) + " 分", cx, top + 312, 36, CARD_INK);
                     hint = "按 OK 继续";
                     break;
                 }
             }
-            text.setTextSize(28);
-            text.setColor(Color.argb(200, 255, 255, 255));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, top + ch - 105, text);
-            float hk = 1 + 0.04f * (float) Math.sin(time * 4);
-            c.save(); c.scale(hk, hk, cx, top + ch - 45);
-            text.setTextSize(42); text.setColor(Color.WHITE);
-            c.drawText(hint, cx, top + ch - 45, text);
-            c.restore();
-            c.restore();
+            cardButton(c, top + ch - 135, hint, 0xFF4CAF50);
+            String mu = "▲ 音乐 " + (musicOn ? "开" : "关"), so = "▼ 音效 " + (soundOn ? "开" : "关");
+            if (state == PAUSE) ui.hints(c, top + ch - 48, "◀ 重新开始", mu, so, "返回 退出");
+            else if (state == TITLE) ui.hints(c, top + ch - 48, "◀ ▶ 人数", mu, so);
+            else ui.hints(c, top + ch - 48, mu, so);
+            ui.endCard(c);
         }
 
-        private void ranking(Canvas c, float y, boolean sorted) {
+        private void ranking(Canvas c, float y) {
             for (int i = 0; i < players; i++) {
                 float ry = y + i * 50;
-                paint.setColor(i == cur ? Color.argb(60, 255, 255, 255) : Color.argb(30, 255, 255, 255));
-                rect.set(W / 2 - 300, ry - 20, W / 2 + 300, ry + 26);
-                c.drawRoundRect(rect, 14, 14, paint);
-                text.setTextSize(32);
-                text.setTextAlign(Paint.Align.LEFT);
-                text.setColor(PCOL[i]);
-                c.drawText(AVATAR[i] + " " + (i + 1) + "P", W / 2 - 270, ry + 14, text);
-                text.setTextAlign(Paint.Align.RIGHT);
-                text.setColor(Color.WHITE);
-                c.drawText(total(i) + " 分", W / 2 + 270, ry + 14, text);
-                text.setTextAlign(Paint.Align.CENTER);
+                soft(c, W / 2 - 300, ry - 22, W / 2 + 300, ry + 24, i == cur ? Toon.light(PCOL[i], 0.65f) : 0xFFF3ECE8);
+                critterIcon(c, i, W / 2 - 250, ry + 22, 46);
+                ui.label(c, (i + 1) + "P", W / 2 - 215, ry + 12, 32, Toon.dark(PCOL[i], 0.8f), 0, Paint.Align.LEFT);
+                ui.label(c, total(i) + " 分", W / 2 + 270, ry + 12, 32, Toon.OUTLINE, 0, Paint.Align.RIGHT);
             }
         }
 
@@ -1172,23 +1216,17 @@ public class ArcheryActivity extends Activity {
             float cell = (width - nameW - totW) / ROUNDS;
             for (int r = 0; r <= players; r++) {
                 float y = top + r * rowH;
-                paint.setColor(r % 2 == 0 ? Color.argb(45, 255, 255, 255) : Color.argb(22, 255, 255, 255));
-                rect.set(x0, y, x0 + width, y + rowH - 4);
-                c.drawRoundRect(rect, 12, 12, paint);
-                text.setTextSize(30);
-                text.setColor(r == 0 ? Color.argb(210, 255, 255, 255) : PCOL[r - 1]);
-                c.drawText(r == 0 ? "轮" : AVATAR[r - 1] + " " + r + "P", x0 + nameW / 2, y + rowH * 0.62f, text);
-                for (int k = 0; k < ROUNDS; k++) {
-                    text.setColor(r == 0 ? Color.argb(210, 255, 255, 255) : Color.WHITE);
-                    c.drawText(r == 0 ? String.valueOf(k + 1) : String.valueOf(roundScore[r - 1][k]), x0 + nameW + cell * (k + 0.5f), y + rowH * 0.62f, text);
+                soft(c, x0, y, x0 + width, y + rowH - 4, r % 2 == 0 ? 0xFFF3ECE8 : 0xFFFBF7F5);
+                float ty = y + rowH * 0.64f;
+                if (r == 0) ui.center(c, "轮", x0 + nameW / 2, ty, 30, CARD_INK);
+                else {
+                    critterIcon(c, r - 1, x0 + nameW / 2 - 34, y + rowH - 8, 46);
+                    ui.label(c, r + "P", x0 + nameW / 2 - 4, ty, 30, Toon.dark(PCOL[r - 1], 0.8f), 0, Paint.Align.LEFT);
                 }
-                text.setColor(Color.rgb(255, 213, 79));
-                c.drawText(r == 0 ? "总分" : String.valueOf(total(r - 1)), x0 + width - totW / 2, y + rowH * 0.62f, text);
+                for (int k = 0; k < ROUNDS; k++)
+                    ui.center(c, r == 0 ? String.valueOf(k + 1) : String.valueOf(roundScore[r - 1][k]), x0 + nameW + cell * (k + 0.5f), ty, 30, r == 0 ? CARD_INK : Toon.OUTLINE);
+                ui.center(c, r == 0 ? "总分" : String.valueOf(total(r - 1)), x0 + width - totW / 2, ty, 30, 0xFFFF7043);
             }
         }
-
-        private void title(Canvas c, String str, float y, int col) { text.setTextSize(80); text.setColor(col); c.drawText(str, W / 2, y, text); }
-        private void sub(Canvas c, String str, float y) { text.setTextSize(40); text.setColor(Color.rgb(255, 213, 79)); c.drawText(str, W / 2, y, text); }
-        private void small(Canvas c, String str, float y) { text.setTextSize(30); text.setColor(Color.argb(220, 255, 255, 255)); c.drawText(str, W / 2, y, text); }
     }
 }

@@ -173,6 +173,7 @@ public class RunGunActivity extends Activity {
         static final class Enemy {
             int type, face = -1, item; boolean active, dead, onGround;
             float x, y, vx, vy, t, cd, tell, hp, ang, flash, sq, sqV, baseY, off, r, cy;
+            Critter k;   // 小机器人 / 果冻怪的样子（炮台、飞碟、气球是物体，自己画）
         }
         static final class Shot { boolean on; int kind, owner; float x, y, vx, vy, life, age; Object last; }
         static final class Orb { boolean on; int kind; float x, y, vx, vy, r, life, age; }
@@ -186,6 +187,12 @@ public class RunGunActivity extends Activity {
         }
 
         private final Player[] pl = {new Player(), new Player()};
+        private final Ui ui = new Ui();
+        private final Toon[] heroes = {new Toon(), new Toon()};
+        private final Toon cardHero = new Toon();
+        private final Critter cardGoo = Critter.slime();
+        private final Paint olp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float cardAge;
         private final ArrayList<Enemy> enemies = new ArrayList<>();
         private final Shot[] shots = new Shot[140];
         private final Orb[] orbs = new Orb[120];
@@ -238,6 +245,26 @@ public class RunGunActivity extends Activity {
             heart.close();
             Random r = new Random(7);
             for (int i = 0; i < starX.length; i++) { starX[i] = r.nextFloat() * W; starY[i] = r.nextFloat() * 520; }
+            for (int i = 0; i < 2; i++) {
+                final int id = i;
+                Toon k = heroes[i];
+                k.shirt = SUIT[i]; k.hat = Toon.HAT_HELMET; k.hatColor = HELM[i];
+                k.pants = i == 0 ? 0xFF37474F : 0xFF455A64; k.shoes = Color.WHITE;
+                if (i == 1) { k.hair = 0xFF3E2723; k.skin = 0xFFF1C7A5; }
+                k.holding = true;
+                k.hand = new Toon.Hand() {
+                    @Override public void draw(Canvas c, Paint p) { drawGun(c, p, pl[id].weapon); }
+                };
+                k.rebuild();
+            }
+            cardHero.shirt = SUIT[0]; cardHero.hat = Toon.HAT_HELMET; cardHero.hatColor = HELM[0];
+            cardHero.pants = 0xFF37474F; cardHero.shoes = Color.WHITE; cardHero.rebuild();
+            cardGoo.ears = Critter.EAR_NONE; cardGoo.body = 0xFF81C784; cardGoo.belly = 0xFFC8E6C9; cardGoo.rebuild();
+            olp.setColor(Toon.OUTLINE);
+            olp.setStyle(Paint.Style.FILL_AND_STROKE);
+            olp.setStrokeWidth(7);
+            olp.setStrokeJoin(Paint.Join.ROUND);
+            olp.setStrokeCap(Paint.Cap.ROUND);
             loadStage(sel);
             setFocusable(true);
         }
@@ -292,6 +319,22 @@ public class RunGunActivity extends Activity {
             e.cy = type == GOO ? 34 : type == FLYER || type == CAPSULE ? 0 : type == TURRET ? 40 : 46;
             e.cd = 1 + random.nextFloat() * 1.5f;
             e.ang = (float) Math.PI;
+            if (type == WALKER || type == SHOOTER) {
+                Critter k = Critter.monster();
+                k.ears = Critter.EAR_ANTENNA;
+                if (type == WALKER) { k.body = 0xFF90A4AE; k.belly = 0xFFCFD8DC; k.accent = 0xFFFFD54F; }
+                else { k.body = 0xFFFFA726; k.belly = 0xFFFFE0B2; k.accent = 0xFFFF5252; }
+                k.face = -1;
+                k.rebuild();
+                e.k = k;
+            } else if (type == GOO) {
+                Critter k = Critter.slime();
+                k.ears = Critter.EAR_NONE;
+                if (stage == 1) { k.body = 0xFFBA68C8; k.belly = 0xFFE1BEE7; } else { k.body = 0xFF81C784; k.belly = 0xFFC8E6C9; }
+                k.face = -1;
+                k.rebuild();
+                e.k = k;
+            }
             enemies.add(e);
             return e;
         }
@@ -558,6 +601,20 @@ public class RunGunActivity extends Activity {
             shownScore += (score - shownScore) * Math.min(1, dt * 10);
             if (Math.abs(score - shownScore) < 0.5f) shownScore = score;
             for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
+            if (cardT <= 0) cardAge = 0; else cardAge += dt;
+            heroes[0].update(dt); heroes[1].update(dt);
+            cardGoo.pose = state == CLEAR ? Toon.SAD : state == OVER ? Toon.HAPPY : state == PAUSE ? Toon.SLEEP : Toon.IDLE;
+            cardGoo.update(dt); cardHero.update(dt);
+            for (int i = 0; i < enemies.size(); i++) {
+                Enemy e = enemies.get(i);
+                if (e.k == null || !e.active || e.dead) continue;
+                e.k.face = e.face;
+                if (e.flash > 0.4f) e.k.pose = Toon.HURT;
+                else if (e.tell > 0) e.k.pose = Toon.JUMP;
+                else if (!e.onGround && e.type == GOO && Math.abs(e.vy) > 30) e.k.pose = e.vy < 0 ? Toon.JUMP : Toon.FALL;
+                else e.k.pose = e.type == GOO ? Toon.IDLE : Toon.WALK;
+                e.k.update(dt);
+            }
             for (Bit b : bits) {
                 if (!b.on) continue;
                 b.life -= dt; if (b.life <= 0) { b.on = false; continue; }
@@ -634,7 +691,7 @@ public class RunGunActivity extends Activity {
             if (p.buffer > 0 && p.coyote > 0) {
                 boolean onPlank = p.onGround && p.y < groundAt(p.x) - 4;
                 if (p.d && onPlank) { p.dropT = 0.25f; p.onGround = false; p.y += 2; }   // ▼ + 跳：从木板跳下去
-                else { p.vy = -JUMP_V; p.sqV -= 2.2f; sound(Sfx.JUMP); }
+                else { p.vy = -JUMP_V; p.sqV -= 2.2f; heroes[p.id].jump(1); sound(Sfx.JUMP); }
                 p.onGround = false; p.coyote = 0; p.buffer = 0;
             }
             float gmul = 1;
@@ -674,7 +731,7 @@ public class RunGunActivity extends Activity {
                 if (land < PIT) {
                     p.y = land; p.vy = 0; p.onGround = true;
                     if (ground) { p.safeX = p.x; p.safeY = land; }
-                    if (!was && impact > 500) { p.sqV += Math.min(3f, impact / 400f); }
+                    if (!was && impact > 500) { p.sqV += Math.min(3f, impact / 400f); heroes[p.id].land(Math.min(1.2f, impact / 1000f)); }
                 }
             }
             // 挤压回弹（弹簧）
@@ -773,6 +830,7 @@ public class RunGunActivity extends Activity {
             p.hp--;
             p.invuln = baby ? 2.2f : 1.6f;
             p.hurtT = 0.35f;
+            heroes[p.id].hurt();
             p.vx = (p.x < fromX ? -1 : 1) * 260; p.vy = -420; p.onGround = false;
             p.sqV += 2;
             shake = Math.max(shake, 0.18f);
@@ -883,7 +941,7 @@ public class RunGunActivity extends Activity {
                                 e.vx = dir * 150 * eSpeed();
                                 float land = groundAt(e.x + e.vx * 0.55f);
                                 if (land >= PIT || land < e.y - 40) e.vx = 0;
-                                e.vy = -620; e.onGround = false; e.sqV -= 2.5f;
+                                e.vy = -620; e.onGround = false; e.sqV -= 2.5f; if (e.k != null) e.k.jump(1);
                                 e.cd = (1.1f + random.nextFloat() * 0.6f) / eSpeed();
                             }
                         }
@@ -894,7 +952,7 @@ public class RunGunActivity extends Activity {
                             float prev = e.y;
                             e.y += e.vy * dt;
                             float g = groundAt(e.x);
-                            if (e.vy > 0 && g < PIT && prev <= g + 2 && e.y >= g) { e.y = g; e.vy = 0; e.vx = 0; e.onGround = true; e.sqV += 3; }
+                            if (e.vy > 0 && g < PIT && prev <= g + 2 && e.y >= g) { e.y = g; e.vy = 0; e.vx = 0; e.onGround = true; e.sqV += 3; if (e.k != null) e.k.land(1); }
                             if (e.y > H + 100) e.dead = true;
                         }
                         break;
@@ -954,6 +1012,7 @@ public class RunGunActivity extends Activity {
             e.hp -= dmg;
             e.flash = 1;
             e.sqV += 2.2f;
+            if (e.k != null) e.k.hurt();
             if (e.hp > 0) { sound(Sfx.HIT); return; }
             e.dead = true;
             int pts = e.type == TURRET ? 200 : e.type == SHOOTER ? 150 : e.type == GOO ? 120 : e.type == FLYER ? 80 : e.type == CAPSULE ? 50 : 100;
@@ -1422,6 +1481,7 @@ public class RunGunActivity extends Activity {
             s = Math.min(w / W, h / H);
             float shx = shake > 0 ? (random.nextFloat() - 0.5f) * 30 * shake : 0, shy = shake > 0 ? (random.nextFloat() - 0.5f) * 30 * shake : 0;
             ox = (w - W * s) / 2 + shx; oy = (h - H * s) / 2 + shy;
+            ui.frame(s, (w - W * s) / 2, (h - H * s) / 2, w, h);   // HUD 和卡片不跟着摇
             cx0 = state == TITLE ? titleCam % Math.max(1, arenaStart() - 200) : cam;
             paint.setColor(Color.rgb(20, 20, 30));
             c.drawRect(0, 0, w, h, paint);
@@ -1440,8 +1500,8 @@ public class RunGunActivity extends Activity {
             drawPops(c);
             if (flash > 0) { paint.setColor(Color.argb((int) (160 * flash), 255, 255, 255)); c.drawRect(0, 0, w, h, paint); }
             c.restore();
-            drawHud(c, w, h);
-            if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            drawHud(c);
+            if (state != PLAY && cardT > 0) drawCard(c);
         }
 
         private void drawBackground(Canvas c, int w, int h) {
@@ -1591,83 +1651,53 @@ public class RunGunActivity extends Activity {
             Player p = pl[0];
             float bx = cx0 + 420;
             float savedX = p.x, savedY = p.y;
-            p.x = bx; p.y = groundAt(bx) < PIT ? groundAt(bx) : G0; p.runPhase = time * 14; p.onGround = true; p.facing = 1; p.vx = RUN; p.aimShown = 0; p.invuln = 0; p.crouch = false; p.weapon = W_BUBBLE;
+            p.x = bx; p.y = groundAt(bx) < PIT ? groundAt(bx) : G0; p.runPhase = time * 14; p.onGround = true; p.facing = 1; p.vx = RUN; p.aimShown = 0; p.invuln = 0; p.crouch = false; p.weapon = W_BUBBLE; p.hurtT = 0;
             drawPlayer(c, p);
             p.x = savedX; p.y = savedY; p.vx = 0;
         }
 
         private void drawPlayer(Canvas c, Player p) {
             if (p.invuln > 0 && ((int) (p.invuln * 12)) % 2 == 0) return;   // 无敌时一闪一闪
-            float sq = Math.max(-0.35f, Math.min(0.35f, p.sq));
-            c.save();
-            c.translate(WX(p.x), Y(p.y));
-            c.scale(s * p.facing, s);
-            c.scale(1 + sq * 0.6f, (p.crouch ? 0.62f : 1) * (1 - sq * 0.6f));
+            Toon k = heroes[p.id];
             boolean run = p.onGround && Math.abs(p.vx) > 30;
-            float sw = run ? (float) Math.sin(p.runPhase) * 26 : 0;
-            // 影子
-            paint.setColor(Color.argb(50, 0, 0, 0));
-            rect.set(-30, -6, 30, 6);
-            c.drawOval(rect, paint);
-            // 腿
-            paint.setColor(Color.rgb(55, 71, 79));
-            for (int i = -1; i <= 1; i += 2) {
-                c.save();
-                c.rotate(p.onGround ? sw * i : -20 * i, i * 8, -34);
-                rect.set(i * 8 - 8, -38, i * 8 + 8, 0);
-                c.drawRoundRect(rect, 7, 7, paint);
-                paint.setColor(Color.rgb(255, 255, 255));
-                rect.set(i * 8 - 10, -8, i * 8 + 12, 2);
-                c.drawRoundRect(rect, 5, 5, paint);
-                paint.setColor(Color.rgb(55, 71, 79));
-                c.restore();
-            }
-            // 身体
-            paint.setColor(SUIT[p.id]);
-            rect.set(-24, -80, 24, -32);
-            c.drawRoundRect(rect, 14, 14, paint);
-            paint.setColor(Color.argb(60, 255, 255, 255));
-            rect.set(-18, -76, -6, -40);
-            c.drawRoundRect(rect, 6, 6, paint);
-            // 头
-            paint.setColor(Color.rgb(255, 224, 178));
-            c.drawCircle(0, -100, 26, paint);
-            paint.setColor(HELM[p.id]);
-            rect.set(-28, -130, 28, -74);
-            c.drawArc(rect, 180, 180, true, paint);
-            rect.set(-4, -104, 32, -96);
-            c.drawRoundRect(rect, 4, 4, paint);
-            paint.setColor(Color.WHITE);
-            c.drawCircle(-12, -122, 5, paint);
-            // 眼睛和腮红
-            paint.setColor(Color.rgb(33, 33, 33));
-            c.drawCircle(11, -92, 4.5f, paint);
-            paint.setColor(Color.WHITE);
-            c.drawCircle(12.5f, -93.5f, 1.6f, paint);
-            paint.setColor(Color.argb(140, 255, 138, 128));
-            c.drawCircle(18, -82, 5, paint);
-            // 泡泡枪（跟着瞄准方向转，带缓动）
+            if (state == CLEAR) k.pose = Toon.HAPPY;
+            else if (state == OVER) k.pose = Toon.SAD;
+            else if (p.hurtT > 0) k.pose = Toon.HURT;
+            else if (!p.onGround) k.pose = p.vy < 0 ? Toon.JUMP : Toon.FALL;
+            else if (run) { k.pose = Toon.RUN; k.walkSpeed = Math.abs(p.vx) / RUN; }
+            else k.pose = Toon.IDLE;
+            k.face = p.facing;
+            k.aim = -p.aimShown;   // 游戏里正数朝下，Toon 里正数朝上
+            float fx = WX(p.x), fy = Y(p.y);
             c.save();
-            c.rotate(p.aimShown, 4, -60);
-            int wc = WEAPON_COLOR[p.weapon];
-            paint.setColor(Color.rgb(84, 110, 122));
-            rect.set(-4, -66, 22, -52);
-            c.drawRoundRect(rect, 5, 5, paint);
-            paint.setColor(wc);
-            rect.set(10, -70, 48, -50);
-            c.drawRoundRect(rect, 9, 9, paint);
-            paint.setColor(Color.argb(200, 255, 255, 255));
-            c.drawCircle(50, -60, 9, paint);
-            paint.setColor(Color.rgb(255, 224, 178));
-            c.drawCircle(14, -56, 7, paint);
-            c.restore();
+            if (p.crouch) c.scale(1.08f, 0.66f, fx, fy);   // 趴下：压扁一点
+            k.draw(c, fx, fy, 140 * s);
             c.restore();
             // 头上的 1P / 2P 小标
             if (pl[1].active && state != TITLE) {
-                text.setTextSize(24 * s);
-                text.setColor(SUIT[p.id]);
-                c.drawText(p.id == 0 ? "1P" : "2P", WX(p.x), Y(p.y - (p.crouch ? 100 : 148)), text);
+                ui.label(c, p.id == 0 ? "1P" : "2P", (fx - ui.ox) / s, p.y - (p.crouch ? 104 : 156), 26, SUIT[p.id], Color.WHITE, Paint.Align.CENTER);
             }
+        }
+
+        /** 泡泡枪：在手的坐标系里画，+x 是手臂伸出去的方向（Toon 的本地单位，身高 200）。 */
+        private void drawGun(Canvas c, Paint p, int weapon) {
+            int wc = WEAPON_COLOR[weapon];
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Toon.OUTLINE);
+            rect.set(-8, -14, 56, 14); c.drawRoundRect(rect, 13, 13, p);
+            c.drawCircle(60, -2, 13, p);
+            p.setColor(0xFF607D8B);
+            rect.set(-4, -9, 20, 9); c.drawRoundRect(rect, 7, 7, p);
+            p.setColor(Toon.dark(wc, 0.85f));
+            rect.set(12, -10, 52, 10); c.drawRoundRect(rect, 10, 10, p);
+            p.setColor(wc);
+            rect.set(12, -10, 52, 4); c.drawRoundRect(rect, 9, 9, p);
+            p.setColor(Color.argb(150, 255, 255, 255));
+            rect.set(18, -7, 44, -3); c.drawRoundRect(rect, 2, 2, p);
+            p.setColor(Color.argb(220, 225, 245, 254));
+            c.drawCircle(60, -2, 9, p);
+            p.setColor(Color.WHITE);
+            c.drawCircle(57, -5, 3, p);
         }
 
         private int tint(int color, float flash) {
@@ -1691,95 +1721,94 @@ public class RunGunActivity extends Activity {
 
         private void drawEnemy(Canvas c, Enemy e) {
             cur = c;
+            if (e.k != null) {   // 小机器人 / 果冻怪：共享角色库
+                float fx = WX(e.x), fy = Y(e.y);
+                e.k.draw(c, fx, fy, (e.type == GOO ? 82 : 104) * s);
+                if (e.type == SHOOTER) {   // 小水枪胳膊
+                    c.save();
+                    c.translate(fx, fy);
+                    c.scale(s * e.face, s);
+                    olp.setStrokeWidth(6);
+                    rect.set(22, -50, 56, -36); c.drawRoundRect(rect, 7, 7, olp);
+                    boolean blink = e.tell > 0 && ((int) (e.tell * 14)) % 2 == 0;
+                    paint.setColor(Color.rgb(84, 110, 122));
+                    c.drawRoundRect(rect, 7, 7, paint);
+                    paint.setColor(blink ? Color.WHITE : Color.rgb(255, 82, 82));
+                    c.drawCircle(56, -43, e.tell > 0 ? 7 : 5, paint);
+                    c.restore();
+                }
+                return;
+            }
             float sq = Math.max(-0.3f, Math.min(0.3f, e.sq * 0.12f));
             c.save();
             c.translate(WX(e.x), Y(e.y));
             c.scale(s, s);
             float f = e.flash;
+            olp.setStrokeWidth(7);
             switch (e.type) {
-                case WALKER: case SHOOTER: {
-                    c.scale(1 + sq, 1 - sq);
-                    float step = (float) Math.sin(e.t * 10) * 8;
-                    paint.setColor(Color.rgb(69, 90, 100));
-                    rect.set(-24 + step * 0.3f, -18, -8 + step * 0.3f, 0); c.drawRoundRect(rect, 5, 5, paint);
-                    rect.set(8 - step * 0.3f, -18, 24 - step * 0.3f, 0); c.drawRoundRect(rect, 5, 5, paint);
-                    paint.setColor(tint(e.type == SHOOTER ? Color.rgb(255, 167, 38) : Color.rgb(144, 164, 174), f));
-                    rect.set(-38, -84, 38, -16); c.drawRoundRect(rect, 18, 18, paint);
-                    paint.setColor(tint(Color.rgb(207, 216, 220), f));
-                    rect.set(-30, -76, 30, -60); c.drawRoundRect(rect, 8, 8, paint);
-                    eye(e.face * 6, -46, 15, Color.rgb(0, 172, 193), e.face);
-                    paint.setColor(Color.rgb(84, 110, 122));
-                    c.drawRect(-2, -102, 2, -84, paint);
-                    boolean blink = e.tell > 0 && ((int) (e.tell * 14)) % 2 == 0;
-                    paint.setColor(blink ? Color.WHITE : e.type == SHOOTER ? Color.rgb(255, 82, 82) : Color.rgb(255, 213, 79));
-                    c.drawCircle(0, -104, e.tell > 0 ? 9 : 7, paint);
-                    if (e.type == SHOOTER) {   // 小水枪胳膊
-                        paint.setColor(Color.rgb(84, 110, 122));
-                        rect.set(e.face > 0 ? 20 : -54, -48, e.face > 0 ? 54 : -20, -36); c.drawRoundRect(rect, 6, 6, paint);
-                    }
-                    break;
-                }
-                case GOO: {
-                    float wob = (float) Math.sin(e.t * 6) * 0.05f;
-                    c.scale(1 + sq + wob, 1 - sq - wob);
-                    int col = stage == 1 ? Color.rgb(186, 104, 200) : Color.rgb(129, 199, 132);
-                    paint.setColor(tint(col, f));
-                    path.reset();
-                    path.moveTo(-40, 0);
-                    path.cubicTo(-44, -50, -20, -70, 0, -70);
-                    path.cubicTo(20, -70, 44, -50, 40, 0);
-                    path.close();
-                    c.drawPath(path, paint);
-                    paint.setColor(Color.argb(110, 255, 255, 255));
-                    c.drawCircle(-18, -50, 8, paint);
-                    eye(-12 + e.face * 4, -34, 9, Color.rgb(33, 33, 33), e.face);
-                    eye(12 + e.face * 4, -34, 9, Color.rgb(33, 33, 33), e.face);
-                    paint.setColor(Color.rgb(74, 20, 140));
-                    rect.set(-8 + e.face * 4, -20, 8 + e.face * 4, -12); c.drawArc(rect, 0, 180, true, paint);
-                    break;
-                }
                 case TURRET: {
                     c.scale(1 + sq * 0.5f, 1 - sq * 0.5f);
+                    rect.set(-40, -22, 40, 0); c.drawRoundRect(rect, 8, 8, olp);
                     paint.setColor(Color.rgb(96, 125, 139));
-                    rect.set(-40, -22, 40, 0); c.drawRoundRect(rect, 8, 8, paint);
+                    c.drawRoundRect(rect, 8, 8, paint);
+                    paint.setColor(Color.argb(70, 255, 255, 255));
+                    rect.set(-34, -19, 34, -13); c.drawRoundRect(rect, 3, 3, paint);
                     // 炮管
                     c.save();
                     c.rotate((float) Math.toDegrees(e.ang), 0, -52);
+                    rect.set(0, -62, 56, -42); c.drawRoundRect(rect, 9, 9, olp);
                     paint.setColor(tint(Color.rgb(84, 110, 122), f));
-                    rect.set(0, -62, 56, -42); c.drawRoundRect(rect, 9, 9, paint);
+                    c.drawRoundRect(rect, 9, 9, paint);
+                    paint.setColor(Color.argb(70, 255, 255, 255));
+                    rect.set(6, -59, 50, -54); c.drawRoundRect(rect, 3, 3, paint);
                     if (e.tell > 0) {   // 开炮前炮口发亮、慢慢变大
                         float k = 1 - e.tell / (baby ? 0.8f : 0.5f);
                         paint.setColor(Color.argb((int) (120 + 120 * k), 255, 213, 79));
                         c.drawCircle(60, -52, 6 + 12 * easeOutCubic(Math.max(0, k)), paint);
                     }
                     c.restore();
+                    rect.set(-36, -88, 36, -16); c.drawArc(rect, 180, 180, true, olp);
+                    paint.setColor(tint(Color.rgb(229, 115, 115), f));
+                    c.drawArc(rect, 180, 180, true, paint);
                     paint.setColor(tint(Color.rgb(239, 154, 154), f));
-                    rect.set(-36, -88, 36, -16); c.drawArc(rect, 180, 180, true, paint);
-                    eye(0, -44, 12, Color.rgb(33, 33, 33), (float) Math.cos(e.ang));
+                    rect.set(-32, -86, 32, -24); c.drawArc(rect, 180, 180, true, paint);
+                    paint.setColor(Color.argb(120, 255, 255, 255));
+                    c.drawCircle(-18, -70, 6, paint);
+                    eye(0, -44, 12, Toon.OUTLINE, (float) Math.cos(e.ang));
                     break;
                 }
                 case FLYER: {
                     c.scale(1 + sq, 1 - sq);
+                    float pw = (float) Math.abs(Math.sin(e.t * 30)) * 34;   // 螺旋桨
+                    c.drawRect(-2, -42, 2, -28, olp);
+                    rect.set(-pw, -48, pw, -40); c.drawRoundRect(rect, 4, 4, olp);
                     paint.setColor(Color.rgb(84, 110, 122));
                     c.drawRect(-2, -42, 2, -28, paint);
-                    float pw = (float) Math.abs(Math.sin(e.t * 30)) * 34;   // 螺旋桨
-                    rect.set(-pw, -48, pw, -40); c.drawRoundRect(rect, 4, 4, paint);
+                    c.drawRoundRect(rect, 4, 4, paint);
+                    c.drawCircle(0, 0, 30, olp);
                     paint.setColor(tint(Color.rgb(77, 182, 172), f));
                     c.drawCircle(0, 0, 30, paint);
                     paint.setColor(tint(Color.rgb(178, 223, 219), f));
                     rect.set(-30, 0, 30, 30); c.drawArc(rect, 0, 180, true, paint);
-                    eye(-6, -4, 12, Color.rgb(33, 33, 33), -1);
+                    paint.setColor(Color.argb(120, 255, 255, 255));
+                    c.drawCircle(-14, -14, 6, paint);
+                    eye(-6, -4, 12, Toon.OUTLINE, -1);
                     break;
                 }
                 case CAPSULE: {
                     float wob = (float) Math.sin(e.t * 4) * 6;
-                    paint.setColor(Color.argb(140, 255, 255, 255));
+                    paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2.5f);
+                    paint.setColor(Color.argb(170, 255, 255, 255));
                     c.drawLine(0, 34, wob, 70, paint);
+                    paint.setStyle(Paint.Style.FILL);
                     int col = e.item == 0 ? Color.rgb(255, 128, 171) : WEAPON_COLOR[e.item];
+                    rect.set(-32, -38, 32, 34); c.drawOval(rect, olp);
+                    paint.setColor(tint(Toon.dark(col, 0.85f), f));
+                    c.drawOval(rect, paint);
                     paint.setColor(tint(col, f));
-                    rect.set(-32, -38, 32, 34); c.drawOval(rect, paint);
-                    paint.setColor(Color.argb(120, 255, 255, 255));
-                    c.drawCircle(-12, -16, 9, paint);
+                    rect.set(-29, -36, 29, 24); c.drawOval(rect, paint);
+                    paint.setColor(Color.argb(140, 255, 255, 255));
+                    c.drawCircle(-12, -18, 8, paint);
                     text.setColor(Color.WHITE);
                     text.setTextSize(34);
                     c.drawText(e.item == 0 ? "❤" : WEAPON_BADGE[e.item], 0, 12, text);
@@ -1799,11 +1828,20 @@ public class RunGunActivity extends Activity {
             int col = i.kind == 0 ? Color.rgb(255, 128, 171) : WEAPON_COLOR[i.kind];
             paint.setColor(Color.argb(90, 255, 255, 255));
             c.drawCircle(0, 0, 36, paint);
-            paint.setColor(col);
+            olp.setStrokeWidth(7);
             if (i.kind == 0) {
-                c.save(); c.scale(26, 26); c.drawPath(heart, paint); c.restore();
+                c.save(); c.scale(26, 26); olp.setStrokeWidth(7 / 26f); c.drawPath(heart, olp);
+                paint.setColor(col); c.drawPath(heart, paint);
+                paint.setColor(Color.argb(150, 255, 255, 255)); c.drawCircle(-0.4f, -0.35f, 0.16f, paint); c.restore();
+                olp.setStrokeWidth(7);
             } else {
+                c.drawCircle(0, 0, 26, olp);
+                paint.setColor(Toon.dark(col, 0.85f));
                 c.drawCircle(0, 0, 26, paint);
+                paint.setColor(col);
+                c.drawCircle(0, -3, 23, paint);
+                paint.setColor(Color.argb(140, 255, 255, 255));
+                c.drawCircle(-10, -12, 6, paint);
                 text.setColor(Color.WHITE);
                 text.setTextSize(30);
                 c.drawText(WEAPON_BADGE[i.kind], 0, 11, text);
@@ -1992,10 +2030,17 @@ public class RunGunActivity extends Activity {
             if (b.phase == 5) c.rotate((float) Math.sin(b.t * 20) * 6);
             float f = b.flash;
             float r = b.r;
+            olp.setStrokeWidth(10);
             switch (b.kind) {
                 case 0: {   // 铁罐大机器人
+                    rect.set(-r * 1.3f, r * 0.05f, -r * 0.7f, r * 0.35f); c.drawRoundRect(rect, 16, 16, olp);
+                    c.drawRect(-4, -r * 0.9f - 40, 4, -r * 0.9f, olp);
+                    c.drawCircle(0, -r * 0.9f - 44, 14, olp);
+                    rect.set(-r, -r * 0.9f, r * 0.9f, r * 0.92f); c.drawRoundRect(rect, 40, 40, olp);
+                    paint.setColor(tint(Color.rgb(96, 120, 132), f));
+                    c.drawRoundRect(rect, 40, 40, paint);
                     paint.setColor(tint(Color.rgb(120, 144, 156), f));
-                    rect.set(-r, -r * 0.9f, r * 0.9f, r * 0.92f); c.drawRoundRect(rect, 40, 40, paint);
+                    rect.set(-r, -r * 0.9f, r * 0.9f, r * 0.75f); c.drawRoundRect(rect, 40, 40, paint);
                     paint.setColor(tint(Color.rgb(176, 190, 197), f));
                     rect.set(-r * 0.85f, -r * 0.75f, r * 0.75f, -r * 0.45f); c.drawRoundRect(rect, 20, 20, paint);
                     for (int i = -1; i <= 1; i++) { paint.setColor(Color.rgb(84, 110, 122)); c.drawCircle(i * 40, r * 0.6f, 9, paint); }
@@ -2020,6 +2065,7 @@ public class RunGunActivity extends Activity {
                     path.cubicTo(-r * 1.2f - wob, -r * 0.4f, -r * 0.6f, -r * 1.05f, 0, -r * 1.05f + wob);
                     path.cubicTo(r * 0.6f, -r * 1.05f, r * 1.2f + wob, -r * 0.4f, r * 1.1f, r * 0.92f);
                     path.close();
+                    c.drawPath(path, olp);
                     c.drawPath(path, paint);
                     paint.setColor(Color.argb(90, 255, 255, 255));
                     c.drawCircle(-r * 0.5f, -r * 0.55f, 22, paint);
@@ -2029,7 +2075,10 @@ public class RunGunActivity extends Activity {
                     path.reset();
                     float cy = -r * 1.0f + wob;
                     path.moveTo(-50, cy); path.lineTo(-56, cy - 50); path.lineTo(-24, cy - 22); path.lineTo(0, cy - 60); path.lineTo(24, cy - 22); path.lineTo(56, cy - 50); path.lineTo(50, cy); path.close();
+                    c.drawPath(path, olp);
                     c.drawPath(path, paint);
+                    paint.setColor(Color.argb(150, 255, 255, 255));
+                    c.drawCircle(-30, cy - 14, 6, paint);
                     eye(-r * 0.4f, -r * 0.25f, 26, Color.rgb(33, 33, 33), -1);
                     eye(r * 0.15f, -r * 0.25f, 26, Color.rgb(33, 33, 33), -1);
                     // 嘴：出招前慢慢张开
@@ -2039,8 +2088,16 @@ public class RunGunActivity extends Activity {
                     break;
                 }
                 case 2: {   // 螺旋桨飞艇
+                    path.reset(); path.moveTo(r * 1.0f, -r * 0.2f); path.lineTo(r * 1.5f, -r * 0.75f); path.lineTo(r * 1.5f, r * 0.75f); path.lineTo(r * 1.0f, r * 0.2f); path.close();
+                    c.drawPath(path, olp);
+                    rect.set(-r * 0.5f, r * 0.55f, r * 0.4f, r * 0.95f); c.drawRoundRect(rect, 16, 16, olp);
+                    rect.set(-r * 1.25f, -r * 0.7f, r * 1.25f, r * 0.7f); c.drawOval(rect, olp);
+                    paint.setColor(tint(Color.rgb(255, 179, 0), f));
+                    c.drawOval(rect, paint);
                     paint.setColor(tint(Color.rgb(255, 202, 40), f));
-                    rect.set(-r * 1.25f, -r * 0.7f, r * 1.25f, r * 0.7f); c.drawOval(rect, paint);
+                    rect.set(-r * 1.22f, -r * 0.68f, r * 1.22f, r * 0.5f); c.drawOval(rect, paint);
+                    paint.setColor(Color.argb(100, 255, 255, 255));
+                    rect.set(-r * 0.8f, -r * 0.6f, r * 0.3f, -r * 0.38f); c.drawOval(rect, paint);
                     paint.setColor(tint(Color.rgb(255, 160, 0), f));
                     rect.set(-r * 1.25f, -r * 0.12f, r * 1.25f, r * 0.12f); c.drawRect(rect, paint);
                     // 尾翼和螺旋桨
@@ -2068,8 +2125,12 @@ public class RunGunActivity extends Activity {
                         for (int k = 0; k < 4; k++) { c.rotate(45); c.drawRect(-4, -40, 4, 40, paint); }
                         c.restore();
                     }
+                    for (int i = 0; i < 4; i++) { rect.set(-r + i * r * 0.55f, -r * 1.15f, -r + i * r * 0.55f + r * 0.32f, -r * 0.9f); c.drawRect(rect, olp); }
+                    rect.set(-r, -r * 0.95f, r, r * 0.55f); c.drawRoundRect(rect, 30, 30, olp);
+                    paint.setColor(tint(Color.rgb(72, 86, 170), f));
+                    c.drawRoundRect(rect, 30, 30, paint);
                     paint.setColor(tint(Color.rgb(92, 107, 192), f));
-                    rect.set(-r, -r * 0.95f, r, r * 0.55f); c.drawRoundRect(rect, 30, 30, paint);
+                    rect.set(-r, -r * 0.95f, r, r * 0.38f); c.drawRoundRect(rect, 30, 30, paint);
                     // 城垛
                     for (int i = 0; i < 4; i++) { rect.set(-r + i * r * 0.55f, -r * 1.15f, -r + i * r * 0.55f + r * 0.32f, -r * 0.9f); c.drawRect(rect, paint); }
                     paint.setColor(tint(Color.rgb(197, 202, 233), f));
@@ -2101,192 +2162,130 @@ public class RunGunActivity extends Activity {
 
         // ------------------------------------------------------------ HUD
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
+        private float panelW() { return 80 + maxHp * 44 + 70 + 64; }
 
         /** 玩家面板：固定宽度，「1P」+ 心 + 「×3」+ 武器徽章，数字变化不晃。 */
-        private void playerPanel(Canvas c, Player p, float left, float cy, float size) {
-            float ph = size * 1.7f;
-            float hw = size * 0.95f;
-            float wFixed = size * 1.9f + hw * maxHp + pw("×8", size) + ph;
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(left, cy - ph / 2, left + wFixed, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(size);
-            text.setColor(SUIT[p.id]);
-            c.drawText(p.id == 0 ? "1P" : "2P", left + size * 0.6f, cy + size * 0.36f, text);
-            float hx = left + size * 2.1f;
+        private void playerPanel(Canvas c, Player p, float left) {
+            float top = 22, hh = 64, wP = panelW();
+            ui.panel(c, left, top, left + wP, top + hh, hh / 2, Toon.dark(SUIT[p.id], 0.9f));
+            ui.label(c, p.id == 0 ? "1P" : "2P", left + 20, top + 45, 34, Color.WHITE, Toon.dark(SUIT[p.id], 0.55f), Paint.Align.LEFT);
+            olp.setStrokeWidth(0.3f);
             for (int i = 0; i < maxHp; i++) {
                 boolean full = i < p.hp && !p.out;
-                paint.setColor(full ? Color.rgb(255, 82, 120) : Color.argb(90, 255, 255, 255));
-                c.save(); c.translate(hx + i * hw + hw * 0.4f, cy - size * 0.05f); c.scale(size * 0.4f, size * 0.4f); c.drawPath(heart, paint); c.restore();
+                c.save(); c.translate(X0(left + 96 + i * 44), Y0(top + hh / 2 - 2)); c.scale(18 * s, 18 * s);
+                c.drawPath(heart, olp);
+                paint.setColor(full ? Color.rgb(255, 82, 120) : Color.rgb(255, 220, 228));
+                c.drawPath(heart, paint);
+                if (full) { paint.setColor(Color.argb(150, 255, 255, 255)); c.drawCircle(-0.4f, -0.3f, 0.17f, paint); }
+                c.restore();
             }
-            text.setColor(Color.WHITE);
-            c.drawText("×" + Math.max(0, p.lives), hx + maxHp * hw + size * 0.1f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            float bx = left + wFixed - ph / 2;
+            ui.label(c, "×" + Math.max(0, p.lives), left + 80 + maxHp * 44, top + 45, 34, Color.WHITE, Toon.dark(SUIT[p.id], 0.55f), Paint.Align.LEFT);
+            float bx = left + wP - hh / 2;
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(X0(bx), Y0(top + hh / 2), 25 * s, paint);
             paint.setColor(WEAPON_COLOR[p.weapon]);
-            c.drawCircle(bx, cy, ph * 0.38f, paint);
-            text.setColor(Color.WHITE);
-            text.setTextSize(size * 0.8f);
-            c.drawText(WEAPON_BADGE[p.weapon], bx, cy + size * 0.28f, text);
+            c.drawCircle(X0(bx), Y0(top + hh / 2), 21.5f * s, paint);
+            paint.setColor(Color.argb(120, 255, 255, 255));
+            c.drawCircle(X0(bx - 8), Y0(top + hh / 2 - 9), 5 * s, paint);
+            ui.label(c, WEAPON_BADGE[p.weapon], bx, top + hh / 2 + 10, 28, Color.WHITE, Toon.dark(WEAPON_COLOR[p.weapon], 0.55f), Paint.Align.CENTER);
         }
 
-        private float panelW(float size) {
-            float ph = size * 1.7f, hw = size * 0.95f;
-            return size * 1.9f + hw * maxHp + pw("×8", size) + ph;
-        }
+        private float X0(float x) { return ui.X(x); }
+        private float Y0(float y) { return ui.Y(y); }
 
-        private void drawHud(Canvas c, int w, int h) {
+        private void drawHud(Canvas c) {
             if (state == TITLE) return;
-            float size = h * 0.034f, cy = h * 0.06f, left = w * 0.025f, right = w * 0.975f;
-            playerPanel(c, pl[0], left, cy, size);
-            float p2x = left + panelW(size) + size * 0.6f;
-            if (pl[1].active) playerPanel(c, pl[1], p2x, cy, size);
+            playerPanel(c, pl[0], 30);
+            float p2x = 30 + panelW() + 16;
+            if (pl[1].active) playerPanel(c, pl[1], p2x);
             else if (state == PLAY) {
                 String js = p1Pad ? "遥控器按 OK 加入" : "手柄按 A 加入";
-                float k = 1 + 0.06f * (float) Math.max(0, Math.sin(joinPulse * 3));
-                pill(c, p2x + pw(js, size * 0.8f) / 2, cy, js, size * 0.8f, Color.argb(220, 255, 255, 255), k, 0);
+                ui.pill(c, p2x, 22, 330, null, js, 0xFF7E8CE0, (joinPulse % 1.6f) < 0.5f ? (joinPulse % 1.6f) / 0.5f : 0);
             }
-            String sc = "得分 " + Math.round(shownScore), bs = "最高 " + best;
-            float ws = Math.max(pw("得分 888888", size), pw(sc, size)), wb = Math.max(pw("最高 888888", size), pw(bs, size));
-            pill(c, right - ws / 2, cy, sc, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(scorePulse * Math.PI), ws);
-            pill(c, right - wb / 2, cy + size * 2, bs, size * 0.85f, Color.rgb(255, 213, 79), 1, Math.max(pw("最高 888888", size * 0.85f), pw(bs, size * 0.85f)));
-            String st = "第 " + (stage + 1) + " 关";
-            pill(c, right - ws - size * 0.6f - pw(st, size) / 2, cy, st, size, Color.rgb(178, 255, 89), 1, pw("第 8 关", size));
-            if (baby) {
-                String bb = "👶 宝宝模式";
-                float wbb = pw(bb, size * 0.85f);
-                pill(c, left + wbb / 2, cy + size * 2, bb, size * 0.85f, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            ui.pill(c, 1270, 22, 300, "⭐", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
+            ui.pill(c, 1270, 100, 300, "🏆", "最高 " + best, 0xFFFFB300, 0);
+            ui.pill(c, 1076, 22, 178, null, "第 " + (stage + 1) + " 关", 0xFF66BB6A, 0);
+            if (baby) ui.pill(c, 30, 100, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
             // 大家伙血条：底部居中，血量缓动减少
             if (boss.alive && boss.phase != 0) {
-                float bw = w * 0.5f, bh = h * 0.022f, bx = (w - bw) / 2, by = h * 0.93f;
-                text.setTextSize(size);
-                text.setColor(Color.WHITE);
-                c.drawText(BOSS_NAME[boss.kind] + (boss.angry ? " 💢" : ""), w / 2f, by - bh * 0.8f, text);
-                paint.setColor(Color.argb(120, 0, 0, 0));
-                rect.set(bx - 4, by - 4, bx + bw + 4, by + bh + 4);
-                c.drawRoundRect(rect, bh, bh, paint);
+                float bl = 400, br = 1200, bt = 836, bb = 866;
+                ui.label(c, BOSS_NAME[boss.kind] + (boss.angry ? " 💢" : ""), 800, 822, 34, Color.WHITE, Ui.INK, Paint.Align.CENTER);
+                ui.panel(c, bl, bt, br, bb, 15, 0xFF5D4A52);
+                float iw = br - bl - 8;
                 paint.setColor(Color.rgb(255, 205, 210));
-                rect.set(bx, by, bx + bw * Math.max(0, boss.shownHp / boss.maxHp), by + bh);
-                c.drawRoundRect(rect, bh / 2, bh / 2, paint);
+                rect.set(X0(bl + 4), Y0(bt + 4), X0(bl + 4 + iw * Math.max(0, boss.shownHp / boss.maxHp)), Y0(bb - 4));
+                c.drawRoundRect(rect, 11 * s, 11 * s, paint);
                 paint.setColor(Color.rgb(255, 82, 120));
-                rect.set(bx, by, bx + bw * Math.max(0, boss.hp / boss.maxHp), by + bh);
-                c.drawRoundRect(rect, bh / 2, bh / 2, paint);
+                rect.set(X0(bl + 4), Y0(bt + 4), X0(bl + 4 + iw * Math.max(0, boss.hp / boss.maxHp)), Y0(bb - 4));
+                c.drawRoundRect(rect, 11 * s, 11 * s, paint);
+                paint.setColor(Color.argb(90, 255, 255, 255));
+                rect.set(X0(bl + 10), Y0(bt + 6), X0(br - 10), Y0(bt + 12));
+                c.drawRoundRect(rect, 3 * s, 3 * s, paint);
             }
             // 关卡开始横幅 / 大家伙来啦横幅：弹进来，停一会，再缩走
-            if (bannerT < 2.4f) banner(c, w, h, bannerT, 2.4f, "第 " + (stage + 1) + " 关", STAGE_NAME[stage], Color.rgb(178, 255, 89));
-            if (bossBannerT < 2.6f) banner(c, w, h, bossBannerT, 2.6f, "大家伙来啦！", BOSS_NAME[stage], Color.rgb(255, 138, 128));
+            if (bannerT < 2.4f) banner(c, bannerT, 2.4f, "第 " + (stage + 1) + " 关", STAGE_NAME[stage], 0xFF43A047);
+            if (bossBannerT < 2.6f) banner(c, bossBannerT, 2.6f, "大家伙来啦！", BOSS_NAME[stage], 0xFFFF5252);
         }
 
-        private void banner(Canvas c, int w, int h, float t, float dur, String a, String b, int color) {
+        private void banner(Canvas c, float t, float dur, String a, String b, int color) {
             float k = t < 0.45f ? easeOutBack(t / 0.45f) : t > dur - 0.4f ? 1 - easeInCubic((t - (dur - 0.4f)) / 0.4f) : 1;
-            if (k <= 0) return;
-            float cy = h * 0.33f;
+            if (k <= 0.01f) return;
+            float cy = 300;
             c.save();
-            c.scale(0.6f + 0.4f * k, 0.6f + 0.4f * k, w / 2f, cy);
+            c.scale(0.6f + 0.4f * k, 0.6f + 0.4f * k, X0(800), Y0(cy));
             int al = (int) (255 * Math.min(1, Math.max(0, k)));
-            paint.setColor(Color.argb((int) (al * 0.55f), 0, 0, 0));
-            rect.set(w * 0.28f, cy - h * 0.09f, w * 0.72f, cy + h * 0.09f);
-            c.drawRoundRect(rect, h * 0.04f, h * 0.04f, paint);
-            text.setTextSize(h * 0.07f);
-            text.setColor((color & 0x00FFFFFF) | (al << 24));
-            c.drawText(a, w / 2f, cy - h * 0.005f, text);
-            text.setTextSize(h * 0.042f);
-            text.setColor(Color.argb(al, 255, 255, 255));
-            c.drawText(b, w / 2f, cy + h * 0.06f, text);
+            if (al < 250) c.saveLayerAlpha(X0(450), Y0(cy - 100), X0(1150), Y0(cy + 100), al);   // 只在弹进/缩走时用图层
+            ui.panel(c, 470, cy - 80, 1130, cy + 80, 40, Color.WHITE);
+            ui.title(c, a, 800, cy + 2, 64, color);
+            ui.center(c, b, 800, cy + 56, 36, 0xFF8D6E63);
+            if (al < 250) c.restore();
             c.restore();
         }
 
-        private String stars(int n) {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < 3; i++) sb.append(i < n ? "★" : "☆");
-            return sb.toString();
-        }
-
-        private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.62f, ch = h * 0.68f, cx = w / 2f, cy = h * 0.5f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(240, 28, 40, 64));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            String title, sub, l1 = null, l2 = null, l3 = null, hint;
-            int tc = Color.rgb(178, 255, 89);
-            float subK = 1;
+        private void drawCard(Canvas c) {
+            int accent = state == OVER ? 0xFF9575CD : state == PAUSE ? 0xFF42A5F5 : 0xFF29B6F6;
+            ui.beginCard(c, Math.max(0, cardT) * 0.38f, 1000, 620, accent);
+            cardHero.pose = state == CLEAR ? Toon.HAPPY : state == OVER ? Toon.SAD : state == PAUSE ? Toon.SIT : Toon.WAVE;
+            cardHero.draw(c, X0(380), Y0(340), 150 * s);
+            cardGoo.draw(c, X0(1220), Y0(340), 90 * s);
+            String btn;
+            String m0 = "▲ 音乐：" + (musicOn ? "开" : "关"), m1 = "▼ 音效：" + (soundOn ? "开" : "关");
             if (state == TITLE) {
-                title = "泡泡突击队";
+                ui.title(c, "泡泡突击队", 800, 250, 80, 0xFF29B6F6);
                 int stc = prefs.getInt("stars" + sel + (baby ? "_baby" : ""), 0);
-                sub = (sel > 0 ? "◀ " : "　 ") + "第 " + (sel + 1) + " 关 · " + STAGE_NAME[sel] + "  " + stars(stc) + (sel < unlocked ? " ▶" : " 　");
-                subK = 1 + 0.08f * (float) Math.sin(menuPulse * Math.PI);
-                l1 = "遥控器：◀▶ 跑 · ▲ 跳 · 按住 OK 连发（自动瞄准）· ▼ 趴下";
-                l2 = "手柄：A 跳 · 按住 X 连发 · 方向键瞄准（▲ 朝上 · ▲+◀▶ 斜上）";
-                l3 = "打气球拿新武器！另一个手柄 / 遥控器按 A 或 OK 一起玩";
-                hint = "按 OK 键开始";
+                String sub = (sel > 0 ? "◀ " : "　 ") + "第 " + (sel + 1) + " 关 · " + STAGE_NAME[sel] + (sel < unlocked ? " ▶" : " 　");
+                float k = 1 + 0.08f * (float) Math.sin(menuPulse * Math.PI);
+                c.save();
+                c.scale(k, k, X0(800), Y0(318));
+                ui.center(c, sub, 800, 332, 42, 0xFFFF7043);
+                c.restore();
+                for (int i = 0; i < 3; i++) ui.star(c, 740 + i * 60, 388, 22, i < stc, 0);
+                ui.center(c, "遥控器：◀▶ 跑 · ▲ 跳 · 按住 OK 连发（自动瞄准）· ▼ 趴下", 800, 450, 26, 0xFF8D6E63);
+                ui.center(c, "手柄：A 跳 · 按住 X 连发 · 方向键瞄准（▲ 朝上 · ▲+◀▶ 斜上）", 800, 488, 26, 0xFF8D6E63);
+                ui.center(c, "打气球拿新武器！另一个手柄 / 遥控器按 A 或 OK 一起玩", 800, 526, 26, 0xFF8D6E63);
+                btn = "OK 开始";
+                ui.button(c, 800, 612, 280, 80, btn, 0xFF4CAF50, 1);
+                ui.hints(c, 712, m0, m1, "返回 退出");
             } else if (state == PAUSE) {
-                title = "暂停"; tc = Color.rgb(255, 213, 79);
-                sub = "得分 " + score + " · 第 " + (stage + 1) + " 关";
-                l1 = "◀ 重新开始这一关　　再按 返回 退出";
-                hint = "按 OK 键继续";
+                ui.title(c, "暂停", 800, 270, 80, 0xFF42A5F5);
+                ui.center(c, "得分 " + score + " · 第 " + (stage + 1) + " 关", 800, 350, 42, 0xFFFF7043);
+                ui.button(c, 800, 500, 280, 84, "OK 继续", 0xFF4CAF50, 1);
+                ui.hints(c, 690, "◀ 重新开始这一关", m0, m1, "返回 退出");
             } else if (state == CLEAR) {
-                title = finalWin ? "全部通关，太厉害了！" : "过关啦！"; tc = Color.rgb(255, 213, 79);
-                sub = stars(starsGot) + "  " + score + " 分" + (newRecord ? " · 新纪录！" : "");
-                l1 = "打败了 " + totalKills + " 个小机器人和果冻怪";
-                hint = finalWin ? "按 OK 回到开始" : "按 OK 去下一关";
+                ui.title(c, finalWin ? "全部通关，太厉害了！" : "过关啦！", 800, 262, finalWin ? 62 : 80, 0xFFFF9F43);
+                ui.stars(c, 800, 365, starsGot, 3, cardAge);
+                ui.center(c, score + " 分" + (newRecord ? " · 新纪录！" : ""), 800, 458, 42, 0xFFFF7043);
+                ui.center(c, "打败了 " + totalKills + " 个小机器人和果冻怪", 800, 508, 28, 0xFF8D6E63);
+                ui.button(c, 800, 595, 300, 84, finalWin ? "OK 回到开始" : "OK 下一关", 0xFF4CAF50, 1);
+                ui.hints(c, 700, m0, m1, "返回 选关");
             } else {
-                title = "差一点点！"; tc = Color.WHITE;
-                sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
-                l1 = "第 " + (stage + 1) + " 关 · 打败了 " + totalKills + " 个小机器人";
-                hint = "真棒！按 OK 再试一次";
+                ui.title(c, "差一点点！", 800, 270, 80, 0xFF7E57C2);
+                ui.center(c, score + " 分" + (newRecord ? " · 新纪录！" : ""), 800, 360, 46, 0xFFFF7043);
+                ui.center(c, "第 " + (stage + 1) + " 关 · 打败了 " + totalKills + " 个小机器人 · 真棒！", 800, 425, 28, 0xFF8D6E63);
+                ui.button(c, 800, 540, 300, 84, "OK 再试一次", 0xFF4CAF50, 1);
+                ui.hints(c, 690, m0, m1, "返回 选关");
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.085f);
-            c.drawText(title, cx, y + ch * 0.17f, text);
-            c.save();
-            c.scale(subK, subK, cx, y + ch * 0.3f);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * 0.045f);
-            c.drawText(sub, cx, y + ch * 0.31f, text);
-            c.restore();
-            text.setTextSize(h * 0.028f);
-            text.setColor(Color.argb(225, 255, 255, 255));
-            if (l1 != null) c.drawText(l1, cx, y + ch * 0.43f, text);
-            if (l2 != null) c.drawText(l2, cx, y + ch * 0.51f, text);
-            if (l3 != null) c.drawText(l3, cx, y + ch * 0.59f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.71f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            float hk = 1 + 0.04f * (float) Math.sin(time * 4);
-            c.save();
-            c.scale(hk, hk, cx, y + ch * 0.86f);
-            c.drawText(hint, cx, y + ch * 0.88f, text);
-            c.restore();
-            c.restore();
+            ui.endCard(c);
         }
     }
 }

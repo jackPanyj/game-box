@@ -102,6 +102,8 @@ public class TankRpgActivity extends Activity {
         private static final float[] DIR_ANGLE = {-90, 0, 90, 180};
 
         private final Art a = new Art();
+        private final Ui kit = new Ui();   // 共享界面库（卡片、HUD 胶囊）
+        private final float[] titleFocus = new float[2];
         private final Random rnd = new Random();
         private final SharedPreferences prefs;
         private final boolean baby = KidCare.baby();
@@ -943,12 +945,14 @@ public class TankRpgActivity extends Activity {
         private void update(float dt) {
             time += dt;
             a.time = time;
-            cardT = Math.min(1, cardT + dt / 0.4f);
+            cardT += dt;
+            for (int i = 0; i < 2; i++) titleFocus[i] = Ui.approach(titleFocus[i], titleSel == i ? 1 : 0, 14, dt);
             toastT += dt;
             locT += dt;
             goldPulse = Math.max(0, goldPulse - dt * 4);
             menuPulse = Math.max(0, menuPulse - dt * 4);
             if (paused) return;
+            a.tick(dt);
             if (g != null) {
                 shownGold += (g.gold - shownGold) * Math.min(1, dt * 8);
                 if (Math.abs(g.gold - shownGold) < 0.5f) shownGold = g.gold;
@@ -983,6 +987,13 @@ public class TankRpgActivity extends Activity {
         }
 
         // ============================================================ 绘制
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            a.s = Math.max(w / W, h / H);
+            a.ox = (w - W * a.s) / 2; a.oy = (h - H * a.s) / 2;
+            kit.frame(a.s, a.ox, a.oy, w, h);
+        }
 
         @Override
         protected void onDraw(Canvas c) {
@@ -1103,21 +1114,14 @@ public class TankRpgActivity extends Activity {
 
         // ------------------------------------------------------------ HUD
         private void drawHud(Canvas c, int w, int h) {
-            float size = h * 0.036f, cy = h * 0.06f, left = w * 0.025f, gap = size * 0.5f;
-            String lv = "Lv " + g.lv;
-            String gold = "💰 " + Math.round(shownGold);
-            String tank = "🛡 " + g.tankHp + "/" + g.tankMax();
-            float wl = Math.max(a.pw("Lv 88", size), a.pw(lv, size));
-            float wg = Math.max(a.pw("💰 88888", size), a.pw(gold, size));
-            float wt = Math.max(a.pw("🛡 8888/8888", size), a.pw(tank, size));
-            int bg = Color.argb(110, 0, 0, 0);
-            a.pill(c, left + wl / 2, cy, lv, size, Color.WHITE, 1, wl, bg);
-            a.pill(c, left + wl + gap + wg / 2, cy, gold, size, Color.rgb(255, 213, 79), 1 + 0.08f * (float) Math.sin(goldPulse * Math.PI), wg, bg);
+            float size = h * 0.036f;
+            kit.pill(c, 40, 22, 170, "⭐", "Lv " + g.lv, 0xFF7E8CE0, 0);
+            kit.pill(c, 225, 22, 240, "💰", String.valueOf(Math.round(shownGold)), 0xFFFFA726, goldPulse);
             boolean broken = g.tankHp <= 0, low = g.tankHp < g.tankMax() / 4;
-            a.pill(c, left + wl + wg + gap * 2 + wt / 2, cy, tank, size, broken || low ? Color.rgb(255, 138, 128) : Color.rgb(178, 255, 89), 1, wt, bg);
-            float ny = cy + size * 2.0f;
-            if (baby) { drawBabyPill(c, h); ny += size * 2.0f; }
-            if (broken) a.pill(c, left + a.pw("🔧 坦克冒烟了，去车库修理吧", size * 0.8f) / 2, ny, "🔧 坦克冒烟了，去车库修理吧", size * 0.8f, Color.WHITE, 1, 0, Color.argb(170, 198, 40, 40));
+            kit.pill(c, 480, 22, 330, "🛡", g.tankHp + "/" + g.tankMax(), broken || low ? 0xFFE57373 : 0xFF66BB6A, 0);
+            float ny = 100;
+            if (baby) { drawBabyPill(c, h); ny += 80; }
+            if (broken) a.pill(c, a.X(40) + a.pw("🔧 坦克冒烟了，去车库修理吧", size * 0.8f) / 2, a.Y(ny + 26), "🔧 坦克冒烟了，去车库修理吧", size * 0.8f, Color.WHITE, 1, 0, Color.argb(200, 198, 40, 40));
             // 地名：进新地方时大字弹出，然后收到右上角
             float lt = locT;
             if (lt < 2.6f) {
@@ -1132,19 +1136,15 @@ public class TankRpgActivity extends Activity {
                 c.drawText(locName, w / 2f, h * 0.28f, a.text);
                 c.restore();
             }
-            float pwn = a.pw("📍 " + locName, size);
-            a.pill(c, w * 0.975f - pwn / 2, cy, "📍 " + locName, size, Color.WHITE, 1, 0, bg);
+            kit.text.setTextSize(36 * a.s);
+            float lw = kit.text.measureText(locName) / a.s + 64 + 4 + 30;   // 地名只在换地图时变，宽度不会晃
+            kit.pill(c, 1560 - lw, 22, lw, "📍", locName, 0xFF4DB6AC, 0);
         }
 
         private void drawBabyPill(Canvas c, int h) {
             if (!baby) return;
-            float size = h * 0.036f;
-            String bs = "👶 宝宝模式";
-            float wb = a.pw(bs, size);
-            float y = mode == BATTLE ? h - size * 1.2f : h * 0.06f + size * 2.0f;
-            float x = mode == BATTLE ? a.X(1010) - wb / 2 - size : getWidth() * 0.025f + wb / 2;
-            if (mode == BATTLE) y = a.Y(18) + size;
-            a.pill(c, x, y, bs, size, Color.rgb(255, 205, 210), 1, wb, Color.argb(110, 0, 0, 0));
+            if (mode == BATTLE) kit.pill(c, 1010 - 30 - 270, 18, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
+            else kit.pill(c, 40, 100, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
         // ------------------------------------------------------------ 对话框
@@ -1384,7 +1384,8 @@ public class TankRpgActivity extends Activity {
                 a.monster(c, kinds[i], cols[i], time + i);
                 c.restore();
             }
-            // 标题字：弹跳出现
+            card(c, w, h);
+            // 标题字：弹跳出现（画在卡片遮罩上面，保持鲜亮）
             float k = Art.easeOutBounce(Math.min(1, time / 1.2f));
             a.text.setTextSize(150 * a.s);
             float ty = a.Y(-100 + 290 * k);
@@ -1392,86 +1393,38 @@ public class TankRpgActivity extends Activity {
             c.drawText("坦克大冒险", a.X(800) + 8 * a.s, ty + 8 * a.s, a.text);
             a.text.setColor(Color.rgb(255, 167, 38));
             c.drawText("坦克大冒险", a.X(800), ty, a.text);
-            card(c, w, h);
-        }
-
-        private void card(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            float e = Art.easeOutBack(t);
-            float cw = 900, ch = 330, cx = 800, cy = 520;
-            c.save();
-            c.translate(0, (1 - e) * 110 * a.s);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, a.X(cx), a.Y(cy));
-            a.panel(c, a.X(cx - cw / 2), a.Y(cy - ch / 2), a.X(cx + cw / 2), a.Y(cy + ch / 2), Color.argb(232, 33, 43, 54));
-            float y = cy - ch / 2;
-            if (hasSave) {
-                String[] opt = {"▶ 继续冒险", "重新开始"};
-                for (int i = 0; i < 2; i++) {
-                    float ox = cx - 200 + i * 400;
-                    boolean sel = titleSel == i;
-                    if (sel) {
-                        a.paint.setColor(Color.argb(210, 255, 202, 40));
-                        float pul = 1 + 0.03f * (float) Math.sin(time * 5);
-                        a.rect.set(a.X(ox - 170 * pul), a.Y(y + 40), a.X(ox + 170 * pul), a.Y(y + 116));
-                        c.drawRoundRect(a.rect, 30 * a.s, 30 * a.s, a.paint);
-                    }
-                    a.text.setTextSize(46 * a.s);
-                    a.text.setColor(sel ? Color.rgb(50, 40, 20) : Color.WHITE);
-                    c.drawText(opt[i], a.X(ox), a.Y(y + 94), a.text);
-                }
-                a.text.setTextSize(30 * a.s);
-                a.text.setColor(Color.rgb(255, 213, 79));
-                c.drawText(titleSel == 0 ? saveInfo : confirmNew ? "旧的存档会没掉哦！再按一次 OK 确定" : "从头开始新的冒险", a.X(cx), a.Y(y + 168), a.text);
-            } else {
-                a.text.setTextSize(40 * a.s);
-                a.text.setColor(Color.rgb(255, 213, 79));
-                c.drawText("开着小坦克，帮大家打倒捣蛋机器人！", a.X(cx), a.Y(y + 90), a.text);
-                a.text.setTextSize(30 * a.s);
-                a.text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText("方向键走路 · OK 说话和确认 · 返回 暂停", a.X(cx), a.Y(y + 150), a.text);
-            }
-            a.text.setTextSize(28 * a.s);
-            a.text.setColor(Color.argb(210, 255, 255, 255));
-            c.drawText((hasSave ? "◀ ▶ 选择　　" : "") + "▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), a.X(cx), a.Y(y + 222), a.text);
-            a.text.setTextSize(42 * a.s);
-            a.text.setColor(Color.WHITE);
-            c.drawText(hasSave ? "按 OK 键出发" : "按 OK 键开始冒险", a.X(cx), a.Y(y + 292), a.text);
-            c.restore();
             drawBabyTitle(c, h);
         }
 
+        private void card(Canvas c, int w, int h) {
+            kit.beginCard(c, cardT, 940, 420, 0xFFFFA726);
+            if (hasSave) {
+                String[] opt = {"▶ 继续冒险", "重新开始"};
+                for (int i = 0; i < 2; i++) kit.button(c, 800 - 210 + i * 420, 345, 340, 84, opt[i], i == 0 ? 0xFF66BB6A : 0xFFFF8A65, titleFocus[i]);
+                kit.center(c, titleSel == 0 ? saveInfo : confirmNew ? "旧的存档会没掉哦！再按一次 OK 确定" : "从头开始新的冒险", 800, 440, 30, 0xFF8D6E63);
+                kit.hints(c, 520, "◀ ▶ 选择", "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+                kit.center(c, "按 OK 键出发", 800, 612, 40, 0xFFFF7043);
+            } else {
+                kit.center(c, "开着小坦克，帮大家打倒捣蛋机器人！", 800, 340, 38, 0xFFFF7043);
+                kit.center(c, "方向键走路 · OK 说话和确认 · 返回 暂停", 800, 400, 28, 0xFF8D6E63);
+                kit.hints(c, 480, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+                kit.button(c, 800, 580, 360, 84, "OK 开始冒险", 0xFFFFA726, 1);
+            }
+            kit.endCard(c);
+        }
+
         private void drawBabyTitle(Canvas c, int h) {
-            if (!baby) return;
-            float size = h * 0.036f;
-            float wb = a.pw("👶 宝宝模式", size);
-            a.pill(c, getWidth() * 0.025f + wb / 2, h * 0.06f, "👶 宝宝模式", size, Color.rgb(255, 205, 210), 1, wb, Color.argb(110, 0, 0, 0));
+            if (baby) kit.pill(c, 40, 22, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
         private void drawPause(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            a.paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, a.paint);
-            float e = Art.easeOutBack(t);
-            float cw = 820, ch = 420, cx = 800, cy = 450;
-            c.save();
-            c.translate(0, (1 - e) * 110 * a.s);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, a.X(cx), a.Y(cy));
-            a.panel(c, a.X(cx - cw / 2), a.Y(cy - ch / 2), a.X(cx + cw / 2), a.Y(cy + ch / 2), Color.argb(238, 33, 43, 54));
-            float y = cy - ch / 2;
-            a.text.setTextSize(80 * a.s);
-            a.text.setColor(Color.rgb(255, 213, 79));
-            c.drawText("休息一下", a.X(cx), a.Y(y + 110), a.text);
-            a.text.setTextSize(34 * a.s);
-            a.text.setColor(Color.rgb(178, 255, 89));
-            c.drawText("已经自动存档啦", a.X(cx), a.Y(y + 175), a.text);
-            a.text.setTextSize(30 * a.s);
-            a.text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), a.X(cx), a.Y(y + 245), a.text);
-            c.drawText("再按 返回 退出游戏", a.X(cx), a.Y(y + 295), a.text);
-            a.text.setTextSize(44 * a.s);
-            a.text.setColor(Color.WHITE);
-            c.drawText("按 OK 键继续", a.X(cx), a.Y(y + 370), a.text);
-            c.restore();
+            kit.beginCard(c, cardT, 820, 500, 0xFFFFCA28);
+            kit.title(c, "休息一下", 800, 320, 80, 0xFFFF8F00);
+            kit.center(c, "已经自动存档啦", 800, 392, 34, 0xFF66BB6A);
+            kit.center(c, "再按 返回 退出游戏", 800, 452, 30, 0xFF8D6E63);
+            kit.hints(c, 530, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+            kit.button(c, 800, 622, 300, 80, "OK 继续", 0xFFFFA726, 1);
+            kit.endCard(c);
         }
 
         private void drawEnding(Canvas c, int w, int h) {
@@ -1490,30 +1443,19 @@ public class TankRpgActivity extends Activity {
             }
             float hop = Math.abs((float) Math.sin(endT * 4));
             c.save(); c.translate(a.X(560), a.Y(760)); c.scale(a.s * 0.8f, a.s * 0.8f); a.tankSide(c, g.cannon, g.armor, g.engine, 0, 0, true, false); c.restore();
-            c.save(); c.translate(a.X(830), a.Y(780 - hop * 20)); c.scale(a.s * 1.3f, a.s * 1.3f); a.npc(c, MapData.L_MEI, endT); c.restore();
-            c.save(); c.translate(a.X(960), a.Y(790)); c.scale(a.s * 1.2f, a.s * 1.2f); a.dog(c, endT, true); c.restore();
-            c.save(); c.translate(a.X(1110), a.Y(780)); c.scale(a.s * 1.3f, a.s * 1.3f); a.npc(c, MapData.L_DOCTOR, endT); c.restore();
+            c.save(); c.translate(a.X(830), a.Y(780 - hop * 20)); c.scale(a.s * 1.3f, a.s * 1.3f); a.npc(c, MapData.L_MEI, endT, Toon.HAPPY); c.restore();
+            c.save(); c.translate(a.X(960), a.Y(790)); c.scale(a.s * 1.2f, a.s * 1.2f); a.dog(c, Toon.HAPPY); c.restore();
+            c.save(); c.translate(a.X(1110), a.Y(780)); c.scale(a.s * 1.3f, a.s * 1.3f); a.npc(c, MapData.L_DOCTOR, endT, Toon.WAVE); c.restore();
             c.save(); c.translate(a.X(1300), a.Y(790 - hop * 14)); c.scale(a.s * 0.55f, a.s * 0.55f); a.monster(c, Data.K_GIANT, Data.M_COLOR[Data.FINAL], endT); c.restore();
             if (endCard) {
-                float t = Math.max(0, cardT);
-                float e = Art.easeOutBack(t);
-                float cw = 900, ch = 380, cx = 800, cy = 330;
-                c.save();
-                c.translate(0, (1 - e) * 110 * a.s);
-                c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, a.X(cx), a.Y(cy));
-                a.panel(c, a.X(cx - cw / 2), a.Y(cy - ch / 2), a.X(cx + cw / 2), a.Y(cy + ch / 2), Color.argb(232, 33, 43, 54));
-                float y = cy - ch / 2;
-                a.text.setTextSize(84 * a.s);
-                a.text.setColor(Color.rgb(255, 213, 79));
-                c.drawText("大冒险完成！", a.X(cx), a.Y(y + 110), a.text);
-                a.text.setTextSize(34 * a.s);
-                a.text.setColor(Color.WHITE);
+                kit.beginCard(c, cardT, 940, 440, 0xFFFFCA28);
+                kit.title(c, "大冒险完成！", 800, 330, 80, 0xFFFF8F00);
                 int min = g.playSec / 60, opened = Integer.bitCount(g.chests);
-                c.drawText("队伍 Lv " + g.lv + " · 用时 " + (min / 60) + " 小时 " + (min % 60) + " 分 · 宝箱 " + opened + "/" + MapData.CHESTS.length, a.X(cx), a.Y(y + 185), a.text);
-                c.drawText("谢谢你帮大家交到了新朋友！", a.X(cx), a.Y(y + 245), a.text);
-                a.text.setTextSize(42 * a.s);
-                c.drawText("按 OK 键回到标题", a.X(cx), a.Y(y + 325), a.text);
-                c.restore();
+                kit.center(c, "队伍 Lv " + g.lv + " · 用时 " + (min / 60) + " 小时 " + (min % 60) + " 分 · 宝箱 " + opened + "/" + MapData.CHESTS.length, 800, 405, 32, 0xFF6D5A63);
+                kit.center(c, "谢谢你帮大家交到了新朋友！", 800, 460, 32, 0xFF6D5A63);
+                kit.stars(c, 800, 535, 3, 3, cardT);
+                kit.button(c, 800, 620, 340, 76, "OK 回到标题", 0xFFFFA726, 1);
+                kit.endCard(c);
             }
         }
     }

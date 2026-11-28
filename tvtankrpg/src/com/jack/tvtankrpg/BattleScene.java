@@ -46,7 +46,8 @@ final class BattleScene {
     private String msg = "";
     private float msgChars;
     // 显示用的数值（命中那一刻才变，再缓动追过去）
-    private float[] enVis, enShown, enShake, enFlash, enKo, enLunge;
+    private float[] enVis, enShown, enShake, enKo, enLunge;
+    private Critter[] enC;   // 每个敌人自己的一份角色（受伤闪白、动作各管各的）
     private float tankVis, heroVis, friendVis, dogVis, shellsVis;
     private float tankShown, heroShown, friendShown, dogShown;
     private final float[] pShake = new float[4], pLunge = new float[4];
@@ -60,8 +61,9 @@ final class BattleScene {
         this.g = g; this.baby = baby; this.area = area;
         b = new Battle(g, ids, baby, rnd);
         int n = ids.length;
-        enVis = new float[n]; enShown = new float[n]; enShake = new float[n]; enFlash = new float[n]; enKo = new float[n]; enLunge = new float[n];
-        for (int i = 0; i < n; i++) { enVis[i] = enShown[i] = b.en[i].hp; enKo[i] = -1; }
+        enVis = new float[n]; enShown = new float[n]; enShake = new float[n]; enKo = new float[n]; enLunge = new float[n];
+        enC = new Critter[n];
+        for (int i = 0; i < n; i++) { enVis[i] = enShown[i] = b.en[i].hp; enKo[i] = -1; enC[i] = Art.makeMonster(b.en[i].kind); }
         tankVis = tankShown = g.tankHp; heroVis = heroShown = g.heroHp; friendVis = friendShown = g.friendHp; dogVis = dogShown = g.dogHp;
         shellsVis = g.shells;
         heroOut = exposed() ? 1 : 0;
@@ -200,7 +202,7 @@ final class BattleScene {
                 if (i < 0 || i >= enVis.length) break;
                 enVis[i] = Math.max(0, enVis[i] - e.val);
                 enShake[i] = e.type == Battle.EV_CANNON ? 0.45f : 0.3f;
-                enFlash[i] = 1;
+                enC[i].hurt();
                 float[] p = enemyPos(i);
                 pop(p[0], p[1] - 170 * p[2], String.valueOf(e.val), e.type == Battle.EV_CANNON ? Color.rgb(255, 213, 79) : Color.WHITE, e.type == Battle.EV_CANNON ? 72 : 58);
                 burst(p[0], p[1] - 80 * p[2], e.type == Battle.EV_CANNON ? 22 : 8, e.type == Battle.EV_CANNON ? Color.rgb(255, 167, 38) : Color.rgb(255, 241, 118), e.type == Battle.EV_CANNON);
@@ -214,6 +216,9 @@ final class BattleScene {
                 else if (d == Battle.FRIEND) friendVis = Math.max(0, friendVis - e.val);
                 else if (d == Battle.DOG) dogVis = Math.max(0, dogVis - e.val);
                 if (d >= 0 && d < 4) pShake[d] = 0.35f;
+                if (d == Battle.HERO) a.heroT.hurt();
+                else if (d == Battle.FRIEND) a.npcToon(MapData.L_MEI).hurt();
+                else if (d == Battle.DOG) a.dogC.hurt();
                 float[] p = partyPos(d);
                 pop(p[0], p[1] - (d == Battle.TANK ? 260 : 130), String.valueOf(e.val), Color.rgb(255, 138, 128), 58);
                 burst(p[0], p[1] - (d == Battle.TANK ? 120 : 60), 6, Color.rgb(255, 255, 255), false);
@@ -287,9 +292,10 @@ final class BattleScene {
         for (int i = 0; i < enVis.length; i++) {
             enShown[i] += (enVis[i] - enShown[i]) * k;
             enShake[i] = Math.max(0, enShake[i] - dt);
-            enFlash[i] = Math.max(0, enFlash[i] - dt * 5);
             if (enKo[i] >= 0) enKo[i] += dt;
             enLunge[i] = Math.max(0, enLunge[i] - dt);
+            enC[i].pose = enKo[i] >= 0 ? Toon.HURT : enLunge[i] > 0 ? Toon.JUMP : Toon.IDLE;
+            enC[i].update(dt);
         }
         for (int i = 0; i < 4; i++) { pShake[i] = Math.max(0, pShake[i] - dt); pLunge[i] = Math.max(0, pLunge[i] - dt); }
         tankShown += (tankVis - tankShown) * k; heroShown += (heroVis - heroShown) * k;
@@ -515,9 +521,7 @@ final class BattleScene {
         c.scale(a.s * k * sc * (1 + sq), a.s * k * sc * (1 - sq));
         if (rot != 0) c.rotate(rot, 0, -80);
         if (alpha < 1) c.saveLayerAlpha(-260, -420, 260, 60, (int) (255 * alpha), Canvas.ALL_SAVE_FLAG);
-        a.flash = enFlash[i];
-        a.monster(c, e.kind, e.id < Data.M_COLOR.length ? Data.M_COLOR[e.id] : Color.GRAY, a.time + i * 0.7f);
-        a.flash = 0;
+        a.monster(c, enC[i], e.kind, e.id < Data.M_COLOR.length ? Data.M_COLOR[e.id] : Color.GRAY);
         if (ko >= 0) {   // 晕晕的星星眼
             for (int s = 0; s < 3; s++) {
                 double an = a.time * 8 + s * Math.PI * 2 / 3;
@@ -564,7 +568,7 @@ final class BattleScene {
             c.save();
             c.translate(a.X(x), a.Y(p[1] - hop));
             c.scale(a.s * 1.1f, a.s * (dogVis <= 0 ? 0.6f : 1.1f));
-            a.dog(c, a.time, pLunge[Battle.DOG] > 0);
+            a.dog(c, dogVis <= 0 ? Toon.SLEEP : pLunge[Battle.DOG] > 0 ? Toon.RUN : victory > 0 ? Toon.HAPPY : Toon.IDLE);
             c.restore();
         }
         if (!g.inTank || heroOut > 0.5f) drawHuman(c, Battle.HERO, heroVis <= 0, hop);
@@ -583,7 +587,7 @@ final class BattleScene {
         c.translate(a.X(x), a.Y(p[1] - (fainted ? 0 : hop)));
         c.scale(a.s * 1.25f, a.s * 1.25f);
         if (fainted) c.rotate(-80, 0, -10);
-        a.person(c, who == Battle.FRIEND, a.time);
+        a.person(c, who == Battle.FRIEND, fainted ? Toon.HURT : pLunge[who] > 0 ? Toon.RUN : hop > 0 ? Toon.HAPPY : Toon.IDLE);
         c.restore();
     }
 

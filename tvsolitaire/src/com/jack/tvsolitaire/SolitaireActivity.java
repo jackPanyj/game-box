@@ -130,10 +130,22 @@ public class SolitaireActivity extends Activity {
         private boolean holding, stuck, celebrating, autoRun, newBest;
         private int holdFrom, holdCount;
         private int[] hint;
-        private float time, cardT, menuT = 1, idleT, autoT, celebT, launchT, shakeT, hudPulse, btnPulseUndo, btnPulseAuto;
+        private float time, cardT, idleT, autoT, celebT, launchT, shakeT, hudPulse, btnPulseUndo, btnPulseAuto;
         private int launchIdx;
         private float selL, selT, selR, selB, selFL, selFT, selFR, selFB, selTw = 1;
         private Shader felt;
+        private final Ui ui = new Ui();
+        private final Toon dealer = makeDealer();
+        private final float[] menuF = new float[3];
+
+        /** 卡片上的小牌手：戴王冠的小朋友。 */
+        private static Toon makeDealer() {
+            Toon k = new Toon();
+            k.hairStyle = Toon.HAIR_BOB; k.hair = 0xFF3E2723; k.hat = Toon.HAT_CROWN; k.hatColor = 0xFFFFCA28;
+            k.shirt = 0xFFE53935; k.pants = 0xFF283593; k.shoes = 0xFF6D4C41;
+            k.rebuild();
+            return k;
+        }
         private int shaderH = -1;
 
         GameView(Context context) {
@@ -201,7 +213,7 @@ public class SolitaireActivity extends Activity {
 
         private void openPause() {
             if (holding) holding = false;
-            state = PAUSE; cardT = 0; menuSel = 0; menuT = 1;
+            state = PAUSE; cardT = 0; menuSel = 0;
             if (music != null) music.pause();
         }
 
@@ -245,7 +257,7 @@ public class SolitaireActivity extends Activity {
             }
             if (!autoRun && k.stuck()) {
                 stuck = true;
-                state = OVER; cardT = -0.5f; menuSel = 0; menuT = 1;
+                state = OVER; cardT = -0.5f; menuSel = 0;
                 if (music != null) music.pause();
             }
         }
@@ -428,10 +440,10 @@ public class SolitaireActivity extends Activity {
                 case KeyEvent.KEYCODE_DPAD_DOWN:
                     soundOn = !soundOn; prefs.edit().putBoolean("sound", soundOn).apply(); sound(Sfx.CLICK); return true;
                 case KeyEvent.KEYCODE_DPAD_LEFT:
-                    if (menuSel > 0) { menuSel--; menuT = 0; sound(Sfx.MOVE); }
+                    if (menuSel > 0) { menuSel--; sound(Sfx.MOVE); }
                     return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
-                    if (menuSel < menuCount - 1) { menuSel++; menuT = 0; sound(Sfx.MOVE); }
+                    if (menuSel < menuCount - 1) { menuSel++; sound(Sfx.MOVE); }
                     return true;
             }
             return false;
@@ -525,8 +537,10 @@ public class SolitaireActivity extends Activity {
             for (Iterator<Bit> it = bits.iterator(); it.hasNext(); ) {
                 Bit b = it.next(); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 900 * dt; if (b.life <= 0) it.remove();
             }
-            cardT = Math.min(1, cardT + dt / 0.4f);
-            menuT = Math.min(1, menuT + dt / 0.2f);
+            cardT = Math.min(10, cardT + dt);
+            for (int i = 0; i < 3; i++) menuF[i] = Ui.approach(menuF[i], menuSel == i ? 1 : 0, 14, dt);
+            dealer.pose = state == TITLE ? Toon.WAVE : state == PAUSE ? Toon.SIT : stuck ? Toon.SAD : Toon.HAPPY;
+            dealer.update(dt);
             hudPulse = Math.max(0, hudPulse - dt * 4);
             btnPulseUndo = Math.max(0, btnPulseUndo - dt * 3);
             btnPulseAuto = Math.max(0, btnPulseAuto - dt * 3);
@@ -625,7 +639,7 @@ public class SolitaireActivity extends Activity {
 
         private void finishCelebrate() {
             celebrating = false;
-            state = OVER; stuck = false; cardT = 0; menuSel = 0; menuT = 1;
+            state = OVER; stuck = false; cardT = 0; menuSel = 0;
             for (int i = 0; i < 40; i++) sparkle(200 + random.nextFloat() * 1200, 200 + random.nextFloat() * 400, 1);
         }
 
@@ -699,6 +713,7 @@ public class SolitaireActivity extends Activity {
             int w = getWidth(), h = getHeight();
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
             if (shaderH != h) {
                 felt = new LinearGradient(0, 0, 0, h, Color.rgb(46, 125, 50), Color.rgb(20, 83, 45), Shader.TileMode.CLAMP);
                 shaderH = h;
@@ -838,10 +853,9 @@ public class SolitaireActivity extends Activity {
                 float cx = X(x + CW / 2), cy = Y(y + 70);
                 c.save();
                 c.scale(kk, kk, cx, cy);
-                paint.setColor(Color.argb(70, 0, 0, 0));
-                rect.set(X(x), Y(y), X(x + CW), Y(y + 176));
-                c.drawRoundRect(rect, 26 * s, 26 * s, paint);
-                paint.setColor(bi == 0 ? Color.rgb(129, 212, 250) : Color.rgb(255, 213, 79));
+                int bcol = bi == 0 ? 0xFF29B6F6 : 0xFFFFB300;
+                ui.panel(c, x, y, x + CW, y + 176, 26, bcol);
+                paint.setColor(Color.WHITE);
                 if (bi == 0) {   // 撤销：往回绕的箭头
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setStrokeWidth(10 * s);
@@ -866,19 +880,13 @@ public class SolitaireActivity extends Activity {
                     path.lineTo(cx + 24 * s, cy - 16 * s);
                     path.close();
                     c.drawPath(path, paint);
-                    paint.setColor(Color.rgb(33, 33, 33));
+                    paint.setColor(bcol);
                     rect.set(cx - 8 * s, cy - 18 * s, cx + 8 * s, cy + 22 * s);
                     c.drawRect(rect, paint);
                 }
-                text.setTextSize(30 * s);
-                text.setColor(Color.WHITE);
                 String label = bi == 0 ? "撤销" : "收牌";
-                c.drawText(label, cx, Y(y + 138), text);
-                if (bi == 0) {
-                    text.setTextSize(24 * s);
-                    text.setColor(Color.argb(200, 255, 255, 255));
-                    c.drawText(baby ? "不限次" : "还有 " + undosLeft + " 次", cx, Y(y + 166), text);
-                }
+                ui.label(c, label, x + CW / 2, y + 140, 32, Color.WHITE, Toon.dark(bcol, 0.6f), Paint.Align.CENTER);
+                if (bi == 0) ui.label(c, baby ? "不限次" : "还有 " + undosLeft + " 次", x + CW / 2, y + 167, 24, Color.WHITE, Toon.dark(bcol, 0.6f), Paint.Align.CENTER);
                 c.restore();
             }
         }
@@ -970,6 +978,10 @@ public class SolitaireActivity extends Activity {
             paint.setColor(Color.argb(alpha * 60 / 255, 0, 0, 0));
             rect.set(L + 2 * s, T + 4 * s, R + 2 * s, B + 4 * s);
             c.drawRoundRect(rect, rad, rad, paint);
+            float o = 3 * s;   // 深色描边
+            paint.setColor((Toon.OUTLINE & 0x00FFFFFF) | (alpha << 24));
+            rect.set(L - o, T - o, R + o, B + o);
+            c.drawRoundRect(rect, rad + o, rad + o, paint);
             if (!up) {
                 paint.setColor(Color.argb(alpha, 26, 35, 126));
                 rect.set(L, T, R, B);
@@ -995,11 +1007,12 @@ public class SolitaireActivity extends Activity {
             paint.setColor(Color.argb(alpha, 255, 255, 255));
             rect.set(L, T, R, B);
             c.drawRoundRect(rect, rad, rad, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(2 * s);
-            paint.setColor(Color.argb(alpha, 200, 200, 200));
+            paint.setColor(Color.argb(alpha * 22 / 255, 60, 40, 50));   // 下面一点点暗
+            rect.set(L, B - 40 * s, R, B);
+            c.save(); c.clipRect(rect);
+            rect.set(L, T, R, B);
             c.drawRoundRect(rect, rad, rad, paint);
-            paint.setStyle(Paint.Style.FILL);
+            c.restore();
             int suit = Klondike.suit(card), rank = Klondike.rank(card);
             int ink = Klondike.red(card) ? Color.argb(alpha, 229, 57, 53) : Color.argb(alpha, 33, 33, 33);
             // 左上角：点数 + 小花色（叠起来的时候也看得清）
@@ -1117,115 +1130,51 @@ public class SolitaireActivity extends Activity {
             }
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float kk, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(kk, kk, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {   // 固定宽度：文字靠左，位数变化时不挪动
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c, int w, int h) {
             if (state == TITLE) return;
-            float size = h * 0.032f, cy = Y(52), left = X(215), right = X(1375);
-            String a = "步数 " + moves;
-            float wa = pw("步数 8888", size);
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.06f * (float) Math.sin(hudPulse * Math.PI), wa);
-            String b = "赢了 " + wins + " 局";
-            float wb = pw("赢了 8888 局", size);
-            pill(c, left + wa + size * 0.5f + wb / 2, cy, b, size, Color.rgb(255, 213, 79), 1, wb);
+            ui.pill(c, 215, 22, 250, "👣", "步数 " + moves, 0xFF29B6F6, hudPulse);
+            ui.pill(c, 480, 22, 300, "🏆", "赢了 " + wins + " 局", 0xFFFFB300, 0);
             int done = 0;
             for (int f = 0; f < 4; f++) done += k.n[FOUND + f];
-            String d = "收好 " + done + " / 52";
-            float wd = pw("收好 88 / 52", size);
-            pill(c, right - wd / 2, cy, d, size, Color.rgb(200, 230, 201), 1, wd);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, right - wd - size * 0.5f - wbb / 2, cy, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            ui.pill(c, 1075, 22, 300, "✅", "收好 " + done + " / 52", 0xFF66BB6A, 0);
+            if (baby) ui.pill(c, 792, 22, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
         private void drawCard(Canvas c, int w, int h) {
             float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.56f, ch = h * 0.58f, cx = w / 2f, cy = h * 0.5f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(242, 23, 64, 40));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
             String title, sub, l1;
             String[] items;
-            int tc = Color.rgb(178, 255, 89);
+            int tc = 0xFF2E7D32, accent = 0xFF43A047;
             if (state == TITLE) {
                 title = "纸牌接龙"; sub = "把四种花色从 A 到 K 收到右上角";
                 l1 = "红黑交替、一张比一张小往下接 · 空列放 K";
                 items = new String[]{"开始"};
             } else if (state == PAUSE) {
-                title = "休息一下"; tc = Color.rgb(255, 213, 79); sub = "已经走了 " + moves + " 步";
+                title = "休息一下"; tc = 0xFFFF8F00; accent = 0xFFFFB300; sub = "已经走了 " + moves + " 步";
                 l1 = "再按 返回 退出";
                 items = new String[]{"继续", "撤销", "新的一局"};
             } else if (stuck) {
-                title = "差一点点！"; tc = Color.WHITE; sub = "这副牌走不动了，换一副新牌吧";
+                title = "差一点点！"; tc = 0xFFFF7043; accent = 0xFFFF7043; sub = "这副牌走不动了，换一副新牌吧";
                 l1 = "也可以悔一步试试别的走法";
                 items = new String[]{"新的一局", "悔一步"};
             } else {
-                title = "你赢啦！"; sub = moves + " 步" + (newBest ? " · 新纪录！" : best > 0 ? " · 最少 " + best + " 步" : "");
+                title = "你赢啦！"; tc = 0xFFE53935; accent = 0xFFFFCA28;
+                sub = moves + " 步" + (newBest ? " · 新纪录！" : best > 0 ? " · 最少 " + best + " 步" : "");
                 l1 = "已经赢了 " + wins + " 局，真棒！";
                 items = new String[]{"再来一局"};
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.085f);
-            c.drawText(title, cx, y + ch * 0.19f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * 0.038f);
-            c.drawText(sub, cx, y + ch * 0.32f, text);
-            float isz = h * 0.036f, gap = isz * 0.8f, total = 0;
-            float[] iw = new float[items.length];
-            for (int i = 0; i < items.length; i++) { iw[i] = pw(items[i], isz) + isz * 0.4f; total += iw[i]; }
-            total += gap * (items.length - 1);
-            float ix = cx - total / 2, iy = y + ch * 0.5f;
-            for (int i = 0; i < items.length; i++) {
-                boolean sel = i == menuSel;
-                float kk = sel ? 0.9f + 0.18f * easeOutBack(menuT) : 0.92f;
-                float mx = ix + iw[i] / 2;
-                c.save();
-                c.scale(kk, kk, mx, iy);
-                paint.setColor(sel ? Color.rgb(255, 193, 7) : Color.argb(70, 255, 255, 255));
-                rect.set(ix, iy - isz * 0.95f, ix + iw[i], iy + isz * 0.95f);
-                c.drawRoundRect(rect, isz, isz, paint);
-                text.setTextSize(isz);
-                text.setColor(sel ? Color.rgb(23, 64, 40) : Color.WHITE);
-                c.drawText(items[i], mx, iy + isz * 0.36f, text);
-                c.restore();
-                ix += iw[i] + gap;
-            }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText(items.length > 1 ? "◀ ▶ 选择" : "方向键移动 · OK 拿起 / 放下", cx, y + ch * 0.64f, text);
-            c.drawText(l1, cx, y + ch * 0.73f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.82f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.042f);
-            c.drawText("按 OK 键确定", cx, y + ch * 0.94f, text);
-            c.restore();
+            ui.beginCard(c, t, 1000, 600, accent);
+            ui.title(c, title, 800, 252, 80, tc);
+            ui.center(c, sub, 800, 330, 38, Ui.INK);
+            int[] cols = {0xFF4CAF50, 0xFF42A5F5, 0xFFAB47BC};
+            float bw = items.length == 3 ? 240 : 260, gap = bw + 30;
+            for (int i = 0; i < items.length; i++)
+                ui.button(c, 800 + (i - (items.length - 1) / 2f) * gap, 440, bw, 84, items[i], cols[i], menuF[i]);
+            ui.center(c, items.length > 1 ? "◀ ▶ 选择" : "方向键移动 · OK 拿起 / 放下", 800, 530, 28, 0xFF8A7880);
+            ui.center(c, l1, 800, 576, 28, 0xFF7A6870);
+            ui.hints(c, 682, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"), "OK 确定");
+            dealer.draw(c, ui.X(400), ui.Y(338), 150 * s);
+            ui.endCard(c);
         }
     }
 }

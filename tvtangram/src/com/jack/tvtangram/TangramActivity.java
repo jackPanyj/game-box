@@ -20,7 +20,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 
-import java.util.ArrayList;
 import java.util.Random;
 
 /**
@@ -118,7 +117,6 @@ public class TangramActivity extends Activity {
             float ds() { return s0 + (s1 - s0) * easeInOutCubic(Math.min(1, st)); }
         }
 
-        static final class Bit { float x, y, vx, vy, life, max, size; int color; boolean star; }
 
         private final boolean baby = KidCare.baby();
         private final String sk = baby ? "_baby" : "";
@@ -133,7 +131,9 @@ public class TangramActivity extends Activity {
         private final RectF rect = new RectF();
         private final Path path = new Path();
         private final Random random = new Random();
-        private final ArrayList<Bit> bits = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Toon kid = new Toon();   // 卡片上的小朋友：选关挥手、拼好开心、休息时想一想
+        private final float[] menuF = new float[4];
         private Sfx sfx = new Sfx();
         private Music music = new Music();
         private boolean soundOn, musicOn, hidden, frameScheduled;
@@ -165,6 +165,9 @@ public class TangramActivity extends Activity {
             text.setFontFeatureSettings("tnum");   // 等宽数字，HUD 不晃
             text.setTextAlign(Paint.Align.CENTER);
             emoji.setTextAlign(Paint.Align.CENTER);
+            kid.hairStyle = Toon.HAIR_BUN; kid.hair = 0xFF8D6E63; kid.shirt = 0xFFFFCA28; kid.pants = 0xFF26A69A;
+            kid.shoes = 0xFFFF7043; kid.skirt = true; kid.rebuild();
+            kid.pose = Toon.WAVE;
             stroke.setStyle(Paint.Style.STROKE);
             stroke.setStrokeJoin(Paint.Join.ROUND);
             for (int t = 0; t < 5; t++) {
@@ -229,7 +232,7 @@ public class TangramActivity extends Activity {
             }
             sel = TangramLogic.EASY_ORDER[0];
             hints = 0; hintT = 9; cheerT = -1; idleT = 0;
-            bits.clear();
+            ui.fx.clear();
             okDown = okLong = downHeld = false;
         }
 
@@ -248,7 +251,11 @@ public class TangramActivity extends Activity {
             if (musicOn && music != null) music.restart();
         }
 
-        private void showCard(int st) { state = st; cardT = 0; selX = -1; winT = 0; starsSounded = 0; }
+        private void showCard(int st) {
+            state = st; cardT = 0; selX = -1; winT = 0; starsSounded = 0;
+            kid.pose = st == WIN ? Toon.HAPPY : st == MENU ? Toon.THINK : Toon.WAVE;
+            kid.jump(1);
+        }
 
         private void win() {
             winStars = baby ? 3 : hints == 0 ? 3 : hints == 1 ? 2 : 1;
@@ -358,7 +365,7 @@ public class TangramActivity extends Activity {
                     else { showCard(TITLE); load(level); sound(Sfx.CLICK); }
                     break;
                 case WIN:
-                    if (cardT < 0.5f) return;
+                    if (cardT < 0.19f) return;
                     if (level + 1 < levelCount) start(level + 1);
                     else { showCard(TITLE); level = 0; load(0); sound(Sfx.CLICK); }
                     break;
@@ -441,15 +448,8 @@ public class TangramActivity extends Activity {
         }
 
         private void sparkle(float x, float y, int color, int n) {
-            for (int i = 0; i < n && bits.size() < 240; i++) {
-                Bit b = new Bit();
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 2 + random.nextFloat() * 5;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 2;
-                b.max = b.life = 0.5f + random.nextFloat() * 0.5f; b.color = color; b.star = i % 3 == 0;
-                b.size = 0.08f + random.nextFloat() * 0.07f;
-                bits.add(b);
-            }
+            // 世界坐标（格）换成 1600×900 虚拟坐标再交给 ui.fx
+            ui.fx.burst(BX + x * u, BY + y * u, color, n);
         }
 
         // ------------------------------------------------------------ 帧循环
@@ -482,22 +482,21 @@ public class TangramActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.38f);
+            cardT += dt;   // 秒，卡片动画交给 ui.beginCard
+            ui.fx.update(dt);
+            kid.update(dt);
+            for (int i = 0; i < 4; i++) menuF[i] = Ui.approach(menuF[i], state == MENU && i == menuSel ? 1 : 0, 14, dt);
             hintT += dt; namePop += dt;
             for (Piece p : pieces) {
                 p.pt += dt / p.pdur; p.at += dt / 0.22f; p.st += dt / 0.28f; p.pop += dt;
                 float target = p.idx == sel && !p.placed && state == PLAY ? 1 : 0;
                 p.lift += (target - p.lift) * Math.min(1, dt * 12);
             }
-            for (int i = bits.size() - 1; i >= 0; i--) {
-                Bit b = bits.get(i); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 9 * dt;
-                if (b.life <= 0) bits.remove(i);
-            }
             if (state == WIN) {
                 float prev = winT;
                 winT += dt;
                 for (int i = starsSounded; i < winStars; i++) {
-                    float at = 0.3f + i * 0.25f;
+                    float at = 0.35f + i * 0.18f;   // 跟 ui.stars 的弹出时间对齐
                     if (prev < at && winT >= at) { sound(Sfx.STAR); starsSounded = i + 1; }
                 }
             }
@@ -537,6 +536,7 @@ public class TangramActivity extends Activity {
             int w = getWidth(), h = getHeight();
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
             if (bgH != h) {
                 bg = new LinearGradient(0, 0, 0, h, new int[]{Color.rgb(255, 243, 224), Color.rgb(255, 236, 210), Color.rgb(248, 220, 190)},
                         null, Shader.TileMode.CLAMP);
@@ -561,7 +561,7 @@ public class TangramActivity extends Activity {
                     c.restore();
                 }
             }
-            if (state != PLAY) drawCard(c, w, h);
+            if (state != PLAY) drawCard(c);
         }
 
         private void fillPoly(Canvas c, float[][] v, int color) {
@@ -621,32 +621,18 @@ public class TangramActivity extends Activity {
                     if (layer == pass) drawPiece(c, p);
                 }
             if (showHint) drawHintGhost(c);
-            // 粒子
-            for (Bit b : bits) {
-                int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
-                if (b.star) {
-                    text.setTextSize(u * s * 0.45f);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", SX(b.x), SY(b.y) + u * s * 0.15f, text);
-                } else {
-                    paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawCircle(SX(b.x), SY(b.y), b.size * u * s, paint);
-                }
-            }
+            ui.fx.draw(c);
             if (cheerT >= 0) {   // 拼好了：剪影的名字弹出来
                 float k = easeOutBack(Math.min(1, namePop / 0.4f));
-                float cx = SX(sx + (float) (shape.minX + shape.maxX) / 2), cy = SY(sy + (float) shape.minY) - 50 * s;
-                cy = Math.max(Y(150), cy);
-                c.save();
-                c.scale(k, k, cx, cy);
-                text.setTextSize(64 * s);
+                float vcx = BX + (sx + (float) (shape.minX + shape.maxX) / 2) * u;
+                float vcy = Math.max(150, BY + (sy + (float) shape.minY) * u - 50);
                 String str = shape.emoji + " " + shape.name + "！";
-                float tw = text.measureText(str) + 60 * s;
-                paint.setColor(Color.argb(230, 255, 255, 255));
-                rect.set(cx - tw / 2, cy - 60 * s, cx + tw / 2, cy + 30 * s);
-                c.drawRoundRect(rect, 40 * s, 40 * s, paint);
-                text.setColor(Color.rgb(230, 81, 0));
-                c.drawText(str, cx, cy + 6 * s, text);
+                ui.text.setTextSize(64 * s);
+                float tw = ui.text.measureText(str) / s + 70;
+                c.save();
+                c.scale(k, k, X(vcx), Y(vcy - 15));
+                ui.panel(c, vcx - tw / 2, vcy - 62, vcx + tw / 2, vcy + 32, 46, Color.WHITE);
+                ui.label(c, str, vcx, vcy + 8, 64, 0xFFE65100, 0, Paint.Align.CENTER);
                 c.restore();
             }
         }
@@ -675,17 +661,35 @@ public class TangramActivity extends Activity {
             c.rotate(p.da());
             c.scale(p.ds() * scale, scale);
             fillPoly(c, v, COLORS[p.idx]);
-            stroke.setStrokeWidth(2.5f / scale * s);
-            stroke.setColor(Color.argb(220, 255, 255, 255));
-            c.drawPath(path, stroke);
-            if (p.idx == sel && !p.placed && state == PLAY) {   // 选中的块：一圈一闪一闪的金边
-                stroke.setStrokeWidth(5f / scale * s);
+            if (p.idx == sel && !p.placed && state == PLAY) {   // 选中的块：一圈一闪一闪的金边（在深色描边外面）
+                stroke.setStrokeWidth(12f / scale * s);
                 stroke.setColor(Color.argb((int) (170 + 80 * Math.sin(time * 6)), 255, 213, 0));
                 c.drawPath(path, stroke);
             }
-            // 一点高光，看起来像塑料板
-            c.scale(0.62f, 0.62f);
-            fillPoly(c, v, Color.argb(45, 255, 255, 255));
+            stroke.setStrokeWidth(Toon.OL / scale * s);   // 深色描边，跟角色库同一个颜色
+            stroke.setColor(Toon.OUTLINE);
+            c.drawPath(path, stroke);
+            c.restore();
+            // 明暗：整块不跟着转的“上亮下暗”——先在下半边盖一层暗，再在上面放一小块高光
+            c.save();
+            c.translate(px, py - lift * 6 * s);
+            c.rotate(p.da());
+            c.scale(p.ds() * scale, scale);
+            c.clipPath(path);
+            c.scale(1f / (p.ds() * scale), 1f / scale);
+            c.rotate(-p.da());
+            paint.setColor(Color.argb(45, 40, 20, 40));
+            c.drawRect(-3 * u * s, 0.15f * u * s, 3 * u * s, 3 * u * s, paint);
+            paint.setColor(Color.argb(60, 255, 255, 255));
+            c.drawRect(-3 * u * s, -3 * u * s, 3 * u * s, -0.35f * u * s, paint);
+            c.restore();
+            // 一小块白色高光，看起来像塑料板
+            c.save();
+            c.translate(px, py - lift * 6 * s);
+            c.rotate(p.da());
+            c.scale(p.ds() * scale, scale);
+            c.scale(0.45f, 0.45f);
+            fillPoly(c, v, Color.argb(55, 255, 255, 255));
             c.restore();
         }
 
@@ -722,134 +726,52 @@ public class TangramActivity extends Activity {
 
         // ------------------------------------------------------------ HUD 和卡片
 
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
-        private void pill(Canvas c, float left, float cy, String str, float size, int fg, float pwFixed, float k) {
-            text.setTextSize(size);
-            float ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, left + pwFixed / 2, cy);
-            paint.setColor(Color.argb(110, 120, 70, 30));
-            rect.set(left, cy - ph / 2, left + pwFixed, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);
-            c.drawText(str, left + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
         private void drawHud(Canvas c) {
-            float size = 38 * s, cy = Y(55), left = X(40);
-            float wa = pw("第 88 关", size);
-            pill(c, left, cy, "第 " + (level + 1) + " 关", size, Color.rgb(255, 241, 118), wa, 1);
-            float wn = pw("🐱 大三角形", size);
-            pill(c, left + wa + 16 * s, cy, shape.emoji + " " + shape.name, size, Color.WHITE, wn, 1);
+            ui.pill(c, 40, 23, 220, null, "第 " + (level + 1) + " 关", 0xFFFFA726, 0);
+            ui.pill(c, 276, 23, 330, shape.emoji, shape.name, 0xFF5C6BC0, 0);
             int left7 = 0;
             for (boolean b : filled) if (!b) left7++;
-            float wl = pw("🧩 8", size);
-            pill(c, left + wa + wn + 32 * s, cy, "🧩 " + left7, size, Color.rgb(178, 235, 242), wl, 1);
-            float wh = pw("💡 88", size);
-            pill(c, left + wa + wn + wl + 48 * s, cy, "💡 " + hints, size, Color.rgb(255, 224, 130), wh, 1);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, X(1560) - wbb, cy, bs, size, Color.rgb(255, 205, 210), wbb, 1);
-            }
-            text.setTextSize(28 * s);
-            text.setColor(Color.argb(200, 120, 60, 20));
+            ui.pill(c, 622, 23, 170, "🧩", "" + left7, 0xFF26A69A, 0);
+            ui.pill(c, 808, 23, 170, "💡", "" + hints, 0xFFFFB300, 0);
+            if (baby) ui.pill(c, 1270, 23, 290, "👶", "宝宝模式", 0xFF7E8CE0, 0);
             String p = pieces[sel].type == TangramLogic.PARA && !pieces[sel].placed ? "　　按住▼ 翻面" : "";
-            c.drawText("方向键 挪一挪　　OK ↻ 转一转　　按住OK 换一块" + p + "　　返回 菜单 · 💡", X(800), Y(870), text);
+            ui.center(c, "方向键 挪一挪　　OK ↻ 转一转　　按住OK 换一块" + p + "　　返回 菜单 · 💡", 800, 870, 28, 0xFF8D6E63);
         }
 
-        private void drawCard(Canvas c, int vw, int vh) {
+        private void drawCard(Canvas c) {
             float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 60, 30, 10));
-            c.drawRect(0, 0, vw, vh, paint);
-            float e = easeOutBack(t);
-            float cw = 1220 * s, ch = 660 * s, cx = X(800), cy = Y(460), rad = 40 * s;
-            c.save();
-            c.translate(0, (1 - e) * vh * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(246, 93, 64, 55));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float top = cy - ch / 2;
-            String hint;
+            int accent = state == WIN ? 0xFF66BB6A : state == MENU ? 0xFFFFB300 : 0xFFFF8A3D;
+            ui.beginCard(c, t, 1220, 660, accent);
+            String music = "▲ 音乐 " + (musicOn ? "开" : "关"), sfxs = "▼ 音效 " + (soundOn ? "开" : "关");
             if (state == TITLE) {
-                text.setColor(Color.rgb(255, 213, 79));
-                text.setTextSize(76 * s);
-                c.drawText("七巧板", cx, top + 96 * s, text);
-                drawLevelGrid(c, cx, top + 135 * s, cw);
+                ui.title(c, "七巧板", 800, 222, 76, accent);
+                drawLevelGrid(c, X(800), Y(255), 1220 * s);
                 // 选中的剪影预览
-                drawPreview(c, cx - 150 * s, top + 470 * s, 130 * s, shape);
-                text.setTextSize(44 * s);
-                text.setColor(Color.WHITE);
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(shape.emoji + " " + shape.name, cx + 0 * s, top + 450 * s, text);
-                text.setTextSize(30 * s);
-                text.setColor(Color.argb(210, 255, 255, 255));
+                drawPreview(c, X(650), Y(590), 130 * s, shape);
+                ui.label(c, shape.emoji + " " + shape.name, 800, 575, 44, Ui.INK, 0, Paint.Align.LEFT);
                 int tp = TangramLogic.TO_PLACE[level];
-                c.drawText(tp < 7 ? "拼 " + tp + " 块" : "七块都要拼", cx, top + 500 * s, text);
-                text.setTextAlign(Paint.Align.CENTER);
-                hint = "◀ ▶ 选关　　OK 开始";
+                ui.label(c, tp < 7 ? "拼 " + tp + " 块" : "七块都要拼", 800, 625, 30, 0xFF8D7B83, 0, Paint.Align.LEFT);
+                ui.hints(c, 728, "◀ ▶ 选关", "OK 开始", music, sfxs);
+                kid.draw(c, X(400), Y(690), 170 * s);
             } else if (state == MENU) {
-                text.setColor(Color.rgb(255, 213, 79));
-                text.setTextSize(76 * s);
-                c.drawText("休息一下", cx, top + 110 * s, text);
+                ui.title(c, "休息一下", 800, 232, 76, accent);
                 String[] items = {"▶ 继续", "💡 提示", "↺ 重玩", "☰ 选关"};
-                float iw = 250 * s, ih = 110 * s, iy = top + 210 * s;
-                float target = cx + (menuSel - 1.5f) * iw * 1.1f;
-                if (selX < 0) selX = target;
-                selX += (target - selX) * 0.25f;
-                for (int i = 0; i < 4; i++) {
-                    float ix = cx + (i - 1.5f) * iw * 1.1f;
-                    paint.setColor(Color.argb(60, 255, 255, 255));
-                    rect.set(ix - iw / 2, iy, ix + iw / 2, iy + ih);
-                    c.drawRoundRect(rect, ih / 2, ih / 2, paint);
-                }
-                paint.setColor(Color.rgb(255, 213, 79));
-                rect.set(selX - iw / 2, iy, selX + iw / 2, iy + ih);
-                c.drawRoundRect(rect, ih / 2, ih / 2, paint);
-                for (int i = 0; i < 4; i++) {
-                    float ix = cx + (i - 1.5f) * iw * 1.1f;
-                    text.setColor(i == menuSel ? Color.rgb(93, 64, 55) : Color.WHITE);
-                    text.setTextSize(44 * s);
-                    c.drawText(items[i], ix, iy + ih * 0.65f, text);
-                }
-                text.setTextSize(32 * s);
-                text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText(baby ? "💡 会演示下一块放哪里" : "💡 会演示下一块放哪里（少一颗星）", cx, top + ch * 0.6f, text);
-                hint = "◀ ▶ 选择　OK 确定　再按返回 退出";
+                int[] cols = {0xFF66BB6A, 0xFFFFB300, 0xFF42A5F5, 0xFFAB47BC};
+                for (int i = 0; i < 4; i++) ui.button(c, 800 + (i - 1.5f) * 275, 365, 240, 100, items[i], cols[i], menuF[i]);
+                ui.center(c, baby ? "💡 会演示下一块放哪里" : "💡 会演示下一块放哪里（少一颗星）", 800, 500, 32, 0xFF6D5A63);
+                ui.hints(c, 728, "◀ ▶ 选择", "OK 确定", music, sfxs, "返回 退出");
+                kid.draw(c, X(330), Y(690), 150 * s);
             } else {
-                text.setColor(Color.rgb(255, 213, 79));
-                text.setTextSize(82 * s);
-                c.drawText(level + 1 < levelCount ? "拼好啦！" : "全部拼完！🎉", cx, top + 105 * s, text);
-                for (int i = 0; i < 3; i++) {
-                    float sp = (winT - 0.3f - i * 0.25f) / 0.3f;
-                    if (sp <= 0) continue;
-                    float k = easeOutBack(Math.min(1, sp));
-                    float sx2 = cx + (i - 1) * 130 * s, sy2 = top + 235 * s;
-                    c.save();
-                    c.scale(k, k, sx2, sy2);
-                    drawEmoji(c, i < winStars ? "⭐" : "☆", sx2, sy2, 100 * s);
-                    c.restore();
-                }
-                drawPreviewColored(c, cx, top + 400 * s, 110 * s);
-                if (winStars < 3) {
-                    text.setTextSize(30 * s);
-                    text.setColor(Color.argb(200, 255, 255, 255));
-                    c.drawText("不看提示，就能拿三颗星", cx, top + 500 * s, text);
-                }
-                hint = level + 1 < levelCount ? "OK 下一关　　返回 选关" : "OK 回到第一关";
+                ui.title(c, level + 1 < levelCount ? "拼好啦！" : "全部拼完！🎉", 800, 228, 82, accent);
+                ui.stars(c, 800, 330, winStars, 3, winT);
+                drawPreviewColored(c, X(800), Y(465), 110 * s);
+                if (winStars < 3) ui.center(c, "不看提示，就能拿三颗星", 800, 572, 30, 0xFF8D7B83);
+                ui.button(c, 800, 640, 320, 84, level + 1 < levelCount ? "OK 下一关" : "OK 回到第一关", accent, 1);
+                if (level + 1 < levelCount) ui.hints(c, 732, "返回 选关", music, sfxs);
+                else ui.hints(c, 732, music, sfxs);
+                kid.draw(c, X(400), Y(700), 180 * s);
             }
-            text.setTextSize(30 * s);
-            text.setColor(Color.argb(200, 255, 255, 255));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, top + ch * 0.86f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(42 * s);
-            c.drawText(hint, cx, top + ch * 0.955f, text);
-            c.restore();
+            ui.endCard(c);
         }
 
         /** 剪影缩略图：中心 (cx, cy)，最长边 size 像素。 */
@@ -857,7 +779,7 @@ public class TangramActivity extends Activity {
             float sw = (float) (sh.maxX - sh.minX), shh = (float) (sh.maxY - sh.minY);
             float k = size / Math.max(sw, shh);
             float mx = (float) (sh.minX + sh.maxX) / 2, my = (float) (sh.minY + sh.maxY) / 2;
-            stroke.setColor(Color.rgb(255, 224, 178));
+            stroke.setColor(Color.rgb(84, 98, 112));
             stroke.setStrokeWidth(1.5f * s);
             for (TangramLogic.Slot sl : sh.slots) {
                 path.reset();
@@ -866,7 +788,7 @@ public class TangramActivity extends Activity {
                     if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
                 }
                 path.close();
-                paint.setColor(Color.rgb(255, 224, 178));
+                paint.setColor(Color.rgb(84, 98, 112));
                 c.drawPath(path, paint);
                 c.drawPath(path, stroke);
             }
@@ -877,8 +799,8 @@ public class TangramActivity extends Activity {
             float sw = (float) (shape.maxX - shape.minX), shh = (float) (shape.maxY - shape.minY);
             float k = size / Math.max(sw, shh);
             float mx = (float) (shape.minX + shape.maxX) / 2, my = (float) (shape.minY + shape.maxY) / 2;
-            stroke.setColor(Color.WHITE);
-            stroke.setStrokeWidth(2 * s);
+            stroke.setColor(Toon.OUTLINE);
+            stroke.setStrokeWidth(3 * s);
             for (Piece p : pieces) {
                 if (p.slot < 0) continue;
                 TangramLogic.Slot sl = shape.slots[p.slot];
@@ -901,25 +823,29 @@ public class TangramActivity extends Activity {
             float stx = x0 + (level % cols) * tw, sty = top + (level / cols) * th * 1.1f;
             if (selX < 0) { selX = stx; selY = sty; }
             selX += (stx - selX) * 0.25f; selY += (sty - selY) * 0.25f;
-            paint.setColor(Color.WHITE);
+            paint.setColor(Toon.OUTLINE);   // 选中框：深色描边跟着缓动滑过去
             rect.set(selX + tw * 0.04f - 5 * s, selY - 5 * s, selX + tw * 0.96f + 5 * s, selY + th + 5 * s);
             c.drawRoundRect(rect, th * 0.22f, th * 0.22f, paint);
             for (int i = 0; i < n; i++) {
                 float tx = x0 + (i % cols) * tw, ty = top + (i / cols) * th * 1.1f;
                 boolean open = i <= unlocked, sel2 = i == level;
-                paint.setColor(sel2 ? Color.rgb(255, 213, 79) : open ? Color.argb(70, 255, 255, 255) : Color.argb(30, 255, 255, 255));
+                paint.setColor(sel2 ? Color.rgb(255, 213, 79) : open ? 0xFFF3ECE8 : 0xFFF7F3F1);
                 rect.set(tx + tw * 0.04f, ty, tx + tw * 0.96f, ty + th);
                 c.drawRoundRect(rect, th * 0.2f, th * 0.2f, paint);
                 int st = prefs.getInt("stars" + i + sk, 0);
                 if (open) {
-                    text.setColor(sel2 ? Color.rgb(93, 64, 55) : Color.WHITE);
+                    text.setColor(sel2 ? Ui.INK : 0xFF6D5A63);
                     text.setTextSize(th * 0.42f);
                     c.drawText(String.valueOf(i + 1), tx + tw / 2, ty + th * (st > 0 ? 0.5f : 0.64f), text);
                     if (st > 0) {
                         emoji.setTextSize(th * 0.2f);
                         c.drawText(starStr(st), tx + tw / 2, ty + th * 0.86f, emoji);
                     }
-                } else drawEmoji(c, "🔒", tx + tw / 2, ty + th / 2, th * 0.38f);
+                } else {
+                    emoji.setAlpha(110);
+                    drawEmoji(c, "🔒", tx + tw / 2, ty + th / 2, th * 0.38f);
+                    emoji.setAlpha(255);
+                }
             }
         }
 

@@ -5,10 +5,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Choreographer;
@@ -19,8 +17,6 @@ import android.view.View;
 import android.view.WindowManager;
 
 import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.Random;
 
 /**
  * 像素画：8 张按数字涂色的原创图案 + 2 张自由画布，都是 16×16。
@@ -103,8 +99,6 @@ public class PixelActivity extends Activity {
                 Color.rgb(255, 255, 255), Color.rgb(158, 158, 158), Color.rgb(255, 204, 188), Color.rgb(248, 187, 208)};
         private static final int INK = Color.rgb(57, 73, 171);
 
-        static final class Bit { float x, y, vx, vy, rot, vr, life; int color; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
 
         // 每个格子位置的数据
         private final int[][] target = new int[SLOTS][];   // 模板的目标颜色（-1 = 空白），自由画布为 null
@@ -112,9 +106,9 @@ public class PixelActivity extends Activity {
         private final int[][] used = new int[SLOTS][];     // 模板用到的颜色（按序号排），下标 + 1 就是格子上的数字
         private final boolean[] done = new boolean[SLOTS];
         private final float[] popT = new float[CELLS];     // 每格上色的弹出动画
-        private final ArrayList<Bit> confetti = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
-        private final Random random = new Random();
+        private final Ui ui = new Ui();
+        private final Toon mascot = new Toon();
+        private final float[] menuFocus = new float[3];
         private final SharedPreferences prefs;
         private final Paint paintP = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -131,8 +125,6 @@ public class PixelActivity extends Activity {
         private int wrongCell = -1, hintColor = -1;
         private final float[] thumbK = new float[SLOTS];
         private final float[] swatchK = new float[17];
-        private Shader bg;
-        private int bgH = -1;
 
         GameView(Context context) {
             super(context);
@@ -164,6 +156,10 @@ public class PixelActivity extends Activity {
                 done[s] = prefs.getBoolean("d" + s, false);
             }
             for (int i = 0; i < 17; i++) swatchK[i] = 1;
+            // 吉祥物：戴毛线帽的小画家
+            mascot.hair = 0xFF3E2723; mascot.shirt = 0xFF5C6BC0; mascot.pants = 0xFF455A64; mascot.shoes = 0xFFFF7043;
+            mascot.hairStyle = Toon.HAIR_SHORT; mascot.hat = Toon.HAT_BEANIE; mascot.hatColor = 0xFFEF5350;
+            mascot.rebuild();
             setFocusable(true);
         }
 
@@ -231,7 +227,8 @@ public class PixelActivity extends Activity {
                 save(slot);
                 if (remaining(slot, -1) == 0) { celebrate(); return; }
                 if (remaining(slot, t) == 0) {   // 这个颜色涂完了：自动换到下一个没涂完的颜色
-                    pop(GX + gx * CS + CS / 2, GY + gy * CS - 10, numberOf(t) + " 号色涂完啦！", INK, 40);
+                    float px = Math.max(GX + 190, Math.min(GX + N * CS - 190, GX + gx * CS + CS / 2));
+                    pop(px, GY + gy * CS - 10, numberOf(t) + " 号色涂完啦！", INK, 40);
                     sound(Sfx.DONE_COLOR);
                     int[] u = used[slot];
                     for (int k = 1; k <= u.length; k++) {
@@ -253,14 +250,10 @@ public class PixelActivity extends Activity {
             done[slot] = true;
             prefs.edit().putBoolean("d" + slot, true).apply();
             doneT = 0;
-            for (int i = 0; i < 90; i++) {
-                Bit b = new Bit();
-                b.x = random.nextFloat() * W; b.y = -20 - random.nextFloat() * 300;
-                b.vx = (random.nextFloat() - 0.5f) * 160; b.vy = 150 + random.nextFloat() * 250;
-                b.rot = random.nextFloat() * 360; b.vr = (random.nextFloat() - 0.5f) * 600;
-                b.life = 3.5f; b.color = PALETTE[random.nextInt(12)];
-                confetti.add(b);
-            }
+            float cx = GX + N * CS / 2, cy = GY + N * CS / 2;
+            for (int i = 0; i < 5; i++) ui.fx.burst(GX + 60 + i * 170, GY + 80 + (i % 2) * 120, 0, 16, Ui.Fx.CONFETTI);
+            ui.fx.burst(cx, cy, 0xFFFFCA28, 18, Ui.Fx.STAR);
+            mascot.land(1);
             sound(Sfx.WIN);
         }
 
@@ -289,7 +282,7 @@ public class PixelActivity extends Activity {
             slot = s;
             state = PAINT;
             enterT = 0; doneT = 9; wrongT = 9; hintT = 9;
-            confetti.clear(); pops.clear();
+            ui.fx.clear();
             java.util.Arrays.fill(popT, 9);
             gx = 8; gy = 8; inPalette = false; okHeld = false;
             dispX = GX + gx * CS + CS / 2; dispY = GY + gy * CS + CS / 2;
@@ -306,7 +299,7 @@ public class PixelActivity extends Activity {
             done[slot] = false;
             prefs.edit().putBoolean("d" + slot, false).apply();
             save(slot);
-            doneT = 9; confetti.clear();
+            doneT = 9; ui.fx.clear();
             if (isTemplate()) cur = used[slot][0];
             sound(Sfx.CLEAR);
         }
@@ -325,7 +318,7 @@ public class PixelActivity extends Activity {
         private void sound(int id) { if (soundOn && sfx != null) sfx.play(id); }
 
         private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.2f; pops.add(p);
+            ui.fx.text(x, y, s, color, size);
         }
 
         // ------------------------------------------------------------ 按键
@@ -475,7 +468,11 @@ public class PixelActivity extends Activity {
         private void update(float dt) {
             time += dt; galleryT += dt; doneT += dt; wrongT += dt; hintT += dt;
             enterT = Math.min(1, enterT + dt / 0.45f);
-            cardT = Math.min(1, cardT + dt / 0.35f);
+            cardT = Math.min(5, cardT + dt);
+            ui.fx.update(dt);
+            for (int i = 0; i < 3; i++) menuFocus[i] = Ui.approach(menuFocus[i], i == menuSel ? 1 : 0, 14, dt);
+            mascot.pose = state == MENU ? Toon.SIT : state == GALLERY ? Toon.WAVE : Toon.HAPPY;
+            mascot.update(dt);
             for (int i = 0; i < CELLS; i++) if (popT[i] < 9) popT[i] += dt;
             for (int s = 0; s < SLOTS; s++) thumbK[s] += ((state == GALLERY && s == sel ? 1.08f : 1f) - thumbK[s]) * Math.min(1, dt * 12);
             if (state != GALLERY) {
@@ -489,12 +486,6 @@ public class PixelActivity extends Activity {
                 dispX += (tx - dispX) * Math.min(1, dt * 20);
                 dispY += (ty - dispY) * Math.min(1, dt * 20);
             }
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
-            for (Iterator<Bit> it = confetti.iterator(); it.hasNext(); ) {
-                Bit b = it.next(); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vr * dt;
-                b.vx += (float) Math.sin(time * 3 + b.rot) * 40 * dt;
-                if (b.life <= 0 || b.y > H + 40) it.remove();
-            }
         }
 
         // ------------------------------------------------------------ 缓动
@@ -504,24 +495,20 @@ public class PixelActivity extends Activity {
 
         // ------------------------------------------------------------ 绘制
 
-        private float s, ox, oy;
+        private float s = 1, ox, oy;
         private float X(float x) { return ox + x * s; }
         private float Y(float y) { return oy + y * s; }
 
         @Override
-        protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
-            if (bgH != h) {
-                bg = new LinearGradient(0, 0, w, h, new int[]{Color.rgb(232, 234, 246), Color.rgb(237, 231, 246), Color.rgb(225, 245, 254)},
-                        null, Shader.TileMode.CLAMP);
-                bgH = h;
-            }
-            paintP.setColor(Color.WHITE);
-            paintP.setShader(bg);
-            c.drawRect(0, 0, w, h, paintP);
-            paintP.setShader(null);
+            ui.frame(s, ox, oy, w, h);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            ui.sky(c, 0xFFE8EAF6, 0xFFE1F5FE);
             // 背景上淡淡的方块
             for (int i = 0; i < 16; i++) {
                 float px = (i * 263 % 1600) + (float) Math.sin(time * 0.3 + i) * 25;
@@ -534,10 +521,9 @@ public class PixelActivity extends Activity {
                 c.restore();
             }
             if (state == GALLERY) drawGallery(c);
-            else {
-                drawPaint(c);
-                if (state == MENU) drawMenu(c, w, h);
-            }
+            else drawPaint(c);
+            ui.fx.draw(c);
+            if (state == MENU) drawMenu(c);
         }
 
         /** 小缩略图：模板没涂的格子画成浅灰。 */
@@ -556,14 +542,11 @@ public class PixelActivity extends Activity {
 
         private void drawGallery(Canvas c) {
             float head = easeOutCubic(Math.min(1, galleryT / 0.5f));
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(64 * s);
-            text.setColor(Color.argb((int) (255 * head), 57, 73, 171));
-            c.drawText("像素画", X(80), Y(100 - 30 * (1 - head)), text);
-            text.setTextSize(28 * s);
-            text.setColor(Color.argb((int) (170 * head), 57, 73, 171));
-            c.drawText("按数字涂色，或者在空白画布上自由画", X(290), Y(95 - 30 * (1 - head)), text);
-            text.setTextAlign(Paint.Align.CENTER);
+            int ha = (int) (255 * head);
+            ui.label(c, "像素画", 80, 100 - 30 * (1 - head), 64, (ha << 24) | (INK & 0xFFFFFF), (ha << 24) | 0xFFFFFF, Paint.Align.LEFT);
+            ui.label(c, "按数字涂色，或者在空白画布上自由画", 300, 95 - 30 * (1 - head), 28, ((ha * 170 / 255) << 24) | (INK & 0xFFFFFF), 0, Paint.Align.LEFT);
+            // 吉祥物：右上角挥手
+            mascot.draw(c, X(1180), Y(132 - 30 * (1 - head)), 128 * s);
             float tw = 250;
             for (int i = 0; i < SLOTS; i++) {
                 float a = Math.max(0, Math.min(1, (galleryT - 0.05f * i) / 0.5f));
@@ -579,33 +562,18 @@ public class PixelActivity extends Activity {
                     rect.set(X(l - 12), Y(t - 12), X(l + tw + 12), Y(t + tw + 12));
                     c.drawRoundRect(rect, 26 * s, 26 * s, paintP);
                 }
-                paintP.setColor(Color.argb(50, 0, 0, 0));
-                rect.set(X(l + 6), Y(t + 10), X(l + tw + 6), Y(t + tw + 10));
-                c.drawRoundRect(rect, 18 * s, 18 * s, paintP);
-                paintP.setColor(Color.WHITE);
-                rect.set(X(l), Y(t), X(l + tw), Y(t + tw));
-                c.drawRoundRect(rect, 18 * s, 18 * s, paintP);
+                ui.panel(c, l, t, l + tw, t + tw, 18, Color.WHITE);
                 drawThumb(c, i, l + 25, t + 25, tw - 50);
                 boolean empty = true;
                 for (int v : paint[i]) if (v >= 0) { empty = false; break; }
-                if (i >= TEMPLATES && empty) {
-                    text.setTextSize(90 * s);
-                    text.setColor(Color.argb(60, 57, 73, 171));
-                    c.drawText("+", X(l + tw / 2), Y(t + tw / 2 + 32), text);
-                }
-                if (done[i]) {
-                    text.setTextSize(44 * s);
-                    c.drawText("⭐", X(l + tw - 24), Y(t + 42), text);
-                }
+                if (i >= TEMPLATES && empty) ui.center(c, "+", l + tw / 2, t + tw / 2 + 32, 90, Color.argb(60, 57, 73, 171));
+                if (done[i]) ui.star(c, l + tw - 22, t + 22, 24, true, 0);
                 String name = i < TEMPLATES ? Templates.NAMES[i] : "自由画 " + (i - TEMPLATES + 1);
-                text.setTextSize((selected ? 34 : 30) * s);
-                text.setColor(selected ? INK : Color.argb(200, 57, 73, 171));
-                c.drawText(name, X(l + tw / 2), Y(t + tw + 46), text);
+                ui.label(c, name, l + tw / 2, t + tw + 46, selected ? 34 : 30, selected ? INK : Color.argb(200, 57, 73, 171),
+                        selected ? Color.WHITE : 0, Paint.Align.CENTER);
                 c.restore();
             }
-            text.setTextSize(30 * s);
-            text.setColor(Color.argb((int) (200 * head), 57, 73, 171));
-            c.drawText("方向键选择 · OK 打开 · 返回 退出", X(W / 2), Y(872), text);
+            ui.center(c, "方向键选择 · OK 打开 · 返回 退出", W / 2, 872, 30, Color.argb((int) (200 * head), 57, 73, 171));
         }
 
         private void drawPaint(Canvas c) {
@@ -618,12 +586,7 @@ public class PixelActivity extends Activity {
             float k = (0.85f + 0.15f * e) * bump;
             c.save();
             c.scale(k, k, X(cx), Y(cy));
-            paintP.setColor(Color.argb(45, 0, 0, 0));
-            rect.set(X(GX - 14 + 8), Y(GY - 14 + 12), X(GX + N * CS + 14 + 8), Y(GY + N * CS + 14 + 12));
-            c.drawRoundRect(rect, 20 * s, 20 * s, paintP);
-            paintP.setColor(Color.WHITE);
-            rect.set(X(GX - 14), Y(GY - 14), X(GX + N * CS + 14), Y(GY + N * CS + 14));
-            c.drawRoundRect(rect, 20 * s, 20 * s, paintP);
+            ui.panel(c, GX - 14, GY - 14, GX + N * CS + 14, GY + N * CS + 14, 20, Color.WHITE);
             int curNum = tpl ? numberOf(cur) : 0;
             for (int i = 0; i < CELLS; i++) {
                 float l = GX + (i % N) * CS, t = GY + (i / N) * CS;
@@ -661,9 +624,7 @@ public class PixelActivity extends Activity {
             float slide = (1 - easeOutCubic(enterT)) * 600;
             c.save();
             c.translate(slide * s, 0);
-            paintP.setColor(Color.argb(205, 255, 255, 255));
-            rect.set(X(960), Y(52), X(1555), Y(852));
-            c.drawRoundRect(rect, 28 * s, 28 * s, paintP);
+            ui.panel(c, 960, 52, 1555, 852, 28, Color.rgb(250, 250, 255));
             int n = paletteCount();
             for (int idx = 0; idx < n; idx++) {
                 int col = paletteColor(idx);
@@ -681,9 +642,10 @@ public class PixelActivity extends Activity {
                     paintP.setColor(Color.WHITE);
                     c.drawCircle(X(sx), Y(sy), (r + 5) * s, paintP);
                 }
-                paintP.setColor(Color.argb(40, 0, 0, 0));
-                rect.set(X(sx - r + 3), Y(sy - r + 5), X(sx + r + 3), Y(sy + r + 5));
-                c.drawRoundRect(rect, 10 * s * kk, 10 * s * kk, paintP);
+                float o = 3.5f;   // 深色描边
+                paintP.setColor(Toon.OUTLINE);
+                rect.set(X(sx - r - o), Y(sy - r - o), X(sx + r + o), Y(sy + r + o));
+                c.drawRoundRect(rect, (10 * kk + o) * s, (10 * kk + o) * s, paintP);
                 if (idx == ERASER && !tpl) {
                     paintP.setColor(Color.rgb(248, 187, 208));
                     rect.set(X(sx - r), Y(sy - r), X(sx + r), Y(sy + r));
@@ -691,15 +653,18 @@ public class PixelActivity extends Activity {
                     paintP.setColor(Color.rgb(144, 202, 249));
                     c.drawRect(X(sx), Y(sy - r), X(sx + r - 4), Y(sy + r), paintP);
                 } else {
-                    paintP.setColor(PALETTE[col]);
+                    paintP.setColor(Toon.dark(PALETTE[col], 0.84f));   // 下半边暗一点
                     rect.set(X(sx - r), Y(sy - r), X(sx + r), Y(sy + r));
                     c.drawRoundRect(rect, 10 * s * kk, 10 * s * kk, paintP);
-                    if (col == 12) {   // 白色加个边，不然看不见
-                        paintP.setStyle(Paint.Style.STROKE); paintP.setStrokeWidth(2 * s); paintP.setColor(Color.rgb(200, 200, 210));
-                        c.drawRoundRect(rect, 10 * s * kk, 10 * s * kk, paintP);
-                        paintP.setStyle(Paint.Style.FILL);
-                    }
+                    paintP.setColor(PALETTE[col]);
+                    rect.set(X(sx - r), Y(sy - r), X(sx + r), Y(sy + r * 0.25f));
+                    c.drawRoundRect(rect, 10 * s * kk, 10 * s * kk, paintP);
+                    rect.set(X(sx - r), Y(sy - r * 0.2f), X(sx + r), Y(sy + r * 0.25f));
+                    c.drawRect(rect, paintP);
                 }
+                paintP.setColor(Color.argb(120, 255, 255, 255));   // 小高光
+                rect.set(X(sx - r * 0.7f), Y(sy - r * 0.8f), X(sx - r * 0.05f), Y(sy - r * 0.6f));
+                c.drawRoundRect(rect, 4 * s, 4 * s, paintP);
                 if (tpl) {   // 编号 + 剩几格
                     int left = remaining(slot, col);
                     text.setTextSize(34 * s * kk);
@@ -751,42 +716,15 @@ public class PixelActivity extends Activity {
             c.restore();
 
             if (state == PAINT && doneT > 1.5f) drawCursor(c);
-            for (Pop pp : pops) {
-                float t = pp.age / pp.life, kk = easeOutBack(Math.min(1, pp.age / 0.25f));
-                float y = pp.y - 60 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.7f ? 1 : 1 - (t - 0.7f) / 0.3f));
-                text.setTextSize(pp.size * s);
-                float tw = text.measureText(pp.s);
-                float px = Math.max(GX + tw / s / 2, Math.min(GX + N * CS - tw / s / 2, pp.x));
-                c.save();
-                c.scale(kk, kk, X(px), Y(y));
-                paintP.setColor(Color.argb((int) (a * 0.9f), 255, 255, 255));
-                rect.set(X(px) - tw / 2 - 16 * s, Y(y) - pp.size * s, X(px) + tw / 2 + 16 * s, Y(y) + pp.size * s * 0.4f);
-                c.drawRoundRect(rect, 20 * s, 20 * s, paintP);
-                text.setColor((pp.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(pp.s, X(px), Y(y), text);
-                c.restore();
-            }
-            for (Bit b : confetti) {
-                c.save();
-                c.translate(X(b.x), Y(b.y));
-                c.rotate(b.rot);
-                paintP.setColor((b.color & 0x00FFFFFF) | ((int) (255 * Math.min(1, b.life)) << 24));
-                c.drawRect(-9 * s, -5 * s, 9 * s, 5 * s, paintP);
-                c.restore();
-            }
             if (doneT < 2.6f) {
                 float kk = easeOutBack(Math.min(1, Math.max(0, doneT - 0.3f) / 0.4f));
-                int a = (int) (255 * (doneT < 2.1f ? 1 : 1 - (doneT - 2.1f) / 0.5f));
-                if (kk > 0) {
+                if (doneT > 2.1f) kk *= 1 - Ui.inCubic((doneT - 2.1f) / 0.5f);   // 最后缩回去
+                if (kk > 0.01f) {
                     c.save();
                     c.scale(kk, kk, X(cx), Y(cy));
-                    paintP.setColor(((a * 230 / 255) << 24) | 0x3949AB);
-                    rect.set(X(cx - 250), Y(cy - 75), X(cx + 250), Y(cy + 50));
-                    c.drawRoundRect(rect, 40 * s, 40 * s, paintP);
-                    text.setTextSize(80 * s);
-                    text.setColor((a << 24) | 0xFFFFFF);
-                    c.drawText("完成啦！🎉", X(cx), Y(cy + 12), text);
+                    ui.panel(c, cx - 250, cy - 75, cx + 250, cy + 50, 40, 0xFF3949AB);
+                    mascot.draw(c, X(cx + 170), Y(cy - 72), 150 * s);   // 小画家站在牌子上开心地蹦
+                    ui.label(c, "完成啦！🎉", cx, cy + 12, 80, Color.WHITE, Toon.dark(0xFF3949AB, 0.6f), Paint.Align.CENTER);
                     c.restore();
                 }
             }
@@ -830,39 +768,17 @@ public class PixelActivity extends Activity {
             }
         }
 
-        private void drawMenu(Canvas c, int w, int h) {
-            float t = cardT, e = easeOutBack(t);
-            paintP.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paintP);
-            float cw = w * 0.5f, ch = h * 0.46f, mx = w / 2f, my = h * 0.5f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, mx, my);
-            paintP.setColor(Color.argb(245, 255, 255, 255));
-            rect.set(mx - cw / 2, my - ch / 2, mx + cw / 2, my + ch / 2);
-            c.drawRoundRect(rect, h * 0.04f, h * 0.04f, paintP);
-            float y = my - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(h * 0.075f);
-            text.setColor(INK);
-            c.drawText("休息一下", mx, y + ch * 0.24f, text);
+        private void drawMenu(Canvas c) {
+            float cw = 820, ch = 440, top = H / 2 - ch / 2;
+            ui.beginCard(c, cardT, cw, ch, 0xFF5C6BC0);
+            mascot.draw(c, X(W / 2 - cw / 2 - 100), Y(top + ch - 30), 230 * s);
+            ui.title(c, "休息一下", W / 2, top + 115, 72, INK);
             String[] items = {"继续画", "清空重画", "换一张"};
-            float iw = cw * 0.28f, ih = ch * 0.17f;
-            for (int i = 0; i < 3; i++) {
-                float ix = mx + (i - 1) * iw * 1.1f;
-                boolean on = i == menuSel;
-                paintP.setColor(on ? Color.rgb(92, 107, 192) : Color.argb(40, 92, 107, 192));
-                rect.set(ix - iw / 2, y + ch * 0.38f, ix + iw / 2, y + ch * 0.38f + ih);
-                c.drawRoundRect(rect, ih / 2, ih / 2, paintP);
-                text.setTextSize(ih * 0.42f);
-                text.setColor(on ? Color.WHITE : INK);
-                c.drawText(items[i], ix, y + ch * 0.38f + ih * 0.64f, text);
-            }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(190, 57, 73, 171));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), mx, y + ch * 0.72f, text);
-            c.drawText("◀ ▶ 选择 · OK 确定 · 再按 返回 回到画册", mx, y + ch * 0.87f, text);
-            c.restore();
+            int[] cols = {0xFF4CAF50, 0xFFFF7043, 0xFF42A5F5};
+            for (int i = 0; i < 3; i++) ui.button(c, W / 2 + (i - 1) * 250, top + 230, 220, 84, items[i], cols[i], menuFocus[i]);
+            ui.hints(c, top + 330, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+            ui.hints(c, top + 392, "◀ ▶ 选择", "OK 确定", "返回 回到画册");
+            ui.endCard(c);
         }
     }
 }

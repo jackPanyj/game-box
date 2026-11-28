@@ -5,11 +5,9 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Choreographer;
@@ -96,7 +94,6 @@ public class PopActivity extends Activity {
 
         static final class Fx { float x, y, t, delay; int color; boolean burst; }
         static final class Bit { float x, y, vx, vy, life, max; int color; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
 
         private final PopGrid grid = new PopGrid();
         private final int[] buf = new int[N * N], hover = new int[N * N];
@@ -105,12 +102,14 @@ public class PopActivity extends Activity {
         private final float[] r0 = new float[N * N], c0 = new float[N * N], rDelay = new float[N * N], cDelay = new float[N * N], rDur = new float[N * N], wig = new float[N * N];
         private final ArrayList<Fx> fxs = new ArrayList<>(), fxPool = new ArrayList<>();
         private final ArrayList<Bit> bits = new ArrayList<>(), bitPool = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
+        private final Ui ui = new Ui();
+        private final Critter mascot = Critter.bunny();   // 卡片上的吉祥物小兔
+        private int mascotState = -1;
         private Sfx sfx = new Sfx();
         private Music music = new Music();
         private boolean soundOn, musicOn, hidden, frameScheduled, newRecord, reached;
@@ -124,8 +123,6 @@ public class PopActivity extends Activity {
         private float animT = 9, animEnd = 0, curX, curY = 9, cursorBounce = 1;
         private boolean endPhase;
         private float endT;
-        private Shader bg;
-        private int shaderH = -1;
 
         GameView(Context context) {
             super(context);
@@ -143,6 +140,8 @@ public class PopActivity extends Activity {
                 light[i] = Color.rgb(mix(Color.red(c), 255, 0.5f), mix(Color.green(c), 255, 0.5f), mix(Color.blue(c), 255, 0.5f));
                 dark[i] = Color.rgb(mix(Color.red(c), 0, 0.28f), mix(Color.green(c), 0, 0.28f), mix(Color.blue(c), 0, 0.28f));
             }
+            mascot.inner = 0xFFF48FB1; mascot.lookFront = true;
+            mascot.rebuild();
             buildShapes();
             newBoard();
             setFocusable(true);
@@ -204,7 +203,7 @@ public class PopActivity extends Activity {
             score = lv > 1 ? PopGrid.target(lv - 1, baby) : 0;
             shownScore = score;
             newRecord = false;
-            pops.clear();
+            ui.fx.clear();
             newBoard();
             state = PLAY;
             pop(W / 2, 470, "第 " + level + " 关", Color.WHITE, 80);
@@ -224,7 +223,7 @@ public class PopActivity extends Activity {
 
         private void boardDone() {
             if (score > best) { best = score; newRecord = true; prefs.edit().putInt("best" + sfxKey, best).apply(); }
-            cardT = -0.1f;
+            cardT = -0.04f;
             if (music != null) music.pause();
             if (score >= target()) {
                 state = CLEAR;
@@ -285,8 +284,8 @@ public class PopActivity extends Activity {
                 else if (state == PAUSE) {
                     state = PLAY; lastFrame = 0; sound(Sfx.CLICK);
                     if (musicOn && music != null) music.resume();
-                } else if (state == CLEAR && cardT > 0.3f) nextLevel();
-                else if (state == OVER && cardT > 0.3f) startGame(level);   // 从这一关重新来
+                } else if (state == CLEAR && cardT > 0.12f) nextLevel();
+                else if (state == OVER && cardT > 0.12f) startGame(level);   // 从这一关重新来
                 return true;
             }
             switch (k) {
@@ -362,7 +361,7 @@ public class PopActivity extends Activity {
             animT = 0; animEnd = Math.max(fallEnd, slideEnd) + 0.05f;
             if (!reached && score >= target()) {
                 reached = true; targetPulse = 1;
-                pop(W / 2, 110 + 300, "达到目标啦！", Color.rgb(178, 255, 89), 64);
+                pop(W / 2, 110 + 300, "达到目标啦！", Color.rgb(124, 179, 66), 64);
                 sound(Sfx.TARGET);
             }
             refreshHover();
@@ -398,13 +397,19 @@ public class PopActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            for (int i = pops.size() - 1; i >= 0; i--) { Pop p = pops.get(i); p.age += dt; if (p.age >= p.life) pops.remove(i); }
+            ui.fx.update(dt);
+            if (state != mascotState) {
+                mascotState = state;
+                mascot.pose = state == CLEAR ? Toon.HAPPY : state == OVER ? Toon.SAD : Toon.IDLE;
+                mascot.land(1);
+            }
+            mascot.update(dt);
             for (int i = bits.size() - 1; i >= 0; i--) {
                 Bit b = bits.get(i);
                 b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 1200 * dt;
                 if (b.life <= 0) { bits.remove(i); bitPool.add(b); }
             }
-            cardT = Math.min(1, cardT + dt / 0.4f);
+            cardT = Math.min(10, cardT + dt);
             scorePulse = Math.max(0, scorePulse - dt * 4);
             levelPulse = Math.max(0, levelPulse - dt * 3);
             targetPulse = Math.max(0, targetPulse - dt * 1.5f);
@@ -477,7 +482,7 @@ public class PopActivity extends Activity {
         }
 
         private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.1f; pops.add(p);
+            ui.fx.text(x, y, s, color == Color.WHITE ? 0xFFEC407A : color, size);
         }
 
         // ------------------------------------------------------------ 缓动
@@ -496,24 +501,23 @@ public class PopActivity extends Activity {
 
         // ------------------------------------------------------------ 绘制
 
-        private float s, ox, oy;
+        private float s = 1, ox, oy;
         private float X(float x) { return ox + x * s; }
         private float Y(float y) { return oy + y * s; }
 
         @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            s = Math.min(w / W, h / H);
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
+
+        @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
-            s = Math.min(w / W, h / H);
+            ui.sky(c, 0xFFFFE0B2, 0xFFF48FB1);
             float shx = shake > 0 ? (random.nextFloat() - 0.5f) * 20 * shake : 0, shy = shake > 0 ? (random.nextFloat() - 0.5f) * 20 * shake : 0;
-            ox = (w - W * s) / 2 + shx; oy = (h - H * s) / 2 + shy;
-            if (shaderH != h) {
-                bg = new LinearGradient(0, 0, 0, h, Color.rgb(255, 224, 178), Color.rgb(244, 143, 177), Shader.TileMode.CLAMP);
-                shaderH = h;
-            }
-            paint.setColor(Color.WHITE);   // 防止上一帧残留的半透明颜色让背景变暗
-            paint.setShader(bg);
-            c.drawRect(0, 0, w, h, paint);
-            paint.setShader(null);
+            ox = (w - W * s) / 2 + shx; oy = (h - H * s) / 2 + shy;   // 大消除时画面轻轻一震（卡片和 HUD 不震）
             // 背景里慢慢飘的小方块
             for (int i = 0; i < 14; i++) {
                 float px = (i * 523) % 1600, py = ((i * 311) + time * (12 + i % 4 * 5)) % 1000 - 50;
@@ -526,9 +530,8 @@ public class PopActivity extends Activity {
                 c.restore();
             }
             // 棋盘底板
-            paint.setColor(Color.argb(110, 255, 255, 255));
-            rect.set(X(BX - 16), Y(BY - 16), X(BX + N * CELL + 16), Y(BY + N * CELL + 16));
-            c.drawRoundRect(rect, 26 * s, 26 * s, paint);
+            ui.ox = ox; ui.oy = oy;
+            ui.panel(c, BX - 16, BY - 16, BX + N * CELL + 16, BY + N * CELL + 16, 26, 0xFFFFF3F6);
             paint.setColor(Color.argb(60, 120, 60, 80));
             rect.set(X(BX - 4), Y(BY - 4), X(BX + N * CELL + 4), Y(BY + N * CELL + 4));
             c.drawRoundRect(rect, 18 * s, 18 * s, paint);
@@ -604,21 +607,11 @@ public class PopActivity extends Activity {
                     c.drawRoundRect(rect, 3 * s, 3 * s, paint);
                 }
             }
-            for (Pop p : pops) {   // 飘字：弹出 → 减速上浮 → 淡出
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 70 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
-            drawHud(c, w, h);
-            if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            ui.fx.draw(c);
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.ox = ox; ui.oy = oy;
+            drawHud(c);
+            if (state != PLAY && cardT > 0) drawCard(c);
         }
 
         private static float progress(float t, float delay, float dur) {
@@ -631,6 +624,10 @@ public class PopActivity extends Activity {
             float cx = X(x + CELL / 2), cy = Y(y + CELL / 2), half = (CELL / 2 - 3) * s;
             c.save();
             c.scale(sx, sy, cx, cy + half);   // 以底边为支点压扁，像落在地上
+            float o = 3.5f * s;
+            paint.setColor((Toon.OUTLINE & 0x00FFFFFF) | (alpha << 24));
+            rect.set(cx - half - o, cy - half - o, cx + half + o, cy + half + o);
+            c.drawRoundRect(rect, 14 * s + o, 14 * s + o, paint);
             paint.setColor((dark[v] & 0x00FFFFFF) | (alpha << 24));
             rect.set(cx - half, cy - half, cx + half, cy + half);
             c.drawRoundRect(rect, 14 * s, 14 * s, paint);
@@ -651,110 +648,73 @@ public class PopActivity extends Activity {
             paint.setColor(Color.argb(alpha * 210 / 255, 255, 255, 255));
             c.drawPath(shapes[v], paint);
             c.restore();
+            paint.setColor(Color.argb(alpha * 200 / 255, 255, 255, 255));
+            c.drawCircle(cx - half + 11 * s, cy - half + 11 * s, 4.5f * s, paint);
             c.restore();
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 80, 30, 50));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {   // 固定宽度：文字靠左，位数变化时不挪动
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
-        private void drawHud(Canvas c, int w, int h) {
+        private void drawHud(Canvas c) {
             if (state == TITLE) return;
-            float size = h * 0.038f, cy = h * 0.06f, left = w * 0.03f, right = w * 0.97f;
-            String a = "得分 " + Math.round(shownScore), b = "最高 " + best;
-            float wa = Math.max(pw("得分 888888", size), pw(a, size)), wb = Math.max(pw("最高 888888", size), pw(b, size));
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(scorePulse * Math.PI), wa);
-            pill(c, left + wa / 2, cy + size * 2.1f, b, size, Color.rgb(255, 236, 179), 1, Math.max(wa, wb));
-            String ts = (reached ? "✔ 目标 " : "目标 ") + target();
-            float wt = Math.max(pw("✔ 目标 888888", size), pw(ts, size));
-            pill(c, w / 2f, cy, ts, size, reached ? Color.rgb(204, 255, 144) : Color.WHITE, 1 + 0.1f * (float) Math.sin(targetPulse * Math.PI * 2) * targetPulse, wt);
-            String ls = "第 " + level + " 关";
-            float wl = Math.max(pw("第 88 关", size), pw(ls, size));
-            pill(c, right - wl / 2, cy, ls, size, Color.WHITE, 1, wl);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, right - wbb / 2, cy + size * 2.1f, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            ui.pill(c, 30, 28, 340, "⭐", "得分 " + Math.round(shownScore), 0xFFFF7043, scorePulse);
+            ui.pill(c, 30, 106, 340, "🏆", "最高 " + best, 0xFFE6A23C, 0);
+            float tk = targetPulse > 0 ? (float) Math.sin(targetPulse * Math.PI * 2) * targetPulse * 0.5f : 0;
+            ui.pill(c, 800 - 170, 28, 340, reached ? "✅" : "🎯", "目标 " + target(), reached ? 0xFF7CB342 : 0xFFAB47BC, Math.abs(tk));
+            ui.pill(c, 1570 - 250, 28, 250, "🚩", "第 " + level + " 关", 0xFF42A5F5, levelPulse);
+            if (baby) ui.pill(c, 1570 - 280, 106, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);
             // 离目标的进度条
-            float bw = N * CELL * s, bh = 12 * s, bx = X(BX), by = Y(BY - 40);
-            paint.setColor(Color.argb(70, 80, 30, 50));
+            float bw = N * CELL * s, bh = 14 * s, bx = X(BX), by = Y(BY - 42);
+            float o = 3 * s;
+            paint.setColor(Toon.OUTLINE);
+            rect.set(bx - o, by - o, bx + bw + o, by + bh + o);
+            c.drawRoundRect(rect, bh / 2 + o, bh / 2 + o, paint);
+            paint.setColor(0xFFFCE4EC);
             rect.set(bx, by, bx + bw, by + bh);
             c.drawRoundRect(rect, bh / 2, bh / 2, paint);
             int lo = level > 1 ? PopGrid.target(level - 1, baby) : 0;
             float p = Math.max(0, Math.min(1, (shownScore - lo) / Math.max(1f, target() - lo)));
-            paint.setColor(reached ? Color.rgb(139, 195, 74) : Color.rgb(255, 213, 79));
+            paint.setColor(reached ? Color.rgb(139, 195, 74) : Color.rgb(255, 202, 40));
             rect.set(bx, by, bx + bw * p, by + bh);
             if (p > 0.01f) c.drawRoundRect(rect, bh / 2, bh / 2, paint);
         }
 
-        private void drawCard(Canvas c, int w, int h) {
+        private void drawCard(Canvas c) {
             float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.54f, ch = h * 0.6f, cx = w / 2f, cy = h * 0.5f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(242, 74, 40, 64));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            String title, sub, l1, l2 = null, hint;
-            int tc = Color.rgb(255, 213, 79);
+            int accent = state == TITLE ? 0xFFEC407A : state == PAUSE ? 0xFFFFB300 : state == CLEAR ? 0xFF7CB342 : 0xFFFF7043;
+            ui.beginCard(c, t, 1000, 580, accent);
+            mascot.draw(c, X(405), Y(712), 170 * s);
+            float cx = 830;
+            String rec = newRecord ? " · 新纪录！" : "";
             if (state == TITLE) {
-                title = "消灭方块"; tc = Color.rgb(255, 171, 145);
-                sub = (level > 1 ? "◀  " : "     ") + "从第 " + level + " 关开始" + (level < unlocked ? "  ▶" : "     ");
-                l1 = "方向键移动 · OK 消掉连在一起的同色方块";
-                l2 = "一次消得越多分越高！目标分 " + target();
-                hint = "按 OK 键开始";
+                ui.title(c, "消灭方块", cx, 268, 84, 0xFFEC407A);
+                float k = 1 + 0.08f * (float) Math.sin(levelPulse * Math.PI);
+                c.save();
+                c.scale(k, k, X(cx), Y(335));
+                ui.center(c, (level > 1 ? "◀  " : "     ") + "从第 " + level + " 关开始" + (level < unlocked ? "  ▶" : "     "), cx, 350, 44, 0xFFFF7043);
+                c.restore();
+                ui.center(c, "方向键移动 · OK 消掉连在一起的同色方块", cx, 410, 28, 0xFF8A7A80);
+                ui.center(c, "一次消得越多分越高！目标分 " + target(), cx, 452, 28, 0xFF8A7A80);
+                ui.button(c, cx, 545, 320, 82, "OK 开始", 0xFF4CAF50, 1);
             } else if (state == PAUSE) {
-                title = "暂停"; sub = "第 " + level + " 关 · 得分 " + score;
-                l1 = "◀ 重新开始这一关　　再按 返回 退出"; hint = "按 OK 键继续";
+                ui.title(c, "暂停", cx, 280, 88, 0xFFFFA000);
+                ui.center(c, "第 " + level + " 关 · 得分 " + score, cx, 352, 40, Ui.INK);
+                ui.button(c, cx - 165, 480, 290, 82, "OK 继续", 0xFF4CAF50, 1);
+                ui.button(c, cx + 165, 480, 290, 82, "◀ 重新开始", 0xFF42A5F5, 0);
             } else if (state == CLEAR) {
-                title = "第 " + level + " 关过关！"; tc = Color.rgb(178, 255, 89);
-                sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
-                l1 = "下一关目标 " + PopGrid.target(level + 1, baby) + " 分";
-                hint = "按 OK 键去下一关";
+                ui.title(c, "第 " + level + " 关过关！", cx, 262, 76, 0xFF7CB342);
+                ui.stars(c, cx, 345, 3, 3, t);
+                ui.center(c, score + " 分" + rec, cx, 432, 44, 0xFFFF7043);
+                ui.center(c, "下一关目标 " + PopGrid.target(level + 1, baby) + " 分", cx, 478, 28, 0xFF8A7A80);
+                ui.button(c, cx, 562, 330, 80, "OK 去下一关", 0xFF4CAF50, 1);
             } else {
-                title = "真棒！"; tc = Color.WHITE;
-                sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
-                l1 = "玩到第 " + level + " 关，离目标只差 " + Math.max(0, target() - score) + " 分";
-                hint = "按 OK 再挑战这一关";
+                ui.title(c, "真棒！", cx, 268, 84, 0xFFFF7043);
+                ui.center(c, score + " 分" + rec, cx, 345, 48, Ui.INK);
+                ui.center(c, "玩到第 " + level + " 关，离目标只差 " + Math.max(0, target() - score) + " 分", cx, 405, 28, 0xFF8A7A80);
+                ui.center(c, "差一点点！", cx, 450, 32, 0xFF8A7A80);
+                ui.button(c, cx, 545, 360, 82, "OK 再挑战这一关", 0xFF4CAF50, 1);
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.085f);
-            c.drawText(title, cx, y + ch * 0.19f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            float subK = state == TITLE ? 1 + 0.08f * (float) Math.sin(levelPulse * Math.PI) : 1;
-            text.setTextSize(h * (state == CLEAR || state == OVER ? 0.058f : 0.048f) * subK);
-            c.drawText(sub, cx, y + ch * 0.35f, text);
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * 0.49f, text);
-            if (l2 != null) c.drawText(l2, cx, y + ch * 0.58f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.7f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.87f, text);
-            c.restore();
+            ui.hints(c, 668, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"),
+                    state == CLEAR || state == OVER ? "返回 回到开始" : "返回 退出");
+            ui.endCard(c);
         }
     }
 }

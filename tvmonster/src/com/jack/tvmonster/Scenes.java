@@ -10,7 +10,7 @@ import java.util.ArrayList;
 /** 标题背景、选第一个伙伴、伙伴页（换队伍）、图鉴、长大（进化）这几个画面。 */
 final class Scenes {
     private final MonsterActivity.GameView gv;
-    private final Ui ui;
+    private final MonUi ui;
     int starterSel;
 
     // 伙伴页
@@ -234,8 +234,8 @@ final class Scenes {
 
     private void drawStarter(Canvas c, int w, int h) {
         bg(c, w, h, 0xFFB2EBF2, 0xFFDCEDC8);
-        float in = Ui.easeOutCubic(gv.modeT / 0.5f);
-        ui.txtShadow(c, "选一个小伙伴吧！", Ui.W / 2, 130 - (1 - in) * 60, 72, Ui.alpha(0xFF33691E, in), 0);
+        float in = MonUi.easeOutCubic(gv.modeT / 0.5f);
+        ui.txtShadow(c, "选一个小伙伴吧！", MonUi.W / 2, 130 - (1 - in) * 60, 72, MonUi.alpha(0xFF33691E, in), 0);
         for (int i = 0; i < 3; i++) {
             int sp = Dex.STARTERS[i];
             float x = 380 + i * 420, y = 560;
@@ -243,9 +243,9 @@ final class Scenes {
             ui.paint.setColor(on ? 0xFFFFE082 : 0x55FFFFFF);
             ui.rect.set(ui.X(x - 150), ui.Y(y - 30), ui.X(x + 150), ui.Y(y + 40));
             c.drawOval(ui.rect, ui.paint);
-            float k = on ? Ui.easeOutBack(Math.min(1, pickT / 0.35f)) * 0.2f + 1f : 1f;
+            float k = on ? MonUi.easeOutBack(Math.min(1, pickT / 0.35f)) * 0.2f + 1f : 1f;
             float hop = on ? Math.abs((float) Math.sin(gv.time * 4)) * 26 : 0;
-            float drop = (1 - Ui.easeOutBounce(Math.min(1, (gv.modeT - i * 0.12f) / 0.7f))) * -500;
+            float drop = (1 - MonUi.easeOutBounce(Math.min(1, (gv.modeT - i * 0.12f) / 0.7f))) * -500;
             c.save();
             c.scale(k, k, ui.X(x), ui.Y(y));
             ui.art.draw(c, sp, ui.X(x), ui.Y(y - hop + drop), 220 * ui.s, false, gv.time, on ? Art.FACE_HAPPY : Art.FACE_NORMAL, 255, false);
@@ -256,13 +256,13 @@ final class Scenes {
             ui.txt(c, Dex.ELEM_NAME[e], x, y + 162, 30, 0xFFFFFFFF, 0);
         }
         int sp = Dex.STARTERS[starterSel];
-        ui.txt(c, Dex.DESC[sp], Ui.W / 2, 240, 38, 0xFF5D4037, 0);
-        ui.txt(c, "◀ ▶ 挑选　　OK 就是它了！", Ui.W / 2, 860, 36, 0xFF5D4037, 0);
+        ui.txt(c, Dex.DESC[sp], MonUi.W / 2, 240, 38, 0xFF5D4037, 0);
+        ui.txt(c, "◀ ▶ 挑选　　OK 就是它了！", MonUi.W / 2, 860, 36, 0xFF5D4037, 0);
     }
 
     private void drawTeam(Canvas c, int w, int h) {
         bg(c, w, h, 0xFFFFF3E0, 0xFFFFE0B2);
-        float in = closing ? 1 - Ui.easeInCubic(closeT / 0.3f) : Ui.easeOutCubic(gv.modeT / 0.4f);
+        float in = closing ? 1 - MonUi.easeInCubic(closeT / 0.3f) : MonUi.easeOutCubic(gv.modeT / 0.4f);
         c.save();
         c.translate(0, (1 - in) * 80 * ui.s);
         Save g = gv.g;
@@ -270,21 +270,21 @@ final class Scenes {
         ui.txt(c, picked < 0 ? "OK 选一个，再 OK 另一个，就能换位置；排第一的会先上场" : "再选一个位置，和它换一换", 260, 86, 30, 0xFF8D6E63, -1);
         for (int i = 0; i < Save.TEAM; i++) slot(c, i, 80 + i * 370, 130, 350, 300, g.team[i], true);
         ui.txt(c, "朋友之家 （" + g.box.size() + "）", 80, 500, 40, 0xFF6D4C41, -1);
-        if (g.box.isEmpty()) ui.txt(c, "交到更多朋友，它们会住在这里～", Ui.W / 2, 620, 34, 0xFFA1887F, 0);
+        if (g.box.isEmpty()) ui.txt(c, "交到更多朋友，它们会住在这里～", MonUi.W / 2, 620, 34, 0xFFA1887F, 0);
         for (int r = 0; r < 2; r++) for (int col = 0; col < 8; col++) {
             int bi = (boxRow + r) * 8 + col;
             if (bi >= g.box.size()) continue;
             slot(c, 4 + bi, 80 + col * 182, 520 + r * 150, 170, 140, g.box.get(bi), false);
         }
-        if ((boxRow + 2) * 8 < g.box.size()) ui.txt(c, "▼", Ui.W / 2, 830, 30, 0xFF8D6E63, 0);
-        if (boxRow > 0) ui.txt(c, "▲", Ui.W / 2, 512, 26, 0xFF8D6E63, 0);
+        if ((boxRow + 2) * 8 < g.box.size()) ui.txt(c, "▼", MonUi.W / 2, 830, 30, 0xFF8D6E63, 0);
+        if (boxRow > 0) ui.txt(c, "▲", MonUi.W / 2, 512, 26, 0xFF8D6E63, 0);
         // 选中的那只：一行说明
         Mon m = at(cur);
         if (m != null) {
             int[] mv = Dex.moves(m.sp);
             StringBuilder sb = new StringBuilder(m.name()).append("（").append(Dex.ELEM_NAME[m.elem()]).append("）  招式：");
             for (int i = 0; i < 4; i++) { if (i > 0) sb.append("、"); sb.append(Dex.MOVE_NAME[mv[i]]); }
-            ui.txt(c, sb.toString(), Ui.W / 2, 875, 30, 0xFF5D4037, 0);
+            ui.txt(c, sb.toString(), MonUi.W / 2, 875, 30, 0xFF5D4037, 0);
         }
         c.restore();
     }
@@ -294,7 +294,6 @@ final class Scenes {
         float k = on ? 1.03f + 0.015f * (float) Math.sin(gv.time * 5) : 1;
         c.save();
         c.scale(k, k, ui.X(x + w / 2), ui.Y(y + h / 2));
-        ui.panel(c, x + 4, y + 6, x + w + 4, y + h + 6, 0x22000000, 24);
         ui.panel(c, x, y, x + w, y + h, pk ? 0xFFFFE082 : 0xFFFFFDF5, 24);
         if (on) ui.frame(c, x - 4, y - 4, x + w + 4, y + h + 4, 0xFFFF7043, 28, 6);
         if (m != null) {
@@ -307,7 +306,7 @@ final class Scenes {
                 ui.txt(c, "Lv " + m.lv, x + w - 24, y + 238, 30, 0xFF8D6E63, 1);
                 ui.panel(c, x + w - 64, y + 16, x + w - 16, y + 56, Dex.ELEM_COLOR[m.elem()], 20);
                 ui.txt(c, Dex.ELEM_NAME[m.elem()], x + w - 40, y + 46, 26, 0xFFFFFFFF, 0);
-                ui.bar(c, x + 24, y + 256, w - 48, 14, f, Ui.hpColor(f));
+                ui.bar(c, x + 24, y + 256, w - 48, 14, f, MonUi.hpColor(f));
                 ui.bar(c, x + 24, y + 278, w - 48, 8, m.exp / (float) Mon.need(m.lv), 0xFF42A5F5);
                 if (m.hp <= 0) ui.txt(c, "Zzz", x + 40, y + 60, 30, 0xFF5C6BC0, -1);
             } else {
@@ -320,7 +319,7 @@ final class Scenes {
 
     private void drawBook(Canvas c, int w, int h) {
         bg(c, w, h, 0xFFE8F5E9, 0xFFC8E6C9);
-        float in = closing ? 1 - Ui.easeInCubic(closeT / 0.3f) : Ui.easeOutCubic(gv.modeT / 0.4f);
+        float in = closing ? 1 - MonUi.easeInCubic(closeT / 0.3f) : MonUi.easeOutCubic(gv.modeT / 0.4f);
         c.save();
         c.translate(0, (1 - in) * 80 * ui.s);
         Save g = gv.g;
@@ -348,9 +347,9 @@ final class Scenes {
         // 下面：说明
         int i = bookSel;
         float l = 80, t = 690;
-        ui.panel(c, l, t, Ui.W - 80, 870, 0xEEFFFFFF, 26);
+        ui.panel(c, l, t, MonUi.W - 80, 870, 0xFFFFFFFF, 26);
         if (g.seen(i)) {
-            float pop = Ui.easeOutBack(Math.min(1, pickT / 0.3f));
+            float pop = MonUi.easeOutBack(Math.min(1, pickT / 0.3f));
             c.save(); c.scale(pop, pop, ui.X(l + 110), ui.Y(t + 150));
             ui.art.draw(c, i, ui.X(l + 110), ui.Y(t + 160), 130 * ui.s, false, gv.time, Art.FACE_HAPPY, 255, false);
             c.restore();
@@ -364,7 +363,7 @@ final class Scenes {
             if (Dex.EVO_TO[i] >= 0) extra += "　·　" + Dex.EVO_LV[i] + " 级会长大";
             ui.txt(c, extra, l + 220, t + 166, 28, 0xFF8D6E63, -1);
         } else {
-            ui.txt(c, "还没见过它，去草丛里找一找吧！", Ui.W / 2, t + 104, 38, 0xFF8D6E63, 0);
+            ui.txt(c, "还没见过它，去草丛里找一找吧！", MonUi.W / 2, t + 104, 38, 0xFF8D6E63, 0);
         }
         c.restore();
     }
@@ -401,7 +400,7 @@ final class Scenes {
         // 一圈圈光
         for (int i = 0; i < 6; i++) {
             float r = ((t * 120 + i * 90) % 540);
-            p.setColor(Ui.alpha(0xFFFFF59D, 0.25f * (1 - r / 540)));
+            p.setColor(MonUi.alpha(0xFFFFF59D, 0.25f * (1 - r / 540)));
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(10 * ui.s);
             c.drawCircle(ui.X(800), ui.Y(470), r * ui.s, p);
             p.setStyle(Paint.Style.FILL);
@@ -418,15 +417,15 @@ final class Scenes {
             ui.txt(c, "咦？" + Dex.NAME[evoFrom] + " 好像有点不一样了……", 800, 820, 44, 0xFFFFFFFF, 0);
         } else {
             float k = t - 2.4f;
-            float e = Ui.easeOutBack(Math.min(1, k / 0.5f));
-            p.setColor(Ui.alpha(0xFFFFFFFF, 1 - Ui.clamp01(k / 0.6f)));   // 闪一下白光
+            float e = MonUi.easeOutBack(Math.min(1, k / 0.5f));
+            p.setColor(MonUi.alpha(0xFFFFFFFF, 1 - MonUi.clamp01(k / 0.6f)));   // 闪一下白光
             c.drawRect(0, 0, w, h, p);
             c.save(); c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, ui.X(800), ui.Y(620));
             float hop = Math.abs((float) Math.sin(gv.time * 3)) * 20;
             ui.art.draw(c, evoTo, ui.X(800), ui.Y(620 - hop), size * ui.s, false, gv.time, Art.FACE_HAPPY, 255, false);
             c.restore();
             ui.txtShadow(c, Dex.NAME[evoFrom] + " 长大变成了 " + Dex.NAME[evoTo] + "！", 800, 790, 52, 0xFFFFEB3B, 0);
-            if (t > 3.4f) ui.txt(c, "按 OK 继续", 800, 860, 34, Ui.alpha(0xFFFFFFFF, 0.6f + 0.4f * (float) Math.sin(gv.time * 5)), 0);
+            if (t > 3.4f) ui.txt(c, "按 OK 继续", 800, 860, 34, MonUi.alpha(0xFFFFFFFF, 0.6f + 0.4f * (float) Math.sin(gv.time * 5)), 0);
         }
     }
 }

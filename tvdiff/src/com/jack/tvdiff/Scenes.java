@@ -95,6 +95,8 @@ final class Scenes {
             {BUTTERFLY, APPLE, STAR}, {STAR, HEART, MUSHROOM}, {FISH, BUTTERFLY, STAR}, {STAR, BUTTERFLY, HEART}};
 
     private static final RectF R = new RectF();
+    private static final android.graphics.PorterDuffColorFilter OUTLINE_CF =
+            new android.graphics.PorterDuffColorFilter(Toon.OUTLINE, android.graphics.PorterDuff.Mode.SRC_IN);
     private static final Path P = new Path();
 
     private static void grad(Canvas c, Paint p, float t, float b, int c1, int c2) {
@@ -282,7 +284,15 @@ final class Scenes {
         c.translate(x, y);
         float k = size / 100f;
         c.scale(flip ? -k : k, k);
+        // 第一遍：深色描边（颜色滤镜把所有颜色压成 Toon.OUTLINE），第二遍正常上色
+        p.setColorFilter(OUTLINE_CF);
+        Art.outlinePass = true;
         Art.draw(c, p, type, col);
+        Art.outlinePass = false;
+        p.setColorFilter(null);
+        Art.draw(c, p, type, col);
+        p.setStyle(Paint.Style.FILL);
+        p.setStrokeWidth(0);
         c.restore();
     }
 }

@@ -94,14 +94,15 @@ public class GomokuActivity extends Activity {
         private static final int[] STARS = {3 * N + 3, 3 * N + 11, 7 * N + 7, 11 * N + 3, 11 * N + 11};
 
         static final class Fade { int cell, color; float t; }
-        static final class Bit { float x, y, vx, vy, life, max; int color; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
 
         private final Gomoku g = new Gomoku();
         private final float[] placeAge = new float[N * N];
         private final ArrayList<Fade> fades = new ArrayList<>();
-        private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        // 两边的棋手：你 / 黑棋（小男孩），电脑（小熊）或白棋（小女孩）；卡片上的吉祥物
+        private final Toon kid1 = new Toon(), kid2 = new Toon(), cardKid = new Toon();
+        private final Critter cpu = Critter.bear(), cardPet = Critter.bunny();
+        private float focus0, focus1, focus2, focus3;
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -127,7 +128,7 @@ public class GomokuActivity extends Activity {
         private float thinkT;
         private int aiToken;
         private volatile int aiResult = -1, aiResultToken;
-        private Shader bg, wood;
+        private Shader wood;
         private int shaderH = -1;
 
         GameView(Context context) {
@@ -146,6 +147,11 @@ public class GomokuActivity extends Activity {
             int[] demo = {7 * N + 7, 7 * N + 8, 6 * N + 8, 8 * N + 6, 6 * N + 6, 5 * N + 9, 8 * N + 8};
             for (int d : demo) g.place(d);
             menuSel = mode;
+            kid2.hair = 0xFF3E2723; kid2.shirt = 0xFFFF7FAA; kid2.pants = 0xFF8E6CEF; kid2.shoes = 0xFFFFFFFF;
+            kid2.hairStyle = Toon.HAIR_PIGTAIL; kid2.skirt = true; kid2.rebuild();
+            kid1.face = 1; kid2.face = -1; cpu.face = -1;
+            cardKid.shirt = 0xFFFFCA28; cardKid.pants = 0xFF26A69A; cardKid.hair = 0xFF4E342E; cardKid.rebuild();
+            cardPet.face = -1;
             setFocusable(true);
         }
 
@@ -158,7 +164,7 @@ public class GomokuActivity extends Activity {
         private void newGame() {
             g.reset();
             java.util.Arrays.fill(placeAge, 9);
-            fades.clear(); bits.clear(); pops.clear();
+            fades.clear(); ui.fx.clear();
             winLine = null; winner = 0; hintCell = -1; idleT = 0; thinking = false; aiToken++;
             moveCursor(7 * N + 7, false);
             state = PLAY; turnT = 0;
@@ -194,6 +200,7 @@ public class GomokuActivity extends Activity {
             if (!g.place(i)) return;
             placeAge[i] = 0;
             hudPulse = 1;
+            if (p == Gomoku.BLACK) kid1.poke(); else if (vsCpu()) cpu.poke(); else kid2.poke();
             sound(p == Gomoku.BLACK ? Sfx.BLACK : Sfx.WHITE);
             int[] line = g.winLine(i);
             if (line != null) { winLine = line; winT = 0; finish(p); return; }
@@ -365,14 +372,12 @@ public class GomokuActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
-            for (Iterator<Bit> it = bits.iterator(); it.hasNext(); ) {
-                Bit b = it.next(); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 900 * dt; if (b.life <= 0) it.remove();
-            }
+            ui.fx.update(dt);
+            updateChars(dt);
             for (Iterator<Fade> it = fades.iterator(); it.hasNext(); ) { Fade f = it.next(); f.t += dt; if (f.t >= 0.3f) it.remove(); }
             for (int i = 0; i < N * N; i++) if (placeAge[i] < 9) placeAge[i] += dt;
             curT = Math.min(1, curT + dt / 0.14f);
-            float e = easeOutCubic(curT);
+            float e = Ui.outCubic(curT);
             curX = curFromX + (cx(cur) - curFromX) * e;
             curY = curFromY + (cy(cur) - curFromY) * e;
             hudPulse = Math.max(0, hudPulse - dt * 4);
@@ -398,27 +403,34 @@ public class GomokuActivity extends Activity {
         }
 
         private void sparks(float x, float y, int n) {
-            int[] cols = {Color.rgb(255, 213, 79), Color.rgb(255, 138, 128), Color.rgb(129, 212, 250), Color.rgb(178, 255, 89)};
-            for (int i = 0; i < n && bits.size() < 220; i++) {
-                Bit b = new Bit();
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 180 + random.nextFloat() * 380;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 250;
-                b.max = b.life = 0.7f + random.nextFloat() * 0.5f; b.color = cols[i % 4]; b.star = i % 2 == 0;
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, 0xFFFFD54F, n);
+            ui.fx.burst(x, y, 0, n / 2, Ui.Fx.CONFETTI);
         }
 
-        private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.0f; pops.add(p);
+        private void pop(float x, float y, String str, int color, float size) { ui.fx.text(x, y, str, color, size); }
+
+        /** 角色动作跟着棋局走：轮到谁谁动一动，赢的开心、输的难过。 */
+        private void updateChars(float dt) {
+            boolean over = winLine != null || (state == OVER && winner == 0);
+            int t = g.turn();
+            boolean act1 = state == PLAY && winLine == null && t == Gomoku.BLACK;
+            boolean act2 = state == PLAY && winLine == null && t == Gomoku.WHITE;
+            kid1.pose = over ? (winner == Gomoku.WHITE ? Toon.SAD : Toon.HAPPY) : act1 ? (turnT < 0.9f ? Toon.WAVE : Toon.IDLE) : Toon.IDLE;
+            int p2 = over ? (winner == Gomoku.BLACK ? Toon.SAD : Toon.HAPPY)
+                    : act2 ? (vsCpu() ? Toon.THINK : (turnT < 0.9f ? Toon.WAVE : Toon.IDLE)) : Toon.IDLE;
+            kid2.pose = p2; cpu.pose = p2;
+            kid1.update(dt); kid2.update(dt); cpu.update(dt);
+            boolean cpuWon = vsCpu() && winner == Gomoku.WHITE;
+            if (state == TITLE) { cardKid.pose = Toon.WAVE; cardPet.pose = Toon.HAPPY; }
+            else if (state == PAUSE) { cardKid.pose = Toon.SIT; cardPet.pose = Toon.SLEEP; }
+            else { cardKid.pose = cpuWon ? Toon.SAD : Toon.HAPPY; cardPet.pose = cpuWon ? Toon.SAD : Toon.HAPPY; }
+            cardKid.update(dt); cardPet.update(dt);
+            focus0 = Ui.approach(focus0, menuSel == 0 ? 1 : 0, 14, dt);
+            focus1 = Ui.approach(focus1, menuSel == 1 ? 1 : 0, 14, dt);
+            focus2 = Ui.approach(focus2, menuSel == 2 ? 1 : 0, 14, dt);
+            focus3 = Ui.approach(focus3, menuSel == 3 ? 1 : 0, 14, dt);
         }
 
-        // ------------------------------------------------------------ 缓动
-
-        private static float easeOutCubic(float t) { float u = 1 - t; return 1 - u * u * u; }
-        private static float easeInCubic(float t) { return t * t * t; }
-        private static float easeInOutCubic(float t) { return t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2; }
-        private static float easeOutBack(float t) { float c1 = 1.70158f, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; }
 
         // ------------------------------------------------------------ 绘制
 
@@ -429,48 +441,36 @@ public class GomokuActivity extends Activity {
         private static float cy(int i) { return BY + MARGIN + (i / N) * CELL; }
 
         @Override
-        protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+            shaderH = -1;
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
             if (shaderH != h) {
-                bg = new LinearGradient(0, 0, 0, h, Color.rgb(62, 39, 35), Color.rgb(38, 50, 56), Shader.TileMode.CLAMP);
+                s = Math.min(w / W, h / H);
+                ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+                ui.frame(s, ox, oy, w, h);
                 wood = new LinearGradient(X(BX), Y(BY), X(BX + BS), Y(BY + BS), Color.rgb(240, 200, 120), Color.rgb(214, 160, 88), Shader.TileMode.CLAMP);
                 shaderH = h;
             }
-            paint.setColor(Color.WHITE);   // 先设白色再上渐变，免得残留的透明度让背景变暗
-            paint.setShader(bg);
-            c.drawRect(0, 0, w, h, paint);
-            paint.setShader(null);
+            ui.sky(c, 0xFF8FD3FF, 0xFFE6F6FF);
+            ui.cloud(c, 210, 200, 200, 190);
+            ui.cloud(c, 1400, 160, 170, 170);
+            ui.p.setColor(0xFF9CCC65);
+            c.drawRect(0, ui.Y(700), w, h, ui.p);
+            ui.p.setColor(0xFF8BC34A);
+            c.drawRect(0, ui.Y(820), w, h, ui.p);
             drawBoard(c);
             drawSide(c, true);
             drawSide(c, false);
-            for (Bit b : bits) {
-                int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
-                if (b.star) {
-                    text.setTextSize(30 * s);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", X(b.x), Y(b.y) + 10 * s, text);
-                } else {
-                    paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawCircle(X(b.x), Y(b.y), 6 * s, paint);
-                }
-            }
-            for (Pop p : pops) {
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 60 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
-            drawHud(c, w, h);
-            if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            ui.fx.draw(c);
+            drawHud(c);
+            if (state != PLAY && cardT > 0) drawCard(c);
         }
 
         private void drawBoard(Canvas c) {
@@ -478,6 +478,9 @@ public class GomokuActivity extends Activity {
             paint.setColor(Color.argb(90, 0, 0, 0));
             rect.set(X(BX + 10), Y(BY + 14), X(BX + BS + 10), Y(BY + BS + 14));
             c.drawRoundRect(rect, 22 * s, 22 * s, paint);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(X(BX) - 4 * s, Y(BY) - 4 * s, X(BX + BS) + 4 * s, Y(BY + BS) + 4 * s);
+            c.drawRoundRect(rect, 26 * s, 26 * s, paint);
             paint.setColor(Color.WHITE);
             paint.setShader(wood);
             rect.set(X(BX), Y(BY), X(BX + BS), Y(BY + BS));
@@ -508,7 +511,7 @@ public class GomokuActivity extends Activity {
             // 提示（宝宝模式）：一颗半透明的棋子一闪一闪
             if (state == PLAY && baby && hintCell >= 0 && idleT > 2.5f && g.b[hintCell] == Gomoku.EMPTY && !thinking) {
                 float a = Math.min(1, (idleT - 2.5f) / 0.4f) * (0.55f + 0.45f * (float) Math.sin(time * 5));
-                float k = easeOutBack(Math.min(1, (idleT - 2.5f) / 0.4f));
+                float k = Ui.outBack(Math.min(1, (idleT - 2.5f) / 0.4f));
                 paint.setColor(Color.argb((int) (120 * a), 255, 235, 59));
                 c.drawCircle(X(cx(hintCell)), Y(cy(hintCell)), STONE_R * 1.35f * k * s, paint);
                 drawStone(c, cx(hintCell), cy(hintCell), STONE_R * k, g.turn(), (int) (150 * a));
@@ -525,14 +528,14 @@ public class GomokuActivity extends Activity {
                 int alpha = 255;
                 if (age < 0.35f) {   // 落子：从上方落下、放大回弹
                     float t = age / 0.35f;
-                    r = STONE_R * (0.6f + 0.4f * easeOutBack(t));
-                    yoff = -30 * (1 - easeOutCubic(t));
+                    r = STONE_R * (0.6f + 0.4f * Ui.outBack(t));
+                    yoff = -30 * (1 - Ui.outCubic(t));
                     alpha = (int) (255 * Math.min(1, t * 3));
                     // 落下时的涟漪
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setStrokeWidth(3 * s);
                     paint.setColor(Color.argb((int) (160 * (1 - t)), 255, 255, 255));
-                    c.drawCircle(X(cx(i)), Y(cy(i)), STONE_R * (1 + easeOutCubic(t) * 0.9f) * s, paint);
+                    c.drawCircle(X(cx(i)), Y(cy(i)), STONE_R * (1 + Ui.outCubic(t) * 0.9f) * s, paint);
                     paint.setStyle(Paint.Style.FILL);
                 }
                 if (winLine != null && inLine(i)) r *= 1 + 0.08f * (float) Math.sin(winT * 6 + i);
@@ -544,11 +547,11 @@ public class GomokuActivity extends Activity {
             }
             for (Fade f : fades) {   // 悔棋：缩小消失
                 float t = Math.min(1, f.t / 0.3f);
-                drawStone(c, cx(f.cell), cy(f.cell), STONE_R * (1 - easeInCubic(t)), f.color, (int) (255 * (1 - t)));
+                drawStone(c, cx(f.cell), cy(f.cell), STONE_R * (1 - Ui.inCubic(t)), f.color, (int) (255 * (1 - t)));
             }
             // 连成五个：金色的线慢慢画过去
             if (winLine != null) {
-                float t = easeInOutCubic(Math.min(1, winT / 0.6f));
+                float t = Ui.inOutCubic(Math.min(1, winT / 0.6f));
                 float ax = cx(winLine[0]), ay = cy(winLine[0]), bx = cx(winLine[4]), by = cy(winLine[4]);
                 paint.setStrokeCap(Paint.Cap.ROUND);
                 paint.setStrokeWidth(14 * s);
@@ -585,56 +588,58 @@ public class GomokuActivity extends Activity {
             return false;
         }
 
-        /** 棋子：黑子带一点灰色高光，白子带浅灰阴影。坐标是虚拟坐标。 */
+        /** 棋子：深色描边 + 上亮下暗 + 小高光。坐标是虚拟坐标。 */
         private void drawStone(Canvas c, float x, float y, float r, int p, int alpha) {
             if (r <= 0.5f) return;
             float X = X(x), Y = Y(y), R = r * s;
-            paint.setColor(Color.argb(alpha * 70 / 255, 0, 0, 0));
-            c.drawCircle(X + R * 0.12f, Y + R * 0.18f, R, paint);
+            paint.setColor(Color.argb(alpha * 60 / 255, 30, 20, 40));
+            c.drawCircle(X + R * 0.1f, Y + R * 0.2f, R * 1.06f, paint);
+            paint.setColor((Toon.OUTLINE & 0x00FFFFFF) | (alpha << 24));
+            c.drawCircle(X, Y, R * 1.07f, paint);
             if (p == Gomoku.BLACK) {
-                paint.setColor(Color.argb(alpha, 33, 33, 33));
+                paint.setColor(Color.argb(alpha, 38, 34, 40));
                 c.drawCircle(X, Y, R, paint);
-                paint.setColor(Color.argb(alpha, 66, 66, 66));
-                c.drawCircle(X - R * 0.12f, Y - R * 0.12f, R * 0.78f, paint);
-                paint.setColor(Color.argb(alpha * 150 / 255, 200, 200, 200));
-                c.drawCircle(X - R * 0.36f, Y - R * 0.38f, R * 0.2f, paint);
+                paint.setColor(Color.argb(alpha, 72, 68, 78));
+                c.drawCircle(X - R * 0.1f, Y - R * 0.14f, R * 0.8f, paint);
+                paint.setColor(Color.argb(alpha * 170 / 255, 220, 220, 230));
+                c.drawCircle(X - R * 0.36f, Y - R * 0.4f, R * 0.2f, paint);
             } else {
-                paint.setColor(Color.argb(alpha, 189, 189, 189));
+                paint.setColor(Color.argb(alpha, 196, 190, 196));
                 c.drawCircle(X, Y, R, paint);
-                paint.setColor(Color.argb(alpha, 250, 250, 250));
-                c.drawCircle(X - R * 0.08f, Y - R * 0.1f, R * 0.88f, paint);
+                paint.setColor(Color.argb(alpha, 250, 248, 245));
+                c.drawCircle(X - R * 0.08f, Y - R * 0.12f, R * 0.86f, paint);
                 paint.setColor(Color.argb(alpha, 255, 255, 255));
-                c.drawCircle(X - R * 0.36f, Y - R * 0.38f, R * 0.22f, paint);
+                c.drawCircle(X - R * 0.36f, Y - R * 0.4f, R * 0.22f, paint);
             }
         }
 
-        /** 两边的玩家牌：轮到谁，谁的牌发亮、轻轻跳。 */
+        /** 两边的玩家牌：轮到谁，谁的牌发亮、轻轻跳；牌上站着小人。 */
         private void drawSide(Canvas c, boolean black) {
             float px = black ? 200 : 1400, py = 470;
             int p = black ? Gomoku.BLACK : Gomoku.WHITE;
             boolean active = state == PLAY && winLine == null && g.turn() == p;
             boolean won = winLine != null && winner == p;
-            float bounce = active ? easeOutBack(Math.min(1, turnT / 0.35f)) : 0;
-            float k = 1 + 0.06f * bounce + (won ? 0.05f * (float) Math.sin(time * 5) : 0);
+            float bounce = active ? Ui.outBack(Math.min(1, turnT / 0.35f)) : 0;
+            float k = 1 + 0.05f * bounce + (won ? 0.04f * (float) Math.sin(time * 5) : 0);
             c.save();
             c.scale(k, k, X(px), Y(py));
-            paint.setColor(active || won ? Color.argb(235, 255, 248, 225) : Color.argb(150, 255, 255, 255));
-            rect.set(X(px - 150), Y(py - 170), X(px + 150), Y(py + 170));
-            c.drawRoundRect(rect, 34 * s, 34 * s, paint);
             if (active || won) {
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(6 * s);
-                paint.setColor(won ? Color.rgb(255, 193, 7) : Color.argb((int) (160 + 90 * Math.sin(time * 5)), 255, 167, 38));
-                c.drawRoundRect(rect, 34 * s, 34 * s, paint);
-                paint.setStyle(Paint.Style.FILL);
+                float a = won ? 1 : 0.6f + 0.4f * (float) Math.sin(time * 5);
+                paint.setColor(Color.argb((int) (150 * a), 255, 213, 79));
+                rect.set(X(px - 164), Y(py - 184), X(px + 164), Y(py + 184));
+                c.drawRoundRect(rect, 46 * s, 46 * s, paint);
             }
-            drawStone(c, px, py - 60, 62, p, 255);
+            ui.panel(c, px - 150, py - 170, px + 150, py + 170, 34, active || won ? 0xFFFFF8E1 : 0xFFF3ECE8);
+            if (black) kid1.draw(c, X(px), Y(py + 52), 190 * s);
+            else if (vsCpu()) cpu.draw(c, X(px), Y(py + 52), 160 * s);
+            else kid2.draw(c, X(px), Y(py + 52), 190 * s);
             String name;
             if (vsCpu()) name = black ? "你" : "电脑";
             else name = black ? "黑棋" : "白棋";
-            text.setTextSize(52 * s);
-            text.setColor(Color.rgb(62, 39, 35));
-            c.drawText(name, X(px), Y(py + 60), text);
+            text.setTextSize(44 * s);
+            float nw = text.measureText(name) / s;
+            drawStone(c, px - nw / 2 - 26, py + 90, 18, p, 255);
+            ui.label(c, name, px + 16, py + 106, 44, Ui.INK, 0, Paint.Align.CENTER);
             String sub;
             if (won) sub = "赢啦！";
             else if (active && !black && vsCpu()) {
@@ -642,74 +647,31 @@ public class GomokuActivity extends Activity {
                 sub = "想一想" + "...".substring(0, dots) + "   ".substring(dots);
             } else if (active) sub = "该你啦";
             else sub = "";
-            text.setTextSize(36 * s);
-            text.setColor(won ? Color.rgb(230, 81, 0) : Color.rgb(121, 85, 72));
-            c.drawText(sub, X(px), Y(py + 120), text);
+            ui.label(c, sub, px, py + 150, 32, won ? 0xFFE65100 : 0xFF8D6E63, 0, Paint.Align.CENTER);
             c.restore();
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {   // 固定宽度：文字靠左，位数变化时不挪动
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
-        private void drawHud(Canvas c, int w, int h) {
+        private void drawHud(Canvas c) {
             if (state == TITLE) return;
-            float size = h * 0.036f, cy = h * 0.055f, left = w * 0.025f, right = w * 0.975f;
-            String a = "第 " + g.moves + " 手";
-            float wa = pw("第 888 手", size);
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.06f * (float) Math.sin(hudPulse * Math.PI), wa);
-            String b;
-            float wb;
-            if (vsCpu()) { b = "赢了 " + wins[baby ? 0 : mode] + " 局"; wb = pw("赢了 8888 局", size); }
-            else { b = "黑 " + score1 + " : " + score2 + " 白"; wb = pw("黑 888 : 888 白", size); }
-            pill(c, left + wa + size * 0.5f + wb / 2, cy, b, size, Color.rgb(255, 213, 79), 1, wb);
-            String m = modeNames[mode];
-            float wm = pw("电脑·困难", size);
-            pill(c, right - wm / 2, cy, m, size, Color.rgb(178, 235, 242), 1, wm);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, left + wbb / 2, cy + size * 2.0f, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            ui.pill(c, 30, 22, 250, "✋", "第 " + g.moves + " 手", 0xFFFF9F43, hudPulse);
+            String b = vsCpu() ? "赢了 " + wins[baby ? 0 : mode] + " 局" : "黑 " + score1 + " : " + score2 + " 白";
+            ui.pill(c, 30, 104, 340, "🏆", b, 0xFFFF5C8A, 0);
+            ui.pill(c, 1290, 22, 280, "🎮", modeNames[mode], 0xFF42A5F5, 0);
+            if (baby) ui.pill(c, 1290, 104, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
-        private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.56f, ch = h * 0.58f, cx = w / 2f, cy = h * 0.5f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(242, 62, 39, 35));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
+        private float focus(int i) { return i == 0 ? focus0 : i == 1 ? focus1 : i == 2 ? focus2 : focus3; }
+
+        private void drawCard(Canvas c) {
             String title, sub, l1;
             String[] items;
-            int tc = Color.rgb(255, 224, 130);
+            int tc = 0xFFFF7043, accent = 0xFFFF9F43;
             if (state == TITLE) {
                 title = "五子棋"; sub = "横、竖、斜，连成五个就赢";
                 l1 = "方向键移动 · OK 落子 · 手柄 X 悔棋";
                 items = modeNames;
             } else if (state == PAUSE) {
-                title = "休息一下"; tc = Color.rgb(255, 213, 79); sub = "已经下了 " + g.moves + " 手";
+                title = "休息一下"; tc = 0xFF42A5F5; accent = 0xFF42A5F5; sub = "已经下了 " + g.moves + " 手";
                 l1 = "再按 返回 退出";
                 items = new String[]{"继续", "悔棋", "重新开始"};
             } else {
@@ -717,47 +679,26 @@ public class GomokuActivity extends Activity {
                 if (winner == 0) { title = "平局，都很棒！"; sub = "棋盘下满啦"; }
                 else if (vsCpu()) { title = cpuWon ? "差一点点！" : "你赢啦！"; sub = cpuWon ? "电脑连成了五个，再来一局吧" : "连成五个，真厉害！"; }
                 else { title = winner == Gomoku.BLACK ? "黑棋赢啦！" : "白棋赢啦！"; sub = "两个人都下得很棒"; }
-                tc = cpuWon ? Color.WHITE : Color.rgb(255, 224, 130);
+                if (cpuWon) { tc = 0xFF7E57C2; accent = 0xFF9575CD; }
                 l1 = "按 返回 换个玩法";
                 items = new String[]{"再来一局", "悔一步"};
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.085f);
-            c.drawText(title, cx, y + ch * 0.19f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * 0.038f);
-            c.drawText(sub, cx, y + ch * 0.32f, text);
-            // 菜单：◀ ▶ 选，选中的放大发亮
-            float isz = h * 0.036f, gap = isz * 0.8f, total = 0;
-            float[] iw = new float[items.length];
-            for (int i = 0; i < items.length; i++) { iw[i] = pw(items[i], isz) + isz * 0.4f; total += iw[i]; }
-            total += gap * (items.length - 1);
-            float ix = cx - total / 2, iy = y + ch * 0.5f;
-            for (int i = 0; i < items.length; i++) {
-                boolean sel = i == menuSel;
-                float k = sel ? 0.9f + 0.18f * easeOutBack(menuT) : 0.92f;
-                float mx = ix + iw[i] / 2;
-                c.save();
-                c.scale(k, k, mx, iy);
-                paint.setColor(sel ? Color.rgb(255, 193, 7) : Color.argb(70, 255, 255, 255));
-                rect.set(ix, iy - isz * 0.95f, ix + iw[i], iy + isz * 0.95f);
-                c.drawRoundRect(rect, isz, isz, paint);
-                text.setTextSize(isz);
-                text.setColor(sel ? Color.rgb(62, 39, 35) : Color.WHITE);
-                c.drawText(items[i], mx, iy + isz * 0.36f, text);
-                c.restore();
-                ix += iw[i] + gap;
+            ui.beginCard(c, Math.max(0, cardT) * 0.38f, 980, 600, accent);
+            cardKid.draw(c, X(400), Y(350), 170 * s);
+            cardPet.draw(c, X(1200), Y(350), 140 * s);
+            ui.title(c, title, 800, 268, 76, tc);
+            ui.center(c, sub, 800, 330, 34, 0xFF8D6E63);
+            int n = items.length;
+            float bw = n >= 4 ? 200 : 230, gap = n >= 4 ? 14 : 30, bh = n >= 4 ? 76 : 84;
+            float total = n * bw + (n - 1) * gap;
+            for (int i = 0; i < n; i++) {
+                float bx = 800 - total / 2 + bw / 2 + i * (bw + gap);
+                ui.button(c, bx, 440, bw, bh, items[i], i == 0 ? 0xFF4CAF50 : i == n - 1 && state == OVER ? 0xFF42A5F5 : 0xFFFF9F43, focus(i));
             }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText("◀ ▶ 选择", cx, y + ch * 0.64f, text);
-            c.drawText(l1, cx, y + ch * 0.73f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.82f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.042f);
-            c.drawText("按 OK 键确定", cx, y + ch * 0.94f, text);
-            c.restore();
+            ui.center(c, "◀ ▶ 选择 · OK 确定", 800, 540, 30, Ui.INK);
+            ui.center(c, l1, 800, 584, 28, 0xFF8D6E63);
+            ui.hints(c, 670, "▲ 音乐：" + (musicOn ? "开" : "关"), "▼ 音效：" + (soundOn ? "开" : "关"));
+            ui.endCard(c);
         }
     }
 }

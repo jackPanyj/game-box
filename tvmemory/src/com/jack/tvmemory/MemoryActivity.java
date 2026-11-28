@@ -23,7 +23,6 @@ import android.view.WindowManager;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Iterator;
 import java.util.Random;
 
 /**
@@ -53,6 +52,7 @@ public class MemoryActivity extends Activity {
     protected void onResume() {
         super.onResume();
         KidCare.resume(this);
+        game.onReturn();
     }
 
     @Override
@@ -101,10 +101,8 @@ public class MemoryActivity extends Activity {
         private static final long FLIP_MS = 380, MISS_WAIT = 1150, SHAKE_FROM = 600, SHAKE_MS = 320;
 
         static final class Card { String face; boolean up, matched; float flip; /* 0 背面 → 1 正面 */ float glow; }
-        static final class Spark { float x, y, vx, vy, life; }
 
         private final ArrayList<Card> cards = new ArrayList<>();
-        private final ArrayList<Spark> sparks = new ArrayList<>();
         private final ArrayList<Integer> open = new ArrayList<>();
         private final Random random = new Random();
         private final SharedPreferences prefs;
@@ -114,6 +112,11 @@ public class MemoryActivity extends Activity {
         private final RectF rect = new RectF();
         private final Camera camera = new Camera();
         private final Matrix matrix = new Matrix();
+        private final Ui ui = new Ui();
+        private final Toon kid = new Toon();          // 卡片上的吉祥物
+        private final Critter pet = Critter.cat();
+        private float s = 1, ox, oy, cardT;
+        private boolean away;
 
         private Sfx sfx = new Sfx();
         private Music music = new Music();
@@ -139,6 +142,10 @@ public class MemoryActivity extends Activity {
             musicOn = prefs.getBoolean("music", true);
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             emoji.setTextAlign(Paint.Align.CENTER);
+            kid.hairStyle = Toon.HAIR_PIGTAIL; kid.skirt = true;
+            kid.shirt = 0xFFFF7FAA; kid.pants = 0xFF8E6CEF; kid.shoes = 0xFFFFFFFF; kid.hair = 0xFF3E2723;
+            kid.rebuild();
+            pet.face = -1;
             setFocusable(true);
             deal();
         }
@@ -155,7 +162,7 @@ public class MemoryActivity extends Activity {
             cards.clear();
             for (int i = 0; i < pairs; i++) for (int k = 0; k < 2; k++) { Card c = new Card(); c.face = pool.get(i); cards.add(c); }
             Collections.shuffle(cards, random);
-            open.clear(); sparks.clear();
+            open.clear(); ui.fx.clear();
             cursor = 0; moves = 0; pairsFound = 0; missAt = 0; newBest = false;
         }
 
@@ -205,6 +212,8 @@ public class MemoryActivity extends Activity {
             if (level == unlocked && unlocked < SIZES.length - 1) { unlocked++; e.putInt("unlocked", unlocked); }
             e.apply();
             state = CLEAR;
+            cardT = 0;
+            kid.land(1); pet.land(1);
             if (music != null) music.pause();
             sound(Sfx.WIN);
         }
@@ -212,21 +221,25 @@ public class MemoryActivity extends Activity {
         private void sound(int id) { if (soundOn && sfx != null) sfx.play(id); }
 
         void onLeave() {
-            if (state == PLAY) state = MENU;
+            if (state == PLAY) { state = MENU; cardT = 0; }
+            away = true;
             if (music != null) music.pause();
         }
+
+        void onReturn() { away = false; kick(); }
 
         // ------------------------------------------------------------ 按键
 
         boolean back() {
             if (state == PLAY) {
                 state = MENU;
+                cardT = 0;
                 if (music != null) music.pause();
                 sound(Sfx.CLICK);
-                invalidate();
+                kick();
                 return false;
             }
-            if (state == CLEAR) { state = TITLE; invalidate(); return false; }
+            if (state == CLEAR) { state = TITLE; cardT = 0; kick(); return false; }
             return true;
         }
 
@@ -265,7 +278,8 @@ public class MemoryActivity extends Activity {
                 level = Math.max(0, Math.min(unlocked, level + d));
                 deal();
                 sound(Sfx.CLICK);
-            } else if (state == MENU && keyCode == KeyEvent.KEYCODE_DPAD_LEFT) { state = TITLE; sound(Sfx.CLICK); }
+                kid.poke(); pet.poke();
+            } else if (state == MENU && keyCode == KeyEvent.KEYCODE_DPAD_LEFT) { state = TITLE; cardT = 0; sound(Sfx.CLICK); }
             invalidate();
         }
 
@@ -313,12 +327,12 @@ public class MemoryActivity extends Activity {
                 else if (c.flip > target) { c.flip = Math.max(target, c.flip - step); busy = true; }
                 if (c.glow > 0) { c.glow = Math.max(0, c.glow - dt * 1.2f); busy = true; }
             }
-            for (Iterator<Spark> it = sparks.iterator(); it.hasNext(); ) {
-                Spark s = it.next();
-                s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 0.8f * dt;
-                if (s.life <= 0) it.remove();
-            }
-            if (!sparks.isEmpty()) busy = true;
+            ui.fx.update(dt);
+            cardT = Math.min(30, cardT + dt);
+            kid.pose = state == CLEAR ? Toon.HAPPY : state == MENU ? Toon.THINK : Toon.WAVE;
+            pet.pose = state == CLEAR ? Toon.HAPPY : state == MENU ? Toon.SIT : Toon.IDLE;
+            kid.update(dt); pet.update(dt);
+            if (state != PLAY && !away) busy = true;   // 卡片缓动 + 吉祥物动画
             if (missAt != 0) {
                 busy = true;
                 if (SystemClock.uptimeMillis() - missAt >= MISS_WAIT) {
@@ -328,26 +342,29 @@ public class MemoryActivity extends Activity {
                     sound(Sfx.MISS);
                 }
             }
-            if (state == PLAY) busy = true;   // 计时器每秒刷新
+            if (state == PLAY) busy = true;   // 计时器每秒刷新、粒子
             invalidate();
             if (busy) { frameScheduled = true; Choreographer.getInstance().postFrameCallback(this); }
         }
 
         private void sparkAt(int idx) {
-            float cx = (idx % cols + 0.5f) / cols, cy = (idx / cols + 0.5f) / rows;   // 先存相对位置，绘制时换算
-            for (int i = 0; i < 14; i++) {
-                Spark s = new Spark();
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 0.05f + random.nextFloat() * 0.18f;
-                s.x = cx; s.y = cy; s.vx = (float) Math.cos(a) * sp; s.vy = (float) Math.sin(a) * sp - 0.1f;
-                s.life = 0.6f + random.nextFloat() * 0.4f;
-                sparks.add(s);
-            }
+            // 牌桌布局是屏幕像素，换回 1600×900 虚拟坐标给 ui.fx
+            float px = gx + (idx % cols) * (cardW + cardGap) + cardW / 2, py = gy + (idx / cols) * (cardH + cardGap) + cardH / 2;
+            float vx = (px - ox) / s, vy = (py - oy) / s;
+            ui.fx.burst(vx, vy, 0xFFFFEB3B, 12);
+            ui.fx.burst(vx, vy, 0, 8, Ui.Fx.CONFETTI);
         }
 
         // ------------------------------------------------------------ 绘制
 
-        private float gx, gy, gw, gh;   // 牌桌区域
+        private float gx, gy, gw, gh, cardW, cardH, cardGap;   // 牌桌区域（屏幕像素）
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            s = Math.min(w / Ui.W, h / Ui.H);
+            ox = (w - Ui.W * s) / 2; oy = (h - Ui.H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
 
         @Override
         protected void onDraw(Canvas c) {
@@ -363,9 +380,9 @@ public class MemoryActivity extends Activity {
             paint.setShader(null);
 
             float top = h * 0.13f;
-            float gap = h * 0.025f;
-            float cardH = Math.min((h - top - h * 0.05f - gap * (rows - 1)) / rows, (w * 0.9f - gap * (cols - 1)) / cols * 4f / 3f);
-            float cardW = cardH * 0.75f;
+            float gap = cardGap = h * 0.025f;
+            cardH = Math.min((h - top - h * 0.05f - gap * (rows - 1)) / rows, (w * 0.9f - gap * (cols - 1)) / cols * 4f / 3f);
+            cardW = cardH * 0.75f;
             gw = cols * cardW + (cols - 1) * gap; gh = rows * cardH + (rows - 1) * gap;
             gx = (w - gw) / 2; gy = top + (h - top - h * 0.03f - gh) / 2;
 
@@ -382,14 +399,9 @@ public class MemoryActivity extends Activity {
                 if (shake != 0 && open.contains(i)) x += shake;
                 drawCard(c, cards.get(i), x, y, cardW, cardH, state == PLAY && i == cursor);
             }
-            paint.setColor(Color.rgb(255, 235, 59));
-            for (Spark s : sparks) {
-                paint.setAlpha((int) (255 * Math.min(1, s.life)));
-                c.drawCircle(gx + s.x * gw, gy + s.y * gh, h * 0.008f, paint);
-            }
-            paint.setAlpha(255);
-            drawHud(c, w, h, top);
-            if (state != PLAY) drawCard(c, w, h);
+            ui.fx.draw(c);
+            drawHud(c);
+            if (state != PLAY) drawPanel(c);
         }
 
         /** 缓入缓出（三次方）：起步慢、中间快、收尾慢。 */
@@ -434,10 +446,18 @@ public class MemoryActivity extends Activity {
             c.concat(matrix);
             c.scale(scale, scale, cx, cy);
             float top = cy - ch / 2;
+            float o = cw * 0.025f;                                    // 深色描边
+            paint.setColor(Toon.OUTLINE);
+            rect.set(cx - cw / 2 - o, top - o, cx + cw / 2 + o, top + ch + o);
+            c.drawRoundRect(rect, rad + o, rad + o, paint);
             rect.set(cx - cw / 2, top, cx + cw / 2, top + ch);
             if (!front) {
-                paint.setColor(Color.rgb(92, 107, 192));
+                paint.setColor(Color.rgb(70, 82, 160));               // 下半暗、上半亮
                 c.drawRoundRect(rect, rad, rad, paint);
+                paint.setColor(Color.rgb(98, 113, 200));
+                rect.set(cx - cw / 2, top, cx + cw / 2, top + ch * 0.9f);
+                c.drawRoundRect(rect, rad, rad, paint);
+                rect.set(cx - cw / 2, top, cx + cw / 2, top + ch);
                 paint.setColor(Color.argb(60, 255, 255, 255));
                 for (int k = 0; k < 3; k++)
                     for (int m = 0; m < 4; m++)
@@ -446,9 +466,15 @@ public class MemoryActivity extends Activity {
                 text.setTextAlign(Paint.Align.CENTER);
                 text.setTextSize(ch * 0.22f);
                 c.drawText("?", cx, top + ch * 0.58f, text);
+                paint.setColor(Color.argb(110, 255, 255, 255));        // 小高光
+                c.drawCircle(cx - cw * 0.3f, top + ch * 0.08f, cw * 0.05f, paint);
             } else {
-                paint.setColor(card.matched ? Color.rgb(232, 245, 233) : Color.WHITE);
+                paint.setColor(card.matched ? Color.rgb(200, 228, 202) : Color.rgb(226, 220, 232));
                 c.drawRoundRect(rect, rad, rad, paint);
+                paint.setColor(card.matched ? Color.rgb(232, 245, 233) : Color.WHITE);
+                rect.set(cx - cw / 2, top, cx + cw / 2, top + ch * 0.92f);
+                c.drawRoundRect(rect, rad, rad, paint);
+                rect.set(cx - cw / 2, top, cx + cw / 2, top + ch);
                 if (card.glow > 0) {
                     paint.setColor(Color.argb((int) (180 * card.glow), 255, 235, 59));
                     paint.setStyle(Paint.Style.STROKE);
@@ -463,79 +489,54 @@ public class MemoryActivity extends Activity {
             c.restore();
         }
 
-        private void pill(Canvas c, float cx, float cy, String s, float size, int fg) {
-            text.setTextSize(size);
-            float pw = text.measureText(s) + size * 1.4f, ph = size * 1.7f;
-            paint.setColor(Color.argb(40, 255, 255, 255));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.drawText(s, cx, cy + size * 0.36f, text);
+        /** 胶囊宽度按最长的样子算（固定宽度，数字变化时不晃）。 */
+        private float pillW(String longest) {
+            ui.text.setTextSize(36 * s);
+            return ui.text.measureText(longest) / s + 64 + 34;
         }
 
-        private float pw(String s, float size) { text.setTextSize(size); return text.measureText(s) + size * 1.4f; }
-
-        private void drawHud(Canvas c, int w, int h, float top) {
-            float size = top * 0.3f, cy = top * 0.5f;
+        private void drawHud(Canvas c) {
             long ms = (state == CLEAR ? endTime : state == PLAY ? SystemClock.uptimeMillis() : startTime) - startTime;
-            String a = "第 " + (level + 1) + " 关 · " + THEME_NAMES[theme];
-            String b = "步数 " + moves + "　配对 " + pairsFound + "/" + cards.size() / 2;
-            String d = "用时 " + (state == TITLE ? 0 : ms / 1000) + " 秒";
-            float left = w * 0.04f;
-            float wa = pw(a, size), wb = pw(b, size);
-            pill(c, left + wa / 2, cy, a, size, Color.rgb(178, 255, 89));
-            pill(c, left + wa + size * 0.6f + wb / 2, cy, b, size, Color.WHITE);
-            float wd = pw(d, size);
-            pill(c, w * 0.96f - wd / 2, cy, d, size, Color.rgb(255, 213, 79));
+            float wa = pillW("第 8 关 · 交通工具"), wb = pillW("步数 888　配对 12/12"), wd = pillW("用时 8888 秒");
+            ui.pill(c, 40, 26, wa, "🃏", "第 " + (level + 1) + " 关 · " + THEME_NAMES[theme], 0xFF66BB6A, 0);
+            ui.pill(c, 40 + wa + 20, 26, wb, "👣", "步数 " + moves + "　配对 " + pairsFound + "/" + cards.size() / 2, 0xFF42A5F5, 0);
+            ui.pill(c, Ui.W - 40 - wd, 26, wd, "⏰", "用时 " + (state == TITLE ? 0 : ms / 1000) + " 秒", 0xFFFF9F43, 0);
         }
 
-        private void drawCard(Canvas c, int w, int h) {
-            paint.setColor(Color.argb(120, 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float cw = w * 0.46f, ch = h * 0.52f, cx = w / 2f, cy = h * 0.53f, rad = h * 0.04f;
-            paint.setColor(Color.argb(240, 22, 38, 46));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
+        private void drawPanel(Canvas c) {
+            float top = Ui.H / 2 - 280, bottom = Ui.H / 2 + 280;
             int pairs = SIZES[level][0] * SIZES[level][1] / 2;
-            String title, sub = null, l1 = null, hint;
-            int tc = Color.rgb(178, 255, 89);
+            int accent = state == CLEAR ? 0xFF66BB6A : state == MENU ? 0xFF7E8CE0 : 0xFF5C6BC0;
+            ui.beginCard(c, cardT, 900, 560, accent);
+            kid.draw(c, ui.X(450), ui.Y(bottom - 34), 210 * s);
+            pet.draw(c, ui.X(1150), ui.Y(bottom - 34), 150 * s);
+            String hint;
             switch (state) {
                 case TITLE: {
-                    title = "记忆翻牌";
                     int bm = prefs.getInt("best" + level, 0);
-                    sub = "◀  第 " + (level + 1) + " 关：" + pairs + " 对卡片  ▶";
-                    l1 = (bm > 0 ? "最少 " + bm + " 步完成" : "还没完成过") + (level < unlocked ? "" : level == SIZES.length - 1 ? "" : "　过关解锁下一关");
+                    ui.title(c, "记忆翻牌", 800, top + 120, 84, 0xFF5C6BC0);
+                    ui.title(c, "◀  第 " + (level + 1) + " 关：" + pairs + " 对卡片  ▶", 800, top + 200, 44, 0xFFFFA000);
+                    ui.center(c, (bm > 0 ? "最少 " + bm + " 步完成" : "还没完成过") + (level < unlocked ? "" : level == SIZES.length - 1 ? "" : "　过关解锁下一关"),
+                            800, top + 262, 30, 0xFF6D5A63);
                     hint = "按 OK 键开始";
                     break;
                 }
                 case MENU:
-                    title = "暂停"; tc = Color.rgb(255, 213, 79); l1 = "◀ 回到选关　　再按 返回 退出"; hint = "按 OK 键继续"; break;
-                default: {
-                    StringBuilder st = new StringBuilder();
-                    for (int i = 0; i < 3; i++) st.append(i < stars ? "★" : "☆");
-                    title = "全部找到啦！"; sub = st.toString();
-                    l1 = moves + " 步 · " + (endTime - startTime) / 1000 + " 秒" + (newBest ? " · 新纪录！" : "");
-                    hint = level < SIZES.length - 1 ? "按 OK 键挑战第 " + (level + 2) + " 关" : "按 OK 键再来一局（换一套图案）";
-                }
+                    ui.title(c, "暂停", 800, top + 130, 84, 0xFF7E8CE0);
+                    ui.center(c, "◀ 回到选关　　再按 返回 退出", 800, top + 230, 32, 0xFF6D5A63);
+                    hint = "按 OK 键继续";
+                    break;
+                default:
+                    ui.title(c, "全部找到啦！", 800, top + 115, 72, 0xFF43A047);
+                    ui.stars(c, 800, top + 200, stars, 3, cardT);
+                    ui.center(c, moves + " 步 · " + (endTime - startTime) / 1000 + " 秒" + (newBest ? " · 新纪录！" : ""),
+                            800, top + 290, 32, newBest ? 0xFFFF5722 : 0xFF6D5A63);
+                    hint = level < SIZES.length - 1 ? "按 OK 键挑战第 " + (level + 2) + " 关" : "按 OK 再来一局（换图案）";
             }
-            text.setColor(tc);
-            text.setTextSize(h * 0.09f);
-            c.drawText(title, cx, y + ch * 0.22f, text);
-            if (sub != null) {
-                text.setColor(Color.rgb(255, 213, 79));
-                text.setTextSize(h * (state == CLEAR ? 0.08f : 0.045f));
-                c.drawText(sub, cx, y + ch * (state == CLEAR ? 0.42f : 0.38f), text);
-            }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(210, 255, 255, 255));
-            if (l1 != null) c.drawText(l1, cx, y + ch * 0.53f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.65f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.85f, text);
+            ui.text.setTextSize(80 * 0.48f * s);
+            ui.button(c, 800, top + 375, Math.max(300, ui.text.measureText(hint) / s + 90), 80, hint, 0xFF4CAF50, 1);
+            ui.hints(c, top + 480, "▲ 音乐：" + (musicOn ? "开" : "关"), "▼ 音效：" + (soundOn ? "开" : "关"));
+            ui.endCard(c);
         }
     }
 }

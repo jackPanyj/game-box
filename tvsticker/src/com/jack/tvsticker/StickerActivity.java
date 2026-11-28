@@ -12,7 +12,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Choreographer;
 import android.view.InputDevice;
@@ -105,7 +104,6 @@ public class StickerActivity extends Activity {
         float shownScale, shownRot, shownFlip = 1, popT, dieT = -1, phase;
     }
 
-    static final class Bit { float x, y, vx, vy, life, max, rot; int color; }
 
     static class GameView extends View implements Choreographer.FrameCallback {
         private static final float W = 1600, H = 900;
@@ -137,17 +135,17 @@ public class StickerActivity extends Activity {
         private final boolean[] used = new boolean[SLOTS];   // 这个画框动过没有（只换了场景也算）
         private final float[] thumbK = new float[SLOTS];
         private final Bitmap[][] emoji = new Bitmap[CATS][10];
-        private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Bit> bitPool = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Toon mascot = new Toon(), artist = new Toon();
+        private final float[] menuF = new float[2];
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint dash = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint bmpPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
-        private final Path path = new Path(), star = new Path();
+        private final Path path = new Path();
         private final Shader[] sky = new Shader[SCENES];
         private Sfx sfx = new Sfx();
         private Music music = new Music();
@@ -177,8 +175,6 @@ public class StickerActivity extends Activity {
             musicOn = prefs.getBoolean("music", true);
             sel = Math.max(0, Math.min(SLOTS - 1, prefs.getInt("sel", 0)));
             cat = Math.max(0, Math.min(CATS - 1, prefs.getInt("cat", 0)));
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            text.setTextAlign(Paint.Align.CENTER);
             line.setStyle(Paint.Style.STROKE);
             line.setStrokeCap(Paint.Cap.ROUND);
             line.setStrokeJoin(Paint.Join.ROUND);
@@ -192,19 +188,20 @@ public class StickerActivity extends Activity {
                 used[i] = prefs.contains("s" + i);
                 thumbK[i] = 1;
             }
-            for (int i = 0; i < 10; i++) {
-                double a = Math.PI / 5 * i - Math.PI / 2;
-                float r = i % 2 == 0 ? 1f : 0.45f;
-                float x = (float) Math.cos(a) * r, y = (float) Math.sin(a) * r;
-                if (i == 0) star.moveTo(x, y); else star.lineTo(x, y);
-            }
-            star.close();
             // 天空渐变：用场景本地坐标，画缩略图时跟着画布一起缩放
             sky[0] = grad(Color.rgb(129, 212, 250), Color.rgb(225, 245, 254), 0, 520);
             sky[1] = grad(Color.rgb(128, 222, 234), Color.rgb(1, 87, 155), 0, SH);
             sky[2] = grad(Color.rgb(13, 17, 48), Color.rgb(49, 27, 86), 0, SH);
             sky[3] = grad(Color.rgb(255, 204, 128), Color.rgb(179, 229, 252), 0, 560);
             sky[4] = grad(Color.rgb(248, 187, 208), Color.rgb(225, 190, 231), 0, SH);
+            mascot.hair = 0xFF5D4037; mascot.shirt = 0xFFFFCA28; mascot.pants = 0xFF26A69A; mascot.shoes = 0xFF7E57C2;
+            mascot.hairStyle = Toon.HAIR_PIGTAIL; mascot.skirt = true;
+            mascot.rebuild();
+            mascot.lookFront = true; mascot.pose = Toon.HAPPY;
+            artist.hair = 0xFF3E2723; artist.shirt = 0xFF42A5F5; artist.pants = 0xFF3F51B5; artist.shoes = 0xFFFF7043;
+            artist.hat = Toon.HAT_BEANIE; artist.hatColor = 0xFFFF7043;
+            artist.rebuild();
+            artist.pose = Toon.WAVE;
             buildButtons();
             setFocusable(true);
         }
@@ -309,17 +306,10 @@ public class StickerActivity extends Activity {
             return null;
         }
 
+        /** 贴纸周围冒星星（场景本地坐标 → 虚拟画布坐标）。 */
         private void burst(float lx, float ly, int n, int baseColor) {
-            for (int i = 0; i < n; i++) {
-                Bit b = bitPool.isEmpty() ? new Bit() : bitPool.remove(bitPool.size() - 1);
-                double a = random.nextDouble() * Math.PI * 2;
-                float sp = 160 + random.nextFloat() * 260;
-                b.x = lx; b.y = ly; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp;
-                b.max = b.life = 0.5f + random.nextFloat() * 0.4f;
-                b.rot = random.nextFloat() * 360;
-                b.color = i % 3 == 0 ? Color.WHITE : i % 3 == 1 ? Color.rgb(255, 235, 59) : baseColor;
-                bits.add(b);
-            }
+            ui.fx.burst(SX + lx, SY + ly, baseColor, (n + 1) / 2);
+            ui.fx.burst(SX + lx, SY + ly, Color.rgb(255, 235, 59), n / 2);
         }
 
         private void stamp(float lx, float ly) {
@@ -384,7 +374,7 @@ public class StickerActivity extends Activity {
             sceneT = 1;
             picked = null; dragging = null;
             handCat = -1;
-            bits.clear();
+            ui.fx.clear();
             state = EDIT;
             enterT = 0; trayT = 0;
             cx = SX + SW / 2; cy = SY + SH / 2; vx = vy = 0;
@@ -561,14 +551,10 @@ public class StickerActivity extends Activity {
             trayT += dt; pressT += dt; noSelT += dt; handT += dt;
             sceneT = Math.min(1, sceneT + dt / 0.6f);
             for (int i = 0; i < SLOTS; i++) thumbK[i] += ((state == GALLERY && i == sel ? 1.08f : 1f) - thumbK[i]) * Math.min(1, dt * 12);
-            for (int i = bits.size() - 1; i >= 0; i--) {
-                Bit b = bits.get(i);
-                b.life -= dt;
-                b.x += b.vx * dt; b.y += b.vy * dt;
-                b.vx *= 1 - Math.min(1, dt * 3); b.vy = b.vy * (1 - Math.min(1, dt * 3)) + 200 * dt;
-                b.rot += 200 * dt;
-                if (b.life <= 0) { bits.remove(i); bitPool.add(b); }
-            }
+            ui.fx.update(dt);
+            for (int i = 0; i < 2; i++) menuF[i] = Ui.approach(menuF[i], i == menuSel ? 1 : 0, 14, dt);
+            mascot.update(dt);
+            artist.update(dt);
             if (state != EDIT) return;
             int hover = !inScene() ? hitButton(cx, cy) : -1;
             for (int i = 0; i < bn; i++) {
@@ -612,15 +598,21 @@ public class StickerActivity extends Activity {
 
         // ------------------------------------------------------------ 绘制
 
-        private float s, ox, oy;
+        private float s = 1, ox, oy;
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            s = Math.min(w / W, h / H);
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
+
         private float X(float x) { return ox + x * s; }
         private float Y(float y) { return oy + y * s; }
 
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
-            s = Math.min(w / W, h / H);
-            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
             if (bgH != h) {
                 bgShader = new LinearGradient(0, 0, w, h, new int[]{Color.rgb(255, 248, 225), Color.rgb(232, 245, 233), Color.rgb(227, 242, 253)},
                         null, Shader.TileMode.CLAMP);
@@ -633,6 +625,7 @@ public class StickerActivity extends Activity {
             if (state == GALLERY) drawGallery(c);
             else {
                 drawEdit(c);
+                ui.fx.draw(c);
                 if (state == MENU) drawMenu(c, w, h);
             }
         }
@@ -798,11 +791,10 @@ public class StickerActivity extends Activity {
             c.scale(0.55f * s, 0.55f * s);
             c.drawBitmap(emojiBmp(0, 0), -64, -64, bmpPaint);
             c.restore();
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(64 * s);
-            text.setColor(Color.argb((int) (255 * head), 230, 81, 0));
-            c.drawText("贴纸画", X(170), Y(115 - 30 * (1 - head)), text);
-            text.setTextAlign(Paint.Align.CENTER);
+            int ha = (int) (255 * head);
+            ui.label(c, "贴纸画", 170, 115 - 30 * (1 - head), 64, Color.argb(ha, 230, 81, 0), Color.argb(ha, 255, 255, 255), Paint.Align.LEFT);
+            artist.alpha = head;
+            artist.draw(c, X(1490), Y(182 - 30 * (1 - head)), 140 * s);
             float tw = 330, th = tw * SH / SW;
             for (int i = 0; i < SLOTS; i++) {
                 float a = Math.max(0, Math.min(1, (galleryT - 0.06f * i) / 0.5f));
@@ -820,6 +812,9 @@ public class StickerActivity extends Activity {
                 paint.setColor(Color.argb(50, 0, 0, 0));
                 rect.set(X(l + 6), Y(t + 10), X(l + tw + 6), Y(t + th + 10));
                 c.drawRoundRect(rect, 18 * s, 18 * s, paint);
+                paint.setColor(Toon.OUTLINE);
+                rect.set(X(l - 3.5f), Y(t - 3.5f), X(l + tw + 3.5f), Y(t + th + 3.5f));
+                c.drawRoundRect(rect, 21 * s, 21 * s, paint);
                 rect.set(X(l), Y(t), X(l + tw), Y(t + th));
                 if (!used[i]) {
                     paint.setColor(Color.argb(200, 255, 255, 255));
@@ -841,9 +836,8 @@ public class StickerActivity extends Activity {
                 }
                 c.restore();
             }
-            text.setTextSize(30 * s);
-            text.setColor(Color.argb((int) (190 * head), 230, 81, 0));
-            c.drawText("◀ ▶ ▲ ▼ 选画框 · OK 开始贴", X(W / 2), Y(860), text);
+            ui.label(c, "◀ ▶ ▲ ▼ 选画框 · OK 开始贴", W / 2, 860, 32, Color.argb((int) (220 * head), 230, 81, 0),
+                    Color.argb(ha, 255, 255, 255), Paint.Align.CENTER);
         }
 
         private void drawEdit(Canvas c) {
@@ -854,6 +848,9 @@ public class StickerActivity extends Activity {
             paint.setColor(Color.argb(45, 0, 0, 0));
             rect.set(X(SX + 8), Y(SY + 12), X(SX + SW + 8), Y(SY + SH + 12));
             c.drawRoundRect(rect, 22 * s, 22 * s, paint);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(X(SX) - 4 * s, Y(SY) - 4 * s, X(SX + SW) + 4 * s, Y(SY + SH) + 4 * s);
+            c.drawRoundRect(rect, 8 * s, 8 * s, paint);
             rect.set(X(SX), Y(SY), X(SX + SW), Y(SY + SH));
             c.save();
             c.clipRect(rect);
@@ -880,11 +877,6 @@ public class StickerActivity extends Activity {
                 c.drawCircle(picked.x, picked.y, r, dash);
                 c.restore();
             }
-            for (Bit b : bits) {
-                float a = b.life / b.max;
-                paint.setColor((b.color & 0x00FFFFFF) | ((int) (255 * a) << 24));
-                c.save(); c.translate(b.x, b.y); c.rotate(b.rot); c.scale(10 * (0.5f + a), 10 * (0.5f + a)); c.drawPath(star, paint); c.restore();
-            }
             c.restore();
             c.restore();
 
@@ -892,34 +884,19 @@ public class StickerActivity extends Activity {
             float up = (1 - easeOutCubic(enterT)) * 200;
             c.save();
             c.translate(0, up * s);
-            paint.setColor(Color.argb(210, 255, 255, 255));
-            rect.set(X(SX), Y(784), X(SX + SW), Y(872));
-            c.drawRoundRect(rect, 44 * s, 44 * s, paint);
+            ui.panel(c, SX, 784, SX + SW, 872, 44, 0xFFFFFDF7);
             for (int i = 0; i < bn; i++) if (btype[i] >= B_HAND) drawButton(c, i);
             c.restore();
             float slide = (1 - easeOutCubic(enterT)) * 420;
             c.save();
             c.translate(slide * s, 0);
-            paint.setColor(Color.argb(210, 255, 255, 255));
-            rect.set(X(1245), Y(40), X(1580), Y(872));
-            c.drawRoundRect(rect, 28 * s, 28 * s, paint);
+            ui.panel(c, 1245, 40, 1580, 872, 28, 0xFFFFFDF7);
             paint.setColor(withAlpha(CAT_COLORS[cat], 70));
             rect.set(X(1262), Y(252), X(1563), Y(856));
             c.drawRoundRect(rect, 24 * s, 24 * s, paint);
             for (int i = 0; i < bn; i++) if (btype[i] <= B_STK) drawButton(c, i);
             c.restore();
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                text.setTextSize(26 * s);
-                float pw = text.measureText(bs) + 36 * s;
-                paint.setColor(Color.argb(110, 0, 0, 0));
-                rect.set(X(SX + 18), Y(SY + 16), X(SX + 18) + pw, Y(SY + 60));
-                c.drawRoundRect(rect, 22 * s, 22 * s, paint);
-                text.setTextAlign(Paint.Align.LEFT);
-                text.setColor(Color.rgb(255, 205, 210));
-                c.drawText(bs, X(SX + 18) + 18 * s, Y(SY + 47), text);
-                text.setTextAlign(Paint.Align.CENTER);
-            }
+            if (baby) ui.pill(c, SX + 18, SY + 16, 280, "👶", "宝宝模式", 0xFFFF5C8A, 0);
             if (state == EDIT) drawCursor(c);
         }
 
@@ -940,6 +917,15 @@ public class StickerActivity extends Activity {
                 kk *= easeOutBack(a);
             }
             c.scale(kk * s, kk * s);
+            if (type != B_SCENE) {   // 统一的深色描边
+                paint.setColor(dim ? Color.argb(70, 59, 42, 47) : Toon.OUTLINE);
+                c.drawCircle(0, 0, r + 3.5f, paint);
+                if (type != B_TAB && type != B_HAND && !dim) { paint.setColor(Color.WHITE); c.drawCircle(0, 0, r, paint); }
+            } else {
+                paint.setColor(Toon.OUTLINE);
+                rect.set(-r - 3, -r * 0.75f - 3, r + 3, r * 0.75f + 3);
+                c.drawRoundRect(rect, 8, 8, paint);
+            }
             switch (type) {
                 case B_TAB: {
                     boolean on = v == cat;
@@ -1059,6 +1045,7 @@ public class StickerActivity extends Activity {
                 c.rotate(-15);
                 paint.setColor(Color.argb(60, 0, 0, 0));
                 c.save(); c.translate(4, 6); drawHand(c, 26, Color.argb(60, 0, 0, 0)); c.restore();
+                c.save(); c.scale(1.16f, 1.12f); c.translate(0, 1); drawHand(c, 26, Toon.OUTLINE); c.restore();
                 drawHand(c, 26, Color.WHITE);
                 line.setColor(Color.rgb(121, 85, 72)); line.setStrokeWidth(3);
                 c.drawCircle(0, 0, 32, line);
@@ -1067,42 +1054,14 @@ public class StickerActivity extends Activity {
         }
 
         private void drawMenu(Canvas c, int w, int h) {
-            float t = cardT, e = easeOutBack(t);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float cw = w * 0.46f, ch = h * 0.48f, mx = w / 2f, my = h * 0.5f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, mx, my);
-            paint.setColor(Color.argb(245, 255, 255, 255));
-            rect.set(mx - cw / 2, my - ch / 2, mx + cw / 2, my + ch / 2);
-            c.drawRoundRect(rect, h * 0.04f, h * 0.04f, paint);
-            float y = my - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(h * 0.075f);
-            text.setColor(Color.rgb(230, 81, 0));
-            c.drawText("休息一下", mx, y + ch * 0.22f, text);
-            String[] items = {"⭐ 继续贴", "🖼 画册"};
-            float iw = cw * 0.36f, ih = ch * 0.17f;
-            for (int i = 0; i < 2; i++) {
-                float ix = mx + (i - 0.5f) * iw * 1.15f;
-                boolean on = i == menuSel;
-                float kk = on ? 1 + 0.04f * (float) Math.sin(time * 5) : 1;
-                c.save();
-                c.scale(kk, kk, ix, y + ch * 0.38f + ih / 2);
-                paint.setColor(on ? Color.rgb(255, 143, 0) : Color.argb(50, 255, 143, 0));
-                rect.set(ix - iw / 2, y + ch * 0.38f, ix + iw / 2, y + ch * 0.38f + ih);
-                c.drawRoundRect(rect, ih / 2, ih / 2, paint);
-                text.setTextSize(ih * 0.4f);
-                text.setColor(on ? Color.WHITE : Color.rgb(230, 81, 0));
-                c.drawText(items[i], ix, y + ch * 0.38f + ih * 0.64f, text);
-                c.restore();
-            }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(190, 230, 81, 0));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), mx, y + ch * 0.72f, text);
-            c.drawText("◀ ▶ 选择 · OK 确定 · 再按 返回 退出", mx, y + ch * 0.87f, text);
-            c.restore();
+            ui.beginCard(c, cardT * 0.38f, 820, 500, 0xFFFF8F00);   // cardT 是 0..1 的进度，换回秒
+            mascot.draw(c, ui.X(475), ui.Y(335), 120 * s);
+            ui.title(c, "休息一下", 820, 312, 76, Color.rgb(230, 81, 0));
+            ui.button(c, 800 - 165, 440, 290, 92, "⭐ 继续贴", 0xFFFF8F00, menuF[0]);
+            ui.button(c, 800 + 165, 440, 290, 92, "🖼 画册", 0xFF42A5F5, menuF[1]);
+            ui.hints(c, 560, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+            ui.hints(c, 622, "◀ ▶ 选择", "OK 确定", "返回 退出");
+            ui.endCard(c);
         }
     }
 }

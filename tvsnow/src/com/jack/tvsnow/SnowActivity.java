@@ -142,12 +142,15 @@ public class SnowActivity extends Activity {
         static final class Hero extends Body {
             boolean joined, active, out, left, right, down, jumpHeld, fireHeld, shoes, big, potion;
             int lives, facing = 1, id;
-            float sq, sqV, invuln, coyote, buffer, fireCd, throwT = 9, runPhase, dropT, enterT = 9, kickT = 9;
+            float sq, sqV, invuln, coyote, buffer, fireCd, throwT = 9, runPhase, dropT, enterT = 9, kickT = 9, hurtT = 9;
+            final Toon toon = new Toon();   // 共享角色库的小人
         }
-        static final class Critter extends Body {
+        static final class Mob extends Body {
             int kind, dir = 1, chain;
             boolean ball, rolling, dead, boss, angry;
             float snow, snowCd, ballT, rollT, rot, bounces, spawnT, hitT, sq, sqV, hopT, offT, thinkT, deadT, speed, hp, maxHp, minionT, hitCd, walkPhase;
+            Critter look;   // 共享角色库的小怪（按世界/种类换外观）
+            int lookKey = -1;
         }
         static final class Puff { float x, y, vx, vy, dist, range, r; int power, owner; }
         static final class Item extends Body { int kind; float age; }
@@ -155,11 +158,14 @@ public class SnowActivity extends Activity {
         static final class Pop { float x, y, age, life, size; String s; int color; }
 
         private final ArrayList<Plat> plats = new ArrayList<>();
-        private final ArrayList<Critter> critters = new ArrayList<>();
+        private final ArrayList<Mob> critters = new ArrayList<>();
         private final ArrayList<Puff> puffs = new ArrayList<>(), puffPool = new ArrayList<>();
         private final ArrayList<Item> items = new ArrayList<>();
         private final ArrayList<Bit> bits = new ArrayList<>(), bitPool = new ArrayList<>();
         private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Toon mascot = new Toon();
+        private final Paint ol = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Hero[] heroes = {new Hero(), new Hero()};
         private final Random random = new Random();
         private final SharedPreferences prefs;
@@ -196,6 +202,18 @@ public class SnowActivity extends Activity {
             text.setFontFeatureSettings("tnum");   // 等宽数字，HUD 不晃
             text.setTextAlign(Paint.Align.CENTER);
             heroes[0].id = 0; heroes[1].id = 1;
+            for (int i = 0; i < 2; i++) {   // 1P 蓝外套红毛线帽，2P 橙外套绿毛线帽
+                Toon t = heroes[i].toon;
+                t.shirt = i == 0 ? Color.rgb(66, 165, 245) : Color.rgb(255, 167, 38);
+                t.hatColor = i == 0 ? Color.rgb(239, 83, 80) : Color.rgb(102, 187, 106);
+                t.hat = Toon.HAT_BEANIE; t.pants = 0xFF455A64; t.shoes = Color.rgb(121, 85, 72);
+                t.hairStyle = i == 0 ? Toon.HAIR_SHORT : Toon.HAIR_PIGTAIL; t.hair = i == 0 ? 0xFF5D4037 : 0xFF3E2723;
+                t.rebuild();
+            }
+            mascot.shirt = Color.rgb(66, 165, 245); mascot.hatColor = Color.rgb(239, 83, 80); mascot.hat = Toon.HAT_BEANIE;
+            mascot.pants = 0xFF455A64; mascot.rebuild();
+            ol.setColor(Toon.OUTLINE);
+            ol.setStrokeJoin(Paint.Join.ROUND);
             buildLevel(level);
             setFocusable(true);
         }
@@ -222,7 +240,7 @@ public class SnowActivity extends Activity {
             int wIdx = lv / 5, inWorld = lv % 5;
             float base = (80 + wIdx * 14 + inWorld * 5) * speedMul;
             if (lv % 5 == 4) {
-                Critter b = newCritter(0, W / 2, FLOOR, base * 0.9f, 0.2f);
+                Mob b = newCritter(0, W / 2, FLOOR, base * 0.9f, 0.2f);
                 b.boss = true; b.hw = 78; b.h = 150;
                 b.maxHp = b.hp = baby ? 14 : 22 + wIdx * 2;
                 b.minionT = 4;
@@ -242,8 +260,8 @@ public class SnowActivity extends Activity {
             }
         }
 
-        private Critter newCritter(int kind, float x, float y, float speed, float delay) {
-            Critter c = new Critter();
+        private Mob newCritter(int kind, float x, float y, float speed, float delay) {
+            Mob c = new Mob();
             c.kind = kind; c.x = x; c.y = y; c.hw = 28; c.h = 54; c.speed = speed;
             c.dir = random.nextBoolean() ? 1 : -1;
             c.spawnT = -delay;
@@ -414,9 +432,9 @@ public class SnowActivity extends Activity {
 
         /** OK：贴着雪球就踢，不然扔雪团。 */
         private void act(Hero h) {
-            Critter best = null;
+            Mob best = null;
             float bd = 1e9f;
-            for (Critter c : critters) {
+            for (Mob c : critters) {
                 if (!c.ball || c.rolling || c.dead) continue;
                 float dx = c.x - h.x;
                 if (Math.abs(dx) < c.hw + h.hw + 18 && Math.abs((c.y - c.h / 2) - (h.y - h.h / 2)) < 50 && Math.abs(dx) < bd) { best = c; bd = Math.abs(dx); }
@@ -510,13 +528,16 @@ public class SnowActivity extends Activity {
             scorePulse = Math.max(0, scorePulse - dt * 4);
             heartPulse = Math.max(0, heartPulse - dt * 2.5f);
             cardT = Math.min(1, cardT + dt / 0.4f);
+            mascot.update(dt);
+            for (Hero h : heroes) { h.hurtT += dt; if (h.active) h.toon.update(dt); }
+            for (int i = 0; i < critters.size(); i++) { Mob m = critters.get(i); if (m.look != null) m.look.update(dt); }
             shownScore += (score - shownScore) * Math.min(1, dt * 10);
             if (Math.abs(score - shownScore) < 0.5f) shownScore = score;
             for (Hero h : heroes) {   // 挤压回弹：sq>0 压扁，<0 拉长
                 float acc = -200 * h.sq - 16 * h.sqV;
                 h.sqV += acc * dt; h.sq += h.sqV * dt;
             }
-            for (Critter c : critters) {
+            for (Mob c : critters) {
                 float acc = -220 * c.sq - 15 * c.sqV;
                 c.sqV += acc * dt; c.sq += c.sqV * dt;
             }
@@ -538,7 +559,7 @@ public class SnowActivity extends Activity {
             for (Hero h : heroes) if (h.active) touchHero(h);
 
             int alive = 0;
-            for (Critter c : critters) if (!c.dead) alive++;
+            for (Mob c : critters) if (!c.dead) alive++;
             if (alive == 0 && winT < 0) {
                 winT = 0;
                 pop(W / 2, 330, "全部打败啦！", Color.rgb(255, 213, 79), 76);
@@ -577,7 +598,7 @@ public class SnowActivity extends Activity {
             if (h.onGround) h.runPhase += Math.abs(h.vx) * dt / 24;
             if (h.fireHeld && h.fireCd <= 0) { act(h); h.fireCd = Math.max(h.fireCd, 0.32f); }   // 按住连扔
             // 推雪球：走着顶到不动的雪球，它会被慢慢推走
-            for (Critter c : critters) {
+            for (Mob c : critters) {
                 if (!c.ball || c.rolling || c.dead) continue;
                 if (Math.abs(c.y - h.y) > 40) continue;
                 float dx = c.x - h.x, min = c.hw + h.hw;
@@ -603,7 +624,7 @@ public class SnowActivity extends Activity {
                 p.y += p.vy * dt;
                 boolean gone = p.dist > p.range || p.x < WALL || p.x > W - WALL || p.y > FLOOR;
                 if (!gone) {
-                    for (Critter c : critters) {
+                    for (Mob c : critters) {
                         if (c.dead || c.rolling || c.spawnT < 0.3f) continue;
                         float cy = c.y - c.h / 2;
                         if (Math.abs(p.x - c.x) < p.r + c.hw && Math.abs(p.y - cy) < p.r + c.h / 2) {
@@ -620,7 +641,7 @@ public class SnowActivity extends Activity {
             }
         }
 
-        private void hitCritter(Critter c, Puff p) {
+        private void hitCritter(Mob c, Puff p) {
             int d = p.vx > 0 ? 1 : -1;
             if (c.boss) {
                 c.hp -= p.power; c.hitT = 0.25f; c.sqV += 1.2f;
@@ -651,7 +672,7 @@ public class SnowActivity extends Activity {
 
         private void updateCritters(float dt, boolean live) {
             for (int i = critters.size() - 1; i >= 0; i--) {
-                Critter c = critters.get(i);
+                Mob c = critters.get(i);
                 c.hitT = Math.max(0, c.hitT - dt);
                 c.hitCd = Math.max(0, c.hitCd - dt);
                 if (c.dead) {   // 被撞飞：打着转飞起来，然后变成星星
@@ -709,15 +730,15 @@ public class SnowActivity extends Activity {
             // 大怪：隔一会儿叫出一个小跟班
             if (!live) return;
             for (int i = 0; i < critters.size(); i++) {
-                Critter b = critters.get(i);
+                Mob b = critters.get(i);
                 if (!b.boss || b.dead || b.spawnT < 0) continue;
                 b.minionT -= dt;
                 int minions = 0;
-                for (Critter c : critters) if (!c.boss && !c.dead) minions++;
+                for (Mob c : critters) if (!c.boss && !c.dead) minions++;
                 if (b.minionT <= 0) {
                     b.minionT = baby ? 10 : 7;
                     if (minions < 3) {
-                        Critter m = newCritter(random.nextInt(2), b.x, b.y - b.h * 0.6f, b.speed * 1.1f, 0);
+                        Mob m = newCritter(random.nextInt(2), b.x, b.y - b.h * 0.6f, b.speed * 1.1f, 0);
                         m.vy = -800; m.dir = random.nextBoolean() ? 1 : -1; m.spawnT = 0.3f;
                         b.sqV -= 2;
                         sound(Sfx.FREE);
@@ -726,7 +747,7 @@ public class SnowActivity extends Activity {
             }
         }
 
-        private void updateBoss(Critter b, float dt, boolean live) {
+        private void updateBoss(Mob b, float dt, boolean live) {
             b.vx = b.dir * b.speed * (b.hp < b.maxHp / 2 ? 1.3f : 1f);
             b.hopT -= dt;
             if (b.hopT <= 0 && b.onGround) {
@@ -746,7 +767,7 @@ public class SnowActivity extends Activity {
             }
         }
 
-        private void updateBall(Critter c, int idx, float dt, boolean live) {
+        private void updateBall(Mob c, int idx, float dt, boolean live) {
             if (!c.rolling) {
                 c.ballT -= dt;
                 c.vx = 0;
@@ -768,7 +789,7 @@ public class SnowActivity extends Activity {
             if (c.rollT > 7) { breakBall(c); return; }
             // 一路撞倒别的小怪
             for (int j = 0; j < critters.size(); j++) {
-                Critter o = critters.get(j);
+                Mob o = critters.get(j);
                 if (o == c || o.dead || o.spawnT < 0) continue;
                 if (Math.abs(o.x - c.x) > o.hw + c.hw - 6) continue;
                 if (Math.abs((o.y - o.h / 2) - (c.y - c.h / 2)) > o.h / 2 + c.h / 2 - 8) continue;
@@ -797,7 +818,7 @@ public class SnowActivity extends Activity {
             }
         }
 
-        private void chainScore(Critter ball, float x, float y) {
+        private void chainScore(Mob ball, float x, float y) {
             int n = ball.chain;
             int pts = 100 << Math.min(5, n - 1);
             addScore(pts, true);
@@ -811,14 +832,14 @@ public class SnowActivity extends Activity {
             sound(Sfx.CHAIN + Math.min(4, n - 1));
         }
 
-        private void defeat(Critter o, int dir) {
+        private void defeat(Mob o, int dir) {
             o.dead = true; o.deadT = 0; o.dir = dir;
             o.vx = dir * 260; o.vy = -760;
             if (o.ball) { o.ball = false; }
             maybeDrop(o.x, o.y - 30);
         }
 
-        private void breakBall(Critter c) {
+        private void breakBall(Mob c) {
             c.dead = true; c.deadT = 0.5f; c.vx = 0; c.vy = -300;
             c.ball = false; c.rolling = false;
             sparks(c.x, c.y - BALL_R, 18, Color.rgb(255, 241, 118), true);
@@ -832,7 +853,7 @@ public class SnowActivity extends Activity {
         }
 
         /** 雪球放太久：小怪抖一抖钻出来，有点生气，跑得快一点。 */
-        private void breakFree(Critter c) {
+        private void breakFree(Mob c) {
             c.ball = false; c.rolling = false; c.snow = 0; c.snowCd = 0; c.angry = true;
             float bottom = c.y;
             c.hw = 28; c.h = 54; c.y = bottom;
@@ -842,7 +863,7 @@ public class SnowActivity extends Activity {
             sound(Sfx.FREE);
         }
 
-        private void bossDown(Critter b) {
+        private void bossDown(Mob b) {
             b.dead = true; b.deadT = -0.6f; b.vx = 0; b.vy = -500; b.dir = 1;
             sparks(b.x, b.y - b.h / 2, 40, Color.rgb(255, 213, 79), true);
             sparks(b.x, b.y - b.h / 2, 20, Color.rgb(240, 98, 146), false);
@@ -851,7 +872,7 @@ public class SnowActivity extends Activity {
             pop(W / 2, 260, BOSSES[world()] + " 被打败啦！", Color.WHITE, 60);
             gems(b.x, b.y - b.h / 2, 16);
             shake = 0.5f;
-            for (Critter c : critters) if (!c.dead && c != b) defeat(c, c.x > b.x ? 1 : -1);   // 小跟班一起变星星
+            for (Mob c : critters) if (!c.dead && c != b) defeat(c, c.x > b.x ? 1 : -1);   // 小跟班一起变星星
             sound(Sfx.BOSS_DOWN);
         }
 
@@ -925,7 +946,7 @@ public class SnowActivity extends Activity {
                 }
             }
             if (h.invuln > 0 || winT >= 0) return;
-            for (Critter c : critters) {
+            for (Mob c : critters) {
                 if (c.dead || c.ball || c.spawnT < 0.4f) continue;
                 if (!c.boss && c.snow >= 0.5f) continue;   // 身上有雪的小怪冻得软软的，不会碰疼人
                 if (Math.abs(c.x - h.x) < c.hw + h.hw - 10 && Math.abs((c.y - c.h / 2) - (h.y - h.h / 2)) < (c.h + h.h) / 2 - 14) {
@@ -944,6 +965,8 @@ public class SnowActivity extends Activity {
             h.invuln = baby ? 3 : 2.5f;
             h.vy = -620; h.vx = (h.x >= fromX ? 1 : -1) * 260; h.onGround = false;
             h.sqV += 2;
+            h.hurtT = 0;
+            h.toon.hurt();
             heartPulse = 1;
             shake = Math.max(shake, 0.2f);
             sound(Sfx.HURT);
@@ -1077,6 +1100,7 @@ public class SnowActivity extends Activity {
             s = Math.min(w / W, h / H);
             float shx = shake > 0 ? (random.nextFloat() - 0.5f) * 22 * shake : 0, shy = shake > 0 ? (random.nextFloat() - 0.5f) * 22 * shake : 0;
             ox = (w - W * s) / 2 + shx; oy = (h - H * s) / 2 + shy;
+            ui.frame(s, ox, oy, w, h);
             int wd = world();
             if (shaderH != h || shaderWorld != wd) {
                 sky = new LinearGradient(0, Y(0), 0, Y(H), SKY[wd][0], SKY[wd][1], Shader.TileMode.CLAMP);
@@ -1096,7 +1120,7 @@ public class SnowActivity extends Activity {
             drawPlatform(c, WALL, W - WALL, FLOOR, wd, true);
             for (Plat p : plats) drawPlatform(c, p.x0, p.x1, p.y, wd, false);
             for (Item it : items) drawItem(c, it);
-            for (Critter cr : critters) drawCritter(c, cr, wd);
+            for (Mob cr : critters) drawCritter(c, cr, wd);
             for (Hero hr : heroes) if (hr.active) drawHero(c, hr);
             for (Puff p : puffs) {
                 float a = p.dist > p.range * 0.7f ? 1 - (p.dist - p.range * 0.7f) / (p.range * 0.3f) : 1;
@@ -1235,6 +1259,9 @@ public class SnowActivity extends Activity {
                 int col = ((int) (it.x * 7)) % 3 == 0 ? Color.rgb(240, 98, 146) : ((int) (it.x * 7)) % 3 == 1 ? Color.rgb(77, 208, 225) : Color.rgb(255, 213, 79);
                 paint.setColor(col);
                 path.reset(); path.moveTo(0, -14); path.lineTo(12, -3); path.lineTo(0, 14); path.lineTo(-12, -3); path.close();
+                ol.setStyle(Paint.Style.FILL_AND_STROKE); ol.setStrokeWidth(5);
+                c.drawPath(path, ol);
+                ol.setStyle(Paint.Style.FILL);
                 c.drawPath(path, paint);
                 paint.setColor(Color.argb(170, 255, 255, 255));
                 path.reset(); path.moveTo(0, -14); path.lineTo(5, -3); path.lineTo(-5, -3); path.close();
@@ -1282,59 +1309,27 @@ public class SnowActivity extends Activity {
 
         private void drawHero(Canvas c, Hero h) {
             if (h.invuln > 0 && h.enterT > 0.5f && ((int) (h.invuln * 10)) % 2 == 0) return;   // 刚被碰到：闪一闪
-            float bob = h.onGround && Math.abs(h.vx) > 30 ? (float) Math.abs(Math.sin(h.runPhase)) * -4 : 0;
             float sx = 1 + h.sq * 0.12f, sy = 1 - h.sq * 0.12f;
-            int coat = h.id == 0 ? Color.rgb(66, 165, 245) : Color.rgb(255, 167, 38);
-            int hat = h.id == 0 ? Color.rgb(239, 83, 80) : Color.rgb(102, 187, 106);
-            int f = h.facing;
+            Toon t = h.toon;
+            t.face = h.facing;
+            if (state == CLEAR) t.pose = Toon.HAPPY;
+            else if (h.hurtT < 0.6f) t.pose = Toon.HURT;
+            else if (!h.onGround) t.pose = h.vy < 0 ? Toon.JUMP : Toon.FALL;
+            else if (Math.abs(h.vx) > 30) t.pose = Math.abs(h.vx) > 380 ? Toon.RUN : Toon.WALK;
+            else t.pose = Toon.IDLE;
+            t.walkSpeed = Math.max(0.6f, Math.abs(h.vx) / 360f);
+            // 扔雪团 / 踢雪球：朝向那只手往前伸一下
+            t.holding = h.throwT < 0.22f || h.kickT < 0.22f;
+            t.aim = h.kickT < 0.22f ? -25 : 5;
             c.save();
             c.scale(sx, sy, X(h.x), Y(h.y));
-            c.translate(X(h.x), Y(h.y + bob));
-            c.scale(s, s);
-            // 靴子（走路时一前一后）
-            float swing = h.onGround ? (float) Math.sin(h.runPhase) * 6 * Math.min(1, Math.abs(h.vx) / 200) : 3;
-            paint.setColor(Color.rgb(78, 52, 46));
-            rect.set(-16 + swing, -10, -2 + swing, 0); c.drawRoundRect(rect, 5, 5, paint);
-            rect.set(2 - swing, -10, 16 - swing, 0); c.drawRoundRect(rect, 5, 5, paint);
-            // 外套
-            paint.setColor(coat);
-            rect.set(-21, -42, 21, -6); c.drawRoundRect(rect, 16, 16, paint);
-            paint.setColor(Color.argb(70, 255, 255, 255));
-            rect.set(-3, -40, 3, -8); c.drawRect(rect, paint);
-            // 手（扔雪团 / 踢的时候往前伸）
-            float reach = h.throwT < 0.18f ? 1 - h.throwT / 0.18f : 0;
-            paint.setColor(hat);
-            c.drawCircle(f * (18 + 14 * easeOutCubic(reach)), -26 - 6 * reach, 7, paint);
-            c.drawCircle(-f * 18, -22, 6.5f, paint);
-            // 头
-            paint.setColor(Color.rgb(255, 224, 189));
-            c.drawCircle(0, -56, 19, paint);
-            // 围巾
-            paint.setColor(hat);
-            rect.set(-17, -42, 17, -34); c.drawRoundRect(rect, 4, 4, paint);
-            rect.set(-f * 12 - 4, -38, -f * 12 + 4, -22); c.drawRoundRect(rect, 3, 3, paint);
-            // 毛线帽 + 绒球
-            rect.set(-20, -78, 20, -50); c.drawArc(rect, 180, 180, true, paint);
-            paint.setColor(Color.WHITE);
-            rect.set(-21, -66, 21, -58); c.drawRoundRect(rect, 4, 4, paint);
-            c.drawCircle(-f * 4, -80, 6, paint);
-            // 眼睛和腮红
-            paint.setColor(Color.rgb(38, 50, 56));
-            c.drawCircle(f * 5 - 6, -54, 3.2f, paint);
-            c.drawCircle(f * 5 + 6, -54, 3.2f, paint);
-            paint.setColor(Color.argb(150, 255, 138, 128));
-            c.drawCircle(f * 5 - 12, -47, 4, paint);
-            c.drawCircle(f * 5 + 12, -47, 4, paint);
-            paint.setColor(Color.rgb(38, 50, 56));
-            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2.2f);
-            rect.set(f * 5 - 4, -50, f * 5 + 4, -44); c.drawArc(rect, 20, 140, false, paint);
-            paint.setStyle(Paint.Style.FILL);
+            t.draw(c, X(h.x), Y(h.y), 92 * s);
             c.restore();
             boolean two = heroes[0].joined && heroes[1].joined;
             if (two) {   // 两个人一起玩时头顶标 1P / 2P
                 text.setTextSize(24 * s);
                 text.setColor(h.id == 0 ? Color.rgb(129, 212, 250) : Color.rgb(255, 204, 128));
-                c.drawText((h.id + 1) + "P", X(h.x), Y(h.y - 92), text);
+                c.drawText((h.id + 1) + "P", X(h.x), Y(h.y - 98), text);
             }
         }
 
@@ -1345,7 +1340,7 @@ public class SnowActivity extends Activity {
                 {Color.rgb(149, 117, 205), Color.rgb(77, 208, 225)},
         };
 
-        private void drawCritter(Canvas c, Critter cr, int wd) {
+        private void drawCritter(Canvas c, Mob cr, int wd) {
             if (cr.spawnT < 0) return;
             float appear = easeOutBack(clamp01(cr.spawnT / 0.35f));
             if (cr.ball || (cr.dead && cr.deadT >= 0.4f && cr.h == BALL_R * 2 && !cr.boss)) { drawBall(c, cr, wd, appear); return; }
@@ -1365,41 +1360,26 @@ public class SnowActivity extends Activity {
             int body = CRIT_COL[wd][cr.kind];
             if (cr.hitT > 0 && cr.boss) body = blend(body, Color.WHITE, cr.hitT / 0.35f);
             int f = cr.dir;
-            // 小脚
-            float sw = (float) Math.sin(cr.walkPhase) * 5;
-            paint.setColor(darker(body));
-            rect.set(-20 + sw, -8, -6 + sw, 0); c.drawOval(rect, paint);
-            rect.set(6 - sw, -8, 20 - sw, 0); c.drawOval(rect, paint);
-            drawCritterBody(c, wd, cr.kind, body, f);
-            // 眼睛
-            boolean dizzy = cr.dead;
-            for (int sd = -1; sd <= 1; sd += 2) {
-                float ex = f * 6 + sd * 10, ey = -30;
-                if (dizzy) {
-                    paint.setColor(Color.rgb(33, 33, 33)); paint.setStrokeWidth(3);
-                    c.drawLine(ex - 5, ey - 5, ex + 5, ey + 5, paint);
-                    c.drawLine(ex + 5, ey - 5, ex - 5, ey + 5, paint);
-                } else {
-                    paint.setColor(Color.WHITE);
-                    c.drawCircle(ex, ey, 7.5f, paint);
-                    paint.setColor(Color.rgb(33, 33, 33));
-                    c.drawCircle(ex + f * 2, ey + 1, 4.2f, paint);
-                    paint.setColor(Color.WHITE);
-                    c.drawCircle(ex + f * 2 + 1.5f, ey - 1, 1.4f, paint);
-                }
-            }
-            if ((cr.angry || cr.boss) && !dizzy) {   // 生气的小眉毛（还是很可爱）
-                paint.setColor(Color.rgb(62, 39, 35)); paint.setStrokeWidth(2.6f);
-                c.drawLine(f * 6 - 16, -42, f * 6 - 5, -39, paint);
-                c.drawLine(f * 6 + 16, -42, f * 6 + 5, -39, paint);
-            }
-            paint.setColor(Color.argb(140, 255, 138, 128));
-            c.drawCircle(f * 6 - 17, -20, 4, paint);
-            c.drawCircle(f * 6 + 17, -20, 4, paint);
+            Critter lk = look(cr, wd);
+            if (lk.body != body) { lk.body = body; lk.rebuild(); }
+            lk.face = f;
+            lk.pose = cr.dead ? Toon.HURT : cr.spawnT < 0.35f ? Toon.JUMP : Math.abs(cr.vx) > 10 || !cr.onGround ? Toon.WALK : Toon.IDLE;
+            lk.walkSpeed = Math.max(0.5f, cr.speed / 120f);
+            lk.mood = cr.dead ? Toon.MOOD_AUTO : (cr.angry || cr.boss) ? Toon.BRAVE : Toon.MOOD_AUTO;
+            boolean crab = wd == 2 && cr.kind == 0;
+            if (crab) drawClaws(c, body);
+            lk.draw(c, 0, 0, 84);
+            drawAccessory(c, wd, cr.kind, f);
             if (cr.boss) {   // 小王冠
+                ol.setStyle(Paint.Style.FILL_AND_STROKE);
+                ol.setStrokeWidth(4);
+                path.reset(); path.moveTo(-14, -64); path.lineTo(-14, -78); path.lineTo(-7, -70); path.lineTo(0, -82); path.lineTo(7, -70); path.lineTo(14, -78); path.lineTo(14, -64); path.close();
+                c.drawPath(path, ol);
+                ol.setStyle(Paint.Style.FILL);
                 paint.setColor(Color.rgb(255, 213, 79));
-                path.reset(); path.moveTo(-14, -56); path.lineTo(-14, -70); path.lineTo(-7, -62); path.lineTo(0, -74); path.lineTo(7, -62); path.lineTo(14, -70); path.lineTo(14, -56); path.close();
                 c.drawPath(path, paint);
+                paint.setColor(Color.argb(170, 255, 255, 255));
+                c.drawCircle(-8, -70, 2.2f, paint);
             }
             // 身上的雪：从下往上裹上来
             float frac = clamp01(cr.snow / snowMax);
@@ -1423,85 +1403,90 @@ public class SnowActivity extends Activity {
             }
         }
 
-        /** 小怪的身体和每个世界的特色小配件。原点在脚底中间，身体大约 56 宽 52 高。 */
-        private void drawCritterBody(Canvas c, int wd, int kind, int body, int f) {
-            if (wd == 2 && kind == 0) {   // 小螃蟹：两只大钳子 + 眼睛长在小柄上
-                paint.setColor(body);
-                c.drawCircle(-30, -24, 11, paint);
-                c.drawCircle(30, -24, 11, paint);
-                paint.setColor(Color.argb(255, 255, 205, 210));
-                path.reset(); path.moveTo(-36, -30); path.lineTo(-26, -24); path.lineTo(-38, -20); path.close(); c.drawPath(path, paint);
-                path.reset(); path.moveTo(36, -30); path.lineTo(26, -24); path.lineTo(38, -20); path.close(); c.drawPath(path, paint);
-                paint.setColor(body);
-                c.drawRect(f * 6 - 12, -46, f * 6 - 8, -34, paint);
-                c.drawRect(f * 6 + 8, -46, f * 6 + 12, -34, paint);
+        /** 按世界和种类选小怪外观：用共享角色库的预设，再换颜色、耳朵。 */
+        private Critter look(Mob cr, int wd) {
+            int key = wd * 2 + cr.kind;
+            if (cr.look != null && cr.lookKey == key) return cr.look;
+            Critter k;
+            switch (key) {
+                case 0: k = Critter.slime(); k.ears = Critter.EAR_NONE; break;            // 蘑菇团（头顶画蘑菇帽）
+                case 1: k = Critter.bear(); k.shape = Critter.SHAPE_BLOB; k.ears = Critter.EAR_NONE; break;   // 橡果仔（画橡果帽）
+                case 2: k = Critter.slime(); k.ears = Critter.EAR_NONE; break;            // 果冻团
+                case 3: k = Critter.slime(); k.accent = Color.rgb(255, 213, 79); break;   // 棒棒糖头：天线顶着糖球
+                case 4: k = Critter.frog(); k.ears = Critter.EAR_ANTENNA; k.accent = Color.WHITE; break;   // 小螃蟹：眼睛长在小柄上
+                case 5: k = Critter.monster(); k.ears = Critter.EAR_TUFT; break;         // 背着小海螺
+                case 6: k = Critter.monster(); k.ears = Critter.EAR_ANTENNA; k.accent = Color.rgb(255, 235, 59); break;   // 星星触角
+                default: k = Critter.slime(); k.ears = Critter.EAR_NONE; break;           // 月牙帽
             }
-            paint.setColor(body);
-            rect.set(-28, -50, 28, -2); c.drawOval(rect, paint);
-            paint.setColor(Color.argb(70, 255, 255, 255));
-            rect.set(-18, -46, -4, -36); c.drawOval(rect, paint);
+            k.legs = 2;
+            k.body = CRIT_COL[wd][cr.kind];
+            k.belly = Toon.light(k.body, 0.55f);
+            k.rebuild();
+            cr.look = k; cr.lookKey = key;
+            return k;
+        }
+
+        /** 带描边的填充：先深色胖一圈，再上色。 */
+        private void olOval(Canvas c, float l, float t, float r, float b, int col) {
+            rect.set(l - 3.5f, t - 3.5f, r + 3.5f, b + 3.5f); c.drawOval(rect, ol);
+            paint.setColor(col);
+            rect.set(l, t, r, b); c.drawOval(rect, paint);
+        }
+
+        private void drawClaws(Canvas c, int body) {
+            for (int sd = -1; sd <= 1; sd += 2) {
+                c.drawCircle(sd * 31, -26, 14.5f, ol);
+                paint.setColor(body);
+                c.drawCircle(sd * 31, -26, 11, paint);
+                paint.setColor(Color.rgb(255, 205, 210));
+                path.reset(); path.moveTo(sd * 37, -32); path.lineTo(sd * 27, -26); path.lineTo(sd * 39, -22); path.close(); c.drawPath(path, paint);
+                paint.setColor(Color.argb(150, 255, 255, 255));
+                c.drawCircle(sd * 27, -31, 3, paint);
+            }
+        }
+
+        /** 每个世界的特色小配件（画在共享小怪的头顶 / 背上），原点在脚底中间。 */
+        private void drawAccessory(Canvas c, int wd, int kind, int f) {
             switch (wd * 2 + kind) {
                 case 0: {   // 蘑菇团：红帽子白点点
+                    rect.set(-35.5f, -73.5f, 35.5f, -34.5f); c.drawArc(rect, 180, 180, true, ol);
                     paint.setColor(Color.rgb(229, 57, 53));
-                    rect.set(-32, -66, 32, -30); c.drawArc(rect, 180, 180, true, paint);
+                    rect.set(-32, -70, 32, -38); c.drawArc(rect, 180, 180, true, paint);
                     paint.setColor(Color.WHITE);
-                    c.drawCircle(-14, -56, 5, paint); c.drawCircle(6, -60, 4, paint); c.drawCircle(20, -52, 4, paint);
+                    c.drawCircle(-14, -60, 5, paint); c.drawCircle(6, -64, 4, paint); c.drawCircle(20, -56, 4, paint);
                     break;
                 }
                 case 1: {   // 橡果仔：带小柄的帽子
+                    rect.set(-5.5f, -73.5f, 6.5f, -58); c.drawRect(rect, ol);
+                    rect.set(-30.5f, -66.5f, 30.5f, -40.5f); c.drawArc(rect, 180, 180, true, ol);
                     paint.setColor(Color.rgb(109, 76, 65));
-                    rect.set(-27, -60, 27, -36); c.drawArc(rect, 180, 180, true, paint);
-                    rect.set(-2, -66, 3, -56); c.drawRect(rect, paint);
-                    break;
-                }
-                case 2: {   // 果冻团：亮晶晶的高光
-                    paint.setColor(Color.argb(140, 255, 255, 255));
-                    rect.set(8, -44, 18, -38); c.drawOval(rect, paint);
+                    rect.set(-27, -63, 27, -44); c.drawArc(rect, 180, 180, true, paint);
+                    rect.set(-2, -70, 3, -60); c.drawRect(rect, paint);
                     paint.setColor(Color.argb(90, 255, 255, 255));
-                    rect.set(-24, -12, 24, -4); c.drawOval(rect, paint);
+                    c.drawCircle(-12, -58, 3, paint);
                     break;
                 }
-                case 3: {   // 棒棒糖头
-                    paint.setColor(Color.WHITE);
-                    c.drawRect(-2, -66, 2, -46, paint);
-                    paint.setColor(Color.rgb(255, 213, 79));
-                    c.drawCircle(0, -70, 10, paint);
-                    paint.setColor(Color.rgb(239, 83, 80));
-                    paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2.5f);
-                    rect.set(-6, -76, 6, -64); c.drawArc(rect, 0, 270, false, paint);
-                    paint.setStyle(Paint.Style.FILL);
-                    break;
-                }
-                case 4: break;   // 小螃蟹前面画过了
                 case 5: {   // 背着小海螺
-                    paint.setColor(Color.rgb(255, 236, 179));
-                    c.drawCircle(-f * 14, -50, 14, paint);
+                    olOval(c, -f * 14 - 14, -64, -f * 14 + 14, -36, Color.rgb(255, 236, 179));
                     paint.setColor(Color.rgb(255, 167, 38));
                     paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2.5f);
                     rect.set(-f * 14 - 8, -58, -f * 14 + 8, -42); c.drawArc(rect, 0, 280, false, paint);
                     paint.setStyle(Paint.Style.FILL);
                     break;
                 }
-                case 6: {   // 星星触角
-                    paint.setColor(Color.rgb(126, 87, 194));
-                    paint.setStrokeWidth(3);
-                    c.drawLine(0, -48, f * 6, -64, paint);
-                    text.setTextSize(22);
-                    text.setColor(Color.rgb(255, 235, 59));
-                    c.drawText("★", f * 6, -58, text);
-                    break;
-                }
-                default: {   // 月牙帽
+                case 7: {   // 月牙帽
+                    c.drawCircle(f * 4, -60, 16.5f, ol);
                     paint.setColor(Color.rgb(255, 241, 118));
-                    c.drawCircle(f * 4, -52, 13, paint);
-                    paint.setColor(body);
-                    c.drawCircle(f * 4 + 6, -56, 11, paint);
+                    c.drawCircle(f * 4, -60, 13, paint);
+                    paint.setColor(CRIT_COL[3][1]);
+                    c.drawCircle(f * 4 + 6, -64, 11, paint);
                     break;
                 }
+                default: break;
             }
         }
 
-        private void drawBall(Canvas c, Critter cr, int wd, float appear) {
+        private void drawBall(Canvas c, Mob cr, int wd, float appear) {
             float r = BALL_R;
             float wob = !cr.rolling && cr.ballT < 2 && !cr.dead ? (float) Math.sin(time * 40) * 4 * (1 - cr.ballT / 2) : 0;   // 快抖出来了
             float sx = (1 + cr.sq * 0.1f) * appear, sy = (1 - cr.sq * 0.1f) * appear;
@@ -1516,6 +1501,7 @@ public class SnowActivity extends Activity {
                 rect.set(cx - 22 * s, Y(cr.y - 8), cx - 8 * s, Y(cr.y)); c.drawOval(rect, paint);
                 rect.set(cx + 8 * s, Y(cr.y - 8), cx + 22 * s, Y(cr.y)); c.drawOval(rect, paint);
             }
+            c.drawCircle(cx, cy, (r + 3.5f) * s, ol);
             paint.setColor(Color.WHITE);
             c.drawCircle(cx, cy, r * s, paint);
             paint.setColor(Color.argb(90, 144, 202, 249));
@@ -1581,81 +1567,39 @@ public class SnowActivity extends Activity {
 
         // ------------------------------------------------------------ HUD 和卡片
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {   // 固定宽度：文字靠左，位数变化时不挪动
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c, int w, int h) {
             if (state == TITLE) return;
-            float size = h * 0.034f, cy = h * 0.05f, gap = size * 0.6f;
-            float left = X(WALL) + size * 0.4f, right = X(W - WALL) - size * 0.4f;
-            String a = "得分 " + Math.round(shownScore), b = "最高 " + Math.max(bestOf(level), score);
-            float wa = Math.max(pw("得分 888888", size), pw(a, size)), wb = Math.max(pw("最高 888888", size), pw(b, size));
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.06f * (float) Math.sin(scorePulse * Math.PI), wa);
-            pill(c, left + wa + gap + wb / 2, cy, b, size, Color.rgb(255, 213, 79), 1, wb);
-            String lv = "第 " + (level + 1) + " 关 · " + WORLDS[world()];
-            float wl = pw("第 88 关 · 星星夜空", size);
-            pill(c, w / 2f, cy, lv, size, Color.rgb(178, 255, 89), 1, wl);
+            ui.pill(c, 40, 16, 300, "⭐", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
+            ui.pill(c, 360, 16, 300, "🏆", "最高 " + Math.max(bestOf(level), score), 0xFFFFB300, 0);
+            ui.pill(c, 690, 16, 360, null, "第 " + (level + 1) + " 关 · " + WORLDS[world()], 0xFF7CB342, 0);
             // 每个小勇士的心：固定宽度
-            float wh = Math.max(pw("1P ❤×8", size), pw("2P ❤×8", size));
-            float x = right - wh / 2;
+            float x = 1370;
             for (int i = 0; i < 2; i++) {
                 Hero hr = heroes[i];
                 if (!hr.joined) continue;
-                String hs = (i + 1) + "P ❤×" + Math.max(0, hr.lives);
-                int col = hr.out ? Color.argb(150, 255, 255, 255) : i == 0 ? Color.rgb(129, 212, 250) : Color.rgb(255, 204, 128);
-                pill(c, x, cy, hs, size, col, 1 + 0.08f * (float) Math.sin(heartPulse * Math.PI), wh);
+                int col = hr.out ? 0xFFB0BEC5 : i == 0 ? 0xFF42A5F5 : 0xFFFFA726;
+                ui.pill(c, x, 16, 190, null, (i + 1) + "P ❤×" + Math.max(0, hr.lives), col, heartPulse);
                 // 拿到的道具图标排在心下面
-                float ix = x - wh / 2 + size * 0.9f;
+                float ix = x + 30;
                 boolean[] has = {hr.shoes, hr.big, hr.potion};
                 for (int k = 0; k < 3; k++) {
                     if (!has[k]) continue;
                     c.save();
-                    c.translate(ix, cy + size * 1.75f);
-                    c.scale(size / 40f, size / 40f);
+                    c.translate(X(ix), Y(118));
+                    c.scale(s * 0.85f, s * 0.85f);
                     drawPowerIcon(c, k + 1, 1);
                     c.restore();
-                    ix += size * 1.4f;
+                    ix += 50;
                 }
-                x -= wh + gap;
+                x -= 210;
             }
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, left + wbb / 2, cy + size * 2.1f, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            if (baby) ui.pill(c, 40, 92, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
         private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.58f, ch = h * 0.62f, cx = w / 2f, cy = h * 0.5f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(238, 26, 54, 93));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
+            ui.beginCard(c, cardT * 0.4f, 930, 560, 0xFF42A5F5);
             String title, sub, l1, l2 = null, hint;
-            int tc = Color.rgb(179, 229, 252);
+            int tc = 0xFF1E88E5, pose;
             int starsShown = -1;
             if (state == TITLE) {
                 title = "❄ 雪球小勇士 ❄";
@@ -1664,53 +1608,44 @@ public class SnowActivity extends Activity {
                 l1 = "◀ ▶ 走 · ▲ 跳 · OK 扔雪团 · 贴着雪球按 OK 踢";
                 l2 = "遥控器是 1P，手柄是 2P（手柄 A 跳、X 扔），随时按一下就加入";
                 hint = "按 OK 键出发";
+                pose = Toon.WAVE;
             } else if (state == PAUSE) {
-                title = "暂停"; tc = Color.rgb(255, 213, 79);
+                title = "暂停"; tc = 0xFFFFA000;
                 sub = "第 " + (level + 1) + " 关 · 得分 " + score;
                 l1 = "◀ 重玩这一关　　再按 返回 退出"; hint = "按 OK 键继续";
+                pose = Toon.SIT;
             } else if (state == OVER) {
-                title = "差一点点！"; tc = Color.WHITE;
+                title = "差一点点！"; tc = 0xFFFF7043;
                 sub = "第 " + (level + 1) + " 关 · " + WORLDS[world()];
                 l1 = "得了 " + score + " 分" + (bestChain >= 2 ? " · 最多 " + bestChain + " 连滚" : "");
                 hint = "真棒，按 OK 再来一次吧！";
+                pose = Toon.SAD;
             } else {
                 boolean last = level + 1 >= LEVELS;
-                title = last ? "全部通关啦！" : bossLevel() ? "打败大怪啦！" : "过关啦！"; tc = Color.rgb(255, 213, 79);
+                title = last ? "全部通关啦！" : bossLevel() ? "打败大怪啦！" : "过关啦！"; tc = 0xFFFF7043;
                 sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
                 starsShown = earnedStars;
                 l1 = (bestChain >= 2 ? "最多 " + bestChain + " 连滚 · " : "") + (hurts == 0 ? "一下都没被碰到！" : "下次少碰一下就多一颗星");
                 hint = last ? "太厉害了！按 OK 回到开始" : "按 OK 去下一关　◀ 再玩一次";
+                pose = Toon.HAPPY;
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.08f);
-            c.drawText(title, cx, y + ch * 0.17f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * 0.045f);
-            c.drawText(sub, cx, y + ch * 0.3f, text);
-            if (starsShown >= 0) {   // 三颗星：过关时依次弹出来
-                for (int i = 0; i < 3; i++) {
-                    float local = state == CLEAR ? clamp01((Math.max(0, winT - 0.5f) / 0.9f - i * 0.25f) / 0.35f) : 1;
-                    float k = i < starsShown ? easeOutBack(local) : 1;
-                    text.setTextSize(h * 0.07f * Math.max(0.01f, k));
-                    text.setColor(i < starsShown ? Color.rgb(255, 213, 79) : Color.argb(70, 255, 255, 255));
-                    c.drawText("★", cx + (i - 1) * h * 0.09f, y + ch * 0.45f, text);
-                }
-            }
-            float ly = starsShown >= 0 ? 0.56f : 0.47f;
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * ly, text);
-            if (l2 != null) { text.setTextSize(h * 0.026f); c.drawText(l2, cx, y + ch * (ly + 0.075f), text); text.setTextSize(h * 0.03f); }
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.74f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
+            ui.title(c, title, 800, 268, 72, tc);
+            ui.center(c, sub, 800, 338, 40, 0xFFFFA000);
+            if (starsShown >= 0) ui.stars(c, 800, 418, starsShown, 3, state == CLEAR ? Math.max(0, winT - 0.15f) : 9);   // 过关时依次弹出来
+            float ly = starsShown >= 0 ? 505 : 425;
+            ui.center(c, l1, 800, ly, 28, 0xFF6D5A63);
+            if (l2 != null) ui.center(c, l2, 800, ly + 40, 24, 0xFF8D7A83);
+            ui.hints(c, 605, "▲ 音乐：" + (musicOn ? "开" : "关"), "▼ 音效：" + (soundOn ? "开" : "关"));
             float hk = state == TITLE ? 1 + 0.04f * (float) Math.sin(time * 4) : 1;   // 开始提示轻轻呼吸
             c.save();
-            c.scale(hk, hk, cx, y + ch * 0.88f);
-            c.drawText(hint, cx, y + ch * 0.89f, text);
+            c.scale(hk, hk, X(800), Y(680));
+            ui.title(c, hint, 800, 694, 42, tc);
             c.restore();
-            c.restore();
+            mascot.pose = pose;
+            mascot.face = -1;
+            mascot.draw(c, X(1195), Y(330), 130 * s);
+            ui.endCard(c);
         }
     }
 }
+

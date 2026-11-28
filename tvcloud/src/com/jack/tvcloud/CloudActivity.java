@@ -102,13 +102,9 @@ public class CloudActivity extends Activity {
 
         static final class Cloud { float x, y, w, x0, range, phase, speed, sq, goneT = -1, springT = 9; int type; }
         static final class Item { float x, y, phase, takenT = -1; int kind; }
-        static final class Bit { float x, y, vx, vy, life, max, size; int color; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
 
         private final ArrayList<Cloud> clouds = new ArrayList<>(), cloudPool = new ArrayList<>();
         private final ArrayList<Item> items = new ArrayList<>();
-        private final ArrayList<Bit> bits = new ArrayList<>(), bitPool = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -127,11 +123,13 @@ public class CloudActivity extends Activity {
         private int state = TITLE, score, best, heightM, treats, facing = 1, nextMilestone = 100;
         private long lastFrame;
         private float time, cardT, shake, scorePulse, treatPulse, shownScore, cushionT = 9, recordT = 9;
-        private float px = W / 2, py = START_Y, vx, vy, sq, sqV, blinkT = 2, spin = 9;
+        private float px = W / 2, py = START_Y, vx, vy, spin = 9;
         private float camY, camTarget, nextY, lastX = W / 2;
         private boolean cushion;
         private int skyKey = -999;
         private Shader sky;
+        private final Ui ui = new Ui();
+        private final Critter hero = Critter.slime(), mascot = Critter.slime();   // 星仔：黄色小圆团
 
         GameView(Context context) {
             super(context);
@@ -142,6 +140,10 @@ public class CloudActivity extends Activity {
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             text.setFontFeatureSettings("tnum");   // 等宽数字，HUD 不晃
             text.setTextAlign(Paint.Align.CENTER);
+            for (Critter k : new Critter[]{hero, mascot}) {
+                k.body = 0xFFFFCA28; k.belly = 0xFFFFF59D; k.accent = 0xFFFF7043; k.legs = 2;
+                k.rebuild();
+            }
             resetWorld();
             setFocusable(true);
         }
@@ -152,7 +154,7 @@ public class CloudActivity extends Activity {
             cloudPool.addAll(clouds); clouds.clear(); items.clear();
             Cloud g = cloud(GROUND, 0, START_Y, W);   // 最下面一整条大云垫
             g.x0 = 0;
-            px = W / 2; py = START_Y; vx = 0; vy = -BOUNCE_V; sq = 0; sqV = 0;
+            px = W / 2; py = START_Y; vx = 0; vy = -BOUNCE_V;
             camY = camTarget = 0; nextY = START_Y - 170; lastX = W / 2;
             heightM = 0; treats = 0; score = 0; shownScore = 0;
             fill();
@@ -216,7 +218,7 @@ public class CloudActivity extends Activity {
             float keep = px;
             resetWorld();
             px = keep;
-            bits.clear(); pops.clear();
+            ui.fx.clear();
             cushion = baby; cushionT = 9; newRecord = false; nextMilestone = 100; recordShown = false; recordT = 9;
             left = right = false;
             state = PLAY;
@@ -227,6 +229,8 @@ public class CloudActivity extends Activity {
         private void gameOver() {
             state = OVER; cardT = -0.4f;
             if (score > best) { best = score; newRecord = true; prefs.edit().putInt(bestKey, best).apply(); }
+            mascot.pose = newRecord ? Toon.HAPPY : Toon.SAD;
+            mascot.face = 1;
             if (music != null) music.pause();
             sound(Sfx.OVER);
         }
@@ -234,7 +238,7 @@ public class CloudActivity extends Activity {
         void onLeave() {
             hidden = true;
             left = right = false;
-            if (state == PLAY) { state = PAUSE; cardT = 0; }
+            if (state == PLAY) { state = PAUSE; cardT = 0; mascot.pose = Toon.SLEEP; }
             if (music != null) music.pause();
         }
 
@@ -246,7 +250,7 @@ public class CloudActivity extends Activity {
 
         boolean back() {
             if (state == PLAY) {
-                state = PAUSE; cardT = 0;
+                state = PAUSE; cardT = 0; mascot.pose = Toon.SLEEP;
                 left = right = false;
                 if (music != null) music.pause();
                 sound(Sfx.CLICK);
@@ -326,20 +330,16 @@ public class CloudActivity extends Activity {
         }
 
         private void update(float dt) {
-            for (int i = pops.size() - 1; i >= 0; i--) { Pop p = pops.get(i); p.age += dt; if (p.age >= p.life) pops.remove(i); }
-            for (int i = bits.size() - 1; i >= 0; i--) {
-                Bit b = bits.get(i);
-                b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 700 * dt;
-                if (b.life <= 0) bitPool.add(bits.remove(i));
-            }
+            ui.fx.update(dt);
+            hero.pose = vy < 0 ? Toon.JUMP : Toon.FALL;
+            hero.face = facing;
+            hero.update(dt);
+            mascot.update(dt);
             shake = Math.max(0, shake - dt);
             scorePulse = Math.max(0, scorePulse - dt * 4);
             treatPulse = Math.max(0, treatPulse - dt * 4);
             cardT = Math.min(1, cardT + dt / 0.4f);
             cushionT += dt; recordT += dt; spin += dt;
-            blinkT -= dt; if (blinkT < -0.15f) blinkT = 2 + random.nextFloat() * 3;
-            float acc = -210 * sq - 15 * sqV;   // 挤压回弹
-            sqV += acc * dt; sq += sqV * dt;
             shownScore += (score - shownScore) * Math.min(1, dt * 10);
             if (Math.abs(score - shownScore) < 0.5f) shownScore = score;
             if (state == PAUSE) return;
@@ -380,7 +380,7 @@ public class CloudActivity extends Activity {
                 if (dx < 60 && Math.abs(py - 40 - iy) < 70) {
                     it.takenT = 0; treats++; treatPulse = 1; scorePulse = 1;
                     sparks(it.x, iy, 10, Color.rgb(255, 238, 88));
-                    pop(it.x, iy - 40, "+10", Color.rgb(255, 238, 88), 44);
+                    pop(it.x, iy - 40, "+10", 0xFFFF9800, 44);
                     sound(Sfx.STAR);
                 }
             }
@@ -392,13 +392,13 @@ public class CloudActivity extends Activity {
             heightM = Math.max(heightM, (int) ((START_Y - py) / 20));
             score = heightM + treats * 10;
             if (heightM >= nextMilestone) {   // 每 100 米庆祝一下
-                pop(W / 2, camY + 300, nextMilestone + " 米！", Color.rgb(178, 255, 89), 64);
+                pop(W / 2, camY + 300, nextMilestone + " 米！", 0xFF43A047, 64);
                 sound(Sfx.RECORD);
                 nextMilestone += 100;
             }
             if (!recordShown && best > 0 && score > best) {
                 recordShown = true; recordT = 0;
-                pop(px, py - 160, "新纪录！", Color.rgb(255, 213, 79), 60);
+                pop(px, py - 160, "新纪录！", 0xFFFF7043, 60);
                 sound(Sfx.RECORD);
             }
 
@@ -406,8 +406,8 @@ public class CloudActivity extends Activity {
             if (py - camY > H - 40 && vy > 0) {
                 if (cushion) {   // 宝宝模式：彩虹气垫接住一次
                     cushion = false; cushionT = 0;
-                    py = camY + H - 40; vy = -SPRING_V * 1.05f; sqV += 3; shake = 0.2f;
-                    pop(px, py - 120, "接住啦！", Color.rgb(255, 205, 210), 54);
+                    py = camY + H - 40; vy = -SPRING_V * 1.05f; hero.land(1.2f); shake = 0.2f;
+                    pop(px, py - 120, "接住啦！", 0xFFEC407A, 54);
                     sparks(px, py, 16, Color.rgb(255, 128, 171));
                     sound(Sfx.CUSHION);
                 } else if (py - camY > H + 80) gameOver();
@@ -439,7 +439,7 @@ public class CloudActivity extends Activity {
         private void land(Cloud c) {
             py = c.y;
             c.sq = 1;
-            sqV += 2.6f;
+            hero.land(0.9f);
             if (c.type == SPRING) {
                 vy = -SPRING_V; c.springT = 0; spin = 0;
                 sparks(px, c.y, 8, Color.rgb(255, 213, 79));
@@ -455,34 +455,12 @@ public class CloudActivity extends Activity {
             }
         }
 
-        private Bit bit() {
-            Bit b = bitPool.isEmpty() ? new Bit() : bitPool.remove(bitPool.size() - 1);
-            bits.add(b);
-            return b;
-        }
+        // 粒子 / 飘字用共享 Ui.fx（屏幕虚拟坐标：世界 y 减去镜头）
+        private void sparks(float x, float y, int n, int color) { ui.fx.burst(x, y - camY, color, n); }
 
-        private void sparks(float x, float y, int n, int color) {
-            for (int i = 0; i < n && bits.size() < 200; i++) {
-                Bit b = bit();
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 160 + random.nextFloat() * 300;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 100;
-                b.max = b.life = 0.5f + random.nextFloat() * 0.35f; b.color = color; b.star = i % 2 == 0; b.size = 7;
-            }
-        }
+        private void puffs(float x, float y) { ui.fx.burst(x, y - camY, Color.WHITE, 10, Ui.Fx.DOT); }
 
-        private void puffs(float x, float y) {
-            for (int i = 0; i < 10 && bits.size() < 200; i++) {
-                Bit b = bit();
-                b.x = x + (random.nextFloat() - 0.5f) * 180; b.y = y + (random.nextFloat() - 0.5f) * 20;
-                b.vx = (random.nextFloat() - 0.5f) * 160; b.vy = -40 - random.nextFloat() * 60;
-                b.max = b.life = 0.5f + random.nextFloat() * 0.3f; b.color = Color.WHITE; b.star = false; b.size = 16;
-            }
-        }
-
-        private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 0.95f; pops.add(p);
-        }
+        private void pop(float x, float y, String s, int color, float size) { ui.fx.text(x, y - camY, s, color, size); }
 
         // ------------------------------------------------------------ 缓动
 
@@ -517,6 +495,7 @@ public class CloudActivity extends Activity {
             s = Math.max(w / W, h / H);
             float shx = shake > 0 ? (random.nextFloat() - 0.5f) * 20 * shake : 0, shy = shake > 0 ? (random.nextFloat() - 0.5f) * 20 * shake : 0;
             ox = (w - W * s) / 2 + shx; oy = (h - H * s) / 2 + shy;
+            ui.frame(s, ox - shx, oy - shy, w, h);   // HUD / 卡片不跟着抖
             // 天空渐变按高度分段重建，颜色变化时才 new
             int key = (int) (hgt() / 150);
             if (key != skyKey || sky == null) {
@@ -533,33 +512,10 @@ public class CloudActivity extends Activity {
             for (Cloud cl : clouds) drawCloud(c, cl);
             for (Item it : items) drawItem(c, it);
             if (cushionT < 1.6f) drawCushion(c);
-            drawStar(c, px);
-            if (px < 70) drawStar(c, px + W);          // 穿屏时两边各画一半
-            else if (px > W - 70) drawStar(c, px - W);
-            for (Bit b : bits) {
-                int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
-                if (b.star) {
-                    text.setTextSize(b.size * 4 * s);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", X(b.x), WY(b.y) + b.size * 1.3f * s, text);
-                } else {
-                    paint.setColor((b.color & 0x00FFFFFF) | ((int) (a * 0.85f) << 24));
-                    c.drawCircle(X(b.x), WY(b.y), b.size * s, paint);
-                }
-            }
-            for (Pop p : pops) {   // 飘字：弹出 → 减速上浮 → 淡出
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 70 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), WY(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, WY(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), WY(y), text);
-                c.restore();
-            }
+            drawHero(c, px);
+            if (px < 70) drawHero(c, px + W);          // 穿屏时两边各画一半
+            else if (px > W - 70) drawHero(c, px - W);
+            ui.fx.draw(c);
             drawHud(c, w, h);
             if (state != PLAY && cardT > 0) drawCard(c, w, h);
         }
@@ -597,10 +553,14 @@ public class CloudActivity extends Activity {
             float dip = 14 * easeOutBack(cl.sq) * cl.sq;   // 被踩：往下一沉再弹回
             float sqx = 1 + 0.06f * cl.sq, sqy = 1 - 0.18f * cl.sq;
             if (cl.type == GROUND) {   // 底下的大云垫
-                paint.setColor(Color.rgb(236, 239, 241));
+                paint.setColor(Toon.OUTLINE);
+                for (int i = 0; i < 18; i++) c.drawCircle(X(i * 95 + 20), WY(cl.y + 24 + dip + (i % 2) * 8), 59 * s, paint);
+                paint.setColor(Color.rgb(207, 216, 220));
                 c.drawRect(X(0), WY(cl.y + 20 + dip), X(W), WY(cl.y + 400), paint);
                 paint.setColor(Color.WHITE);
                 for (int i = 0; i < 18; i++) c.drawCircle(X(i * 95 + 20), WY(cl.y + 24 + dip + (i % 2) * 8), 55 * s, paint);
+                paint.setColor(Color.rgb(236, 239, 241));
+                c.drawRect(X(0), WY(cl.y + 60 + dip), X(W), WY(cl.y + 400), paint);
                 return;
             }
             float cx = cl.x + cl.w / 2, cy = cl.y + 22 + dip;
@@ -614,17 +574,29 @@ public class CloudActivity extends Activity {
                 default: body = Color.WHITE; shade = Color.rgb(207, 216, 220); break;
             }
             int ab = (int) (Color.alpha(body) * alpha), as = (int) (Color.alpha(shade) * alpha);
+            int bumps = Math.max(2, (int) (cl.w / 70));
+            // 深色描边：同样的形状放大 4 个单位先画一遍
+            float g = 4;
+            paint.setColor((Toon.OUTLINE & 0x00FFFFFF) | ((int) ((cl.type == THIN ? 120 : 255) * alpha) << 24));
+            rect.set(X(cl.x - g), WY(cy - 16 - g), X(cl.x + cl.w + g), WY(cy + 26 + g));
+            c.drawRoundRect(rect, 20 * s, 20 * s, paint);
+            for (int i = 0; i < bumps; i++) {
+                float bx = cl.x + cl.w * (i + 0.5f) / bumps;
+                c.drawCircle(X(bx), WY(cy - 16), (26 + (i % 2) * 8 + g) * s, paint);
+            }
             paint.setColor((shade & 0x00FFFFFF) | (as << 24));
             rect.set(X(cl.x), WY(cy - 6), X(cl.x + cl.w), WY(cy + 26));
             c.drawRoundRect(rect, 16 * s, 16 * s, paint);
             paint.setColor((body & 0x00FFFFFF) | (ab << 24));
             rect.set(X(cl.x), WY(cy - 16), X(cl.x + cl.w), WY(cy + 18));
             c.drawRoundRect(rect, 17 * s, 17 * s, paint);
-            int bumps = Math.max(2, (int) (cl.w / 70));
             for (int i = 0; i < bumps; i++) {
                 float bx = cl.x + cl.w * (i + 0.5f) / bumps;
                 c.drawCircle(X(bx), WY(cy - 16), (26 + (i % 2) * 8) * s, paint);
             }
+            paint.setColor(Color.argb((int) (170 * alpha), 255, 255, 255));   // 小高光
+            rect.set(X(cl.x + cl.w / (2f * bumps) - 14), WY(cy - 34), X(cl.x + cl.w / (2f * bumps) + 2), WY(cy - 24));
+            c.drawOval(rect, paint);
             if (cl.type == THIN) {   // 薄云：虚线一样的小裂缝
                 paint.setColor(Color.argb((int) (120 * alpha), 144, 164, 174));
                 for (int i = 1; i < 4; i++) c.drawRect(X(cl.x + cl.w * i / 4 - 3), WY(cy - 10), X(cl.x + cl.w * i / 4 + 3), WY(cy + 10), paint);
@@ -654,9 +626,15 @@ public class CloudActivity extends Activity {
                 for (int i = 1; i <= 4; i++) path.lineTo(X(cx + (i % 2 == 0 ? -14 : 14)), WY(base - (base - top - 8) * i / 4));
                 c.drawPath(path, paint);
                 paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Toon.OUTLINE);
+                rect.set(X(cx - 29), WY(top - 7), X(cx + 29), WY(top + 11));
+                c.drawRoundRect(rect, 9 * s, 9 * s, paint);
                 paint.setColor(Color.rgb(239, 83, 80));
                 rect.set(X(cx - 26), WY(top - 4), X(cx + 26), WY(top + 8));
                 c.drawRoundRect(rect, 6 * s, 6 * s, paint);
+                paint.setColor(Color.argb(150, 255, 255, 255));
+                rect.set(X(cx - 18), WY(top - 2), X(cx - 4), WY(top + 2));
+                c.drawRoundRect(rect, 2 * s, 2 * s, paint);
             }
         }
 
@@ -689,142 +667,50 @@ public class CloudActivity extends Activity {
             }
         }
 
-        /** 星仔：圆角五角星身体，大眼睛，跳起来时轻轻转。 */
-        private void drawStar(Canvas c, float x) {
-            float sqv = Math.max(-0.45f, Math.min(0.45f, sq));
-            float tilt = vx * 0.025f;
-            if (spin < 0.7f) tilt += 360 * easeInOutCubic(spin / 0.7f);   // 踩到弹簧：翻一圈
+        /** 星仔：共享角色库里的黄色小圆团，踩到弹簧时翻一圈。 */
+        private void drawHero(Canvas c, float x) {
             c.save();
-            c.translate(X(x), WY(py - 40));
-            c.rotate(tilt);
-            c.scale(s * (1 + sqv * 0.25f), s * (1 - sqv * 0.25f));
-            path.reset();
-            for (int i = 0; i < 10; i++) {
-                double a = -Math.PI / 2 + i * Math.PI / 5;
-                float r = i % 2 == 0 ? 44 : 22;
-                float sx = (float) Math.cos(a) * r, sy = (float) Math.sin(a) * r + 4;
-                if (i == 0) path.moveTo(sx, sy); else path.lineTo(sx, sy);
-            }
-            path.close();
-            paint.setStrokeJoin(Paint.Join.ROUND);
-            paint.setStyle(Paint.Style.FILL_AND_STROKE);
-            paint.setStrokeWidth(12);
-            paint.setColor(Color.rgb(255, 202, 40));
-            c.drawPath(path, paint);
-            paint.setStrokeWidth(0);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Color.argb(120, 255, 255, 255));   // 高光
-            rect.set(-22, -30, -10, -16);
-            c.drawOval(rect, paint);
-            float eye = blinkT < 0 ? 0.15f : 1;
-            int f = facing;
-            for (int i = -1; i <= 1; i += 2) {
-                float ex = f * 4 + i * 11;
-                paint.setColor(Color.WHITE);
-                rect.set(ex - 7, -2 - 9 * eye, ex + 7, -2 + 9 * eye);
-                c.drawOval(rect, paint);
-                if (eye > 0.5f) {
-                    paint.setColor(Color.rgb(62, 39, 35));
-                    c.drawCircle(ex + f * 2, vy < 0 ? -4 : 0, 4.5f, paint);
-                    paint.setColor(Color.WHITE);
-                    c.drawCircle(ex + f * 3, -5, 1.6f, paint);
-                }
-            }
-            paint.setColor(Color.argb(160, 255, 112, 67));
-            c.drawCircle(f * 4 - 19, 10, 5, paint);
-            c.drawCircle(f * 4 + 19, 10, 5, paint);
-            paint.setColor(Color.rgb(62, 39, 35));
-            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2.5f);
-            rect.set(f * 4 - 6, 6, f * 4 + 6, 16);
-            c.drawArc(rect, 10, 160, false, paint);
-            paint.setStyle(Paint.Style.FILL);
+            if (spin < 0.7f) c.rotate(360 * easeInOutCubic(spin / 0.7f), X(x), WY(py - 50));
+            hero.draw(c, X(x), WY(py), 125 * s);
             c.restore();
         }
 
         // ------------------------------------------------------------ HUD 和卡片
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(80, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {   // 固定宽度：文字靠左，位数变化时不挪动
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c, int w, int h) {
             if (state == TITLE) return;
-            float size = h * 0.038f, cy = h * 0.06f, left = w * 0.03f, right = w * 0.97f, gapw = size * 0.6f;
-            String a = "得分 " + Math.round(shownScore), b = "最高 " + best, d = "⭐ " + treats, e = "高度 " + heightM + " 米";
-            float wa = Math.max(pw("得分 88888", size), pw(a, size));
-            float wb = Math.max(pw("最高 88888", size), pw(b, size));
-            float wd = Math.max(pw("⭐ 888", size), pw(d, size));
-            float we = Math.max(pw("高度 88888 米", size), pw(e, size));
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(scorePulse * Math.PI), wa);
-            pill(c, left + wa + gapw + wb / 2, cy, b, size, Color.rgb(255, 213, 79), 1 + 0.08f * (float) Math.sin(clamp01(1 - recordT / 0.4f) * Math.PI), wb);
-            pill(c, left + wa + wb + gapw * 2 + wd / 2, cy, d, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(treatPulse * Math.PI), wd);
-            pill(c, right - we / 2, cy, e, size, Color.rgb(178, 255, 89), 1, we);
+            ui.pill(c, 30, 24, 300, "✨", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
+            ui.pill(c, 345, 24, 300, "🏆", "最高 " + best, 0xFFFFB300, clamp01(1 - recordT / 0.4f));
+            ui.pill(c, 660, 24, 180, "⭐", String.valueOf(treats), 0xFFAB47BC, treatPulse);
+            ui.pill(c, 1230, 24, 340, "☁", "高度 " + heightM + " 米", 0xFF42A5F5, 0);
             if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, left + wbb / 2, cy + size * 2.1f, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-                String cs = cushion ? "🌈 气垫 ×1" : "🌈 气垫 ×0";
-                float wc = pw("🌈 气垫 ×8", size);
-                pill(c, left + wbb + gapw + wc / 2, cy + size * 2.1f, cs, size, cushion ? Color.WHITE : Color.argb(120, 255, 255, 255), 1, wc);
+                ui.pill(c, 30, 102, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);
+                ui.pill(c, 325, 102, 260, "🌈", "气垫 ×" + (cushion ? 1 : 0), cushion ? 0xFFEC407A : 0xFFB0A4AC, 0);
             }
         }
 
         private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.52f, ch = h * 0.56f, cx = w / 2f, cy = h * 0.45f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(238, 49, 27, 146));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
             String title, sub, l1, hint;
-            int tc = Color.rgb(255, 213, 79);
+            int tc = 0xFFFF7043;
             if (state == TITLE) {
                 title = "跳跳云"; sub = "踩着云朵一直往上跳";
                 l1 = baby ? "◀ ▶ 左右移动 · 掉下去有彩虹气垫接住一次" : "◀ ▶ 左右移动 · 薄云踩一下就散 · 弹簧云跳得高";
                 hint = "按 OK 键开始";
             } else if (state == PAUSE) {
-                title = "暂停"; sub = "高度 " + heightM + " 米";
+                title = "暂停"; tc = 0xFF42A5F5; sub = "高度 " + heightM + " 米";
                 l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续";
             } else {
-                title = "差一点点！"; tc = Color.WHITE; sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
+                title = "差一点点！"; sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
                 l1 = "跳到 " + heightM + " 米高 · 收集了 " + treats + " 个宝贝"; hint = "真棒，按 OK 再跳一次吧！";
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.09f);
-            c.drawText(title, cx, y + ch * 0.21f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * (state == OVER ? 0.06f : 0.042f));
-            c.drawText(sub, cx, y + ch * 0.38f, text);
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * 0.53f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.66f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.86f, text);
-            c.restore();
+            ui.beginCard(c, Math.max(0, cardT) * 0.4f, 900, 560, tc);
+            ui.title(c, title, 800, 290, 84, tc);
+            ui.center(c, sub, 800, 362, 44, 0xFFFF9F43);
+            ui.center(c, l1, 800, 428, 30, 0xFF6D5A63);
+            ui.button(c, 800, 540, 600, 84, hint, 0xFF4CAF50, 1);
+            ui.hints(c, 655, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+            if (state != TITLE) mascot.draw(c, ui.X(440), ui.Y(335), 130 * s);
+            ui.endCard(c);
         }
     }
 }

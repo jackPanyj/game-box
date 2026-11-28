@@ -20,8 +20,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 
-import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.Random;
 
 /**
@@ -96,9 +94,6 @@ public class CheckersActivity extends Activity {
         private static final int[] COLORS = {Color.rgb(244, 67, 54), Color.rgb(33, 150, 243), Color.rgb(76, 175, 80)};
         private static final int[] LIGHT = {Color.rgb(255, 205, 210), Color.rgb(187, 222, 251), Color.rgb(200, 230, 201)};
 
-        static final class Bit { float x, y, vx, vy, life, max; int color; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
-
         private Checkers g = new Checkers(2);
         private final int[] dest = new int[HOLES], parent = new int[HOLES];
         private int destCount;
@@ -106,8 +101,9 @@ public class CheckersActivity extends Activity {
         private int pathLen, pathSeg, movingPlayer;
         private float segT;
         private final float[] squash = new float[HOLES];
-        private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Toon mascot = new Toon();
+        private final float[] focus = new float[4];
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -146,6 +142,10 @@ public class CheckersActivity extends Activity {
             cur = g.tip[1];
             curX = px(cur); curY = py(cur);
             menuSel = mode;
+            mascot.skin = 0xFFFFE0CC; mascot.hair = 0xFF3E2723; mascot.shirt = 0xFFEF5350; mascot.pants = 0xFF3949AB;
+            mascot.shoes = 0xFFFFCA28; mascot.hairStyle = Toon.HAIR_PIGTAIL; mascot.skirt = true;
+            mascot.rebuild();
+            mascot.lookFront = true;
             setFocusable(true);
         }
 
@@ -165,7 +165,7 @@ public class CheckersActivity extends Activity {
         private void newGame() {
             g = new Checkers(HUMAN[mode].length);
             java.util.Arrays.fill(squash, 9);
-            bits.clear(); pops.clear();
+            ui.fx.clear();
             winner = -1; sel = -1;
             state = PLAY;
             prefs.edit().putInt("mode" + key, mode).apply();
@@ -178,7 +178,7 @@ public class CheckersActivity extends Activity {
             turnT = 0; idleT = 0; hintFrom = hintTo = -1; sel = -1;
             int p = g.turn;
             if (!g.hasMove(p)) {   // 被堵住了：跳过（几乎不会发生）
-                pop(800, 110, name(p) + " 没路走，跳过一次", Color.WHITE, 40);
+                pop(800, 140, name(p) + " 没路走，跳过一次", Ui.INK, 40);
                 g.nextTurn();
                 if (!g.hasMove(g.turn)) { finish(-1); return; }
                 startTurn();
@@ -246,9 +246,9 @@ public class CheckersActivity extends Activity {
             if (now > homeBefore[p]) {
                 sound(Sfx.HOME);
                 sparks(px(t), py(t), 10, COLORS[p]);
-                pop(px(t), py(t) - 40, "到家 " + now + "/10", LIGHT[p], 38);
+                pop(px(t), py(t) - 40, "到家 " + now + "/10", COLORS[p], 38);
             } else if (pathLen > 3) {
-                pop(px(t), py(t) - 40, "连跳 " + (pathLen - 1) + " 下！", Color.rgb(255, 213, 79), 40);
+                pop(px(t), py(t) - 40, "连跳 " + (pathLen - 1) + " 下！", 0xFFFF8A3D, 40);
             }
             if (g.won(p)) { finish(p); return; }
             g.nextTurn();
@@ -429,10 +429,6 @@ public class CheckersActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
-            for (Iterator<Bit> it = bits.iterator(); it.hasNext(); ) {
-                Bit b = it.next(); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 900 * dt; if (b.life <= 0) it.remove();
-            }
             for (int i = 0; i < HOLES; i++) if (squash[i] < 9) squash[i] += dt;
             curT = Math.min(1, curT + dt / 0.14f);
             float e = easeOutCubic(curT);
@@ -443,8 +439,20 @@ public class CheckersActivity extends Activity {
             turnT += dt; selT += dt; badT += dt;
             if (state == OVER) {
                 if (overDelay > 0) overDelay -= dt;
-                else cardT = Math.min(1, cardT + dt / 0.4f);
-            } else cardT = Math.min(1, cardT + dt / 0.4f);
+                else cardT += dt;
+            } else cardT += dt;
+            ui.fx.update(dt);
+            mascot.update(dt);
+            for (int i = 0; i < focus.length; i++) focus[i] = Ui.approach(focus[i], i == menuSel ? 1 : 0, 14, dt);
+            if (state != PLAY) {
+                int pose;
+                if (state == TITLE) pose = Toon.WAVE;
+                else if (state == PAUSE) pose = Toon.SIT;
+                else if (winner >= 0 && human(winner)) pose = Toon.HAPPY;
+                else if (winner >= 0 && humans() == 1) pose = Toon.SAD;
+                else pose = Toon.HAPPY;
+                if (mascot.pose != pose) { mascot.pose = pose; mascot.land(1); }
+            }
             if (state != PLAY) return;
             idleT += dt;
             if (phase == MOVING) {
@@ -471,20 +479,11 @@ public class CheckersActivity extends Activity {
         }
 
         private void sparks(float x, float y, int n, int color) {
-            int[] cols = {color, Color.rgb(255, 213, 79), Color.WHITE};
-            for (int i = 0; i < n && bits.size() < 220; i++) {
-                Bit b = new Bit();
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 150 + random.nextFloat() * 320;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 220;
-                b.max = b.life = 0.6f + random.nextFloat() * 0.5f; b.color = cols[i % 3]; b.star = i % 2 == 0;
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, color, (n + 1) / 2);
+            ui.fx.burst(x, y, 0xFFFFCA28, n / 2, Ui.Fx.DOT);
         }
 
-        private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.1f; pops.add(p);
-        }
+        private void pop(float x, float y, String s, int color, float size) { ui.fx.text(x, y, s, color, size); }
 
         // ------------------------------------------------------------ 缓动
 
@@ -501,10 +500,15 @@ public class CheckersActivity extends Activity {
         private static float py(int i) { return CY + Checkers.Z[i] * D * 0.866f; }
 
         @Override
-        protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
             if (shaderH != h) {
                 bg = new LinearGradient(0, 0, 0, h, Color.rgb(40, 53, 147), Color.rgb(74, 20, 140), Shader.TileMode.CLAMP);
                 boardShade = new RadialGradient(X(CX), Y(CY), 520 * s, Color.rgb(255, 248, 225), Color.rgb(255, 224, 178), Shader.TileMode.CLAMP);
@@ -522,32 +526,9 @@ public class CheckersActivity extends Activity {
             }
             drawBoard(c);
             drawPanel(c);
-            for (Bit b : bits) {
-                int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
-                if (b.star) {
-                    text.setTextSize(28 * s);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", X(b.x), Y(b.y) + 10 * s, text);
-                } else {
-                    paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawCircle(X(b.x), Y(b.y), 6 * s, paint);
-                }
-            }
-            for (Pop p : pops) {
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 60 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
+            ui.fx.draw(c);
             drawHud(c, w, h);
-            if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            if (state != PLAY && cardT > 0) drawCard(c);
         }
 
         /** 画一个角的三角形底色。 */
@@ -699,7 +680,7 @@ public class CheckersActivity extends Activity {
             }
         }
 
-        /** 玻璃珠：底色 + 暗边 + 白色高光。lift 越高影子越淡越远。 */
+        /** 玻璃珠：深色描边 + 上亮下暗 + 白色高光。lift 越高影子越淡越远。 */
         private void drawBall(Canvas c, float x, float y, int p, float sx, float sy, float lift) {
             float X = X(x), Y = Y(y), R = BALL_R * s;
             paint.setColor(Color.argb((int) Math.max(20, 80 - lift), 0, 0, 0));
@@ -708,14 +689,18 @@ public class CheckersActivity extends Activity {
             c.save();
             c.scale(sx, sy, X, Y + R);
             int col = COLORS[p];
-            paint.setColor(Color.rgb(Color.red(col) * 7 / 10, Color.green(col) * 7 / 10, Color.blue(col) * 7 / 10));
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(X, Y, R + 2.6f * s, paint);
+            paint.setColor(Toon.dark(col, 0.72f));
             c.drawCircle(X, Y, R, paint);
             paint.setColor(col);
-            c.drawCircle(X - R * 0.06f, Y - R * 0.08f, R * 0.86f, paint);
-            paint.setColor(Color.argb(170, 255, 255, 255));
-            c.drawCircle(X - R * 0.35f, Y - R * 0.38f, R * 0.26f, paint);
+            c.drawCircle(X, Y - R * 0.1f, R * 0.88f, paint);
+            paint.setColor(Toon.light(col, 0.3f));
+            c.drawCircle(X - R * 0.08f, Y - R * 0.28f, R * 0.6f, paint);
+            paint.setColor(Color.argb(200, 255, 255, 255));
+            c.drawCircle(X - R * 0.36f, Y - R * 0.4f, R * 0.22f, paint);
             paint.setColor(Color.argb(90, 255, 255, 255));
-            c.drawCircle(X + R * 0.3f, Y + R * 0.35f, R * 0.12f, paint);
+            c.drawCircle(X + R * 0.32f, Y + R * 0.38f, R * 0.12f, paint);
             c.restore();
         }
 
@@ -730,16 +715,12 @@ public class CheckersActivity extends Activity {
                 float k = 1 + 0.05f * bounce + (won ? 0.05f * (float) Math.sin(time * 5) : 0);
                 c.save();
                 c.scale(k, k, X(x0 + 170), Y(y));
-                paint.setColor(active || won ? Color.argb(235, 255, 248, 225) : Color.argb(140, 255, 255, 255));
-                rect.set(X(x0), Y(y - 60), X(x0 + 340), Y(y + 60));
-                c.drawRoundRect(rect, 30 * s, 30 * s, paint);
                 if (active || won) {
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(5 * s);
-                    paint.setColor(won ? Color.rgb(255, 193, 7) : (COLORS[p] & 0x00FFFFFF) | ((int) (170 + 80 * Math.sin(time * 5)) << 24));
-                    c.drawRoundRect(rect, 30 * s, 30 * s, paint);
-                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(won ? Color.argb(200, 255, 202, 40) : (COLORS[p] & 0x00FFFFFF) | ((int) (130 + 80 * Math.sin(time * 5)) << 24));
+                    rect.set(X(x0 - 9), Y(y - 69), X(x0 + 349), Y(y + 69));
+                    c.drawRoundRect(rect, 38 * s, 38 * s, paint);
                 }
+                ui.panel(c, x0, y - 60, x0 + 340, y + 60, 30, active || won ? 0xFFFFF8E1 : 0xFFE3DCEF);
                 drawBall(c, x0 + 52, y - 4, p, 1.25f, 1.25f, 0);
                 text.setTextAlign(Paint.Align.LEFT);
                 text.setTextSize(42 * s);
@@ -758,68 +739,24 @@ public class CheckersActivity extends Activity {
             }
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {   // 固定宽度：文字靠左，位数变化时不挪动
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c, int w, int h) {
             if (state == TITLE) return;
-            float size = h * 0.034f, cy = h * 0.05f, left = w * 0.02f, right = w * 0.98f;
-            String a = "第 " + g.moves + " 步";
-            float wa = pw("第 8888 步", size);
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.06f * (float) Math.sin(hudPulse * Math.PI), wa);
-            if (mode < 2) {
-                String b = "赢了 " + wins[mode] + " 局";
-                float wb = pw("赢了 8888 局", size);
-                pill(c, left + wa + size * 0.5f + wb / 2, cy, b, size, Color.rgb(255, 213, 79), 1, wb);
-            }
-            String m = modeNames[mode];
-            float wm = pw("你和两个电脑", size);
-            pill(c, right - wm / 2, cy, m, size, Color.rgb(178, 235, 242), 1, wm);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, left + wbb / 2, cy + size * 2.0f, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            ui.pill(c, 30, 24, 250, "👣", "第 " + g.moves + " 步", 0xFF7E57C2, hudPulse);
+            if (mode < 2) ui.pill(c, 300, 24, 290, "🏆", "赢了 " + wins[mode] + " 局", 0xFFFF9F43, 0);
+            ui.pill(c, 1250, 24, 320, "🎲", modeNames[mode], 0xFF26A69A, 0);
+            if (baby) ui.pill(c, 30, 104, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
-        private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.58f, ch = h * 0.6f, cx = w / 2f, cy = h * 0.5f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(242, 49, 27, 106));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
+        private void drawCard(Canvas c) {
             String title, sub, l1;
             String[] items;
-            int tc = Color.rgb(255, 224, 130);
+            int accent = 0xFF7E57C2;
             if (state == TITLE) {
                 title = "跳棋"; sub = "把珠子都跳到对面的角，就赢啦";
                 l1 = "方向键挑珠子 · OK 拿起 · 再挑个亮点 · OK 放下";
                 items = modeNames;
             } else if (state == PAUSE) {
-                title = "休息一下"; tc = Color.rgb(255, 213, 79); sub = "已经走了 " + g.moves + " 步";
+                title = "休息一下"; accent = 0xFF42A5F5; sub = "已经走了 " + g.moves + " 步";
                 l1 = "再按 返回 退出";
                 items = new String[]{"继续", "重新开始"};
             } else {
@@ -827,46 +764,25 @@ public class CheckersActivity extends Activity {
                 if (winner < 0) { title = "大家都很棒！"; sub = "珠子都堵住啦"; }
                 else if (humans() == 1) { title = happy ? "你赢啦！" : "差一点点！"; sub = happy ? "珠子全都到家了，真厉害！" : name(winner) + "先到家了，再来一局吧"; }
                 else { title = name(winner) + " 赢啦！"; sub = "大家都下得很棒"; }
-                tc = happy || humans() > 1 ? Color.rgb(255, 224, 130) : Color.WHITE;
+                accent = happy || humans() > 1 ? 0xFFFF9F43 : 0xFF42A5F5;
                 l1 = "按 返回 换个玩法";
                 items = new String[]{"再来一局", "换个玩法"};
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.085f);
-            c.drawText(title, cx, y + ch * 0.19f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * 0.038f);
-            c.drawText(sub, cx, y + ch * 0.32f, text);
-            float isz = h * 0.034f, gap = isz * 0.7f, total = 0;
-            float[] iw = new float[items.length];
-            for (int i = 0; i < items.length; i++) { iw[i] = pw(items[i], isz) + isz * 0.3f; total += iw[i]; }
-            total += gap * (items.length - 1);
-            float ix = cx - total / 2, iy = y + ch * 0.5f;
-            for (int i = 0; i < items.length; i++) {
-                boolean on = i == menuSel;
-                float k = on ? 0.9f + 0.18f * easeOutBack(menuT) : 0.92f;
-                float mx = ix + iw[i] / 2;
-                c.save();
-                c.scale(k, k, mx, iy);
-                paint.setColor(on ? Color.rgb(255, 193, 7) : Color.argb(70, 255, 255, 255));
-                rect.set(ix, iy - isz * 0.95f, ix + iw[i], iy + isz * 0.95f);
-                c.drawRoundRect(rect, isz, isz, paint);
-                text.setTextSize(isz);
-                text.setColor(on ? Color.rgb(49, 27, 106) : Color.WHITE);
-                c.drawText(items[i], mx, iy + isz * 0.36f, text);
-                c.restore();
-                ix += iw[i] + gap;
-            }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText("◀ ▶ 选择", cx, y + ch * 0.64f, text);
-            c.drawText(l1, cx, y + ch * 0.73f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.82f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.042f);
-            c.drawText("按 OK 键确定", cx, y + ch * 0.94f, text);
-            c.restore();
+            float cw = 1140, chh = 600, l = 800 - cw / 2, t = 450 - chh / 2;
+            ui.beginCard(c, cardT, cw, chh, accent);
+            mascot.draw(c, ui.X(l + 140), ui.Y(t + 250), 190 * s);
+            ui.title(c, title, 800, t + 125, 80, Toon.dark(accent, 0.85f));
+            ui.center(c, sub, 800, t + 190, 36, 0xFF6D5A63);
+            int n = items.length;
+            float bw = n > 2 ? 250 : 280, gap = n > 2 ? 14 : 40, bh = n > 2 ? 72 : 86;
+            float x0 = 800 - (n * bw + (n - 1) * gap) / 2 + bw / 2;
+            int[] cols = {0xFF4CAF50, 0xFF42A5F5, 0xFFFF9F43, 0xFFAB47BC};
+            for (int i = 0; i < n; i++)
+                ui.button(c, x0 + i * (bw + gap), t + 300, bw, bh, items[i], cols[i], focus[i]);
+            ui.center(c, l1, 800, t + 400, 30, 0xFF8D7B84);
+            ui.center(c, "按 OK 键确定", 800, t + 455, 38, Ui.INK);
+            ui.hints(c, t + 530, "◀ ▶ 选择", "▲ 音乐：" + (musicOn ? "开" : "关"), "▼ 音效：" + (soundOn ? "开" : "关"));
+            ui.endCard(c);
         }
     }
 }

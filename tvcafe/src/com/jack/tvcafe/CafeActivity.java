@@ -118,13 +118,11 @@ public class CafeActivity extends Activity {
             final Order order = new Order();
         }
 
-        static final class Bit { boolean on; int type, color; float x, y, vx, vy, life, max; }
-        static final class Pop { boolean on; float x, y, age, life, size; String s; int color; }
         static final class Coin { boolean on; float x0, y0, t, delay; int value; }
 
         private final Guest guest = new Guest(), leaving = new Guest();
-        private final Bit[] bits = new Bit[180];
-        private final Pop[] pops = new Pop[20];
+        private final Ui ui = new Ui();
+        private final Critter[] pets = new Critter[GUESTS.length];
         private final Coin[] coinsFly = new Coin[30];
         private final Random random = new Random();
         private final SharedPreferences prefs, settings;
@@ -175,8 +173,7 @@ public class CafeActivity extends Activity {
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
-            for (int i = 0; i < bits.length; i++) bits[i] = new Bit();
-            for (int i = 0; i < pops.length; i++) pops[i] = new Pop();
+            for (int i = 0; i < pets.length; i++) pets[i] = makePet(i);
             for (int i = 0; i < coinsFly.length; i++) coinsFly[i] = new Coin();
             coins = prefs.getInt("coins", 0);
             day = prefs.getInt("day", 1);
@@ -191,6 +188,27 @@ public class CafeActivity extends Activity {
             for (int i = 0; i < btnScale.length; i++) btnScale[i] = 1;
             buildRows();
             setFocusable(true);
+        }
+
+        /** 客人：12 种小动物（和原来的 emoji 一一对应）。 */
+        private static Critter makePet(int i) {
+            Critter k;
+            switch (i) {
+                case 0: k = Critter.cat(); break;
+                case 1: k = Critter.dog(); break;
+                case 2: k = Critter.bunny(); break;
+                case 3: k = Critter.bear(); k.body = 0xFFF5F5F5; k.belly = 0xFFFFFFFF; k.inner = 0xFF424242; break;   // 熊猫
+                case 4: k = Critter.bear(); break;
+                case 5: k = Critter.bear(); k.body = 0xFFF8BBD0; k.belly = 0xFFFCE4EC; k.inner = 0xFFF48FB1; k.ears = Critter.EAR_CAT; break;   // 小猪
+                case 6: k = Critter.frog(); break;
+                case 7: k = Critter.bear(); k.body = 0xFF8D6E63; k.belly = 0xFFFFE0B2; k.inner = 0xFFFFCCBC; k.tail = Critter.TAIL_CAT; break;   // 小猴
+                case 8: k = Critter.mouse(); k.body = 0xFF90A4AE; k.belly = 0xFFECEFF1; k.whiskers = false; k.snout = true; k.tail = Critter.TAIL_NONE; break;   // 考拉
+                case 9: k = Critter.fox(); break;
+                case 10: k = Critter.cat(); k.body = 0xFFFFA726; k.belly = 0xFFFFFFFF; k.inner = 0xFFFF7043; break;   // 小老虎
+                default: k = Critter.dog(); k.body = 0xFFFAFAFA; k.belly = 0xFFFFE0E6; k.inner = 0xFF6D4C41; k.tail = Critter.TAIL_BALL; break;   // 小牛
+            }
+            k.rebuild();
+            return k;
         }
 
         private void save() {
@@ -366,6 +384,7 @@ public class CafeActivity extends Activity {
             int tip = Math.round(base * 0.6f * acc * (0.4f + 0.6f * g.patience));
             int total = Math.max(1, pay + tip);
             g.acc = acc; g.phase = G_REACT; g.t = 0;
+            pets[g.face].land(1);
             coins += total; dayCoins += total;
             coinsInFlight += total;
             int n = Math.min(8, 2 + total / 4);
@@ -441,7 +460,7 @@ public class CafeActivity extends Activity {
         private boolean cardKey(int d, boolean ok) {
             if (d == 0) { musicOn = !musicOn; settings.edit().putBoolean("music", musicOn).apply(); sound(Sfx.CLICK); if (!musicOn && music != null) music.pause(); return true; }
             if (d == 2) { soundOn = !soundOn; settings.edit().putBoolean("sound", soundOn).apply(); sound(Sfx.CLICK); return true; }
-            if (!ok || cardT < 0.3f) return true;
+            if (!ok || cardT < 0.12f) return true;
             sound(Sfx.CLICK);
             if (musicOn && music != null) { if (musicStarted) music.resume(); else { music.restart(); musicStarted = true; } }
             switch (card) {
@@ -583,7 +602,7 @@ public class CafeActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.38f);
+            cardT += dt;
             shopT = Math.min(1, shopT + dt / 0.38f);
             coinPulse = Math.max(0, coinPulse - dt * 3);
             rejectT += dt; shake += dt; serveT += dt; pourT += dt; coneDrop += dt;
@@ -598,7 +617,6 @@ public class CafeActivity extends Activity {
             float target = coins - coinsInFlight;
             shownCoins += (target - shownCoins) * Math.min(1, dt * 10);
             if (Math.abs(target - shownCoins) < 0.5f) shownCoins = target;
-            updateBits(dt);
             updateCoins(dt);
             // 选择光圈插值滑动
             float k = Math.min(1, dt * 14);
@@ -609,6 +627,10 @@ public class CafeActivity extends Activity {
                 float tgt = (r == row && c == col && state == S_SERVE) ? 1.18f : 1f;
                 btnScale[id] += (tgt - btnScale[id]) * Math.min(1, dt * 12);
             }
+            ui.fx.update(dt);
+            if (guest.on) poseGuest(guest);
+            if (leaving.on) poseGuest(leaving);
+            for (Critter p : pets) p.update(dt);
             if (card != C_NONE || state != S_SERVE) return;
             idleT += dt;
             if (guest.on) updateGuest(guest, dt);
@@ -675,42 +697,12 @@ public class CafeActivity extends Activity {
 
         // ------------------------------------------------------------ 粒子 / 飘字 / 金币
 
-        private Bit bit(int type, float x, float y, int color) {
-            for (Bit b : bits) {
-                if (b.on) continue;
-                b.on = true; b.type = type; b.x = x; b.y = y; b.color = color; b.vx = b.vy = 0;
-                b.max = b.life = 0.7f + random.nextFloat() * 0.4f;
-                return b;
-            }
-            return null;
-        }
-
         private void burst(float x, float y, int n, int type, int color) {
-            for (int i = 0; i < n; i++) {
-                Bit b = bit(type, x, y, color);
-                if (b == null) return;
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 180 + random.nextFloat() * 360;
-                b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 200;
-            }
-        }
-
-        private void updateBits(float dt) {
-            for (Bit b : bits) {
-                if (!b.on) continue;
-                b.life -= dt;
-                if (b.life <= 0) { b.on = false; continue; }
-                if (b.type == B_HEART) { b.vx *= (float) Math.exp(-2 * dt); b.vy = b.vy * (float) Math.exp(-2 * dt) - 60 * dt; }
-                else { b.vy += 700 * dt; b.vx *= (float) Math.exp(-1.5f * dt); }
-                b.x += b.vx * dt; b.y += b.vy * dt;
-            }
-            for (Pop p : pops) if (p.on) { p.age += dt; if (p.age >= p.life) p.on = false; }
+            ui.fx.burst(x, y, color, n, type == B_HEART ? Ui.Fx.HEART : type == B_STAR ? Ui.Fx.STAR : Ui.Fx.DOT);
         }
 
         private void pop(float x, float y, String s, int color, float size) {
-            Pop best = pops[0];
-            for (Pop p : pops) { if (!p.on) { best = p; break; } if (p.age > best.age) best = p; }
-            best.on = true; best.x = x; best.y = y; best.s = s; best.color = color; best.size = size; best.age = 0; best.life = 1.1f;
+            ui.fx.text(x, y, s, color == Color.WHITE ? 0xFFFF7043 : color, size);
         }
 
         private void coinFly(float x, float y, float delay, int value) {
@@ -750,6 +742,13 @@ public class CafeActivity extends Activity {
         private float Y(float y) { return oy + y * s; }
 
         @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            s = Math.min(w / W, h / H);
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
+
+        @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
             s = Math.min(w / W, h / H);
@@ -762,9 +761,8 @@ public class CafeActivity extends Activity {
                 drawTray(c);
                 drawButtons(c);
             }
-            drawBits(c);
+            ui.fx.draw(c);
             drawCoins(c);
-            drawPops(c);
             drawHud(c);
             if (state == S_SHOP) drawShop(c, w, h);
             if (card != C_NONE) drawCard(c, w, h);
@@ -907,28 +905,23 @@ public class CafeActivity extends Activity {
             }
         }
 
+        /** 按客人的状态摆动作：走进来 / 等着 / 等太久打盹 / 开心。 */
+        private void poseGuest(Guest g) {
+            Critter p = pets[g.face];
+            switch (g.phase) {
+                case G_IN: case G_OUT: p.pose = Toon.WALK; p.face = -1; p.lookFront = false; break;
+                case G_WAIT: p.pose = g.patience <= 0.01f ? Toon.SLEEP : Toon.IDLE; p.face = 1; p.lookFront = true; break;
+                default: p.pose = g.acc > 0.999f ? Toon.HAPPY : g.acc >= 0.5f ? Toon.HAPPY : Toon.IDLE; p.lookFront = true; break;
+            }
+        }
+
         private void drawGuest(Canvas c, Guest g) {
-            float walking = (g.phase == G_IN || g.phase == G_OUT) ? (float) Math.abs(Math.sin(g.t * 9)) * 16 : 0;
-            float hop = g.phase == G_REACT && g.acc > 0.999f ? (float) Math.abs(Math.sin(g.t * 8)) * 34 * Math.max(0, 1 - g.t / 1.4f) : 0;
-            float breath = (float) Math.sin(time * 2 + g.bob) * 3;
-            float y = COUNTER - walking - hop + breath;
-            // 身体（衣服）在柜台后面
-            paint.setColor(SHIRT[g.shirt]);
-            rect.set(X(g.x - 85), Y(y - 90), X(g.x + 85), Y(y + 120)); c.drawRoundRect(rect, 60 * s, 60 * s, paint);
-            paint.setColor(Color.WHITE);
-            rect.set(X(g.x - 30), Y(y - 90), X(g.x + 30), Y(y - 50)); c.drawArc(rect, 0, 180, true, paint);
-            // 头
-            float tilt = g.phase == G_WAIT ? (float) Math.sin(time * 1.5f + g.bob) * 4 : 0;
-            c.save();
-            c.rotate(tilt, X(g.x), Y(y - 90));
-            text.setTextSize(175 * s); text.setColor(Color.WHITE);
-            c.drawText(GUESTS[g.face], X(g.x), Y(y - 105), text);
-            c.restore();
+            // 小动物站在柜台后面，脚被柜台挡住
+            pets[g.face].draw(c, X(g.x), Y(COUNTER + 70), 340 * s);
             if (g.phase == G_WAIT && g.patience <= 0.01f) {   // 等太久：打个小盹，不会走
                 float zb = (float) Math.sin(time * 2) * 6;
-                text.setTextSize(48 * s); text.setColor(Color.rgb(121, 134, 203));
-                c.drawText("z", X(g.x + 80), Y(y - 220 + zb), text);
-                c.drawText("Z", X(g.x + 110), Y(y - 260 + zb), text);
+                ui.label(c, "z", g.x + 90, COUNTER - 250 + zb, 44, 0xFF7986CB, Color.WHITE, Paint.Align.CENTER);
+                ui.label(c, "Z", g.x + 120, COUNTER - 290 + zb, 56, 0xFF7986CB, Color.WHITE, Paint.Align.CENTER);
             }
             if (g.phase == G_WAIT || (g.phase == G_IN && g.t > 0.9f)) drawBubble(c, g);
         }
@@ -940,9 +933,14 @@ public class CafeActivity extends Activity {
             float bw = 150 + parts * 170, bx = g.x + 130, by = 70, bh = 240;
             c.save();
             c.scale(appear, appear, X(bx), Y(by + bh));
-            paint.setColor(Color.WHITE);
-            rect.set(X(bx), Y(by), X(bx + bw), Y(by + bh)); c.drawRoundRect(rect, 40 * s, 40 * s, paint);
             path.reset(); path.moveTo(X(bx + 10), Y(by + bh - 70)); path.lineTo(X(bx - 40), Y(by + bh + 10)); path.lineTo(X(bx + 70), Y(by + bh - 20)); path.close();
+            rect.set(X(bx), Y(by), X(bx + bw), Y(by + bh));
+            olOn(8 * s);
+            c.drawRoundRect(rect, 40 * s, 40 * s, paint);
+            c.drawPath(path, paint);
+            olOff();
+            paint.setColor(Color.WHITE);
+            c.drawRoundRect(rect, 40 * s, 40 * s, paint);
             c.drawPath(path, paint);
             float x = bx + 120;
             if (o.nb > 0) { drawBurger(c, x, by + 200, 0.62f, o.burger, o.nb, null, false); x += 170; }
@@ -959,8 +957,39 @@ public class CafeActivity extends Activity {
 
         // ---- 食物
 
+        /** 统一画风：先用深色描边笔把轮廓画粗一圈，再填色。 */
+        private void olOn(float width) {
+            paint.setColor(Toon.OUTLINE);
+            paint.setStyle(Paint.Style.FILL_AND_STROKE);
+            paint.setStrokeWidth(width);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+        }
+
+        private void olOff() { paint.setStyle(Paint.Style.FILL); }
+
+        private void layerShape(Canvas c, int id, float hw) {
+            switch (id) {
+                case BUN_B: rect.set(-hw, -34, hw, 0); c.drawRoundRect(rect, 16, 16, paint); break;
+                case PATTY: rect.set(-hw - 6, -30, hw + 6, 0); c.drawRoundRect(rect, 15, 15, paint); break;
+                case CHEESE:
+                    rect.set(-hw - 4, -12, hw + 4, 0); c.drawRect(rect, paint);
+                    path.reset(); path.moveTo(-hw * 0.6f, 0); path.lineTo(-hw * 0.4f, 0); path.lineTo(-hw * 0.5f, 18); path.close(); c.drawPath(path, paint);
+                    path.reset(); path.moveTo(hw * 0.3f, 0); path.lineTo(hw * 0.55f, 0); path.lineTo(hw * 0.42f, 22); path.close(); c.drawPath(path, paint);
+                    break;
+                case LETTUCE: for (float x = -hw - 6; x <= hw + 6; x += 22) c.drawCircle(x, -8, 12, paint); break;
+                case TOMATO:
+                    rect.set(-hw + 4, -14, -4, 0); c.drawRoundRect(rect, 7, 7, paint);
+                    rect.set(4, -14, hw - 4, 0); c.drawRoundRect(rect, 7, 7, paint);
+                    break;
+                default: rect.set(-hw, -54 * 2, hw, 0); c.drawArc(rect, 180, 180, true, paint); break;
+            }
+        }
+
         private void drawLayer(Canvas c, int id, float w) {
             float hw = w / 2;
+            olOn(8);
+            layerShape(c, id, hw);
+            olOff();
             switch (id) {
                 case BUN_B:
                     paint.setColor(Color.rgb(224, 160, 96));
@@ -1003,6 +1032,10 @@ public class CafeActivity extends Activity {
                     }
                     break;
             }
+            if (id == PATTY || id == BUN_B) {   // 下半边暗一点
+                paint.setColor(Color.argb(45, 60, 30, 20));
+                rect.set(-hw + 4, -10, hw - 4, -2); c.drawRoundRect(rect, 5, 5, paint);
+            }
         }
 
         /** 汉堡：从下往上叠。drops != null 时每层带掉落动画。 */
@@ -1043,8 +1076,10 @@ public class CafeActivity extends Activity {
             if (hasCone) {
                 float off = coneT < 0.4f ? -200 * (1 - easeOutBounce(coneT / 0.4f)) : 0;
                 c.save(); c.translate(0, off);
+                path.reset(); path.moveTo(-50, -130); path.lineTo(50, -130); path.lineTo(0, 0); path.close();
+                olOn(12); c.drawPath(path, paint); olOff();
                 paint.setColor(Color.rgb(230, 170, 100));
-                path.reset(); path.moveTo(-50, -130); path.lineTo(50, -130); path.lineTo(0, 0); path.close(); c.drawPath(path, paint);
+                c.drawPath(path, paint);
                 paint.setColor(Color.argb(90, 150, 90, 40)); paint.setStrokeWidth(4);
                 for (int i = 1; i < 4; i++) { c.drawLine(-50 + i * 25, -130, -50 + i * 25 + 30, -60, paint); c.drawLine(50 - i * 25, -130, 50 - i * 25 - 30, -60, paint); }
                 c.restore();
@@ -1053,6 +1088,9 @@ public class CafeActivity extends Activity {
                 float off = 0;
                 if (drops != null) off = -300 * (1 - easeOutBounce(Math.min(1, drops[i] / 0.42f)));
                 float cy = -160 - i * 62 + off;
+                paint.setColor(Toon.OUTLINE);
+                c.drawCircle(0, cy, 58, paint);
+                for (int d = -1; d <= 1; d++) c.drawCircle(d * 30, cy + 34, 22, paint);
                 paint.setColor(scoopColor(sc[i]));
                 c.drawCircle(0, cy, 52, paint);
                 for (int d = -1; d <= 1; d++) c.drawCircle(d * 30, cy + 34, 16, paint);
@@ -1086,7 +1124,10 @@ public class CafeActivity extends Activity {
                 c.drawRect(-38, top + 10, -24, -10, paint);
                 c.restore();
             }
-            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(5); paint.setColor(Color.argb(160, 255, 255, 255));
+            paint.setColor(Color.argb(110, 255, 255, 255));
+            c.drawRect(-44, -150, -32, -14, paint);   // 小高光
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(8); paint.setColor(Toon.OUTLINE);
+            paint.setStrokeJoin(Paint.Join.ROUND);
             c.drawPath(path, paint);
             paint.setStyle(Paint.Style.FILL);
             c.restore();
@@ -1159,8 +1200,14 @@ public class CafeActivity extends Activity {
                     paint.setColor(Color.argb((int) (90 + 90 * g), 129, 199, 132));
                     c.drawCircle(0, 0, (62 + 6 * g) * s, paint);
                 }
+                paint.setColor(Toon.OUTLINE);
+                c.drawCircle(0, 0, 56 * s, paint);
                 paint.setColor(id == BELL ? Color.rgb(255, 213, 79) : Color.WHITE);
                 c.drawCircle(0, 0, 52 * s, paint);
+                paint.setColor(Color.argb(28, 60, 30, 40));
+                c.drawCircle(0, 6 * s, 46 * s, paint);
+                paint.setColor(id == BELL ? Color.rgb(255, 213, 79) : Color.WHITE);
+                c.drawCircle(0, -2 * s, 44 * s, paint);
                 drawIcon(c, id);
                 c.restore();
             }
@@ -1190,31 +1237,18 @@ public class CafeActivity extends Activity {
             ox = saveOx; oy = saveOy;
         }
 
-        private void drawBits(Canvas c) {
-            for (Bit b : bits) {
-                if (!b.on) continue;
-                int a = (int) (255 * Math.min(1, b.life / b.max * 1.6f));
-                if (b.type == B_DOT) {
-                    paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawCircle(X(b.x), Y(b.y), 7 * s, paint);
-                } else {
-                    text.setTextSize((b.type == B_STAR ? 32 : 40) * s);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText(b.type == B_STAR ? "★" : "♥", X(b.x), Y(b.y) + 12 * s, text);
-                }
-            }
-        }
-
         private void drawCoins(Canvas c) {
             for (Coin f : coinsFly) {
                 if (!f.on || f.t < f.delay) continue;
                 float t = Math.min(1, (f.t - f.delay) / 0.65f), e = easeInOutCubic(t);
-                float x = f.x0 + (80 - f.x0) * e, y = f.y0 + (52 - f.y0) * e - 140 * (float) Math.sin(Math.PI * e);
+                float x = f.x0 + (62 - f.x0) * e, y = f.y0 + (52 - f.y0) * e - 140 * (float) Math.sin(Math.PI * e);
                 drawCoin(c, x, y, 22 * (1 - 0.3f * e));
             }
         }
 
         private void drawCoin(Canvas c, float x, float y, float r) {
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(X(x), Y(y), (r + 3) * s, paint);
             paint.setColor(Color.rgb(255, 160, 0));
             c.drawCircle(X(x), Y(y), r * s, paint);
             paint.setColor(Color.rgb(255, 213, 79));
@@ -1224,60 +1258,21 @@ public class CafeActivity extends Activity {
             c.drawRoundRect(rect, r * 0.1f * s, r * 0.1f * s, paint);
         }
 
-        private void drawPops(Canvas c) {
-            for (Pop p : pops) {
-                if (!p.on) continue;
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 70 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save(); c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.4f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
-        }
-
-        private void pillBg(Canvas c, float x, float cy, float pw, float ph) {
-            paint.setColor(Color.argb(110, 121, 85, 72));
-            rect.set(X(x), Y(cy - ph / 2), X(x + pw), Y(cy + ph / 2));
-            c.drawRoundRect(rect, ph / 2 * s, ph / 2 * s, paint);
-        }
-
         private void drawHud(Canvas c) {
-            float cy = 52;
-            // 金币：固定宽度，等宽数字靠左
-            float k = 1 + 0.08f * (float) Math.sin(coinPulse * Math.PI);
-            c.save(); c.scale(k, k, X(160), Y(cy));
-            pillBg(c, 30, cy, 260, 70);
-            drawCoin(c, 72, cy, 22);
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(42 * s); text.setColor(Color.WHITE);
-            c.drawText(String.valueOf(Math.round(shownCoins)), X(106), Y(cy + 15), text);
-            c.restore();
-            // 第几天：固定宽度
-            pillBg(c, W - 260, cy, 230, 70);
-            text.setTextSize(40 * s); text.setColor(Color.rgb(255, 224, 130));
-            c.drawText("☀ 第 " + day + " 天", X(W - 238), Y(cy + 14), text);
-            text.setTextAlign(Paint.Align.CENTER);
+            ui.pill(c, 30, 20, 250, "💰", String.valueOf(Math.round(shownCoins)), 0xFFFFA726, coinPulse);
+            ui.pill(c, W - 290, 20, 260, "☀", "第 " + day + " 天", 0xFFFF8A65, 0);
             // 今天的客人：小圆点
             if (state == S_SERVE) {
                 int n = guestsToday();
                 for (int i = 0; i < n; i++) {
-                    float x = W - 145 + (i - (n - 1) / 2f) * 22, y = cy + 54;
-                    paint.setColor(i < served ? Color.rgb(255, 213, 79) : Color.argb(110, 121, 85, 72));
-                    c.drawCircle(X(x), Y(y), 8 * s, paint);
+                    float x = W - 160 + (i - (n - 1) / 2f) * 22, y = 108;
+                    paint.setColor(Toon.OUTLINE);
+                    c.drawCircle(X(x), Y(y), 10 * s, paint);
+                    paint.setColor(i < served ? Color.rgb(255, 213, 79) : Color.rgb(230, 210, 195));
+                    c.drawCircle(X(x), Y(y), 7.5f * s, paint);
                 }
             }
-            if (baby) {
-                pillBg(c, 30, cy + 76, 230, 54);
-                text.setTextAlign(Paint.Align.LEFT);
-                text.setTextSize(30 * s); text.setColor(Color.rgb(255, 205, 210));
-                c.drawText("👶 宝宝模式", X(50), Y(cy + 86), text);
-                text.setTextAlign(Paint.Align.CENTER);
-            }
+            if (baby) ui.pill(c, 30, 96, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
         private void drawShop(Canvas c, int w, int h) {
@@ -1289,8 +1284,9 @@ public class CafeActivity extends Activity {
             c.save();
             c.translate(0, (1 - e) * h * 0.12f);
             c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, X(W / 2), Y(480));
-            paint.setColor(Color.argb(245, 255, 248, 240));
-            rect.set(X(W / 2 - 560), Y(150), X(W / 2 + 560), Y(830)); c.drawRoundRect(rect, 44 * s, 44 * s, paint);
+            ui.panel(c, W / 2 - 560, 150, W / 2 + 560, 830, 44, 0xFFFFF8F0);
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(X(W / 2), Y(150), 54 * s, paint);
             paint.setColor(Color.rgb(255, 138, 101));
             c.drawCircle(X(W / 2), Y(150), 50 * s, paint);
             text.setTextSize(54 * s); text.setColor(Color.WHITE);
@@ -1303,8 +1299,8 @@ public class CafeActivity extends Activity {
                 c.save();
                 c.translate(on ? shk : 0, 0);
                 c.scale(sk, sk, X(x), Y(y));
-                paint.setColor(!ready ? Color.rgb(224, 224, 224) : own ? Color.rgb(220, 237, 200) : Color.WHITE);
-                rect.set(X(x - 65), Y(y - 75), X(x + 65), Y(y + 75)); c.drawRoundRect(rect, 26 * s, 26 * s, paint);
+                ui.panel(c, x - 65, y - 75, x + 65, y + 75, 26, !ready ? Color.rgb(224, 224, 224) : own ? Color.rgb(220, 237, 200) : Color.WHITE);
+                rect.set(X(x - 65), Y(y - 75), X(x + 65), Y(y + 75));
                 if (on) { paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(7 * s); paint.setColor(Color.rgb(255, 160, 0)); c.drawRoundRect(rect, 26 * s, 26 * s, paint); paint.setStyle(Paint.Style.FILL); }
                 c.save();
                 float saveOx = ox, saveOy = oy;
@@ -1328,30 +1324,13 @@ public class CafeActivity extends Activity {
             }
             // 开始下一天
             boolean on = shopRow == 3;
-            float b = on ? 1.1f + 0.04f * (float) Math.abs(Math.sin(time * 4)) : 1;
-            c.save(); c.scale(b, b, X(W / 2), Y(765));
-            paint.setColor(Color.rgb(255, 138, 101));
-            rect.set(X(W / 2 - 150), Y(730), X(W / 2 + 150), Y(800)); c.drawRoundRect(rect, 35 * s, 35 * s, paint);
-            if (on) { paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(7 * s); paint.setColor(Color.rgb(255, 213, 79)); c.drawRoundRect(rect, 35 * s, 35 * s, paint); paint.setStyle(Paint.Style.FILL); }
-            text.setTextSize(40 * s); text.setColor(Color.WHITE);
-            c.drawText("☀ ▶", X(W / 2), Y(780), text);
-            c.restore();
+            ui.button(c, W / 2, 765, 300, 76, "☀ ▶", 0xFFFF8A65, on ? 1 : 0);
             c.restore();
         }
 
         private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cx = X(W / 2), cy = Y(450), cw = 780 * s, ch = 520 * s;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(244, 255, 248, 240));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, 50 * s, 50 * s, paint);
-            float top = cy - ch / 2;
+            float t = cardT;
+            ui.beginCard(c, t, 820, 580, 0xFFFF8A65);
             String title;
             switch (card) {
                 case C_TITLE: title = "小小餐厅"; break;
@@ -1359,49 +1338,32 @@ public class CafeActivity extends Activity {
                 case C_DAY: title = "第 " + day + " 天"; break;
                 default: title = "打烊啦！";
             }
-            text.setTextSize(78 * s); text.setColor(Color.rgb(255, 112, 67));
-            c.drawText(title, cx, top + 110 * s, text);
+            ui.title(c, title, 800, 285, 78, 0xFFFF7043);
             if (card == C_TITLE) {
                 String[] row = {"🍔", "🥤", "🍦"};
                 for (int i = 0; i < 3; i++) {
                     float bounce = (float) Math.abs(Math.sin(time * 3 + i * 0.7f)) * 14;
-                    text.setTextSize(80 * s); text.setColor(Color.WHITE);
-                    c.drawText(row[i], cx + (i - 1) * 130 * s, top + 230 * s - bounce * s, text);
+                    ui.center(c, row[i], 800 + (i - 1) * 140, 450 - bounce, 84, Color.WHITE);
                 }
-            } else if (card == C_DAY) {   // 今天的客人数
+            } else if (card == C_DAY) {   // 今天的客人们
                 int n = served >= guestsToday() ? guestsToday() : guestsToday() - served;
+                float gap = Math.min(110, 680f / Math.max(1, n));
                 for (int i = 0; i < n; i++) {
-                    float bounce = (float) Math.abs(Math.sin(time * 3 + i * 0.5f)) * 10;
-                    text.setTextSize(52 * s); text.setColor(Color.WHITE);
-                    c.drawText(GUESTS[(i * 5 + day) % GUESTS.length], cx + (i - (n - 1) / 2f) * 66 * s, top + 220 * s - bounce * s, text);
+                    Critter p = pets[(i * 5 + day) % GUESTS.length];
+                    p.pose = Toon.HAPPY; p.lookFront = true;
+                    p.draw(c, X(800 + (i - (n - 1) / 2f) * gap), Y(490), Math.min(130, gap * 1.3f) * s);
                 }
             } else if (card == C_END) {
-                drawCoin(c, (cx - ox) / s - 70, (top + 190 * s - oy) / s, 30);
-                text.setTextAlign(Paint.Align.LEFT);
-                text.setTextSize(64 * s); text.setColor(Color.rgb(255, 143, 0));
-                c.drawText("+" + dayCoins, cx - 30 * s, top + 212 * s, text);
-                text.setTextAlign(Paint.Align.CENTER);
-                int st = dayStars();
-                for (int i = 0; i < 3; i++) {
-                    float kk = easeOutBack(Math.max(0, Math.min(1, (t * 2.6f - 0.6f - i * 0.25f))));
-                    text.setTextSize(70 * s * Math.max(0.01f, kk)); text.setColor(i < st ? Color.rgb(255, 193, 7) : Color.rgb(224, 224, 224));
-                    c.drawText("★", cx + (i - 1) * 90 * s, top + 300 * s, text);
-                }
-                if (newBest) { text.setTextSize(34 * s); text.setColor(Color.rgb(255, 112, 67)); c.drawText("🏆 新纪录！", cx, top + 345 * s, text); }
+                drawCoin(c, 730, 372, 30);
+                ui.label(c, "+" + dayCoins, 772, 395, 64, 0xFFFF8F00, Color.WHITE, Paint.Align.LEFT);
+                ui.stars(c, 800, 480, dayStars(), 3, t);
+                if (newBest) ui.center(c, "🏆 新纪录！", 800, 556, 34, 0xFFFF7043);
             } else {
-                text.setTextSize(30 * s); text.setColor(Color.rgb(120, 100, 90));
-                c.drawText("再按 返回 退出", cx, top + 220 * s, text);
+                ui.center(c, "再按 返回 退出", 800, 430, 34, 0xFF78645A);
             }
-            text.setTextSize(34 * s); text.setColor(Color.rgb(120, 100, 90));
-            c.drawText("▲ 🎵 " + (musicOn ? "开" : "关") + "　　▼ 🔊 " + (soundOn ? "开" : "关"), cx, top + 395 * s, text);
-            float b = 1 + 0.05f * (float) Math.abs(Math.sin(time * 3.5f));
-            c.save(); c.scale(b, b, cx, top + 465 * s);
-            paint.setColor(Color.rgb(255, 138, 101));
-            rect.set(cx - 130 * s, top + 430 * s, cx + 130 * s, top + 500 * s); c.drawRoundRect(rect, 35 * s, 35 * s, paint);
-            text.setTextSize(40 * s); text.setColor(Color.WHITE);
-            c.drawText(card == C_END ? "🏪 ▶" : "OK ▶", cx, top + 480 * s, text);
-            c.restore();
-            c.restore();
+            ui.hints(c, 600, "▲ 🎵 " + (musicOn ? "开" : "关"), "▼ 🔊 " + (soundOn ? "开" : "关"));
+            ui.button(c, 800, 672, 280, 80, card == C_END ? "🏪 ▶" : "OK ▶", 0xFFFF8A65, 1);
+            ui.endCard(c);
         }
     }
 }

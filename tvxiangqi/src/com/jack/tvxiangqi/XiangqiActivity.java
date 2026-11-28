@@ -91,16 +91,15 @@ public class XiangqiActivity extends Activity {
         private static final float SLIDE_T = 0.38f;
         private static final int NORMAL_UNDOS = 3;
 
-        static final class Bit { float x, y, vx, vy, life, max; int color; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
+        private final Ui ui = new Ui();
+        private final Toon buddy = new Toon();   // 卡片旁边陪着下棋的小朋友（共享角色库）
+        private final float[] menuFocus = new float[4];
 
         private final Xiangqi g = new Xiangqi();
         private final float[] appear = new float[Xiangqi.SIZE];   // 悔棋后子重新出现的缩放计时
         private final int[] targets = new int[20];
         private int targetCount;
         private final boolean[] movable = new boolean[Xiangqi.SIZE];
-        private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -120,7 +119,7 @@ public class XiangqiActivity extends Activity {
         private final int[] wins = new int[4];
         private int scoreRed, scoreBlack;
         private float curX, curY, curFromX, curFromY, curT = 1;
-        private float time, cardT, menuT = 1, overDelay, turnT, selT, hudPulse, checkT = 9, badT = 9;
+        private float time, cardT, overDelay, turnT, selT, hudPulse, checkT = 9, badT = 9;
         private int checkSide;   // 被将军的一方（画帅/将发红光）
         // 走子动画
         private int animPiece, animFrom = -1, animTo = -1, capPiece;
@@ -130,7 +129,6 @@ public class XiangqiActivity extends Activity {
         private int aiToken;
         private volatile int aiResult = -1, aiResultToken;
         private Shader bg, wood;
-        private int shaderH = -1;
 
         GameView(Context context) {
             super(context);
@@ -139,6 +137,9 @@ public class XiangqiActivity extends Activity {
             musicOn = prefs.getBoolean("music", true);
             mode = Math.min(prefs.getInt("mode" + key, baby ? 0 : 1), modeNames.length - 1);
             for (int i = 0; i < 4; i++) wins[i] = prefs.getInt("win" + i + key, 0);
+            buddy.hairStyle = Toon.HAIR_BUN; buddy.hair = Color.rgb(62, 39, 35);
+            buddy.shirt = Color.rgb(229, 57, 53); buddy.pants = Color.rgb(255, 202, 40); buddy.skirt = true;
+            buddy.rebuild();
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
@@ -158,7 +159,7 @@ public class XiangqiActivity extends Activity {
         private void newGame() {
             g.reset();
             java.util.Arrays.fill(appear, 0);   // 开局：所有子弹出来
-            bits.clear(); pops.clear();
+            ui.fx.clear();
             sel = -1; targetCount = 0; winner = 0; thinking = false; aiToken++;
             animT = 1; animFrom = animTo = -1; capT = 9; checkT = 9;
             undosLeft = NORMAL_UNDOS;
@@ -217,7 +218,7 @@ public class XiangqiActivity extends Activity {
                 capT = 0;
                 sound(Sfx.CAPTURE);
                 sparks(cx(t), cy(t), 14, capPiece > 0 ? Color.rgb(239, 83, 80) : Color.rgb(120, 144, 156));
-                pop(cx(t), cy(t) - 50, "吃掉" + Xiangqi.name(capPiece) + "！", Color.rgb(255, 213, 79), 40);
+                pop(cx(t), cy(t) - 50, "吃掉" + Xiangqi.name(capPiece) + "！", Color.rgb(255, 160, 0), 40);
             } else sound(Sfx.PLACE);
             if (g.inCheck(g.side) && g.result() == 0) {
                 checkSide = g.side; checkT = 0;
@@ -231,7 +232,7 @@ public class XiangqiActivity extends Activity {
             winner = r;
             state = OVER;
             overDelay = r == 2 ? 0.6f : 1.4f;
-            cardT = 0; menuSel = 0; menuT = 1;
+            cardT = 0; menuSel = 0;
             thinking = false;
             boolean humanWin = r == Xiangqi.RED || (!vsCpu() && r == Xiangqi.BLACK);
             if (vsCpu() && r == Xiangqi.RED) {
@@ -254,7 +255,7 @@ public class XiangqiActivity extends Activity {
         /** 悔棋：和电脑下时退到轮到自己（红）为止；两个人下时退一步。 */
         private void undo() {
             if (g.moves == 0 || animating()) { sound(Sfx.BAD); return; }
-            if (!canUndo()) { sound(Sfx.BAD); pop(800, 110, "这局不能再悔棋啦", Color.WHITE, 40); return; }
+            if (!canUndo()) { sound(Sfx.BAD); pop(800, 110, "这局不能再悔棋啦", Color.rgb(255, 143, 0), 40); return; }
             aiToken++; thinking = false;
             int n = 1;
             if (vsCpu()) n = g.side == Xiangqi.RED ? 2 : 1;
@@ -277,7 +278,7 @@ public class XiangqiActivity extends Activity {
 
         void onLeave() {
             hidden = true;
-            if (state == PLAY) { state = PAUSE; cardT = 0; menuSel = 0; menuT = 1; }
+            if (state == PLAY) { state = PAUSE; cardT = 0; menuSel = 0; }
             if (music != null) music.pause();
         }
 
@@ -290,12 +291,12 @@ public class XiangqiActivity extends Activity {
         boolean back() {
             if (state == PLAY) {
                 if (sel >= 0) { sel = -1; targetCount = 0; sound(Sfx.CLICK); return false; }   // 先放下拿起的子
-                state = PAUSE; cardT = 0; menuSel = 0; menuT = 1;
+                state = PAUSE; cardT = 0; menuSel = 0;
                 if (music != null) music.pause();
                 sound(Sfx.CLICK);
                 return false;
             }
-            if (state == OVER) { state = TITLE; cardT = 0; menuT = 1; menuSel = mode; return false; }
+            if (state == OVER) { state = TITLE; cardT = 0; menuSel = mode; return false; }
             return true;
         }
 
@@ -374,10 +375,10 @@ public class XiangqiActivity extends Activity {
                 case KeyEvent.KEYCODE_DPAD_DOWN:
                     soundOn = !soundOn; prefs.edit().putBoolean("sound", soundOn).apply(); sound(Sfx.CLICK); return true;
                 case KeyEvent.KEYCODE_DPAD_LEFT:
-                    if (menuSel > 0) { menuSel--; menuT = 0; sound(Sfx.MOVE); }
+                    if (menuSel > 0) { menuSel--; sound(Sfx.MOVE); }
                     return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
-                    if (menuSel < menuCount - 1) { menuSel++; menuT = 0; sound(Sfx.MOVE); }
+                    if (menuSel < menuCount - 1) { menuSel++; sound(Sfx.MOVE); }
                     return true;
             }
             return false;
@@ -414,23 +415,25 @@ public class XiangqiActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
-            for (Iterator<Bit> it = bits.iterator(); it.hasNext(); ) {
-                Bit b = it.next(); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 900 * dt; if (b.life <= 0) it.remove();
-            }
+            ui.fx.update(dt);
             for (int i = 0; i < Xiangqi.SIZE; i++) if (appear[i] < 9) appear[i] += dt;
             curT = Math.min(1, curT + dt / 0.14f);
             float e = easeOutCubic(curT);
             curX = curFromX + (cx(cur) - curFromX) * e;
             curY = curFromY + (cy(cur) - curFromY) * e;
             hudPulse = Math.max(0, hudPulse - dt * 4);
-            menuT = Math.min(1, menuT + dt / 0.2f);
+            for (int i = 0; i < 4; i++) menuFocus[i] = Ui.approach(menuFocus[i], i == menuSel ? 1 : 0, 14, dt);
+            boolean humanWin = winner == Xiangqi.RED || (!vsCpu() && winner == Xiangqi.BLACK);
+            if (state == OVER) buddy.pose = winner == 2 || humanWin ? Toon.HAPPY : Toon.SAD;
+            else if (state == PAUSE) buddy.pose = Toon.SIT;
+            else buddy.pose = Toon.WAVE;
+            buddy.update(dt);
             selT += dt; turnT += dt; badT += dt; checkT += dt;
             if (capT < 9) capT += dt;
             if (state == OVER) {
                 if (overDelay > 0) overDelay -= dt;
-                else cardT = Math.min(1, cardT + dt / 0.4f);
-            } else cardT = Math.min(1, cardT + dt / 0.4f);
+                else cardT += dt;
+            } else cardT += dt;
             if (state != PLAY) return;
             if (animT < 1) {
                 animT = Math.min(1, animT + dt / SLIDE_T);
@@ -448,21 +451,9 @@ public class XiangqiActivity extends Activity {
             }
         }
 
-        private void sparks(float x, float y, int n, int color) {
-            int[] cols = {color, Color.rgb(255, 213, 79), Color.rgb(255, 241, 118)};
-            for (int i = 0; i < n && bits.size() < 220; i++) {
-                Bit b = new Bit();
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 160 + random.nextFloat() * 340;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 220;
-                b.max = b.life = 0.6f + random.nextFloat() * 0.5f; b.color = cols[i % 3]; b.star = i % 2 == 0;
-                bits.add(b);
-            }
-        }
+        private void sparks(float x, float y, int n, int color) { ui.fx.burst(x, y, color, n); }
 
-        private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.1f; pops.add(p);
-        }
+        private void pop(float x, float y, String s, int color, float size) { ui.fx.text(x, y, s, color, size); }
 
         // ------------------------------------------------------------ 缓动
 
@@ -480,16 +471,18 @@ public class XiangqiActivity extends Activity {
         private static float cy(int i) { return GY + (i / 9) * CELL; }
 
         @Override
-        protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
-            if (shaderH != h) {
-                bg = new LinearGradient(0, 0, 0, h, Color.rgb(78, 52, 46), Color.rgb(46, 60, 54), Shader.TileMode.CLAMP);
-                wood = new LinearGradient(X(GX - 40), Y(GY - 40), X(GX + CELL * 8 + 40), Y(GY + CELL * 9 + 40),
-                        Color.rgb(243, 211, 145), Color.rgb(222, 172, 100), Shader.TileMode.CLAMP);
-                shaderH = h;
-            }
+            ui.frame(s, ox, oy, w, h);
+            bg = new LinearGradient(0, 0, 0, h, Color.rgb(78, 52, 46), Color.rgb(46, 60, 54), Shader.TileMode.CLAMP);
+            wood = new LinearGradient(X(GX - 40), Y(GY - 40), X(GX + CELL * 8 + 40), Y(GY + CELL * 9 + 40),
+                    Color.rgb(243, 211, 145), Color.rgb(222, 172, 100), Shader.TileMode.CLAMP);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
             paint.setColor(Color.WHITE);   // 先设白色再上渐变，免得残留的透明度让背景变暗
             paint.setShader(bg);
             c.drawRect(0, 0, w, h, paint);
@@ -497,32 +490,9 @@ public class XiangqiActivity extends Activity {
             drawBoard(c);
             drawSide(c, false);
             drawSide(c, true);
-            for (Bit b : bits) {
-                int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
-                if (b.star) {
-                    text.setTextSize(28 * s);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", X(b.x), Y(b.y) + 10 * s, text);
-                } else {
-                    paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawCircle(X(b.x), Y(b.y), 6 * s, paint);
-                }
-            }
-            for (Pop p : pops) {
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 60 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
-            drawHud(c, w, h);
-            if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            ui.fx.draw(c);
+            drawHud(c);
+            if (state != PLAY && cardT > 0) drawCard(c);
         }
 
         private void line(Canvas c, float x0, float y0, float x1, float y1) { c.drawLine(X(x0), Y(y0), X(x1), Y(y1), paint); }
@@ -532,11 +502,17 @@ public class XiangqiActivity extends Activity {
             paint.setColor(Color.argb(90, 0, 0, 0));
             rect.set(X(x0 - 44 + 10), Y(y0 - 44 + 14), X(x1 + 44 + 10), Y(y1 + 44 + 14));
             c.drawRoundRect(rect, 22 * s, 22 * s, paint);
+            ui.p.setColor(Toon.OUTLINE);
+            rect.set(X(x0 - 48), Y(y0 - 48), X(x1 + 48), Y(y1 + 48));
+            c.drawRoundRect(rect, 26 * s, 26 * s, ui.p);
             paint.setColor(Color.WHITE);
             paint.setShader(wood);
             rect.set(X(x0 - 44), Y(y0 - 44), X(x1 + 44), Y(y1 + 44));
             c.drawRoundRect(rect, 22 * s, 22 * s, paint);
             paint.setShader(null);
+            paint.setColor(Color.argb(70, 255, 255, 255));   // 顶部高光条
+            rect.set(X(x0 - 20), Y(y0 - 38), X(x1 + 20), Y(y0 - 28));
+            c.drawRoundRect(rect, 5 * s, 5 * s, paint);
             // 木纹
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(2 * s);
@@ -680,10 +656,17 @@ public class XiangqiActivity extends Activity {
             float X = X(x), Y = Y(y), R = r * s;
             paint.setColor(Color.argb((int) (alpha * (80 - lift) / 255), 0, 0, 0));
             c.drawCircle(X + R * 0.1f, Y + R * 0.2f + lift * s * 0.8f, R, paint);
+            paint.setColor((Toon.OUTLINE & 0x00FFFFFF) | (alpha << 24));   // 深色描边
+            c.drawCircle(X, Y, R + Math.max(1.5f, 2.6f * s * r / PR), paint);
             paint.setColor(Color.argb(alpha, 205, 160, 95));
             c.drawCircle(X, Y, R, paint);
             paint.setColor(Color.argb(alpha, 252, 236, 200));
             c.drawCircle(X, Y - R * 0.06f, R * 0.92f, paint);
+            paint.setColor(Color.argb(alpha * 30 / 255, 120, 70, 30));   // 下半边暗一点
+            c.drawCircle(X, Y + R * 0.2f, R * 0.7f, paint);
+            paint.setColor(Color.argb(alpha * 200 / 255, 255, 255, 255));   // 小高光
+            rect.set(X - R * 0.62f, Y - R * 0.78f, X - R * 0.18f, Y - R * 0.6f);
+            c.drawOval(rect, paint);
             int col = p > 0 ? Color.rgb(198, 40, 40) : Color.rgb(38, 50, 56);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(2.5f * s * r / PR);
@@ -705,9 +688,8 @@ public class XiangqiActivity extends Activity {
             float k = 1 + 0.05f * bounce + (won ? 0.05f * (float) Math.sin(time * 5) : 0);
             c.save();
             c.scale(k, k, X(px), Y(py));
-            paint.setColor(active || won ? Color.argb(235, 255, 248, 225) : Color.argb(150, 255, 255, 255));
+            ui.panel(c, px - 170, py - 150, px + 170, py + 150, 32, active || won ? Color.rgb(255, 248, 225) : Color.rgb(215, 204, 200));
             rect.set(X(px - 170), Y(py - 150), X(px + 170), Y(py + 150));
-            c.drawRoundRect(rect, 32 * s, 32 * s, paint);
             if (active || won) {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(6 * s);
@@ -752,118 +734,50 @@ public class XiangqiActivity extends Activity {
             c.restore();
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {   // 固定宽度：文字靠左，位数变化时不挪动
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
-        private void drawHud(Canvas c, int w, int h) {
+        private void drawHud(Canvas c) {
             if (state == TITLE) return;
-            float size = h * 0.034f, cy = h * 0.05f, left = w * 0.02f, right = w * 0.98f;
-            String a = "第 " + ((g.moves + 1) / 2) + " 回合";
-            float wa = pw("第 888 回合", size);
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.06f * (float) Math.sin(hudPulse * Math.PI), wa);
-            String b;
-            float wb;
-            if (vsCpu()) { b = "赢了 " + wins[baby ? 0 : mode] + " 局"; wb = pw("赢了 8888 局", size); }
-            else { b = "红 " + scoreRed + " : " + scoreBlack + " 黑"; wb = pw("红 888 : 888 黑", size); }
-            pill(c, left + wa + size * 0.5f + wb / 2, cy, b, size, Color.rgb(255, 213, 79), 1, wb);
-            String m = modeNames[mode];
-            float wm = pw("电脑·困难", size);
-            pill(c, right - wm / 2, cy, m, size, Color.rgb(178, 235, 242), 1, wm);
-            String u = baby ? "悔棋 不限" : "悔棋 还有 " + undosLeft + " 次";
-            float wu = pw("悔棋 还有 8 次", size);
-            pill(c, right - wm - size * 0.5f - wu / 2, cy, u, size, Color.rgb(200, 230, 201), 1, wu);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, left + wbb / 2, cy + size * 2.0f, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            ui.pill(c, 30, 20, 320, "⏰", "第 " + ((g.moves + 1) / 2) + " 回合", Color.rgb(141, 110, 99), hudPulse);
+            if (vsCpu()) ui.pill(c, 370, 20, 320, "🏆", "赢了 " + wins[baby ? 0 : mode] + " 局", Color.rgb(255, 159, 67), 0);
+            else ui.pill(c, 370, 20, 340, null, "红 " + scoreRed + " : " + scoreBlack + " 黑", Color.rgb(255, 159, 67), 0);
+            ui.pill(c, W - 30 - 280, 20, 280, "🎮", modeNames[mode], Color.rgb(38, 166, 154), 0);
+            ui.pill(c, W - 30 - 280 - 20 - 330, 20, 330, "↩", baby ? "悔棋 不限" : "悔棋 还有 " + undosLeft + " 次", Color.rgb(102, 187, 106), 0);
+            if (baby) ui.pill(c, 30, 98, 280, "👶", "宝宝模式", Color.rgb(126, 140, 224), 0);
         }
 
-        private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.58f, ch = h * 0.6f, cx = w / 2f, cy = h * 0.5f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(242, 78, 40, 30));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            String title, sub, l1;
+        private void drawCard(Canvas c) {
+            String title, sub, l1 = null, back;
             String[] items;
-            int tc = Color.rgb(255, 224, 130);
+            int tc = Color.rgb(198, 40, 40);
             if (state == TITLE) {
                 title = "中国象棋"; sub = "把对方的“将”围住，就赢啦";
                 l1 = "方向键移动 · OK 拿起和放下 · 手柄 X 悔棋";
-                items = modeNames;
+                items = modeNames; back = "返回 退出";
             } else if (state == PAUSE) {
-                title = "休息一下"; tc = Color.rgb(255, 213, 79); sub = "已经下了 " + ((g.moves + 1) / 2) + " 回合";
-                l1 = "再按 返回 退出";
-                items = new String[]{"继续", "悔棋", "重新开始"};
+                title = "休息一下"; tc = Color.rgb(30, 136, 229); sub = "已经下了 " + ((g.moves + 1) / 2) + " 回合";
+                items = new String[]{"继续", "悔棋", "重新开始"}; back = "返回 退出";
             } else {
                 boolean cpuWon = vsCpu() && winner == Xiangqi.BLACK;
                 if (winner == 2) { title = "和棋，都很棒！"; sub = "好久都没有吃子啦"; }
                 else if (vsCpu()) { title = cpuWon ? "差一点点！" : "你赢啦！"; sub = cpuWon ? "电脑把帅围住了，再来一局吧" : "把将围住了，真厉害！"; }
                 else { title = winner == Xiangqi.RED ? "红方赢啦！" : "黑方赢啦！"; sub = "两个人都下得很棒"; }
-                tc = cpuWon ? Color.WHITE : Color.rgb(255, 224, 130);
-                l1 = "按 返回 换个玩法";
-                items = new String[]{"再来一局", "悔一步"};
+                tc = cpuWon ? Color.rgb(255, 143, 0) : Color.rgb(198, 40, 40);
+                items = new String[]{"再来一局", "悔一步"}; back = "返回 换玩法";
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.085f);
-            c.drawText(title, cx, y + ch * 0.19f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * 0.038f);
-            c.drawText(sub, cx, y + ch * 0.32f, text);
-            float isz = h * 0.036f, gap = isz * 0.8f, total = 0;
-            float[] iw = new float[items.length];
-            for (int i = 0; i < items.length; i++) { iw[i] = pw(items[i], isz) + isz * 0.4f; total += iw[i]; }
-            total += gap * (items.length - 1);
-            float ix = cx - total / 2, iy = y + ch * 0.5f;
-            for (int i = 0; i < items.length; i++) {
-                boolean on = i == menuSel;
-                float k = on ? 0.9f + 0.18f * easeOutBack(menuT) : 0.92f;
-                float mx = ix + iw[i] / 2;
-                c.save();
-                c.scale(k, k, mx, iy);
-                paint.setColor(on ? Color.rgb(255, 193, 7) : Color.argb(70, 255, 255, 255));
-                rect.set(ix, iy - isz * 0.95f, ix + iw[i], iy + isz * 0.95f);
-                c.drawRoundRect(rect, isz, isz, paint);
-                text.setTextSize(isz);
-                text.setColor(on ? Color.rgb(62, 39, 35) : Color.WHITE);
-                c.drawText(items[i], mx, iy + isz * 0.36f, text);
-                c.restore();
-                ix += iw[i] + gap;
-            }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText("◀ ▶ 选择", cx, y + ch * 0.64f, text);
-            c.drawText(l1, cx, y + ch * 0.73f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.82f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.042f);
-            c.drawText("按 OK 键确定", cx, y + ch * 0.94f, text);
-            c.restore();
+            float cw = 1000, ch = 560, y = H / 2 - ch / 2;
+            float fade = ui.beginCard(c, cardT, cw, ch, tc);
+            ui.title(c, title, 800, y + 110, 70, tc);
+            ui.center(c, sub, 800, y + 178, 34, Color.rgb(141, 110, 99));
+            int n = items.length;
+            float bw = n >= 4 ? 200 : 240, gap = 18;
+            int[] cols = {Color.rgb(76, 175, 80), Color.rgb(255, 159, 67), Color.rgb(66, 165, 245), Color.rgb(171, 71, 188)};
+            for (int i = 0; i < n; i++)
+                ui.button(c, 800 + (i - (n - 1) / 2f) * (bw + gap), y + 280, bw, 74, items[i], cols[i % 4], menuFocus[i]);
+            if (l1 != null) ui.center(c, l1, 800, y + 385, 28, Color.rgb(161, 136, 127));
+            ui.hints(c, y + 470, "◀ ▶ 选择", "OK 确定", "▲ " + (musicOn ? "🎵" : "🔇"), "▼ " + (soundOn ? "🔊" : "🔈"), back);
+            ui.endCard(c);
+            // 吉祥物：赢了开心跳，差一点有点难过（站在卡片左边，跟着卡片淡入）
+            buddy.alpha = fade;
+            buddy.draw(c, X(190), Y(790 + (1 - fade) * 60), 240 * s);
         }
     }
 }

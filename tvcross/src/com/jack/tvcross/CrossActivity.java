@@ -11,7 +11,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Choreographer;
 import android.view.InputDevice;
@@ -20,8 +19,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 
-import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.Random;
 
 /**
@@ -113,19 +110,18 @@ public class CrossActivity extends Activity {
             final float[] x = new float[6], len = new float[6];
             final int[] color = new int[6];
         }
-        static final class Bit { float x, y, vx, vy, life, max; int color; boolean star, drop; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
 
         private final Lane[] lanes = new Lane[8];
         private final Lane[] laneByRow = new Lane[ROWS];
         private final boolean[] nests = new boolean[5];
         private final float[] nestT = new float[5];
-        private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Ui ui = new Ui();
+        /** 主角小鸭子，和住进鸭窝的小鸭子们。 */
+        private final Critter duck = makeDuck();
+        private final Critter[] homeDucks = new Critter[5];
         private final RectF rect = new RectF();
         private final Path path = new Path();
         private Sfx sfx = new Sfx();
@@ -141,7 +137,7 @@ public class CrossActivity extends Activity {
         private float time, cardT, scorePulse, heartPulse, levelPulse, nestPulse, shownScore;
         // 小鸭子
         private int row = START_ROW, face = 0, fromRow, toRow, deadKind;
-        private float dx = START_X, fromX, toX, hopT = -1, hopDur = HOP_T, hopArc = 28, land, spawnT, deadT, faceFlip = 1, faceFlipTarget = 1;
+        private float dx = START_X, fromX, toX, hopT = -1, hopDur = HOP_T, hopArc = 28, spawnT, deadT, faceFlipTarget = 1;
         private boolean hopping, bouncing, dead;
         private int nestTarget = -1;
         private Shader bg;
@@ -158,12 +154,17 @@ public class CrossActivity extends Activity {
             level = pickLevel;
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            text.setFontFeatureSettings("tnum");
-            text.setTextAlign(Paint.Align.CENTER);
+            for (int i = 0; i < 5; i++) { homeDucks[i] = makeDuck(); homeDucks[i].pose = Toon.HAPPY; homeDucks[i].lookFront = true; }
             for (int i = 0; i < 8; i++) lanes[i] = new Lane();
             buildLanes();
             setFocusable(true);
+        }
+
+        private static Critter makeDuck() {
+            Critter d = Critter.chick();
+            d.body = 0xFFFFEB3B; d.belly = 0xFFFFF9C4; d.accent = 0xFFFF9800;
+            d.rebuild();
+            return d;
         }
 
         // ------------------------------------------------------------ 关卡
@@ -195,7 +196,7 @@ public class CrossActivity extends Activity {
 
         private void respawnDuck() {
             row = START_ROW; dx = START_X; face = 0; hopping = false; bouncing = false; dead = false; deadKind = D_NONE;
-            spawnT = 0; furthest = 0; land = 0;
+            spawnT = 0; furthest = 0;
         }
 
         private void startLevel(int lv, boolean fresh) {
@@ -205,13 +206,13 @@ public class CrossActivity extends Activity {
             filled = 0;
             buildLanes();
             respawnDuck();
-            bits.clear(); pops.clear();
+            ui.fx.clear();
             allDone = false;
             state = PLAY;
             levelPulse = 1;
             sound(Sfx.START);
             if (musicOn && music != null) music.restart();
-            pop(W / 2, rowY(MID_ROW) + 10, "第 " + level + " 关", Color.WHITE, 60);
+            pop(W / 2, rowY(MID_ROW) + 10, "第 " + level + " 关", 0xFF1E88E5, 60);
         }
 
         private void levelClear() {
@@ -276,7 +277,7 @@ public class CrossActivity extends Activity {
                     case KeyEvent.KEYCODE_DPAD_DOWN: hop(2); return true;
                     case KeyEvent.KEYCODE_DPAD_LEFT: hop(3); return true;
                 }
-                if (isOk(k)) { if (repeat == 0 && !hopping && !dead) { sound(Sfx.QUACK); land = 1; } return true; }   // OK：嘎嘎叫一声
+                if (isOk(k)) { if (repeat == 0 && !hopping && !dead) { sound(Sfx.QUACK); duck.poke(); } return true; }   // OK：嘎嘎叫一声
                 return false;
             }
             if (repeat > 0) return true;
@@ -319,12 +320,12 @@ public class CrossActivity extends Activity {
             else if (d == 2) tr = row + 1;
             else tx = dx + (d == 1 ? COL : -COL);
             if (tr > START_ROW) return;
-            if (tx < 50 - 1 || tx > W - 50 + 1) { tx = Math.max(50, Math.min(W - 50, tx)); if (Math.abs(tx - dx) < 5) { land = 1; sound(Sfx.BUMP); return; } }
+            if (tx < 50 - 1 || tx > W - 50 + 1) { tx = Math.max(50, Math.min(W - 50, tx)); if (Math.abs(tx - dx) < 5) { duck.land(1); sound(Sfx.BUMP); return; } }
             nestTarget = -1;
             if (tr == NEST_ROW) {   // 只能跳进空着的鸭窝，草丛那里跳不上去
                 int bestI = -1; float bestD = 75;
                 for (int i = 0; i < 5; i++) if (!nests[i] && Math.abs(NEST_X[i] - dx) < bestD) { bestD = Math.abs(NEST_X[i] - dx); bestI = i; }
-                if (bestI < 0) { land = 1; sound(Sfx.BUMP); return; }
+                if (bestI < 0) { duck.land(1); sound(Sfx.BUMP); return; }
                 nestTarget = bestI; tx = NEST_X[bestI];
             } else if (!isRiver(tr)) tx = colSnap(tx);   // 落在路上或草地上：对齐到格子
             startHop(tr, tx, HOP_T, 28, false);
@@ -335,6 +336,7 @@ public class CrossActivity extends Activity {
         private void startHop(int tr, float tx, float dur, float arc, boolean bounce) {
             fromRow = row; toRow = tr; fromX = dx; toX = tx;
             hopT = 0; hopDur = dur; hopArc = arc; hopping = true; bouncing = bounce;
+            duck.jump(1);
         }
 
         private boolean isRiver(int r) { return r >= 1 && r <= 4; }
@@ -369,17 +371,13 @@ public class CrossActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
-            for (Iterator<Bit> it = bits.iterator(); it.hasNext(); ) {
-                Bit b = it.next(); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += (b.drop ? 1400 : 700) * dt; if (b.life <= 0) it.remove();
-            }
+            ui.fx.update(dt);
+            updateDucks(dt);
             scorePulse = Math.max(0, scorePulse - dt * 4);
             heartPulse = Math.max(0, heartPulse - dt * 3);
             levelPulse = Math.max(0, levelPulse - dt * 3);
             nestPulse = Math.max(0, nestPulse - dt * 3);
-            land = Math.max(0, land - dt * 5);
             cardT = Math.min(1, cardT + dt / 0.4f);
-            faceFlip += (faceFlipTarget - faceFlip) * Math.min(1, dt * 14);   // 转身也是缓动的
             for (int i = 0; i < 5; i++) if (nests[i]) nestT[i] += dt;
             shownScore += (score - shownScore) * Math.min(1, dt * 10);
             if (Math.abs(score - shownScore) < 0.5f) shownScore = score;
@@ -404,7 +402,7 @@ public class CrossActivity extends Activity {
                 dx = fromX + (toX - fromX) * e;
                 if (t >= 0.5f) row = toRow;   // 过半就算到了下一行
                 if (t >= 1) {
-                    hopping = false; row = toRow; dx = toX; land = 1;
+                    hopping = false; row = toRow; dx = toX; duck.land(1);
                     landed();
                     if (!hopping) bouncing = false;
                     if (dead || state != PLAY) return;
@@ -434,8 +432,8 @@ public class CrossActivity extends Activity {
                 nests[nestTarget] = true; nestT[nestTarget] = 0; filled++;
                 int pts = 100 + 20 * level;
                 score += pts; scorePulse = 1; nestPulse = 1;
-                pop(NEST_X[nestTarget], rowY(NEST_ROW) - 20, "+" + pts, Color.rgb(255, 235, 59), 46);
-                pop(NEST_X[nestTarget], rowY(NEST_ROW) + 60, "到家啦！", Color.WHITE, 40);
+                pop(NEST_X[nestTarget], rowY(NEST_ROW) - 20, "+" + pts, 0xFFFF9800, 46);
+                pop(NEST_X[nestTarget], rowY(NEST_ROW) + 60, "到家啦！", 0xFF43A047, 40);
                 sparks(NEST_X[nestTarget], rowY(NEST_ROW), 16, Color.rgb(255, 241, 118));
                 sound(Sfx.NEST);
                 if (filled >= 5) { levelClear(); return; }
@@ -465,15 +463,16 @@ public class CrossActivity extends Activity {
             else if (platformAt(laneByRow[fromRow], dx) >= 0) safe = fromRow;
             float tx = isRiver(safe) ? dx : colSnap(dx);
             sound(Sfx.SPLASH);
-            pop(dx, rowY(row) - 30, "扑通～", Color.rgb(129, 212, 250), 40);
+            pop(dx, rowY(row) - 30, "扑通～", 0xFF0288D1, 40);
             startHop(safe, tx, 0.42f, 60, true);
         }
 
         private void die(int kind) {
             dead = true; deadT = 0; deadKind = kind; hopping = false;
+            if (kind == D_CAR) duck.hurt();
             if (kind == D_WATER || kind == D_SWEPT) sound(Sfx.SPLASH);
             else { sound(Sfx.OUCH); sparks(dx, rowY(row), 10, Color.rgb(255, 235, 59)); }
-            pop(dx, rowY(row) - 40, kind == D_CAR ? "哎呀，小心车车！" : kind == D_SWEPT ? "漂走啦～" : "扑通！", Color.WHITE, 40);
+            pop(dx, rowY(row) - 40, kind == D_CAR ? "哎呀，小心车车！" : kind == D_SWEPT ? "漂走啦～" : "扑通！", kind == D_CAR ? 0xFFE53935 : 0xFF0288D1, 40);
         }
 
         private void moveLanes(float dt) {
@@ -502,28 +501,15 @@ public class CrossActivity extends Activity {
         private boolean duckInLane(int r) { return row == r || (hopping && toRow == r); }
 
         private void splash(float x, float y) {
-            for (int i = 0; i < 12 && bits.size() < 200; i++) {
-                Bit b = new Bit();
-                b.x = x + (random.nextFloat() - 0.5f) * 30; b.y = y;
-                b.vx = (random.nextFloat() - 0.5f) * 260; b.vy = -250 - random.nextFloat() * 300;
-                b.max = b.life = 0.5f + random.nextFloat() * 0.3f; b.color = Color.rgb(179, 229, 252); b.drop = true;
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, Color.rgb(129, 212, 250), 12, Ui.Fx.DOT);
         }
 
         private void sparks(float x, float y, int n, int color) {
-            for (int i = 0; i < n && bits.size() < 220; i++) {
-                Bit b = new Bit();
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 150 + random.nextFloat() * 300;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 150;
-                b.max = b.life = 0.5f + random.nextFloat() * 0.4f; b.color = color; b.star = i % 2 == 0;
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, color, n);
         }
 
         private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.0f; pops.add(p);
+            ui.fx.text(x, y, s, color, size);
         }
 
         // ------------------------------------------------------------ 缓动
@@ -535,16 +521,22 @@ public class CrossActivity extends Activity {
 
         // ------------------------------------------------------------ 绘制
 
-        private float s, ox, oy;
+        private float s = 1, ox, oy;
         private float X(float x) { return ox + x * s; }
         private float Y(float y) { return oy + y * s; }
         private static float rowY(int r) { return TOP + (r + 0.5f) * RH; }
 
         @Override
-        protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
             if (shaderH != h) {
                 bg = new LinearGradient(0, 0, 0, h, Color.rgb(129, 212, 250), Color.rgb(200, 230, 201), Shader.TileMode.CLAMP);
                 shaderH = h;
@@ -574,32 +566,9 @@ public class CrossActivity extends Activity {
             for (Lane l : lanes) if (!l.river) drawRoadLane(c, l);
             if (state != TITLE && duckOnTop) drawDuck(c);
             c.restore();
-            for (Bit b : bits) {
-                int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
-                if (b.star) {
-                    text.setTextSize(26 * s);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", X(b.x), Y(b.y) + 9 * s, text);
-                } else {
-                    paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawCircle(X(b.x), Y(b.y), 6 * s, paint);
-                }
-            }
-            for (Pop p : pops) {
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 70 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
-            drawHud(c, w, h);
-            if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            ui.fx.draw(c);
+            drawHud(c);
+            if (state != PLAY && cardT > 0) drawCard(c);
         }
 
         /** 草地、马路、河道画一次存进 Bitmap。 */
@@ -657,11 +626,26 @@ public class CrossActivity extends Activity {
             c.drawBitmap(bgBmp, X(0), Y(TOP), null);
         }
 
+        /** 描边笔：先画一遍深色描边，再填色（和角色库同一个风格）。 */
+        private void ol(float width) {
+            paint.setColor(Toon.OUTLINE);
+            paint.setStyle(Paint.Style.FILL_AND_STROKE);
+            paint.setStrokeWidth(width);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+        }
+
+        private void fill(int color) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(color);
+        }
+
         private void drawNests(Canvas c) {
             for (int i = 0; i < 5; i++) {
                 float cx = NEST_X[i], cy = rowY(NEST_ROW) + 6;
-                paint.setColor(Color.rgb(121, 85, 72));
                 rect.set(X(cx - 46), Y(cy - 20), X(cx + 46), Y(cy + 26));
+                ol(5 * s);
+                c.drawOval(rect, paint);
+                fill(Color.rgb(121, 85, 72));
                 c.drawOval(rect, paint);
                 paint.setColor(Color.rgb(161, 136, 127));
                 rect.set(X(cx - 36), Y(cy - 14), X(cx + 36), Y(cy + 14));
@@ -671,19 +655,19 @@ public class CrossActivity extends Activity {
                 paint.setStrokeWidth(3 * s);
                 for (int k = -2; k <= 2; k++) c.drawLine(X(cx - 40 + k * 4), Y(cy + 4 + k * 3), X(cx + 40 + k * 4), Y(cy + 2 - k * 3), paint);
                 paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Color.argb(90, 255, 255, 255));
+                rect.set(X(cx - 30), Y(cy - 17), X(cx - 6), Y(cy - 12));
+                c.drawRoundRect(rect, 3 * s, 3 * s, paint);
                 if (nests[i]) {   // 住进去的小鸭子：弹一下，然后开心地摇摆
                     float k = easeOutBack(Math.min(1, nestT[i] / 0.4f));
                     c.save();
-                    c.translate(X(cx), Y(cy - 8));
-                    c.rotate((float) Math.sin(time * 3 + i) * 6);
-                    c.scale(s * k * 0.85f, s * k * 0.85f);
-                    duckShape(c, 1, true, false);
+                    c.rotate((float) Math.sin(time * 3 + i) * 6, X(cx), Y(cy + 12));
+                    homeDucks[i].draw(c, X(cx), Y(cy + 12), 66 * s * Math.max(0.01f, k));
                     c.restore();
                 } else if (state == PLAY) {   // 空鸭窝：上面一颗小星星一闪一闪
                     float a = 0.4f + 0.4f * (float) Math.sin(time * 4 + i);
-                    text.setTextSize(26 * s);
-                    text.setColor(Color.argb((int) (255 * a), 255, 241, 118));
-                    c.drawText("★", X(cx), Y(cy - 24), text);
+                    paint.setColor(Color.argb((int) (255 * a), 255, 241, 118));
+                    ui.starRaw(c, X(cx), Y(cy - 32), 13 * s, 0, paint);
                 }
             }
         }
@@ -698,12 +682,20 @@ public class CrossActivity extends Activity {
                     paint.setColor(Color.argb(60, 0, 0, 0));
                     rect.set(X(x - len / 2 + 4), Y(cy - 20 + 8), X(x + len / 2 + 4), Y(cy + 24 + 8));
                     c.drawRoundRect(rect, 22 * s, 22 * s, paint);
-                    paint.setColor(Color.rgb(141, 110, 99));
                     rect.set(X(x - len / 2), Y(cy - 24 + bob), X(x + len / 2), Y(cy + 24 + bob));
+                    ol(5 * s);
                     c.drawRoundRect(rect, 24 * s, 24 * s, paint);
-                    paint.setColor(Color.rgb(161, 136, 127));
+                    fill(Color.rgb(141, 110, 99));
+                    c.drawRoundRect(rect, 24 * s, 24 * s, paint);
+                    paint.setColor(Color.rgb(121, 92, 82));
+                    rect.set(X(x - len / 2), Y(cy + 6 + bob), X(x + len / 2), Y(cy + 24 + bob));
+                    c.drawRoundRect(rect, 18 * s, 18 * s, paint);
+                    paint.setColor(Color.rgb(170, 145, 136));
                     rect.set(X(x - len / 2 + 10), Y(cy - 20 + bob), X(x + len / 2 - 10), Y(cy - 8 + bob));
                     c.drawRoundRect(rect, 6 * s, 6 * s, paint);
+                    paint.setColor(Color.argb(120, 255, 255, 255));
+                    rect.set(X(x - len / 2 + 18), Y(cy - 18 + bob), X(x - len / 2 + 48), Y(cy - 13 + bob));
+                    c.drawRoundRect(rect, 3 * s, 3 * s, paint);
                     paint.setColor(Color.rgb(109, 76, 65));
                     for (float bx = x - len / 2 + 50; bx < x + len / 2 - 40; bx += 70) {
                         rect.set(X(bx), Y(cy + 2 + bob), X(bx + 30), Y(cy + 7 + bob));
@@ -711,8 +703,10 @@ public class CrossActivity extends Activity {
                     }
                     // 木头一端的年轮
                     float ex = x + l.dir * (len / 2 - 14);
-                    paint.setColor(Color.rgb(215, 204, 200));
                     rect.set(X(ex - 12), Y(cy - 20 + bob), X(ex + 12), Y(cy + 20 + bob));
+                    ol(3.5f * s);
+                    c.drawOval(rect, paint);
+                    fill(Color.rgb(215, 204, 200));
                     c.drawOval(rect, paint);
                     paint.setColor(Color.rgb(161, 136, 127));
                     rect.set(X(ex - 6), Y(cy - 10 + bob), X(ex + 6), Y(cy + 10 + bob));
@@ -721,13 +715,15 @@ public class CrossActivity extends Activity {
                     int m = Math.round(len / 90);
                     for (int p = 0; p < m; p++) {
                         float px = x - len / 2 + 45 + p * 90, pb = (float) Math.sin(time * 2.4f + p + j) * 2.5f;
-                        paint.setColor(Color.rgb(56, 142, 60));
+                        ol(5 * s);
+                        c.drawCircle(X(px), Y(cy + pb + 3), 38 * s, paint);
+                        fill(Color.rgb(56, 142, 60));
                         c.drawCircle(X(px), Y(cy + pb + 3), 38 * s, paint);
                         paint.setColor(Color.rgb(102, 187, 106));
                         rect.set(X(px - 38), Y(cy + pb - 38), X(px + 38), Y(cy + pb + 38));
                         c.drawArc(rect, 30 + p * 40, 320, true, paint);
-                        paint.setColor(Color.rgb(129, 199, 132));
-                        c.drawCircle(X(px - 10), Y(cy + pb - 10), 8 * s, paint);
+                        paint.setColor(Color.argb(130, 255, 255, 255));
+                        c.drawCircle(X(px - 14), Y(cy + pb - 16), 7 * s, paint);
                         if ((j + p) % 4 == 1) {   // 有的荷叶上开着小粉花
                             paint.setColor(Color.rgb(248, 187, 208));
                             for (int q = 0; q < 5; q++) {
@@ -752,45 +748,71 @@ public class CrossActivity extends Activity {
                 c.scale(s * l.dir, s);   // 车头朝前进方向
                 float jiggle = (float) Math.sin(time * 14 + j * 2) * 1.2f * l.k;
                 c.translate(0, jiggle);
-                float hl = len / 2;
+                float hl = len / 2, wr = 11;
                 paint.setColor(Color.argb(60, 0, 0, 0));
                 rect.set(-hl + 4, 14, hl + 4, 30);
                 c.drawRoundRect(rect, 10, 10, paint);
+                // 先把轮子和车身整体描一圈深色边
+                ol(9);
+                c.drawCircle(-hl + 26, 18, wr, paint);
+                c.drawCircle(hl - 26, 18, wr, paint);
+                if (l.kind == K_TRUCK) {
+                    c.drawCircle(-hl + 58, 18, wr, paint);
+                    rect.set(-hl, -28, hl - 60, 16); c.drawRoundRect(rect, 10, 10, paint);
+                    rect.set(hl - 64, -18, hl, 16); c.drawRoundRect(rect, 12, 12, paint);
+                } else {
+                    rect.set(-hl, -10, hl, 16); c.drawRoundRect(rect, 13, 13, paint);
+                    rect.set(-hl * 0.55f, -30, hl * 0.4f, 0); c.drawRoundRect(rect, 14, 14, paint);
+                }
                 // 轮子
-                paint.setColor(Color.rgb(55, 71, 79));
-                float wr = 11;
+                fill(Color.rgb(55, 71, 79));
                 c.drawCircle(-hl + 26, 18, wr, paint);
                 c.drawCircle(hl - 26, 18, wr, paint);
                 if (l.kind == K_TRUCK) c.drawCircle(-hl + 58, 18, wr, paint);
                 paint.setColor(Color.rgb(176, 190, 197));
                 c.drawCircle(-hl + 26, 18, 4, paint);
                 c.drawCircle(hl - 26, 18, 4, paint);
+                if (l.kind == K_TRUCK) c.drawCircle(-hl + 58, 18, 4, paint);
+                int col = l.color[j], dark = Toon.dark(col, 0.82f);
                 if (l.kind == K_TRUCK) {   // 小货车：后面一个大货箱，前面一个小车头
                     paint.setColor(Color.rgb(236, 239, 241));
                     rect.set(-hl, -28, hl - 60, 16);
                     c.drawRoundRect(rect, 10, 10, paint);
-                    paint.setColor(l.color[j]);
+                    paint.setColor(Color.rgb(207, 216, 220));
+                    rect.set(-hl, 4, hl - 60, 16);
+                    c.drawRoundRect(rect, 8, 8, paint);
+                    paint.setColor(col);
                     rect.set(-hl + 10, -6, hl - 70, 2);
                     c.drawRoundRect(rect, 4, 4, paint);
                     rect.set(hl - 64, -18, hl, 16);
                     c.drawRoundRect(rect, 12, 12, paint);
+                    paint.setColor(dark);
+                    rect.set(hl - 64, 4, hl, 16);
+                    c.drawRoundRect(rect, 8, 8, paint);
                     paint.setColor(Color.rgb(179, 229, 252));
                     rect.set(hl - 40, -12, hl - 10, 0);
                     c.drawRoundRect(rect, 5, 5, paint);
+                    paint.setColor(Color.argb(150, 255, 255, 255));
+                    rect.set(-hl + 10, -22, -hl + 70, -17);
+                    c.drawRoundRect(rect, 3, 3, paint);
                 } else {   // 圆圆的小汽车
-                    paint.setColor(l.color[j]);
+                    paint.setColor(col);
                     rect.set(-hl, -10, hl, 16);
                     c.drawRoundRect(rect, 13, 13, paint);
                     rect.set(-hl * 0.55f, -30, hl * 0.4f, 0);
                     c.drawRoundRect(rect, 14, 14, paint);
+                    paint.setColor(dark);
+                    rect.set(-hl, 5, hl, 16);
+                    c.drawRoundRect(rect, 10, 10, paint);
                     paint.setColor(Color.rgb(179, 229, 252));
                     rect.set(-hl * 0.45f, -24, -4, -6);
                     c.drawRoundRect(rect, 6, 6, paint);
                     rect.set(4, -24, hl * 0.32f, -6);
                     c.drawRoundRect(rect, 6, 6, paint);
-                    paint.setColor(Color.argb(110, 255, 255, 255));
+                    paint.setColor(Color.argb(140, 255, 255, 255));
                     rect.set(-hl + 8, -6, hl - 20, -1);
                     c.drawRoundRect(rect, 3, 3, paint);
+                    c.drawCircle(-hl * 0.35f, -19, 3, paint);
                 }
                 // 车灯像一只眼睛，停车等小鸭子时眨眨眼
                 float blink = l.k < 0.3f ? (float) Math.abs(Math.sin(time * 3)) : 1;
@@ -805,13 +827,12 @@ public class CrossActivity extends Activity {
         }
 
         private void drawDuck(Canvas c) {
-            float y = rowY(row), x = dx, arcY = 0, k = 1, rot = 0, sq = land * 0.16f;
-            if (hopping) {   // 跳：位置用 easeOutCubic，高度是一道弧线，起跳拉长、落地压扁
+            float y = rowY(row), x = dx, arcY = 0, k = 1, rot = 0;
+            if (hopping) {   // 跳：位置用 easeOutCubic，高度是一道弧线；起跳拉长、落地压扁交给角色库
                 float t = Math.min(1, hopT / hopDur);
                 float fy = rowY(fromRow), ty = rowY(toRow);
                 y = fy + (ty - fy) * easeOutCubic(t);
                 arcY = -(float) Math.sin(Math.PI * t) * hopArc;
-                sq = -0.12f * (float) Math.sin(Math.PI * t);
             }
             if (state == PLAY && spawnT < 0.4f && !dead) k = easeOutBack(Math.min(1, spawnT / 0.4f));
             float alpha = 1;
@@ -825,134 +846,69 @@ public class CrossActivity extends Activity {
             float sh = 1 + arcY / 80f;
             rect.set(X(x - 26 * sh), Y(y + 20), X(x + 26 * sh), Y(y + 30));
             c.drawOval(rect, paint);
+            float fx = X(x), fy = Y(y + arcY + 27);
             c.save();
-            c.translate(X(x), Y(y + arcY + 6));
-            c.rotate(rot);
-            c.scale(s * k * (1 + sq), s * k * (1 - sq));
-            if (alpha < 1) c.saveLayerAlpha(-60, -80, 60, 60, (int) (255 * alpha));
-            duckShape(c, faceFlip, false, dead && deadKind == D_CAR);
-            if (alpha < 1) c.restore();
+            c.rotate(rot, fx, Y(y + arcY - 4));
+            duck.alpha = alpha;
+            duck.draw(c, fx, fy, 84 * s * Math.max(0.01f, k));
+            duck.alpha = 1;
             c.restore();
             if (dead && deadKind == D_CAR && deadT > 0.25f) {
+                paint.setColor(Color.rgb(255, 235, 59));
                 for (int i = 0; i < 3; i++) {
                     double an = time * 7 + i * Math.PI * 2 / 3;
-                    text.setTextSize(22 * s);
-                    text.setColor(Color.rgb(255, 235, 59));
-                    c.drawText("★", X(x + (float) Math.cos(an) * 30), Y(y - 34 + (float) Math.sin(an) * 8), text);
+                    ui.starRaw(c, X(x + (float) Math.cos(an) * 30), Y(y - 40 + (float) Math.sin(an) * 8), 11 * s, 0, paint);
                 }
             }
         }
 
-        /** 小鸭子：原点在身体中间偏下。flip = 1 朝右，-1 朝左（中间值时是转身动画）。 */
-        private void duckShape(Canvas c, float flip, boolean happy, boolean dizzy) {
-            c.save();
-            c.scale(flip, 1);
-            // 身体
-            paint.setColor(Color.rgb(255, 235, 59));
-            rect.set(-26, -18, 24, 18);
-            c.drawOval(rect, paint);
-            // 小尾巴
-            path.reset(); path.moveTo(-22, -6); path.lineTo(-34, -16); path.lineTo(-24, 6); path.close();
-            c.drawPath(path, paint);
-            // 头
-            c.drawCircle(10, -26, 16, paint);
-            paint.setColor(Color.rgb(255, 249, 196));
-            c.drawCircle(5, -31, 5, paint);
-            // 翅膀
-            paint.setColor(Color.rgb(253, 216, 53));
-            float flap = (float) Math.sin(time * (happy ? 10 : 4)) * (happy ? 12 : 4);
-            c.save();
-            c.rotate(flap, -6, -2);
-            rect.set(-16, -8, 6, 8);
-            c.drawOval(rect, paint);
-            c.restore();
-            // 嘴巴
-            paint.setColor(Color.rgb(255, 152, 0));
-            rect.set(20, -26, 36, -17);
-            c.drawRoundRect(rect, 5, 5, paint);
-            // 眼睛
-            if (dizzy) {
-                paint.setColor(Color.rgb(62, 39, 35));
-                paint.setStrokeWidth(2.5f);
-                c.drawLine(10, -33, 18, -26, paint);
-                c.drawLine(18, -33, 10, -26, paint);
-            } else if (happy) {
-                paint.setColor(Color.rgb(62, 39, 35));
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(2.5f);
-                rect.set(9, -33, 19, -25);
-                c.drawArc(rect, 180, 180, false, paint);
-                paint.setStyle(Paint.Style.FILL);
-            } else {
-                paint.setColor(Color.rgb(62, 39, 35));
-                c.drawCircle(15, -29, 3.6f, paint);
-                paint.setColor(Color.WHITE);
-                c.drawCircle(16, -30.5f, 1.3f, paint);
-            }
-            paint.setColor(Color.argb(150, 255, 138, 128));
-            c.drawCircle(8, -20, 4, paint);
-            // 小脚丫
-            paint.setColor(Color.rgb(255, 152, 0));
-            rect.set(-10, 15, 2, 21); c.drawRoundRect(rect, 3, 3, paint);
-            rect.set(4, 15, 16, 21); c.drawRoundRect(rect, 3, 3, paint);
-            c.restore();
+        /** 小鸭子的动作跟着游戏状态走。 */
+        private void updateDucks(float dt) {
+            int pose;
+            if (state == TITLE || state == CLEAR) pose = Toon.HAPPY;
+            else if (state == OVER) pose = Toon.SAD;
+            else if (dead) pose = deadKind == D_CAR ? Toon.HURT : Toon.SAD;
+            else if (hopping) pose = hopT / hopDur < 0.5f ? Toon.JUMP : Toon.FALL;
+            else pose = Toon.IDLE;
+            duck.pose = pose;
+            duck.face = faceFlipTarget;
+            duck.lookFront = state != PLAY;
+            duck.update(dt);
+            for (int i = 0; i < 5; i++) if (nests[i]) homeDucks[i].update(dt);
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {   // 固定宽度：文字靠左，位数变化时不挪动
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
+        // ------------------------------------------------------------ HUD
+
+        /** 胶囊宽度按最长的样子算：数字变了也不左右晃。 */
+        private float pw(String longest) {
+            ui.text.setTextSize(36);
+            return ui.text.measureText(longest) + 64 + 4 + 30;
         }
 
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
-        private void drawHud(Canvas c, int w, int h) {
+        private void drawHud(Canvas c) {
             if (state == TITLE) return;
-            float size = 34 * s, cy = Y(50), left = X(40), right = X(W - 40);
-            String a = "得分 " + Math.round(shownScore), b = "最高 " + best, lv = "第 " + level + " 关";
-            float wa = Math.max(pw("得分 88888", size), pw(a, size)), wb = Math.max(pw("最高 88888", size), pw(b, size));
-            float wl = pw("第 8 关", size);
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(scorePulse * Math.PI), wa);
-            pill(c, left + wa + size * 0.6f + wb / 2, cy, b, size, Color.rgb(255, 213, 79), 1, wb);
-            pill(c, left + wa + wb + size * 1.2f + wl / 2, cy, lv, size, Color.rgb(178, 255, 89), 1 + 0.08f * (float) Math.sin(levelPulse * Math.PI), wl);
-            float x = left + wa + wb + wl + size * 1.8f;
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, x + wbb / 2, cy, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
-            String hs = "❤ " + lives, ns = "🐣 " + filled + "/5";
-            float wh = Math.max(pw("❤ 8", size), pw(hs, size)), wn = Math.max(pw("🐣 8/5", size), pw(ns, size));
-            pill(c, right - wh / 2, cy, hs, size, Color.rgb(239, 83, 80), 1 + 0.08f * (float) Math.sin(heartPulse * Math.PI), wh);
-            pill(c, right - wh - size * 0.6f - wn / 2, cy, ns, size, Color.rgb(255, 241, 118), 1 + 0.08f * (float) Math.sin(nestPulse * Math.PI), wn);
+            float y = 18, x = 24, gap = 12;
+            float wa = pw("得分 88888"), wb = pw("最高 88888"), wl = pw("第 8 关");
+            ui.pill(c, x, y, wa, "⭐", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
+            x += wa + gap;
+            ui.pill(c, x, y, wb, "🏆", "最高 " + best, 0xFFAB7BD6, 0);
+            x += wb + gap;
+            ui.pill(c, x, y, wl, "🚩", "第 " + level + " 关", 0xFF4CAF50, levelPulse);
+            x += wl + gap;
+            if (baby) ui.pill(c, x, y, pw("宝宝模式"), "👶", "宝宝模式", 0xFF7E8CE0, 0);
+            float wh = pw("命 8"), wn = pw("8/5");
+            ui.pill(c, W - 24 - wh, y, wh, "❤", "命 " + lives, 0xFFFF5C8A, heartPulse);
+            ui.pill(c, W - 24 - wh - gap - wn, y, wn, "🐣", filled + "/5", 0xFF4FA3D9, nestPulse);
         }
 
-        private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = 860 * s, ch = 520 * s, cx = w / 2f, cy = h * 0.52f, rad = 36 * s;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(240, 27, 77, 62));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
+        // ------------------------------------------------------------ 卡片
+
+        private static final int CARD_INK = 0xFF6D5A63;
+
+        private void drawCard(Canvas c) {
+            float cw = 900, ch = 560;
             String title, sub, l1, hint;
-            int tc = Color.rgb(255, 235, 59);
+            int tc = 0xFFFF7043, accent = 0xFFFFCA28;
             if (state == TITLE) {
                 title = "小鸭过马路";
                 sub = "◀  第 " + pickLevel + " 关  ▶";
@@ -960,44 +916,41 @@ public class CrossActivity extends Activity {
                 hint = "按 OK 键开始";
             } else if (state == PAUSE) {
                 title = "暂停"; sub = "得分 " + score + " · 回家 " + filled + "/5";
-                l1 = "◀ 重新开始这一关　　再按 返回 退出"; hint = "按 OK 键继续";
+                l1 = ""; hint = "按 OK 键继续";
             } else if (state == CLEAR) {
-                title = allDone ? "全部通关！太厉害了！" : "五只小鸭都到家啦！"; tc = Color.rgb(178, 255, 89);
+                title = allDone ? "全部通关！太厉害了！" : "五只小鸭都到家啦！"; tc = 0xFF43A047; accent = 0xFF66BB6A;
                 sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
                 l1 = allDone ? "八关都过完啦" : "下一关车车和水流会快一点哦";
                 hint = allDone ? "按 OK 键回到开始" : "按 OK 键去下一关";
             } else {
-                title = "差一点点！"; tc = Color.WHITE;
+                title = "差一点点！"; accent = 0xFF4FA3D9;
                 sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
                 l1 = "已经有 " + filled + " 只小鸭到家 · 一共跳了 " + hops + " 下";
                 hint = "真棒！按 OK 再来一次吧";
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(76 * s);
-            c.drawText(title, cx, y + ch * 0.2f, text);
-            text.setColor(Color.WHITE);
+            ui.beginCard(c, Math.max(0, cardT) * 0.4f, cw, ch, accent);
+            float top = H / 2 - ch / 2, cx = W / 2;
+            ui.title(c, title, cx, top + 105, 70, tc);
             float subK = state == TITLE ? 1 + 0.08f * (float) Math.sin(levelPulse * Math.PI) : 1;
-            text.setTextSize(42 * s * subK);
-            c.drawText(sub, cx, y + ch * 0.36f, text);
-            if (state == TITLE) {   // 示范：小鸭子原地一跳一跳
-                float ht = (time % 1.0f) / 0.4f;
-                float arc = ht < 1 ? (float) Math.sin(Math.PI * ht) * 26 : 0;
-                float sq = ht < 1 ? -0.12f * (float) Math.sin(Math.PI * ht) : (ht < 1.4f ? 0.14f * (1 - (ht - 1) / 0.4f) : 0);
-                c.save();
-                c.translate(cx, y + ch * 0.55f - arc * s);
-                c.scale(s * 1.3f * (1 + sq), s * 1.3f * (1 - sq));
-                duckShape(c, 1, false, false);
-                c.restore();
-            }
-            text.setTextSize(28 * s);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * (state == TITLE ? 0.68f : 0.52f), text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.78f, text);
-            text.setColor(Color.rgb(255, 235, 59));
-            text.setTextSize(40 * s);
-            c.drawText(hint, cx, y + ch * 0.91f, text);
+            c.save();
+            c.scale(subK, subK, ui.X(cx), ui.Y(top + 170));
+            ui.center(c, sub, cx, top + 170, 42, Toon.OUTLINE);
             c.restore();
+            duck.alpha = 1;
+            duck.draw(c, ui.X(cx), ui.Y(top + 305), 120 * s);
+            if (l1.length() > 0) ui.center(c, l1, cx, top + 350, 28, CARD_INK);
+            ui.text.setTextSize(38);
+            float bw = Math.max(300, ui.text.measureText(hint) + 90);
+            float hk = 1 + 0.03f * (float) Math.sin(time * 4);
+            c.save();
+            c.scale(hk, hk, ui.X(cx), ui.Y(top + ch - 135));
+            ui.button(c, cx, top + ch - 135, bw, 80, hint, 0xFF4CAF50, 1);
+            c.restore();
+            String mu = "▲ 音乐 " + (musicOn ? "开" : "关"), so = "▼ 音效 " + (soundOn ? "开" : "关");
+            if (state == PAUSE) ui.hints(c, top + ch - 48, "◀ 重新开始这一关", mu, so, "返回 退出");
+            else if (state == TITLE) ui.hints(c, top + ch - 48, "◀ ▶ 选关", mu, so);
+            else ui.hints(c, top + ch - 48, mu, so);
+            ui.endCard(c);
         }
     }
 }

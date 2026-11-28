@@ -103,6 +103,7 @@ public class SprintActivity extends Activity {
         private static final float RACE = 100, FOUL_LINE = 40, PIT_END = 54, JUMP_PEAK = 110, HURDLE_H = 56;
         private static final int[] JERSEY = {Color.rgb(239, 83, 80), Color.rgb(66, 165, 245)};
         private static final int CPU_JERSEY = Color.rgb(102, 187, 106);
+        private static final int[] SHIRTS = {Color.rgb(239, 83, 80), Color.rgb(255, 202, 40), Color.rgb(102, 187, 106), Color.rgb(171, 71, 188), Color.WHITE, Color.rgb(66, 165, 245)};
 
         static final class Runner {
             float d, v, phase, jumpT = -1, jumpDur, stumbleT = 9, tapPulse, aiTarget, aiJumpAt, finishT, cam, h;
@@ -114,11 +115,13 @@ public class SprintActivity extends Activity {
         }
 
         static final class Bit { float x, y, vx, vy, life, max; int color, lane; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color, lane; }
 
         private final Runner[] rs = {new Runner(), new Runner()};
         private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Toon[] toons = {new Toon(), new Toon()};
+        private final Toon mascot = new Toon();
+        private final boolean[] wasAir = new boolean[2];
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -154,6 +157,43 @@ public class SprintActivity extends Activity {
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             setFocusable(true);
+            for (Toon t : toons) {
+                t.shorts = true; t.pants = Color.rgb(55, 71, 79); t.shoes = Color.WHITE; t.shadow = false;
+                t.rebuild();
+            }
+            toons[1].hairStyle = Toon.HAIR_PIGTAIL;
+            mascot.shirt = JERSEY[0]; mascot.shorts = true; mascot.pants = Color.rgb(55, 71, 79); mascot.shoes = Color.WHITE;
+            mascot.hat = Toon.HAT_CAP; mascot.hatColor = Color.rgb(255, 202, 40);
+            mascot.rebuild();
+        }
+
+        /** 让两位小运动员（Toon）的动作跟着比赛状态走。 */
+        private void syncToon(int i, float dt) {
+            Toon t = toons[i];
+            Runner r = rs[i];
+            int shirt = jersey(i), hair = i == 0 ? Color.rgb(93, 64, 55) : cpu(i) ? Color.rgb(255, 160, 0) : Color.rgb(33, 33, 33);
+            if (t.shirt != shirt || t.hair != hair) { t.shirt = shirt; t.hair = hair; t.rebuild(); }
+            t.face = 1;
+            boolean podium = state == CEREMONY || state == OVER;
+            boolean air = !podium && (r.jumpT >= 0 || (event == LONG && r.ljPhase == 2));
+            t.lookFront = podium;
+            t.walkSpeed = 1;
+            if (podium) {
+                boolean tie = state == OVER ? gold[0] == gold[1] : eventWinner < 0;
+                int first = state == OVER ? (gold[0] >= gold[1] ? 0 : 1) : (eventWinner < 0 ? 0 : eventWinner);
+                t.pose = tie || i == first ? Toon.HAPPY : Toon.WAVE;
+            } else if (event == LONG && (r.ljPhase == 1 || r.ljPhase == 3)) t.pose = Toon.SIT;   // 蹲下定角度 / 坐在沙坑里
+            else if (air) t.pose = event == LONG && r.airVy - 12.25f * r.airT < 0 ? Toon.FALL : Toon.JUMP;
+            else if (r.stumbleT < 0.4f) t.pose = Toon.HURT;
+            else if (r.finished && r.foul) t.pose = Toon.SAD;
+            else if (r.finished && r.v < 2) t.pose = Toon.HAPPY;
+            else if (r.v > 3) { t.pose = Toon.RUN; t.walkSpeed = Math.max(0.6f, r.v * 0.28f); }
+            else if (r.v > 0.3f) { t.pose = Toon.WALK; t.walkSpeed = Math.max(0.5f, r.v * 0.5f); }
+            else t.pose = Toon.IDLE;
+            if (air && !wasAir[i]) t.jump(1);
+            if (!air && wasAir[i]) t.land(1);
+            wasAir[i] = air;
+            t.update(dt);
         }
 
         // ------------------------------------------------------------ 流程
@@ -181,7 +221,7 @@ public class SprintActivity extends Activity {
             Runner a = rs[1];
             a.aiTarget = baby ? 4.0f + random.nextFloat() * 0.6f : 8.1f + random.nextFloat() * 0.8f;
             a.aiJumpAt = event == LONG ? FOUL_LINE - (baby ? 1.5f : 0.4f + random.nextFloat() * 1.4f) : 0;
-            bits.clear(); pops.clear();
+            bits.clear(); ui.fx.clear();
             state = READY; stateT = 0; readyStep = -1; raceT = 0; cheer = 0;
             goAt = 1.8f + random.nextFloat() * 0.5f;
         }
@@ -205,7 +245,7 @@ public class SprintActivity extends Activity {
 
         boolean back() {
             if (state == READY || state == RUN || state == FINISH) { pause(); sound(Sfx.CLICK); return false; }
-            if (state == PICK) { state = TITLE; cardT = 0.5f; sound(Sfx.CLICK); return false; }
+            if (state == PICK) { state = TITLE; cardT = 0.2f; sound(Sfx.CLICK); return false; }
             if (state == CEREMONY || state == OVER) { state = PICK; cardT = 0; if (music != null) music.pause(); return false; }
             return true;
         }
@@ -230,7 +270,7 @@ public class SprintActivity extends Activity {
             }
             if (repeat > 0) return true;
             if (isOk(k)) {
-                if (state == TITLE) { state = PICK; cardT = 0.3f; sound(Sfx.CLICK); }
+                if (state == TITLE) { state = PICK; cardT = 0.12f; sound(Sfx.CLICK); }
                 else if (state == PICK) { startMeet(); sound(Sfx.CLICK); }
                 else if (state == PAUSE) {
                     state = pausedFrom; lastFrame = 0; sound(Sfx.CLICK);
@@ -252,8 +292,8 @@ public class SprintActivity extends Activity {
                 case KeyEvent.KEYCODE_DPAD_LEFT:
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
                     boolean left = k == KeyEvent.KEYCODE_DPAD_LEFT;
-                    if (state == TITLE) { players = 1 - players; prefs.edit().putInt("players", players).apply(); cardT = Math.min(cardT, 0.75f); sound(Sfx.CLICK); }
-                    else if (state == PICK) { pick = (pick + (left ? 3 : 1)) % 4; prefs.edit().putInt("pick", pick).apply(); cardT = Math.min(cardT, 0.75f); sound(Sfx.CLICK); }
+                    if (state == TITLE) { players = 1 - players; prefs.edit().putInt("players", players).apply(); cardT = Math.min(cardT, 0.3f); sound(Sfx.CLICK); }
+                    else if (state == PICK) { pick = (pick + (left ? 3 : 1)) % 4; prefs.edit().putInt("pick", pick).apply(); cardT = Math.min(cardT, 0.3f); sound(Sfx.CLICK); }
                     else if (state == PAUSE && left) startEvent();
                     return true;
             }
@@ -274,6 +314,7 @@ public class SprintActivity extends Activity {
             if (r.stumbleT < 0.4f) gain *= 0.4f;
             r.v = Math.min(11.5f, r.v + gain);
             r.tapPulse = 1;
+            toons[i].poke();
             sound(Sfx.STEP);
         }
 
@@ -338,12 +379,14 @@ public class SprintActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
+            ui.fx.update(dt);
+            for (int i = 0; i < 2; i++) syncToon(i, dt);
+            mascot.update(dt);
             for (Iterator<Bit> it = bits.iterator(); it.hasNext(); ) {
                 Bit b = it.next(); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += (b.star ? 250 : 900) * dt;
                 if (b.life <= 0) it.remove();
             }
-            cardT = Math.min(1, cardT + dt / 0.4f);
+            cardT = Math.min(60, cardT + dt);
             shake = Math.max(0, shake - dt);
             for (Runner r : rs) {
                 r.tapPulse = Math.max(0, r.tapPulse - dt * 5);
@@ -433,6 +476,7 @@ public class SprintActivity extends Activity {
                     if (r.h < HURDLE_H) {   // 没跳过去：栏架倒了，慢下来
                         r.knocked[k] = true; r.knockT[k] = 0;
                         r.v *= baby ? 0.75f : 0.45f; r.stumbleT = 0;
+                        toons[i].hurt();
                         pop(i, RUN_X, GROUND - 200, "哎呀！", Color.rgb(255, 171, 145), 40);
                         sound(Sfx.KNOCK);
                         if (lane(i) == 0) shake = 0.12f;
@@ -550,7 +594,7 @@ public class SprintActivity extends Activity {
 
         /** 飘字。lane = -1 表示画在整个屏幕上，否则 (x, y) 是那条跑道里的屏幕坐标。 */
         private void pop(int lane, float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.lane = lane; p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.1f; pops.add(p);
+            ui.fx.text(x, lane < 0 ? y : y + LANE_TOP + lane * (LANE_H + 6), s, color, size);
         }
 
         private static String fmt1(float v) { int t = Math.round(v * 10); return t / 10 + "." + t % 10; }
@@ -558,17 +602,10 @@ public class SprintActivity extends Activity {
 
         // ------------------------------------------------------------ 缓动
 
-        private static float easeOutCubic(float t) { float u = 1 - t; return 1 - u * u * u; }
-        private static float easeInCubic(float t) { return t * t * t; }
+        private static float easeOutCubic(float t) { return Ui.outCubic(t); }
         private static float easeInOutSine(float t) { return (float) (-(Math.cos(Math.PI * t) - 1) / 2); }
-        private static float easeOutBack(float t) { float c1 = 1.70158f, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; }
-        private static float easeOutBounce(float t) {
-            float n1 = 7.5625f, d1 = 2.75f;
-            if (t < 1 / d1) return n1 * t * t;
-            if (t < 2 / d1) { t -= 1.5f / d1; return n1 * t * t + 0.75f; }
-            if (t < 2.5f / d1) { t -= 2.25f / d1; return n1 * t * t + 0.9375f; }
-            t -= 2.625f / d1; return n1 * t * t + 0.984375f;
-        }
+        private static float easeOutBack(float t) { return Ui.outBack(t); }
+        private static float easeOutBounce(float t) { return Ui.outBounce(t); }
 
         // ------------------------------------------------------------ 绘制
 
@@ -577,6 +614,13 @@ public class SprintActivity extends Activity {
         private float Y(float y) { return oy + y * s; }
         private Shader sky;
         private int shaderH = -1;
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
+            float k = Math.min(w / W, h / H);
+            ui.frame(k, (w - W * k) / 2, (h - H * k) / 2, w, h);
+        }
 
         @Override
         protected void onDraw(Canvas c) {
@@ -597,23 +641,9 @@ public class SprintActivity extends Activity {
                 for (int i = 0; i < 2; i++) drawLane(c, i);
                 if (state == READY) drawReady(c);
             }
-            for (Pop p : pops) if (p.lane < 0) drawPop(c, p, 0);
+            ui.fx.draw(c);
             drawHud(c);
             if ((state == TITLE || state == PICK || state == PAUSE || state == OVER) && cardT > 0) drawCard(c, w, h);
-        }
-
-        private void drawPop(Canvas c, Pop p, float dy) {
-            float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-            float y = p.y + dy - 60 * easeOutCubic(t);
-            int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-            text.setTextSize(p.size * s);
-            c.save();
-            c.scale(k, k, X(p.x), Y(y));
-            text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-            c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-            text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-            c.drawText(p.s, X(p.x), Y(y), text);
-            c.restore();
         }
 
         private void drawLane(Canvas c, int i) {
@@ -636,16 +666,8 @@ public class SprintActivity extends Activity {
                     if (seed % 5 == 0) continue;
                     float hx = col * 44 - par + (row % 2) * 22, hy = top + 32 + row * 46;
                     float b = (float) Math.abs(Math.sin(time * (6 + seed % 3) + seed)) * bounce;
-                    int[] shirts = {Color.rgb(239, 83, 80), Color.rgb(255, 202, 40), Color.rgb(102, 187, 106), Color.rgb(171, 71, 188), Color.rgb(255, 255, 255), Color.rgb(66, 165, 245)};
-                    paint.setColor(shirts[seed % shirts.length]);
-                    rect.set(X(hx - 15), Y(hy - b + 4), X(hx + 15), Y(hy + 28));
-                    c.drawRoundRect(rect, 10 * s, 10 * s, paint);
-                    paint.setColor(seed % 3 == 0 ? Color.rgb(255, 204, 128) : Color.rgb(255, 224, 178));
-                    c.drawCircle(X(hx), Y(hy - b - 6), 11 * s, paint);
-                    if (cheer > 0.6f && seed % 4 == 1) {   // 举起的小手
-                        c.drawCircle(X(hx - 16), Y(hy - b - 18), 5 * s, paint);
-                        c.drawCircle(X(hx + 16), Y(hy - b - 18), 5 * s, paint);
-                    }
+                    fan(c, hx, hy, b, 1, SHIRTS[seed % SHIRTS.length], seed % 3 == 0 ? Color.rgb(255, 204, 128) : Color.rgb(255, 224, 178),
+                            cheer > 0.6f && seed % 4 == 1);
                 }
             }
             // 广告牌一样的彩条
@@ -709,21 +731,26 @@ public class SprintActivity extends Activity {
                 if (b.star) { text.setTextSize(26 * s); text.setColor((b.color & 0x00FFFFFF) | (a << 24)); c.drawText("★", X(sx), Y(sy), text); }
                 else { paint.setColor((b.color & 0x00FFFFFF) | (a << 24)); c.drawCircle(X(sx), Y(sy), 6 * s, paint); }
             }
-            for (Pop p : pops) if (p.lane == i) drawPop(c, p, top);
             // 跑道左上角：名字 + 成绩
             String info;
             if (event == LONG) info = r.ljPhase == 3 || (r.finished && r.foul) ? (r.foul ? "犯规" : fmt2(r.result) + " 米") : Math.max(0, Math.round(FOUL_LINE - r.d)) + " 米到线";
             else info = r.finished ? fmt1(Math.min(99.9f, r.finishT)) + " 秒" : Math.min(100, (int) r.d) + " 米";
-            String str = name(i) + "  " + info;
-            float size = 30 * s, wp = Math.max(pw("电脑  88 米到线", size), pw(str, size));
-            pill(c, X(30) + wp / 2, Y(top + 30), str, size, Color.WHITE, 1, wp, jersey(i));
+            float wp = 360;
+            ui.pill(c, 30, top + 8, wp, null, name(i) + "  " + info, Toon.dark(jersey(i), 0.92f), 0);
             // 速度条
             float vv = Math.min(1, r.v / 11.5f);
-            paint.setColor(Color.argb(110, 0, 0, 0));
-            rect.set(X(30), Y(top + 62), X(30) + wp, Y(top + 74));
-            c.drawRoundRect(rect, 6 * s, 6 * s, paint);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(X(30) - 3 * s, Y(top + 82) - 3 * s, X(30 + wp) + 3 * s, Y(top + 96) + 3 * s);
+            c.drawRoundRect(rect, 9 * s, 9 * s, paint);
+            paint.setColor(Color.rgb(84, 110, 122));
+            rect.set(X(30), Y(top + 82), X(30 + wp), Y(top + 96));
+            c.drawRoundRect(rect, 7 * s, 7 * s, paint);
             paint.setColor(Color.rgb(255, 213, 79));
-            if (vv > 0.01f) { rect.set(X(30), Y(top + 62), X(30) + wp * vv, Y(top + 74)); c.drawRoundRect(rect, 6 * s, 6 * s, paint); }
+            if (vv > 0.01f) {
+                rect.set(X(30), Y(top + 82), X(30 + wp * vv), Y(top + 96)); c.drawRoundRect(rect, 7 * s, 7 * s, paint);
+                paint.setColor(Color.argb(120, 255, 255, 255));
+                rect.set(X(36), Y(top + 84), X(Math.max(36, 30 + wp * vv - 6)), Y(top + 88)); c.drawRoundRect(rect, 2 * s, 2 * s, paint);
+            }
             // 跳远定角度：在人旁边画一个量角器
             if (event == LONG && r.ljPhase == 1) drawGauge(c, r.d * PPM - r.cam + 110, gy - 60, r.angle);
             c.restore();
@@ -771,6 +798,11 @@ public class SprintActivity extends Activity {
             c.translate(X(hx), Y(gy));
             c.scale(s, s);
             if (r.knocked[k]) c.rotate(80 * easeOutBounce(r.knockT[k]), 10, 0);   // 被碰倒：往前倒下
+            paint.setColor(Toon.OUTLINE);
+            c.drawRect(-16.5f, -HURDLE_H, -5.5f, 0, paint);
+            c.drawRect(5.5f, -HURDLE_H, 16.5f, 0, paint);
+            c.drawRect(-22.5f, -HURDLE_H - 14.5f, 22.5f, -HURDLE_H + 2.5f, paint);
+            c.drawRect(-22.5f, -6.5f, 22.5f, 2.5f, paint);
             paint.setColor(Color.rgb(224, 224, 224));
             c.drawRect(-14, -HURDLE_H, -8, 0, paint);
             c.drawRect(8, -HURDLE_H, 14, 0, paint);
@@ -778,6 +810,8 @@ public class SprintActivity extends Activity {
                 paint.setColor(b % 2 == 0 ? Color.WHITE : Color.rgb(229, 57, 53));
                 c.drawRect(-20 + b * 10, -HURDLE_H - 12, -10 + b * 10, -HURDLE_H, paint);
             }
+            paint.setColor(Color.argb(110, 255, 255, 255));
+            c.drawRect(-18, -HURDLE_H - 11, 18, -HURDLE_H - 8, paint);
             paint.setColor(Color.rgb(97, 97, 97));
             c.drawRect(-20, -4, 20, 0, paint);
             c.restore();
@@ -802,127 +836,54 @@ public class SprintActivity extends Activity {
             c.drawText("按 OK 起跳！", X(x + 20), Y(y - R - 14), text);
         }
 
-        /** 卡通小运动员。(x, y) 是脚底中心的虚拟坐标。 */
+        /** 小运动员（共享角色库 Toon）。(x, y) 是脚底中心的虚拟坐标。 */
         private void drawRunner(Canvas c, int i, float x, float y, float k, boolean podium) {
             Runner r = rs[i];
-            boolean air = !podium && (r.jumpT >= 0 || (event == LONG && r.ljPhase == 2));
-            boolean crouch = !podium && event == LONG && r.ljPhase == 1;
-            boolean sitSand = !podium && event == LONG && r.ljPhase == 3;
-            boolean cheerPose = podium || (r.finished && r.v < 2 && !sitSand && !(r.foul));
-            float sp = Math.min(1, r.v / 9f);
-            float swing = podium ? 0 : (float) Math.sin(r.phase * Math.PI) * (20 + 30 * sp);
-            float bob = podium || air ? 0 : Math.abs((float) Math.cos(r.phase * Math.PI)) * 6 * sp;
-            float lean = podium ? 0 : 6 + 10 * sp;
-            if (r.stumbleT < 0.4f && !podium) lean += 25 * (float) Math.sin(r.stumbleT / 0.4f * Math.PI);
-            if (cheerPose) lean = 0;
-            float squash = 1 + (podium ? 0 : 0.08f * r.tapPulse);
-            c.save();
-            c.translate(X(x), Y(y));
-            c.scale(s * k, s * k);
-            paint.setColor(Color.argb(60, 0, 0, 0));   // 影子（离地越高越小）
             float hh = podium ? 0 : r.h, sh = 1 - Math.min(0.6f, hh / 200f);
-            rect.set(-34 * sh, hh - 6, 34 * sh, hh + 8);
+            paint.setColor(Color.argb(60, 0, 0, 0));   // 影子留在地上（离地越高越小）
+            rect.set(X(x - 34 * sh * k), Y(y + hh - 6 * k), X(x + 34 * sh * k), Y(y + hh + 8 * k));
             c.drawOval(rect, paint);
-            c.translate(0, -bob);
-            float tp = squash - 1;   // 每按一下：轻轻压扁再弹回
-            c.scale(1 + tp * 0.6f, 1 - tp * 0.6f);
-            if (crouch) c.translate(0, 14);
-            c.rotate(lean);
-            int skin = Color.rgb(255, 213, 170), shirt = jersey(i), shorts = Color.rgb(55, 71, 79);
-            // 后腿 / 后臂
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeWidth(15);
-            if (sitSand) {
-                paint.setColor(skin);
-                c.drawLine(-6, -36, 34, -20, paint); c.drawLine(4, -36, 40, -26, paint);
-            } else if (air) {
-                paint.setColor(skin);
-                c.drawLine(-4, -50, 26, -40, paint); c.drawLine(26, -40, 14, -14, paint);
-                c.drawLine(4, -50, 36, -52, paint); c.drawLine(36, -52, 30, -24, paint);
-            } else if (crouch) {
-                paint.setColor(skin);
-                c.drawLine(-4, -50, -24, -26, paint); c.drawLine(-24, -26, -10, 0, paint);
-                c.drawLine(4, -50, 22, -24, paint); c.drawLine(22, -24, 18, 0, paint);
-            } else {
-                limb(c, 0, -50, 90 - swing, 30, 90 + Math.max(0, -swing) * 1.2f, 28, skin);
-                limb(c, 0, -50, 90 + swing, 30, 90 + Math.max(0, swing) * 1.2f, 28, skin);
-            }
-            // 身体
-            paint.setColor(shorts);
-            rect.set(-17, -62, 17, -40);
-            c.drawRoundRect(rect, 8, 8, paint);
-            paint.setColor(shirt);
-            rect.set(-20, -112, 20, -56);
-            c.drawRoundRect(rect, 14, 14, paint);
-            paint.setColor(Color.WHITE);   // 号码布
-            rect.set(-12, -98, 12, -74);
-            c.drawRoundRect(rect, 4, 4, paint);
-            text.setTextSize(18);
-            text.setColor(Color.rgb(33, 33, 33));
-            c.drawText(cpu(i) ? "C" : String.valueOf(i + 1), 0, -80, text);
-            // 手臂
-            if (cheerPose) {
-                paint.setColor(skin);
-                c.drawLine(-14, -104, -34, -146, paint); c.drawLine(14, -104, 34, -146, paint);
-            } else if (air || crouch) {
-                paint.setColor(skin);
-                c.drawLine(0, -104, crouch ? -30 : 30, crouch ? -80 : -136, paint);
-                c.drawLine(0, -104, crouch ? -20 : 40, crouch ? -70 : -120, paint);
-            } else {
-                limb(c, 0, -104, 90 + swing, 24, 90 + swing - 70, 22, skin);
-                limb(c, 0, -104, 90 - swing, 24, 90 - swing - 70, 22, skin);
-            }
-            // 头
-            paint.setColor(skin);
-            c.drawCircle(4, -136, 25, paint);
-            paint.setColor(i == 0 ? Color.rgb(93, 64, 55) : cpu(i) ? Color.rgb(255, 160, 0) : Color.rgb(33, 33, 33));
-            rect.set(-22, -164, 30, -136);
-            c.drawArc(rect, 180, 180, true, paint);
-            paint.setColor(shirt);   // 头带
-            c.drawRect(-21, -148, 29, -141, paint);
-            paint.setColor(Color.rgb(40, 30, 30));
-            if (cheerPose) {
-                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3.5f);
-                rect.set(8, -136, 20, -128); c.drawArc(rect, 200, 140, false, paint);
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Color.rgb(198, 40, 40));
-                rect.set(8, -126, 24, -116); c.drawArc(rect, 0, 180, true, paint);
-            } else {
-                c.drawCircle(15, -134, 4, paint);
-                paint.setColor(Color.rgb(198, 40, 40));
-                rect.set(14, -124, 24, -118); c.drawRoundRect(rect, 3, 3, paint);
-            }
-            paint.setColor(Color.argb(120, 255, 138, 128));
-            c.drawCircle(4, -124, 5, paint);
-            c.restore();
+            toons[i].draw(c, X(x), Y(y), 165 * k * s);
         }
 
-        /** 两节的手脚：从 (x, y) 先朝 a1 度伸 l1，再朝 a2 度伸 l2（0° 朝右，90° 朝下）。 */
-        private void limb(Canvas c, float x, float y, float a1, float l1, float a2, float l2, int color) {
-            double r1 = Math.toRadians(a1), r2 = Math.toRadians(a2);
-            float x1 = x + (float) Math.cos(r1) * l1, y1 = y + (float) Math.sin(r1) * l1;
-            float x2 = x1 + (float) Math.cos(r2) * l2, y2 = y1 + (float) Math.sin(r2) * l2;
-            paint.setColor(color);
-            c.drawLine(x, y, x1, y1, paint);
-            c.drawLine(x1, y1, x2, y2, paint);
+        /** 看台上的小观众：人太多，用简化画法，但同样是深色描边 + 明暗 + 高光。 */
+        private void fan(Canvas c, float hx, float hy, float b, float k, int shirt, int skin, boolean hands) {
+            float o = 2.5f * s;
+            rect.set(X(hx - 15 * k), Y(hy - b + 4), X(hx + 15 * k), Y(hy + 28 * k));
+            paint.setColor(Toon.OUTLINE);
+            rect.inset(-o, -o);
+            c.drawRoundRect(rect, 10 * s + o, 10 * s + o, paint);
+            c.drawCircle(X(hx), Y(hy - b - 6), 11 * k * s + o, paint);
+            if (hands) {
+                c.drawCircle(X(hx - 16), Y(hy - b - 18), 5 * s + o, paint);
+                c.drawCircle(X(hx + 16), Y(hy - b - 18), 5 * s + o, paint);
+            }
+            rect.inset(o, o);
+            paint.setColor(Toon.dark(shirt, 0.8f));   // 下半身暗一点
+            c.drawRoundRect(rect, 10 * s, 10 * s, paint);
+            paint.setColor(shirt);
+            rect.bottom = Y(hy + 17 * k);
+            c.drawRoundRect(rect, 10 * s, 10 * s, paint);
+            paint.setColor(skin);
+            c.drawCircle(X(hx), Y(hy - b - 6), 11 * k * s, paint);
+            if (hands) {
+                c.drawCircle(X(hx - 16), Y(hy - b - 18), 5 * s, paint);
+                c.drawCircle(X(hx + 16), Y(hy - b - 18), 5 * s, paint);
+            }
+            paint.setColor(Color.argb(150, 255, 255, 255));   // 小高光
+            c.drawCircle(X(hx - 4 * k), Y(hy - b - 10), 3.2f * k * s, paint);
         }
 
         private void drawReady(Canvas c) {
             String str = readyStep <= 0 ? "各就位…" : readyStep == 1 ? "预备…" : "跑！";
             float t = readyStep <= 0 ? stateT : stateT - 0.9f;
             float k = easeOutBack(Math.min(1, t / 0.3f));
-            text.setTextSize(110 * s);
             c.save();
-            c.scale(k, k, X(800), Y(500));
-            text.setColor(Color.argb(120, 0, 0, 0));
-            c.drawText(str, X(800) + 5 * s, Y(540) + 5 * s, text);
-            text.setColor(Color.WHITE);
-            c.drawText(str, X(800), Y(540), text);
+            c.scale(k, k, ui.X(800), ui.Y(500));
+            ui.label(c, str, 800, 540, 110, Color.WHITE, Toon.OUTLINE, Paint.Align.CENTER);
             c.restore();
-            text.setTextSize(36 * s);
-            text.setColor(Color.argb(240, 255, 255, 255));
             String tip = event == DASH ? "◀ ▶ 左右交替连按，越快越好" : event == HURDLE ? "◀ ▶ 交替跑，栏架前按 OK 跳" : "◀ ▶ 助跑，白线前按 OK 起跳，再按 OK 定角度";
-            c.drawText(tip, X(800), Y(630), text);
+            ui.label(c, tip, 800, 630, 36, Color.WHITE, Toon.OUTLINE, Paint.Align.CENTER);
         }
 
         private void drawPodium(Canvas c) {
@@ -935,12 +896,7 @@ public class SprintActivity extends Activity {
                 int seed = (col * 11 + row * 5) & 255;
                 float b = (float) Math.abs(Math.sin(time * 7 + seed)) * 12;
                 float hx = 20 + col * 42 + (row % 2) * 21, hy = 190 + row * 50;
-                int[] shirts = {Color.rgb(239, 83, 80), Color.rgb(255, 202, 40), Color.rgb(102, 187, 106), Color.rgb(171, 71, 188), Color.WHITE, Color.rgb(66, 165, 245)};
-                paint.setColor(shirts[seed % shirts.length]);
-                rect.set(X(hx - 14), Y(hy - b + 4), X(hx + 14), Y(hy + 26));
-                c.drawRoundRect(rect, 9 * s, 9 * s, paint);
-                paint.setColor(Color.rgb(255, 224, 178));
-                c.drawCircle(X(hx), Y(hy - b - 6), 10 * s, paint);
+                fan(c, hx, hy, b, 0.93f, SHIRTS[seed % SHIRTS.length], Color.rgb(255, 224, 178), false);
             }
             float rise = easeOutCubic(Math.min(1, (state == OVER ? 1 : stateT) / 0.6f));
             int first = eventWinner < 0 ? 0 : eventWinner, second = 1 - first;
@@ -953,9 +909,20 @@ public class SprintActivity extends Activity {
             if (tie) { px[0] = 660; px[1] = 940; ph[1] = 230; }
             for (int p = 0; p < 2; p++) {
                 float hgt = ph[p] * rise, top = 760 - hgt;
-                paint.setColor(p == 0 || tie ? Color.rgb(255, 213, 79) : Color.rgb(207, 216, 220));
+                int pc = p == 0 || tie ? Color.rgb(255, 213, 79) : Color.rgb(207, 216, 220);
+                float o = 3.5f * s;
+                paint.setColor(Toon.OUTLINE);
+                rect.set(X(px[p] - 120) - o, Y(top) - o, X(px[p] + 120) + o, Y(760) + o);
+                c.drawRoundRect(rect, 14 * s + o, 14 * s + o, paint);
+                paint.setColor(Toon.dark(pc, 0.86f));
                 rect.set(X(px[p] - 120), Y(top), X(px[p] + 120), Y(760));
                 c.drawRoundRect(rect, 14 * s, 14 * s, paint);
+                paint.setColor(pc);
+                rect.set(X(px[p] - 120), Y(top), X(px[p] + 120), Y(Math.min(760, top + hgt * 0.55f)));
+                c.drawRoundRect(rect, 14 * s, 14 * s, paint);
+                paint.setColor(Color.argb(100, 255, 255, 255));
+                rect.set(X(px[p] - 100), Y(top + 8), X(px[p] + 100), Y(Math.min(760, top + 18)));
+                c.drawRoundRect(rect, 5 * s, 5 * s, paint);
                 text.setTextSize(80 * s);
                 text.setColor(Color.argb(200, 255, 255, 255));
                 c.drawText(p == 0 || tie ? "1" : "2", X(px[p]), Y(top + 90), text);
@@ -972,6 +939,8 @@ public class SprintActivity extends Activity {
                     paint.setColor(jersey(who));
                     c.drawLine(X(px[p] - 18), Y(dropY - 50), X(px[p]), Y(dropY), paint);
                     c.drawLine(X(px[p] + 18), Y(dropY - 50), X(px[p]), Y(dropY), paint);
+                    paint.setColor(Toon.OUTLINE);
+                    c.drawCircle(X(px[p]), Y(dropY + 14), 23 * s, paint);
                     paint.setColor(mc);
                     c.drawCircle(X(px[p]), Y(dropY + 14), 20 * s, paint);
                     paint.setColor(Color.argb(140, 255, 255, 255));
@@ -985,23 +954,21 @@ public class SprintActivity extends Activity {
             // 横幅文字
             String title = EVENTS[event] + (tie ? " · 一样快，都是冠军！" : " · " + name(first) + " 冠军！");
             float k = easeOutBack(Math.min(1, stateT / 0.4f));
-            text.setTextSize(58 * s);
             c.save();
-            c.scale(k, k, X(800), Y(500));
-            text.setColor(Color.argb(120, 0, 0, 0));
-            c.drawText(title, X(800) + 4 * s, Y(510) + 4 * s, text);
-            text.setColor(Color.WHITE);
-            c.drawText(title, X(800), Y(510), text);
+            c.scale(k, k, ui.X(800), ui.Y(500));
+            ui.label(c, title, 800, 510, 58, Color.WHITE, Toon.OUTLINE, Paint.Align.CENTER);
             c.restore();
-            text.setTextSize(34 * s);
-            text.setColor(Color.rgb(255, 241, 118));
             String res = name(0) + " " + result(0) + "　　" + name(1) + " " + result(1) + (newRecord ? "　新纪录！" : "");
-            c.drawText(res, X(800), Y(570), text);
+            ui.label(c, res, 800, 570, 34, Color.rgb(255, 241, 118), Toon.OUTLINE, Paint.Align.CENTER);
             boolean lostToCpu = players == 0 && eventWinner == 1;
-            text.setTextSize(36 * s * (1 + 0.04f * (float) Math.sin(time * 4)));
-            text.setColor(Color.WHITE);
             String hint = pick == ALL && event < LONG ? "按 OK 去下一项：" + EVENTS[event + 1] : pick == ALL ? "按 OK 看总成绩" : "按 OK 继续";
-            if (stateT > 1.2f) c.drawText((lostToCpu ? "差一点点！" : "") + hint, X(800), Y(850), text);
+            if (stateT > 1.2f) {
+                float hk = (1 + 0.04f * (float) Math.sin(time * 4)) * easeOutBack(Math.min(1, (stateT - 1.2f) / 0.3f));
+                c.save();
+                c.scale(hk, hk, ui.X(800), ui.Y(840));
+                ui.label(c, (lostToCpu ? "差一点点！" : "") + hint, 800, 852, 36, Color.WHITE, Toon.OUTLINE, Paint.Align.CENTER);
+                c.restore();
+            }
         }
 
         private String result(int i) {
@@ -1010,111 +977,78 @@ public class SprintActivity extends Activity {
             return r.finishT >= 900 ? "没跑完" : fmt1(r.finishT) + " 秒";
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed, int dot) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, phh = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(110, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - phh / 2, cx + pw / 2, cy + phh / 2);
-            c.drawRoundRect(rect, phh / 2, phh / 2, paint);
-            float pad = size * 0.7f;
-            if (dot != 0) {   // 左边一个队服颜色的小圆点
-                paint.setColor(dot);
-                c.drawCircle(cx - pw / 2 + size * 0.75f, cy, size * 0.32f, paint);
-                pad = size * 1.4f;
-            }
-            text.setColor(fg);
-            if (pwFixed > 0) {
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + pad, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
+        /** 文字固定不变的胶囊：宽度按文字量一次（数字不在里面变，不会晃）。 */
+        private float textW(String str, boolean icon) {
+            ui.text.setTextSize(36 * ui.s);
+            return ui.text.measureText(str) / ui.s + (icon ? 64 + 4 + 26 : 44);
         }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 2.1f; }
 
         private void drawHud(Canvas c) {
             if (state == TITLE || state == PICK) return;
-            float size = 34 * s, cy = Y(56);
             String ev = (pick == ALL ? "全能 " + (event + 1) + "/3 · " : "") + EVENTS[event];
             if (state == OVER) ev = "全能总成绩";
-            pill(c, X(800), cy, ev, size, Color.rgb(255, 241, 118), 1, 0, 0);
-            if (state == RUN || state == FINISH || state == READY || state == PAUSE) {
-                String ts = "⏱ " + fmt1(Math.min(99.9f, raceT)) + " 秒";
-                float wt = Math.max(pw("⏱ 88.8 秒", size), pw(ts, size));
-                pill(c, X(W - 40) - wt / 2, cy, ts, size, Color.WHITE, 1, wt, 0);
-            }
+            float we = textW(ev, true);
+            ui.pill(c, W / 2 - we / 2, 26, we, "🏃", ev, 0xFF5C6BC0, 0);
+            if (state == RUN || state == FINISH || state == READY || state == PAUSE)
+                ui.pill(c, W - 40 - 240, 26, 240, "⏱", fmt1(Math.min(99.9f, raceT)) + " 秒", 0xFF26A69A, 0);
+            float bx = 40;
             if (pick == ALL && state != OVER) {
-                String ms = "🥇 " + gold[0] + " : " + gold[1];
-                float wm = Math.max(pw("🥇 8 : 8", size), pw(ms, size));
-                pill(c, X(40) + wm / 2, cy, ms, size, Color.WHITE, 1, wm, 0);
+                ui.pill(c, 40, 26, 210, "🥇", gold[0] + " : " + gold[1], 0xFFFFA000, 0);
+                bx = 40 + 210 + 16;
             }
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wb = pw(bs, size * 0.8f);
-                float bx = pick == ALL && state != OVER ? X(40) + pw("🥇 8 : 8", size) + size * 0.5f + wb / 2 : X(40) + wb / 2;
-                pill(c, bx, cy, bs, size * 0.8f, Color.rgb(255, 205, 210), 1, wb, 0);
-            }
+            if (baby) ui.pill(c, bx, 26, 260, "👶", "宝宝模式", 0xFFF06292, 0);
         }
 
         private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = 900 * s, ch = 540 * s, cx = X(800), cy = Y(470), rad = 36 * s;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(242, 30, 60, 100));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
             String title, sub, l1, l2 = null, hint;
-            int tc = Color.rgb(255, 213, 79);
+            int tc = 0xFFE53935, accent = 0xFFEF5350;
+            boolean menu = false;
+            float ts = 80;
             if (state == TITLE) {
-                title = "运动会"; sub = "◀  " + PLAYERS[players] + "  ▶";
+                title = "运动会"; sub = PLAYERS[players]; menu = true;
                 l1 = "100 米跑 · 跨栏 · 跳远，比完上颁奖台";
                 l2 = players == 0 ? "遥控器或手柄都能玩" : "遥控器是 1P（红），手柄是 2P（蓝）";
                 hint = "按 OK 键选项目";
+                mascot.pose = Toon.RUN; mascot.walkSpeed = 1.4f;
             } else if (state == PICK) {
-                title = "选项目"; sub = "◀  " + EVENTS[pick] + "  ▶";
+                title = "选项目"; sub = EVENTS[pick]; menu = true; accent = 0xFF42A5F5; tc = 0xFF1E88E5;
                 if (pick == DASH) l1 = "◀ ▶ 左右交替连按，越快跑得越快";
                 else if (pick == HURDLE) l1 = "左右交替跑，到栏架前按 OK 跳过去";
                 else if (pick == LONG) l1 = "助跑后在白线前按 OK 起跳，再按 OK 定角度";
                 else l1 = "三项连着比，看谁的金牌多";
                 l2 = recordLine();
                 hint = "按 OK 键开始";
+                mascot.pose = Toon.WAVE;
             } else if (state == PAUSE) {
-                title = "暂停"; sub = EVENTS[event];
+                title = "暂停"; sub = EVENTS[event]; accent = 0xFFFFA000; tc = 0xFFFF8F00;
                 l1 = "◀ 这一项重新比　　再按 返回 退出"; hint = "按 OK 键继续";
+                mascot.pose = Toon.THINK;
             } else {
                 boolean tie = gold[0] == gold[1];
                 int wnr = gold[0] > gold[1] ? 0 : 1;
+                boolean lost = players == 0 && wnr == 1 && !tie;
                 title = tie ? "金牌一样多，都是冠军！" : players == 0 && wnr == 1 ? "电脑拿了全能冠军" : name(wnr) + " 全能冠军！";
-                tc = Color.WHITE;
+                ts = 60; accent = lost ? 0xFFFF7043 : 0xFFFFA000; tc = lost ? 0xFFFF7043 : 0xFFFF8F00;
                 sub = name(0) + " 🥇" + gold[0] + " 🥈" + silver[0] + "　　" + name(1) + " 🥇" + gold[1] + " 🥈" + silver[1];
-                l1 = players == 0 && wnr == 1 && !tie ? "差一点点！真棒，按 OK 再来一次吧！" : "大家都好棒！";
+                l1 = lost ? "差一点点！真棒，按 OK 再来一次吧！" : "大家都好棒！";
                 hint = "按 OK 键再比一次";
+                mascot.pose = lost ? Toon.SAD : Toon.HAPPY;
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize((state == OVER ? 64 : 82) * s);
-            c.drawText(title, cx, y + ch * 0.2f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(42 * s);
-            c.drawText(sub, cx, y + ch * 0.36f, text);
-            text.setTextSize(28 * s);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * 0.5f, text);
-            if (l2 != null) c.drawText(l2, cx, y + ch * 0.59f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.71f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(42 * s * (1 + 0.04f * (float) Math.sin(time * 4)));
-            c.drawText(hint, cx, y + ch * 0.88f, text);
+            if (mascot.pose != Toon.RUN) mascot.walkSpeed = 1;
+            ui.beginCard(c, Math.max(0, cardT), 940, 580, accent);
+            mascot.draw(c, ui.X(440), ui.Y(712), 170 * ui.s);
+            ui.title(c, title, 800, 268, ts, tc);
+            if (menu) ui.button(c, 800, 348, 600, 74, "◀  " + sub + "  ▶", accent, 1);
+            else ui.center(c, sub, 800, 350, 40, 0xFFFFA000);
+            ui.center(c, l1, 800, 446, 30, 0xFF6D5A63);
+            if (l2 != null) ui.center(c, l2, 800, 494, 27, 0xFF8D7B83);
+            ui.hints(c, 572, "▲ 音乐：" + (musicOn ? "开" : "关"), "▼ 音效：" + (soundOn ? "开" : "关"));
+            float k = 1 + 0.04f * (float) Math.sin(time * 4);
+            c.save();
+            c.scale(k, k, ui.X(800), ui.Y(652));
+            ui.title(c, hint, 800, 666, 42, accent);
             c.restore();
+            ui.endCard(c);
         }
 
         private String recordLine() {

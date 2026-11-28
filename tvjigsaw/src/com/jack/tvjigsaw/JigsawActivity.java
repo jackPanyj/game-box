@@ -144,6 +144,16 @@ public class JigsawActivity extends Activity {
         private boolean up, down, lft, rgt;
         private float vx, vy, time, cardT, levelPulse, countPulse, ghostA, ghostPulse, finishT = -1, shownCount;
         private Shader bg;
+        private final Ui ui = new Ui();
+        private final Critter pal = makePal();
+
+        /** 卡片上陪着拼图的小猫。 */
+        private static Critter makePal() {
+            Critter k = Critter.cat();
+            k.body = 0xFFFFB74D;
+            k.rebuild();
+            return k;
+        }
         private int shaderH = -1;
 
         GameView(Context context) {
@@ -512,7 +522,9 @@ public class JigsawActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.4f);
+            cardT = Math.min(10, cardT + dt);
+            pal.pose = state == TITLE ? Toon.WAVE : state == PAUSE ? Toon.SIT : stars >= 2 ? Toon.HAPPY : Toon.SAD;
+            pal.update(dt);
             levelPulse = Math.max(0, levelPulse - dt * 3);
             countPulse = Math.max(0, countPulse - dt * 3);
             ghostPulse = Math.max(0, ghostPulse - dt * 3);
@@ -601,6 +613,7 @@ public class JigsawActivity extends Activity {
             int w = getWidth(), h = getHeight();
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
             if (shaderH != h) {
                 bg = new LinearGradient(0, 0, 0, h, Color.rgb(225, 245, 254), Color.rgb(179, 229, 252), Shader.TileMode.CLAMP);
                 shaderH = h;
@@ -765,116 +778,71 @@ public class JigsawActivity extends Activity {
             }
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(150, 1, 87, 155));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c) {
-            float size = 34 * s, cy = Y(80), left = X(40);
-            String a = Scenes.ICONS[PICS[level]] + " 第 " + (level + 1) + " 关";
-            float wa = Math.max(pw(Scenes.ICONS[0] + " 第 88 关", size), pw(a, size));
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(levelPulse * Math.PI), wa);
-            float x = left + wa + size * 0.6f;
+            ui.pill(c, 40, 48, 300, Scenes.ICONS[PICS[level]], "第 " + (level + 1) + " 关", 0xFF29B6F6, levelPulse);
+            float x = 355;
             if (state != TITLE) {
-                String b = "🧩 " + Math.round(shownCount) + " / " + pieces.size();
-                float wb = Math.max(pw("🧩 88 / 88", size), pw(b, size));
-                pill(c, x + wb / 2, cy, b, size, Color.rgb(255, 236, 130), 1 + 0.08f * (float) Math.sin(countPulse * Math.PI), wb);
-                x += wb + size * 0.6f;
+                ui.pill(c, x, 48, 300, "🧩", Math.round(shownCount) + " / " + pieces.size(), 0xFFFF9F43, countPulse);
+                x += 315;
             }
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, x + wbb / 2, cy, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
-        }
-
-        private void drawStars(Canvas c, float cx, float cy, float size, int n, float appear) {
-            for (int i = 0; i < 3; i++) {
-                float k = appear >= 9 ? 1 : easeOutBack(clamp01((appear - i * 0.18f) / 0.35f));
-                float x = cx + (i - 1) * size * 1.15f;
-                text.setTextSize(size * Math.max(0.01f, k));
-                text.setColor(i < n ? Color.rgb(255, 202, 40) : Color.argb(70, 255, 255, 255));
-                c.drawText("★", x, cy + size * 0.35f * k, text);
-            }
+            if (baby) ui.pill(c, x, 48, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
         private void drawCard(Canvas c, int w, int h) {
             float t = Math.max(0, cardT);
             boolean title = state == TITLE;
-            paint.setColor(Color.argb((int) ((title ? 60 : 110) * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            // 开始卡片放在右边托盘的位置，左边留着看图
-            float cw2 = (title ? 680 : 820) * s, ch2 = 600 * s, mx = title ? X((TX0 + TX1) / 2) : w / 2f, my = title ? Y(525) : h / 2f, rad = 40 * s;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, mx, my);
-            paint.setColor(Color.argb(245, 2, 119, 189));
-            rect.set(mx - cw2 / 2, my - ch2 / 2, mx + cw2 / 2, my + ch2 / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float top = my - ch2 / 2;
-            String hint;
+            String music = "▲ 音乐 " + (musicOn ? "开" : "关"), sfxs = "▼ 音效 " + (soundOn ? "开" : "关");
             if (title) {
-                text.setTextSize(76 * s); text.setColor(Color.rgb(255, 236, 130));
-                c.drawText("🧩 拼拼图", mx, top + 100 * s, text);
-                text.setTextSize(64 * s);
-                text.setColor(pick > 0 ? Color.WHITE : Color.argb(60, 255, 255, 255));
-                c.drawText("◀", mx - 230 * s, top + 225 * s, text);
-                text.setColor(pick < unlocked - 1 ? Color.WHITE : Color.argb(60, 255, 255, 255));
-                c.drawText("▶", mx + 230 * s, top + 225 * s, text);
+                // 开始卡片放在右边托盘的位置，左边留着看图：整张卡片平移过去，遮罩漏掉的边自己补上
+                float dx = (TX0 + TX1) / 2 - W / 2, dy = 525 - H / 2;
+                float fade = Ui.outCubic(Ui.clamp(t / 0.38f));
+                paint.setColor(Color.argb((int) (140 * fade), 25, 15, 35));
+                c.drawRect(0, 0, dx * s, h, paint);
+                c.drawRect(dx * s, 0, w, dy * s, paint);
+                c.save();
+                c.translate(dx * s, dy * s);
+                ui.beginCard(c, t, 680, 600, 0xFF29B6F6);
+                ui.title(c, "🧩 拼拼图", 800, 245, 70, 0xFF0288D1);
+                ui.label(c, "◀", 570, 380, 64, pick > 0 ? 0xFF0288D1 : 0xFFD7CCC8, 0, Paint.Align.CENTER);
+                ui.label(c, "▶", 1030, 380, 64, pick < unlocked - 1 ? 0xFF0288D1 : 0xFFD7CCC8, 0, Paint.Align.CENTER);
                 // 小格子图标：一看就知道切成几块
                 float k = 1 + 0.08f * (float) Math.sin(levelPulse * Math.PI);
                 int[] g = grid(pick);
-                float gw = 150 * s * k, gh = gw * BH / BW, gx = mx - gw / 2, gy = top + 205 * s - gh / 2;
-                paint.setColor(Color.rgb(255, 236, 130));
-                rect.set(gx, gy, gx + gw, gy + gh);
-                c.drawRoundRect(rect, 10 * s, 10 * s, paint);
-                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(4 * s); paint.setColor(Color.rgb(2, 119, 189));
-                for (int i = 1; i < g[0]; i++) c.drawLine(gx + gw * i / g[0], gy, gx + gw * i / g[0], gy + gh, paint);
-                for (int i = 1; i < g[1]; i++) c.drawLine(gx, gy + gh * i / g[1], gx + gw, gy + gh * i / g[1], paint);
+                float gw = 150 * k, gh = gw * BH / BW, gx = 800 - gw / 2, gy = 355 - gh / 2;
+                ui.panel(c, gx, gy, gx + gw, gy + gh, 10, 0xFFFFEC82);
+                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(4 * s); paint.setColor(0xFF0277BD);
+                for (int i = 1; i < g[0]; i++) c.drawLine(X(gx + gw * i / g[0]), Y(gy), X(gx + gw * i / g[0]), Y(gy + gh), paint);
+                for (int i = 1; i < g[1]; i++) c.drawLine(X(gx), Y(gy + gh * i / g[1]), X(gx + gw), Y(gy + gh * i / g[1]), paint);
                 paint.setStyle(Paint.Style.FILL);
-                text.setTextSize(40 * s); text.setColor(Color.WHITE);
-                c.drawText("第 " + (pick + 1) + " 关 · " + (g[0] * g[1]) + " 块", mx, top + 320 * s, text);
-                drawStars(c, mx, top + 375 * s, 40 * s, starsOf(pick), 9);
-                hint = "按 OK 开始";
-            } else if (state == PAUSE) {
-                text.setTextSize(80 * s); text.setColor(Color.rgb(255, 236, 130));
-                c.drawText("休息一下", mx, top + 120 * s, text);
-                text.setTextSize(60 * s); text.setColor(Color.WHITE);
-                c.drawText("🧩 " + placedCount + " / " + pieces.size(), mx, top + 230 * s, text);
-                text.setTextSize(32 * s); text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText("◀ 重来　　再按 返回 退出", mx, top + 320 * s, text);
-                hint = "按 OK 继续";
-            } else {
-                text.setTextSize(76 * s); text.setColor(Color.WHITE);
-                c.drawText("拼好啦，真棒！", mx, top + 115 * s, text);
-                drawStars(c, mx, top + 240 * s, 90 * s, stars, t);
-                text.setTextSize(36 * s); text.setColor(Color.rgb(255, 236, 130));
-                c.drawText(newBest ? "新纪录！" : Scenes.ICONS[PICS[level]] + " " + Scenes.NAMES[PICS[level]], mx, top + 335 * s, text);
-                text.setTextSize(30 * s); text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText("◀ 再拼一次", mx, top + 385 * s, text);
-                hint = level + 1 < unlocked ? "按 OK 下一张" : "按 OK 再拼一次";
+                ui.center(c, "第 " + (pick + 1) + " 关 · " + (g[0] * g[1]) + " 块", 800, 475, 40, Ui.INK);
+                int st = starsOf(pick);
+                for (int i = 0; i < 3; i++) ui.star(c, 800 + (i - 1) * 76, 540, 30, i < st, 0);
+                ui.hints(c, 680, music, sfxs, "OK 开始");
+                pal.draw(c, ui.X(545), ui.Y(300), 110 * s);
+                ui.endCard(c);
+                c.restore();
+                return;
             }
-            text.setTextSize(28 * s); text.setColor(Color.argb(200, 255, 255, 255));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), mx, top + 470 * s, text);
-            text.setTextSize(44 * s); text.setColor(Color.WHITE);
-            c.drawText(hint, mx, top + 550 * s, text);
-            c.restore();
+            ui.beginCard(c, t, 820, 600, state == PAUSE ? 0xFFFFB300 : 0xFF66BB6A);
+            if (state == PAUSE) {
+                ui.title(c, "休息一下", 800, 250, 76, 0xFFFF8F00);
+                ui.center(c, "🧩 " + placedCount + " / " + pieces.size(), 800, 350, 56, Ui.INK);
+                ui.button(c, 680, 470, 220, 84, "OK 继续", 0xFF4CAF50, 1);
+                ui.button(c, 920, 470, 220, 84, "◀ 重来", 0xFF42A5F5, 0);
+                ui.hints(c, 680, music, sfxs, "再按 返回 退出");
+                pal.draw(c, ui.X(500), ui.Y(318), 110 * s);
+            } else {
+                ui.title(c, "拼好啦，真棒！", 800, 245, 70, 0xFF43A047);
+                ui.stars(c, 800, 345, stars, 3, t);
+                ui.center(c, newBest ? "新纪录！" : Scenes.ICONS[PICS[level]] + " " + Scenes.NAMES[PICS[level]], 800, 440, 36, 0xFFFF8F00);
+                if (level + 1 < unlocked) {
+                    ui.button(c, 680, 540, 220, 84, "OK 下一张", 0xFF4CAF50, 1);
+                    ui.button(c, 920, 540, 220, 84, "◀ 再拼一次", 0xFF42A5F5, 0);
+                } else ui.button(c, 800, 540, 300, 84, "OK 再拼一次", 0xFF4CAF50, 1);
+                ui.hints(c, 680, music, sfxs, "返回 选图");
+                pal.draw(c, ui.X(480), ui.Y(330), 110 * s);
+            }
+            ui.endCard(c);
         }
     }
 }

@@ -177,6 +177,9 @@ public class TankActivity extends Activity {
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Ui ui = new Ui();
+        private final Toon kid = new Toon();   // 卡片上的小吉祥物：戴头盔的小坦克兵
+        private final float[] modeK = new float[2];
         private final RectF rect = new RectF();
         private final Path path = new Path();
         private final boolean baby = KidCare.baby();
@@ -223,6 +226,23 @@ public class TankActivity extends Activity {
             twoPlayer = prefs.getBoolean("two", false);
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             text.setFontFeatureSettings("tnum");   // 等宽数字：分数变化时顶栏不晃
+            kid.hat = Toon.HAT_HELMET; kid.hatColor = 0xFF66BB6A; kid.shirt = 0xFFFFCA28; kid.pants = 0xFF5D4037;
+            kid.shoes = 0xFF37474F; kid.rebuild();
+            kid.holding = true; kid.aim = 70;
+            kid.hand = new Toon.Hand() {   // 举着一面小旗
+                @Override public void draw(Canvas c, Paint p) {
+                    p.setStyle(Paint.Style.FILL);
+                    p.setColor(Toon.OUTLINE);
+                    c.drawRoundRect(-4, -6, 84, 6, 6, 6, p);
+                    c.drawRoundRect(52, 2, 86, 46, 6, 6, p);
+                    p.setColor(0xFFBCAAA4);
+                    c.drawRoundRect(0, -2.5f, 80, 2.5f, 3, 3, p);
+                    p.setColor(0xFFEF5350);
+                    c.drawRoundRect(56, 6, 82, 42, 4, 4, p);
+                    p.setColor(Color.argb(130, 255, 255, 255));
+                    c.drawRect(60, 10, 78, 16, p);
+                }
+            };
             setFocusable(true);
             loadMap(0);
         }
@@ -326,7 +346,7 @@ public class TankActivity extends Activity {
         private void gameOver() {
             if (state == OVER) return;
             state = OVER;
-            cardT = baseAlive ? -0.3f : 0;   // 坦克全没了时先看一眼爆炸，再弹结算
+            cardT = baseAlive ? -0.12f : 0;   // 坦克全没了时先看一眼爆炸，再弹结算
             if (music != null) music.pause();
             if (score > best) { best = score; newRecord = true; prefs.edit().putInt(bestKey, best).apply(); }
             sound(Sfx.OVER);
@@ -388,7 +408,7 @@ public class TankActivity extends Activity {
             if (fire) {
                 switch (state) {
                     case OVER:
-                        if (cardT < 0.3f) break;   // 结算卡片还没弹出来，防止按住开炮时误开新局
+                        if (cardT < 0.12f) break;   // 结算卡片还没弹出来，防止按住开炮时误开新局
                         newGame(); break;
                     case TITLE: newGame(); break;
                     case PAUSE:
@@ -410,6 +430,7 @@ public class TankActivity extends Activity {
                 prefs.edit().putBoolean("two", twoPlayer).apply();
                 sound(Sfx.CLICK);
                 menuPulse = 1;   // 选项那一行弹一下
+                kid.poke();
             } else if (state == PAUSE && d == 3) newGame();
             invalidate();
             kick();
@@ -463,7 +484,7 @@ public class TankActivity extends Activity {
 
         /** 还有动画没播完（卡片弹出、碎片、飘字、震屏……），帧循环就继续跑。 */
         private boolean animating() {
-            return cardT < 1 || !bits.isEmpty() || !pops.isEmpty() || !rings.isEmpty() || !shards.isEmpty()
+            return cardT < 4 || !bits.isEmpty() || !pops.isEmpty() || !rings.isEmpty() || !shards.isEmpty()
                     || shake > 0 || flash > 0 || scorePulse > 0 || menuPulse > 0 || lifePulse[0] > 0 || lifePulse[1] > 0
                     || shownScore != score;
         }
@@ -544,7 +565,10 @@ public class TankActivity extends Activity {
                     if (tileHit[r][c] > 0) tileHit[r][c] = Math.max(0, tileHit[r][c] - dt * 6);
                 }
             // 动画计时（菜单里也要走，卡片才能弹出来）
-            cardT = Math.min(1, cardT + dt / 0.4f);
+            cardT = Math.min(10, cardT + dt);
+            for (int m = 0; m < 2; m++) modeK[m] = Ui.approach(modeK[m], (m == 1) == twoPlayer ? 1 : 0, 14, dt);
+            kid.pose = state == CLEAR ? Toon.HAPPY : state == OVER ? Toon.SAD : state == PAUSE ? Toon.THINK : Toon.WAVE;
+            kid.update(dt);
             shake = Math.max(0, shake - dt);
             flash = Math.max(0, flash - dt * 2);
             menuPulse = Math.max(0, menuPulse - dt * 4);
@@ -1015,6 +1039,12 @@ public class TankActivity extends Activity {
         private float Y(float y) { return fy + y * T; }
 
         @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            float s = Math.min(w / 1600f, h / 900f);
+            ui.frame(s, (w - 1600 * s) / 2, (h - 900 * s) / 2, w, h);
+        }
+
+        @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
             long now = SystemClock.uptimeMillis();
@@ -1087,14 +1117,9 @@ public class TankActivity extends Activity {
                 float a = bannerT < 1.5f ? 1 : 1 - (bannerT - 1.5f) / 0.4f;
                 String str = "第 " + level + " 关 · " + MAP_NAMES[(level - 1) % MAP_NAMES.length];
                 float cx = X(COLS / 2f), cy = Y(ROWS * 0.42f);
-                text.setTextAlign(Paint.Align.CENTER);
-                text.setTextSize(T * 1.1f);
                 c.save();
                 c.scale(k, k, cx, cy);
-                text.setColor(alpha(Color.BLACK, a * 0.5f));
-                c.drawText(str, cx + T * 0.06f, cy + T * 0.08f, text);
-                text.setColor(alpha(Color.rgb(255, 213, 79), a));
-                c.drawText(str, cx, cy, text);
+                ui.label(c, str, (cx - ui.ox) / ui.s, (cy - ui.oy) / ui.s, T * 1.1f / ui.s, alpha(Color.rgb(255, 213, 79), a), alpha(Toon.OUTLINE, a), Paint.Align.CENTER);
                 c.restore();
             }
             c.restore();
@@ -1102,8 +1127,8 @@ public class TankActivity extends Activity {
                 paint.setColor(alpha(flashColor, 0.45f * flash * flash));
                 c.drawRect(0, 0, w, h, paint);
             }
-            drawHud(c, w, h, top);
-            if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            drawHud(c);
+            if (state != PLAY && cardT > 0) drawCard(c);
         }
 
         /** 宝宝模式：水晶上方一排小菱形表示还能挨几下，掉的那颗鼓一下后缩小淡出。 */
@@ -1174,9 +1199,18 @@ public class TankActivity extends Activity {
             paint.setColor(alpha(Color.WHITE, a * 0.31f));
             rect.set(cx - T * 0.48f, cy - T * 0.48f, cx + T * 0.48f, cy + T * 0.48f);
             c.drawRoundRect(rect, T * 0.2f, T * 0.2f, paint);
+            paint.setColor(alpha(Toon.OUTLINE, a));
+            rect.set(cx - T * 0.44f, cy - T * 0.44f, cx + T * 0.44f, cy + T * 0.44f);
+            c.drawRoundRect(rect, T * 0.21f, T * 0.21f, paint);
             paint.setColor(alpha(ITEM_COLOR[i.type], a));
             rect.set(cx - T * 0.4f, cy - T * 0.4f, cx + T * 0.4f, cy + T * 0.4f);
             c.drawRoundRect(rect, T * 0.18f, T * 0.18f, paint);
+            paint.setColor(alpha(Color.rgb(40, 20, 40), a * 0.22f));
+            rect.set(cx - T * 0.4f, cy + T * 0.08f, cx + T * 0.4f, cy + T * 0.4f);
+            c.drawRoundRect(rect, T * 0.18f, T * 0.18f, paint);
+            paint.setColor(alpha(Color.WHITE, a * 0.5f));
+            rect.set(cx - T * 0.3f, cy - T * 0.34f, cx - T * 0.05f, cy - T * 0.26f);
+            c.drawRoundRect(rect, T * 0.04f, T * 0.04f, paint);
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(T * 0.5f);
             text.setColor(alpha(Color.WHITE, a));
@@ -1359,7 +1393,11 @@ public class TankActivity extends Activity {
                 c.drawRoundRect(rect, T * 0.16f, T * 0.16f, paint);
                 paint.setStyle(Paint.Style.FILL);
             }
-            // 履带
+            // 履带（深色描边：先画一圈放大的描边色，再填色）
+            float o = T * 0.035f;
+            paint.setColor(Toon.OUTLINE);
+            rect.set(-h - o, -h - o, -h * 0.55f + o, h + o); c.drawRoundRect(rect, T * 0.06f + o, T * 0.06f + o, paint);
+            rect.set(h * 0.55f - o, -h - o, h + o, h + o); c.drawRoundRect(rect, T * 0.06f + o, T * 0.06f + o, paint);
             paint.setColor(dark);
             rect.set(-h, -h, -h * 0.55f, h); c.drawRoundRect(rect, T * 0.06f, T * 0.06f, paint);
             rect.set(h * 0.55f, -h, h, h); c.drawRoundRect(rect, T * 0.06f, T * 0.06f, paint);
@@ -1376,6 +1414,11 @@ public class TankActivity extends Activity {
                     float pcx = sd * h * 0.8f;
                     c.save();
                     c.scale(pk, pk, pcx, h * 0.05f);
+                    int pc = paint.getColor();
+                    paint.setColor(Toon.OUTLINE);
+                    rect.set(pcx - h * 0.3f - o, -h * 0.55f - o, pcx + h * 0.3f + o, h * 0.65f + o);
+                    c.drawRoundRect(rect, T * 0.07f + o, T * 0.07f + o, paint);
+                    paint.setColor(pc);
                     rect.set(pcx - h * 0.3f, -h * 0.55f, pcx + h * 0.3f, h * 0.65f);
                     c.drawRoundRect(rect, T * 0.07f, T * 0.07f, paint);
                     paint.setColor(light);
@@ -1385,9 +1428,22 @@ public class TankActivity extends Activity {
                     c.restore();
                 }
             }
-            // 车身
+            // 车身 + 炮塔 + 炮管的描边先一起画，填色再盖上去，轮廓连成一体
+            float bw = T * (0.055f + 0.022f * w1), btop = -h * (1.15f + 0.22f * w1) + rc * T * 0.12f;
+            float split = T * 0.085f * w3, turR = h * (0.38f + 0.1f * w2);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(-h * 0.6f - o, -h * 0.75f - o, h * 0.6f + o, h * 0.85f + o); c.drawRoundRect(rect, T * 0.08f + o, T * 0.08f + o, paint);
+            c.drawCircle(0, h * 0.1f, turR + o, paint);
+            if (split < 0.5f) { rect.set(-bw - o, btop - o, bw + o, h * 0.05f); c.drawRect(rect, paint); }
+            else {
+                float bw2 = bw * (1 - 0.2f * Math.min(1, w3));
+                rect.set(-split - bw2 - o, btop - o, -split + bw2 + o, h * 0.05f); c.drawRect(rect, paint);
+                rect.set(split - bw2 - o, btop - o, split + bw2 + o, h * 0.05f); c.drawRect(rect, paint);
+            }
             paint.setColor(body);
             rect.set(-h * 0.6f, -h * 0.75f, h * 0.6f, h * 0.85f); c.drawRoundRect(rect, T * 0.08f, T * 0.08f, paint);
+            paint.setColor(Color.argb(55, 40, 20, 40));   // 下半边暗一点
+            rect.set(-h * 0.6f, h * 0.35f, h * 0.6f, h * 0.85f); c.drawRoundRect(rect, T * 0.08f, T * 0.08f, paint);
             if (w3 > 0.01f) {   // 3 星：车身上一道彩色条纹
                 paint.setColor(alpha(accent, Math.min(1, w3)));
                 rect.set(-h * 0.6f * Math.min(1, w3), h * 0.5f, h * 0.6f * Math.min(1, w3), h * 0.66f);
@@ -1395,10 +1451,10 @@ public class TankActivity extends Activity {
             }
             // 炮塔和炮管（等级越高炮塔越大、炮管越长越粗，3 星分成两根）
             paint.setColor(light);
-            c.drawCircle(0, h * 0.1f, h * (0.38f + 0.1f * w2), paint);
+            c.drawCircle(0, h * 0.1f, turR, paint);
+            paint.setColor(Color.argb(150, 255, 255, 255));   // 炮塔高光
+            c.drawCircle(-turR * 0.35f, h * 0.1f - turR * 0.35f, turR * 0.22f, paint);
             paint.setColor(dark);
-            float bw = T * (0.055f + 0.022f * w1), btop = -h * (1.15f + 0.22f * w1) + rc * T * 0.12f;
-            float split = T * 0.085f * w3;
             if (split < 0.5f) {
                 rect.set(-bw, btop, bw, h * 0.05f); c.drawRect(rect, paint);
             } else {
@@ -1446,141 +1502,86 @@ public class TankActivity extends Activity {
             }
         }
 
-        /** pwFixed > 0 时用固定宽度、文字靠左，数字变化时胶囊不伸缩、不挪动；k 是弹一下的缩放。 */
-        private void pill(Canvas c, float cx, float cy, String s, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(s) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(40, 255, 255, 255));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(s, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-            } else {
-                text.setTextAlign(Paint.Align.CENTER);
-                c.drawText(s, cx, cy + size * 0.36f, text);
-            }
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
-        private float pillW(String s, float size) { text.setTextSize(size); return text.measureText(s) + size * 1.4f; }
-
-        private static float pulse(float p) { return 1 + 0.08f * (float) Math.sin(p * Math.PI); }
-
-        private void drawHud(Canvas c, int w, int h, float top) {
-            float size = top * 0.32f, cy = top * 0.5f;
-            // 宝宝模式顶栏多一个胶囊，关卡胶囊就省掉地图名（横幅里有）
-            String lv = baby ? "第 " + level + " 关" : "第 " + level + " 关 · " + MAP_NAMES[(level - 1) % MAP_NAMES.length];
+        private void drawHud(Canvas c) {
             int remaining = toSpawn;
             for (Tank t : tanks) if (!t.player) remaining++;
-            String en = "敌人 " + remaining;
-            String sa = "得分 " + Math.round(shownScore), sb = "最高 " + best;
-            float x = fx;
-            if (baby) {   // 👶 宝宝模式小胶囊：固定宽度、粉色底
-                float bs = size * 0.8f, bbw = pillW("👶 宝宝模式", bs), ph = size * 1.7f;
-                paint.setColor(Color.argb(200, 236, 64, 122));
-                rect.set(x, cy - ph / 2, x + bbw, cy + ph / 2);
-                c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-                text.setTextAlign(Paint.Align.CENTER);
-                text.setTextSize(bs);
-                text.setColor(Color.WHITE);
-                c.drawText("👶 宝宝模式", x + bbw / 2, cy + bs * 0.36f, text);
-                x += bbw + size * 0.6f;
-            }
-            float wv = pillW(lv, size);
-            pill(c, x + wv / 2, cy, lv, size, Color.WHITE, 1, 0); x += wv + size * 0.6f;
-            // 下面几个胶囊宽度按最多位数固定（数字等宽），数字变化时整排不会左右晃
-            float we = Math.max(pillW("敌人 88", size), pillW(en, size));
-            pill(c, x + we / 2, cy, en, size, Color.rgb(255, 138, 128), 1, we); x += we + size * 0.6f;
-            float wa = Math.max(pillW("得分 88888", size), pillW(sa, size));
-            pill(c, x + wa / 2, cy, sa, size, Color.rgb(255, 213, 79), pulse(scorePulse), wa); x += wa + size * 0.6f;
-            float wb = Math.max(pillW("最高 88888", size), pillW(sb, size));
-            pill(c, x + wb / 2, cy, sb, size, Color.rgb(255, 213, 79), 1, wb);
+            // 胶囊宽度固定、数字等宽靠左，数字变化时整排不会左右晃
+            float x = 20;
+            if (baby) { ui.pill(c, x, 14, 250, "👶", "宝宝模式", 0xFFFF8FB1, 0); x += 262; }
+            ui.pill(c, x, 14, 200, "🗺", "第 " + level + " 关", 0xFF5C6BC0, 0); x += 212;
+            ui.pill(c, x, 14, 200, "🎯", "敌人 " + remaining, 0xFFEF5350, 0); x += 212;
+            ui.pill(c, x, 14, 200, "⭐", String.valueOf(Math.round(shownScore)), 0xFFFF9F43, scorePulse); x += 212;
+            ui.pill(c, x, 14, 200, "🏆", String.valueOf(best), 0xFF7E8CE0, 0); x += 200;
             // 右边：玩家生命和炮弹等级
-            float rx = fx + T * COLS;
+            float rx = 1580;
             for (int p = twoPlayer ? 1 : 0; p >= 0; p--) {
-                String s = (p == 0 ? "黄" : "绿") + " ♥" + Math.max(0, lives[p]) + " ★" + star[p];
-                float wp = Math.max(pillW((p == 0 ? "黄" : "绿") + " ♥8 ★8", size), pillW(s, size));
-                pill(c, rx - wp / 2, cy, s, size, p == 0 ? Color.rgb(255, 202, 40) : Color.rgb(129, 199, 132), pulse(lifePulse[p]), wp);
-                rx -= wp + size * 0.6f;
+                ui.pill(c, rx - 190, 14, 190, "♥", Math.max(0, lives[p]) + " ★" + star[p], p == 0 ? 0xFFFFB300 : 0xFF66BB6A, lifePulse[p]);
+                rx -= 202;
             }
             if (freezeT > 0 || shovelT > 0) {
                 String s = (freezeT > 0 ? "停 " + (int) Math.ceil(freezeT) + "  " : "") + (shovelT > 0 ? "铲 " + (int) Math.ceil(shovelT) : "");
-                float wp = pillW(s, size);
-                pill(c, rx - wp / 2, cy, s, size, Color.rgb(206, 147, 216), 1, 0);
+                float px = rx - 220, py = 14;
+                if (px < x + 12) { px = 690; py = 100; }   // 顶栏放不下：挪到场地上方中间
+                ui.pill(c, px, py, 220, null, s, 0xFFAB47BC, 0);
             }
         }
 
-        /** 菜单 / 暂停 / 过关 / 结算卡片：遮罩淡入，卡片从下方 easeOutBack 弹上来（0.6→1 倍）。 */
-        private void drawCard(Canvas c, int w, int h) {
+        private static final int SOFT = 0xFF6D5A63, GO = 0xFF43A047;
+
+        /** 菜单 / 暂停 / 过关 / 结算卡片（共享 Ui 卡片：遮罩淡入 + 升起 + 回弹放大）。 */
+        private void drawCard(Canvas c) {
             float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.5f, ch = h * 0.56f, cx = w / 2f, cy = h * 0.53f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(240, 22, 38, 46));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
-            String title, sub = null, l1 = null, l2 = null, hint;
-            int tc = Color.rgb(255, 202, 40);
+            String musicS = "▲ 音乐：" + (musicOn ? "开" : "关"), sfxS = "▼ 音效：" + (soundOn ? "开" : "关");
+            float mk = 1 + 0.08f * (float) Math.sin(menuPulse * Math.PI);   // 切换单人 / 双人时说明弹一下
             switch (state) {
                 case TITLE:
-                    title = "小坦克保卫战"; sub = "保护好基地里的能量水晶，消灭所有敌人！";
-                    l1 = "方向键移动 · OK 开炮（按住连发）";
-                    l2 = "◀ ▶ 选择：" + (twoPlayer ? "【双人】遥控器 + 手柄" : "【单人】");
-                    hint = "按 OK 键出发"; break;
+                    ui.beginCard(c, t, 1000, 640, 0xFFFFB300);
+                    ui.title(c, "小坦克保卫战", 800, 235, 80, 0xFFFFA000);
+                    ui.center(c, "保护好基地里的能量水晶，消灭所有敌人！", 800, 305, 32, Ui.INK);
+                    ui.center(c, "方向键移动 · OK 开炮（按住连发）", 800, 352, 28, SOFT);
+                    ui.button(c, 670, 432, 220, 80, "单人", 0xFFFFB300, modeK[0]);
+                    ui.button(c, 930, 432, 220, 80, "双人", 0xFF66BB6A, modeK[1]);
+                    c.save();
+                    c.scale(mk, mk, ui.X(800), ui.Y(500));
+                    ui.center(c, twoPlayer ? "遥控器 = 黄坦克，手柄 = 绿坦克" : "◀ ▶ 选择单人 / 双人", 800, 510, 26, GO);
+                    c.restore();
+                    ui.center(c, "道具：星 炮弹升级 · 盾 无敌 · 停 定住敌人 · 铲 钢墙护家 · 命 · 炸", 800, 556, 24, SOFT);
+                    ui.hints(c, 628, musicS, sfxS);
+                    ui.title(c, "按 OK 键出发", 800, 714, 44, GO);
+                    kid.draw(c, ui.X(370), ui.Y(752), 150 * ui.s);
+                    break;
                 case PAUSE:
-                    title = "暂停"; tc = Color.rgb(255, 213, 79);
-                    l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续"; break;
+                    ui.beginCard(c, t, 900, 500, 0xFFFFB300);
+                    ui.title(c, "暂停", 800, 300, 84, 0xFFFF8F00);
+                    ui.center(c, "◀ 重新开始　　再按 返回 退出", 820, 400, 30, SOFT);
+                    ui.title(c, "按 OK 键继续", 820, 500, 46, GO);
+                    ui.hints(c, 620, musicS, sfxS);
+                    kid.draw(c, ui.X(430), ui.Y(690), 140 * ui.s);
+                    break;
                 case CLEAR:
-                    title = "过关啦！"; tc = Color.rgb(178, 255, 89); sub = "+1000 分 · 得分 " + score;
-                    l1 = "下一关：" + MAP_NAMES[level % MAP_NAMES.length]; hint = "按 OK 键进入第 " + (level + 1) + " 关"; break;
+                    ui.beginCard(c, t, 900, 540, 0xFF66BB6A);
+                    ui.title(c, "过关啦！", 800, 285, 80, 0xFF43A047);
+                    ui.center(c, "+1000 分 · 得分 " + score, 820, 362, 44, 0xFFFF8F00);
+                    ui.center(c, "下一关：" + MAP_NAMES[level % MAP_NAMES.length], 820, 428, 30, SOFT);
+                    ui.title(c, "按 OK 键进入第 " + (level + 1) + " 关", 820, 522, 44, GO);
+                    ui.hints(c, 630, musicS, sfxS);
+                    kid.draw(c, ui.X(430), ui.Y(705), 150 * ui.s);
+                    break;
                 default:
-                    title = baseAlive ? "差一点点！" : "哎呀，水晶碎啦"; tc = Color.rgb(255, 213, 79);
-                    sub = score + " 分 · 第 " + level + " 关";
-                    l1 = newRecord ? "新纪录！" : null;
-                    l2 = "◀ ▶ 选择：" + (twoPlayer ? "【双人】" : "【单人】");
-                    hint = "真棒，按 OK 再来一次吧！"; break;
+                    ui.beginCard(c, t, 900, 600, 0xFFFFA726);
+                    ui.title(c, baseAlive ? "差一点点！" : "哎呀，水晶碎啦", 800, 260, 76, 0xFFFF7043);
+                    ui.center(c, score + " 分 · 第 " + level + " 关", 820, 332, 44, 0xFFFF8F00);
+                    if (newRecord) ui.center(c, "新纪录！", 820, 384, 32, Color.rgb(255, 87, 34));
+                    c.save();
+                    c.scale(mk, mk, ui.X(800), ui.Y(460));
+                    ui.button(c, 690, 460, 200, 76, "单人", 0xFFFFB300, modeK[0]);
+                    ui.button(c, 930, 460, 200, 76, "双人", 0xFF66BB6A, modeK[1]);
+                    c.restore();
+                    ui.title(c, "真棒，按 OK 再来一次吧！", 820, 562, 42, GO);
+                    ui.hints(c, 660, musicS, sfxS);
+                    kid.draw(c, ui.X(425), ui.Y(730), 150 * ui.s);
             }
-            text.setColor(tc);
-            text.setTextSize(h * (state == TITLE ? 0.09f : 0.075f));
-            c.drawText(title, cx, y + ch * 0.2f, text);
-            if (sub != null) {
-                text.setColor(state == TITLE ? Color.WHITE : Color.rgb(255, 213, 79));
-                text.setTextSize(h * (state == TITLE ? 0.032f : 0.045f));
-                c.drawText(sub, cx, y + ch * 0.33f, text);
-            }
-            text.setTextSize(h * 0.03f);
-            text.setColor(state == OVER ? Color.rgb(255, 87, 34) : Color.argb(210, 255, 255, 255));
-            if (l1 != null) c.drawText(l1, cx, y + ch * 0.45f, text);
-            text.setColor(Color.rgb(178, 255, 89));
-            if (l2 != null) {   // 切换单人 / 双人时这一行弹一下
-                float k = pulse(menuPulse);
-                c.save();
-                c.scale(k, k, cx, y + ch * 0.54f);
-                c.drawText(l2, cx, y + ch * 0.54f, text);
-                c.restore();
-            }
-            text.setColor(Color.argb(200, 255, 255, 255));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.65f, text);
-            if (state == TITLE) {
-                text.setTextSize(h * 0.026f);
-                text.setColor(Color.argb(170, 255, 255, 255));
-                c.drawText("道具：星 炮弹升级 · 盾 无敌 · 停 定住敌人 · 铲 钢墙护家 · 命 · 炸", cx, y + ch * 0.74f, text);
-            }
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.88f, text);
-            c.restore();
+            ui.endCard(c);
         }
     }
 }

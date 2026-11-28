@@ -13,7 +13,7 @@ final class BattleScene {
     private static final float ME_X = 430, ME_Y = 650, FOE_X = 1170, FOE_Y = 400;
 
     private final MonsterActivity.GameView gv;
-    private final Ui ui;
+    private final MonUi ui;
     private Battle b;
     private Mon[] foes;
     private boolean wild;
@@ -354,12 +354,12 @@ final class BattleScene {
         float bx = side == 0 ? ME_X : FOE_X, by = side == 0 ? ME_Y : FOE_Y;
         float size = (side == 0 ? 250 : 210) * (0.82f + 0.09f * Dex.STAGE[m.sp]);
         // 出场：从屏幕外滑进来
-        float si = side == 1 && phase == P_INTRO ? Ui.easeOutCubic(phaseT / 0.8f) : Ui.easeOutBack(slide[side]);
+        float si = side == 1 && phase == P_INTRO ? MonUi.easeOutCubic(phaseT / 0.8f) : MonUi.easeOutBack(slide[side]);
         float x = bx + (1 - si) * (side == 0 ? -700 : 700), y = by;
         // 出招：往前冲一下再回来
         float at = attackT[side];
         if (at < 0.5f) {
-            float k = at < 0.18f ? Ui.easeInCubic(at / 0.18f) : 1 - Ui.easeOutCubic((at - 0.18f) / 0.32f);
+            float k = at < 0.18f ? MonUi.easeInCubic(at / 0.18f) : 1 - MonUi.easeOutCubic((at - 0.18f) / 0.32f);
             x += (side == 0 ? 90 : -90) * k; y += (side == 0 ? -40 : 30) * k;
         }
         // 被打：左右晃 + 压扁回弹 + 闪一下
@@ -368,7 +368,7 @@ final class BattleScene {
         float ht = hitT[side];
         if (ht < 0.5f) {
             x += (float) Math.sin(ht * 50) * 14 * (1 - ht / 0.5f);
-            float q = Ui.squash(ht / 0.5f);
+            float q = MonUi.squash(ht / 0.5f);
             sx = 1 + q; sy = 1 - q;
             if (((int) (ht * 20)) % 2 == 0) alpha = 150;
         } else {
@@ -377,7 +377,7 @@ final class BattleScene {
         }
         float wt = wobbleT[side];
         float rot = wt < 0.6f ? (float) Math.sin(wt / 0.6f * Math.PI * 2) * 14 * (1 - wt / 0.6f) : 0;
-        if (upT[side] < 0.5f) { float k = Ui.squash(upT[side] / 0.5f); sx = 1 - k; sy = 1 + k; }
+        if (upT[side] < 0.5f) { float k = MonUi.squash(upT[side] / 0.5f); sx = 1 - k; sy = 1 + k; }
         int face = Art.FACE_NORMAL;
         if (dStatus[side] == Mon.ST_SLEEPY) face = Art.FACE_SLEEP;
         else if (dStatus[side] == Mon.ST_DIZZY) face = Art.FACE_DIZZY;
@@ -385,7 +385,7 @@ final class BattleScene {
         if (side == 1 && friendT < 3) face = Art.FACE_HAPPY;
         if (fainted[side]) {   // 累得睡着了：闭眼、慢慢躺下、变淡
             face = Art.FACE_SLEEP;
-            float k = Ui.easeInOutCubic(faintT[side] / 0.8f);
+            float k = MonUi.easeInOutCubic(faintT[side] / 0.8f);
             sy *= 1 - 0.3f * k; sx *= 1 + 0.1f * k;
             alpha = (int) (255 * (1 - 0.65f * k));
         }
@@ -400,7 +400,7 @@ final class BattleScene {
         if (fainted[side] || dStatus[side] == Mon.ST_SLEEPY) {
             for (int i = 0; i < 3; i++) {
                 float t = (gv.time * 0.7f + i / 3f) % 1;
-                ui.txt(c, "Z", x + 50 + t * 60, topY + 40 - t * 70, 26 + t * 20, Ui.alpha(0xFF5C6BC0, 1 - t), 0);
+                ui.txt(c, "Z", x + 50 + t * 60, topY + 40 - t * 70, 26 + t * 20, MonUi.alpha(0xFF5C6BC0, 1 - t), 0);
             }
         }
         if (dStatus[side] == Mon.ST_DIZZY) {
@@ -411,23 +411,23 @@ final class BattleScene {
         }
         if (healT[side] < 0.6f) {
             float t = healT[side] / 0.6f;
-            ui.txt(c, "✚", x, topY + 20 - Ui.easeOutCubic(t) * 50, 44, Ui.alpha(0xFF66BB6A, 1 - t), 0);
+            ui.txt(c, "✚", x, topY + 20 - MonUi.easeOutCubic(t) * 50, 44, MonUi.alpha(0xFF66BB6A, 1 - t), 0);
         }
         if (upT[side] < 0.6f) {
             float t = upT[side] / 0.6f;
-            ui.txt(c, "▲", x, topY + 20 - Ui.easeOutCubic(t) * 50, 44, Ui.alpha(0xFFFFCA28, 1 - t), 0);
+            ui.txt(c, "▲", x, topY + 20 - MonUi.easeOutCubic(t) * 50, 44, MonUi.alpha(0xFFFFCA28, 1 - t), 0);
         }
         if (side == 0 && levelT < 0.8f) {
-            float t = levelT / 0.8f, k = Ui.easeOutBack(Math.min(1, t * 3));
+            float t = levelT / 0.8f, k = MonUi.easeOutBack(Math.min(1, t * 3));
             c.save(); c.scale(k, k, ui.X(x), ui.Y(topY));
-            ui.txtShadow(c, "升级啦！", x, topY - Ui.easeOutCubic(t) * 40, 44, Ui.alpha(0xFFFFEB3B, 1 - Math.max(0, t - 0.6f) / 0.4f), 0);
+            ui.txtShadow(c, "升级啦！", x, topY - MonUi.easeOutCubic(t) * 40, 44, MonUi.alpha(0xFFFFEB3B, 1 - Math.max(0, t - 0.6f) / 0.4f), 0);
             c.restore();
         }
         // 被打的那一下：超好 / 一般 的小字
         if (ht < 0.8f && hitKind[side] != 0) {
-            float t = ht / 0.8f, k = Ui.easeOutBack(Math.min(1, t * 4));
+            float t = ht / 0.8f, k = MonUi.easeOutBack(Math.min(1, t * 4));
             c.save(); c.scale(k, k, ui.X(x), ui.Y(topY - 10));
-            ui.txtShadow(c, hitKind[side] > 0 ? "超好！" : "一般般", x, topY - 10 - Ui.easeOutCubic(t) * 40, 40, Ui.alpha(hitKind[side] > 0 ? 0xFFFF7043 : 0xFFB0BEC5, 1 - Math.max(0, t - 0.6f) / 0.4f), 0);
+            ui.txtShadow(c, hitKind[side] > 0 ? "超好！" : "一般般", x, topY - 10 - MonUi.easeOutCubic(t) * 40, 40, MonUi.alpha(hitKind[side] > 0 ? 0xFFFF7043 : 0xFFB0BEC5, 1 - Math.max(0, t - 0.6f) / 0.4f), 0);
             c.restore();
         }
     }
@@ -435,9 +435,9 @@ final class BattleScene {
     private void drawBerry(Canvas c) {
         if (berryT >= 0.95f) return;
         float t = Math.min(1, berryT / 0.7f);
-        float e = Ui.easeOutCubic(t);
+        float e = MonUi.easeOutCubic(t);
         float x = ME_X + (FOE_X - ME_X) * e, y = ME_Y - 120 + (FOE_Y - 90 - (ME_Y - 120)) * e - (float) Math.sin(t * Math.PI) * 220;
-        float k = berryT > 0.7f ? 1 - Ui.easeInCubic((berryT - 0.7f) / 0.25f) : 1;
+        float k = berryT > 0.7f ? 1 - MonUi.easeInCubic((berryT - 0.7f) / 0.25f) : 1;
         c.save();
         c.scale(k, k, ui.X(x), ui.Y(y));
         c.rotate(berryT * 400, ui.X(x), ui.Y(y));
@@ -448,7 +448,7 @@ final class BattleScene {
     private void drawFx(Canvas c, Fx f) {
         float a = Math.min(1, f.life / f.max * 1.6f);
         Paint p = ui.paint;
-        p.setColor(Ui.alpha(f.color, a));
+        p.setColor(MonUi.alpha(f.color, a));
         float x = ui.X(f.x), y = ui.Y(f.y), r = f.size * ui.s;
         switch (f.kind) {
             case 0:   // 叶子
@@ -461,23 +461,22 @@ final class BattleScene {
                 p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4 * ui.s);
                 ui.rect.set(x - r, y - r, x + r, y + r); c.drawArc(ui.rect, f.rot, 240, false, p);
                 p.setStyle(Paint.Style.FILL); break;
-            case 5: ui.txt(c, "♥", f.x, f.y, f.size, Ui.alpha(f.color, a), 0); break;
+            case 5: ui.txt(c, "♥", f.x, f.y, f.size, MonUi.alpha(f.color, a), 0); break;
             case 6:   // 小石子
                 c.save(); c.rotate(f.rot, x, y);
                 ui.rect.set(x - r * 0.6f, y - r * 0.6f, x + r * 0.6f, y + r * 0.6f); c.drawRoundRect(ui.rect, r * 0.3f, r * 0.3f, p);
                 c.restore(); break;
-            default: ui.txt(c, "★", f.x, f.y + f.size * 0.35f, f.size * 1.4f, Ui.alpha(f.color, a), 0);
+            default: ui.txt(c, "★", f.x, f.y + f.size * 0.35f, f.size * 1.4f, MonUi.alpha(f.color, a), 0);
         }
     }
 
     private void drawInfo(Canvas c, int side) {
         Mon m = side == 0 ? gv.g.team[dMe] : foes[dFoe];
         if (m == null) return;
-        float si = side == 1 && phase == P_INTRO ? Ui.easeOutCubic(phaseT / 0.8f) : Ui.easeOutCubic(slide[side] * 1.3f);
+        float si = side == 1 && phase == P_INTRO ? MonUi.easeOutCubic(phaseT / 0.8f) : MonUi.easeOutCubic(slide[side] * 1.3f);
         float l = side == 0 ? 1010 : 60, t = side == 0 ? 470 : 50, wdt = 520, hgt = side == 0 ? 150 : 130;
         l += (1 - si) * (side == 0 ? 600 : -600);
-        ui.panel(c, l + 6, t + 8, l + wdt + 6, t + hgt + 8, 0x33000000, 26);
-        ui.panel(c, l, t, l + wdt, t + hgt, 0xF2FFFDF5, 26);
+        ui.panel(c, l, t, l + wdt, t + hgt, 0xFFFFFDF5, 26);
         ui.txt(c, m.name(), l + 30, t + 50, 40, 0xFF4E342E, -1);
         // 属性小胶囊
         int e = m.elem();
@@ -491,7 +490,7 @@ final class BattleScene {
         ui.txt(c, "Lv " + m.lv, l + wdt - 30, t + 50, 34, 0xFF6D4C41, 1);
         float frac = dHp[side] / m.maxHp();
         ui.txt(c, "HP", l + 30, t + 98, 26, 0xFF8D6E63, -1);
-        ui.bar(c, l + 80, t + 80, wdt - 110, 22, frac, Ui.hpColor(frac));
+        ui.bar(c, l + 80, t + 80, wdt - 110, 22, frac, MonUi.hpColor(frac));
         if (side == 0) {
             String hs = Math.round(dHp[side]) + " / " + m.maxHp();
             ui.txt(c, hs, l + wdt - 30, t + 134, 26, 0xFF6D4C41, 1);
@@ -509,17 +508,16 @@ final class BattleScene {
     private void gvCircle(Canvas c, float x, float y, float r) { c.drawCircle(ui.X(x), ui.Y(y), r * ui.s, ui.paint); }
 
     private void drawPanel(Canvas c) {
-        float l = 40, t = 700, r = Ui.W - 40, bt = 880;
-        ui.panel(c, l + 6, t + 8, r + 6, bt + 8, 0x33000000, 30);
-        ui.panel(c, l, t, r, bt, 0xF2263238, 30);
+        float l = 40, t = 700, r = MonUi.W - 40, bt = 880;
+        ui.panel(c, l, t, r, bt, 0xFF2E3B44, 30);
         switch (phase) {
             case P_INTRO: case P_EVENTS: case P_DONE: {
                 String s = msg;
                 if (phase == P_DONE && b.result == Battle.WIN && endT > 0.2f) s = trainer >= 0 ? "赢啦！真棒！" : "赢啦！大家都很开心！";
-                float a = Ui.easeOutCubic(msgT / 0.2f);
+                float a = MonUi.easeOutCubic(msgT / 0.2f);
                 ArrayList<String> ls = ui.wrap(s, 44, r - l - 120);
                 for (int i = 0; i < ls.size() && i < 2; i++)
-                    ui.txt(c, ls.get(i), l + 60, t + 78 + i * 60 - (1 - a) * 16, 44, Ui.alpha(0xFFFFFFFF, a), -1);
+                    ui.txt(c, ls.get(i), l + 60, t + 78 + i * 60 - (1 - a) * 16, 44, MonUi.alpha(0xFFFFFFFF, a), -1);
                 break;
             }
             case P_MENU: {
@@ -575,7 +573,7 @@ final class BattleScene {
                         ui.txt(c, m.name(), bx + 120, by + 52, 32, fg, -1);
                         ui.txt(c, "Lv " + m.lv, bx + 120, by + 92, 26, fg, -1);
                         float f = m.hp / (float) m.maxHp();
-                        ui.bar(c, bx + 120, by + 110, 160, 14, f, Ui.hpColor(f));
+                        ui.bar(c, bx + 120, by + 110, 160, 14, f, MonUi.hpColor(f));
                         if (i == b.me) ui.txt(c, "场上", bx + 280, by + 92, 22, fg, 1);
                         else if (m.rest > 0) ui.txt(c, "休息中", bx + 280, by + 92, 22, fg, 1);
                     }

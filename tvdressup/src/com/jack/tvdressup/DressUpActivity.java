@@ -8,6 +8,8 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -133,6 +135,15 @@ public class DressUpActivity extends Activity {
         private final int[] polIt = new int[NCAT], polV = new int[NCAT];
         private Shader bgShader;
         private int bgKey = -1;
+        private final Ui ui = new Ui();
+        private final float[] menuF = new float[3];
+        // 统一画风（同共享角色库）：深色描边 + 上亮下暗 + 高光 + 共用的五官 Toon.Face
+        private final PorterDuffColorFilter inkFilter = new PorterDuffColorFilter(Toon.OUTLINE, PorterDuff.Mode.SRC_IN);
+        private final Paint olP = new Paint(Paint.ANTI_ALIAS_FLAG), shade = new Paint(Paint.ANTI_ALIAS_FLAG), faceP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF faceRect = new RectF();
+        private Shader headShade, bodyShade;
+        private boolean inkPass;
+        private static final float OLW = 10;   // 角色描边粗细（角色本地单位，头半径 118）
 
         GameView(Context context) {
             super(context);
@@ -161,6 +172,14 @@ public class DressUpActivity extends Activity {
             Path r2 = new Path();
             r2.addRect(-120, -128, 120, -40, Path.Direction.CW);
             lowerBody.op(bodyPath, r2, Path.Op.INTERSECT);
+            olP.setColor(Toon.OUTLINE);
+            olP.setStyle(Paint.Style.FILL_AND_STROKE);
+            olP.setStrokeJoin(Paint.Join.ROUND);
+            olP.setStrokeWidth(OLW * 2);
+            int[] g = {Color.argb(80, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(0, 40, 20, 40), Color.argb(55, 40, 20, 40)};
+            float[] gp = {0, 0.38f, 0.62f, 1};
+            headShade = new LinearGradient(0, -488, 0, -252, g, gp, Shader.TileMode.CLAMP);
+            bodyShade = new LinearGradient(0, -282, 0, -68, g, gp, Shader.TileMode.CLAMP);
             setFocusable(true);
         }
 
@@ -347,7 +366,7 @@ public class DressUpActivity extends Activity {
         private void sound(int id) { if (soundOn && sfx != null) sfx.play(id); }
 
         boolean back() {
-            if (state == DRESS) { state = MENU; menuSel = 0; cardT = 0; sound(Sfx.CLICK); return false; }
+            if (state == DRESS) { state = MENU; menuSel = 0; cardT = 0; menuF[0] = 1; menuF[1] = menuF[2] = 0; sound(Sfx.CLICK); return false; }
             if (state == VIEW) { state = ALBUM; sound(Sfx.CLICK); return false; }
             if (state == ALBUM) { state = DRESS; cat = CAM; sound(Sfx.CLICK); return false; }
             return true;   // 卡片上再按返回：退出
@@ -466,7 +485,9 @@ public class DressUpActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.38f); enterT = Math.min(1, enterT + dt / 0.45f); viewT = Math.min(1, viewT + dt / 0.4f);
+            cardT = Math.min(60, cardT + dt);
+            for (int i = 0; i < 3; i++) menuF[i] = Ui.approach(menuF[i], i == menuSel ? 1 : 0, 14, dt);
+            enterT = Math.min(1, enterT + dt / 0.45f); viewT = Math.min(1, viewT + dt / 0.4f);
             popT += dt; waveT += dt; happyT += dt; blinkT += dt; browseT += dt; flashT += dt; flyT += dt;
             tabPulse += dt; carPulse += dt;
             tabPos += (cat - tabPos) * Math.min(1, dt * 12);
@@ -506,6 +527,13 @@ public class DressUpActivity extends Activity {
         private float s, ox, oy;
         private float X(float x) { return ox + x * s; }
         private float Y(float y) { return oy + y * s; }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
+            float k = Math.min(w / W, h / H);
+            ui.frame(k, (w - W * k) / 2, (h - H * k) / 2, w, h);
+        }
 
         @Override
         protected void onDraw(Canvas c) {
@@ -548,7 +576,7 @@ public class DressUpActivity extends Activity {
             c.save();
             c.translate(X(CHX), Y(CHY - jump));
             c.scale(s * CHK * sx, s * CHK * sy);
-            drawChar(c, item, var, true);
+            drawCharInked(c, item, var, true, OLW * 2);
             c.restore();
 
             drawTabs(c);
@@ -570,11 +598,13 @@ public class DressUpActivity extends Activity {
             // 选中分类后面的高亮圆，缓缓滑过去
             float hy = 92 + tabPos * 78;
             float pulse = tabPulse < 0.35f ? 1 + 0.12f * (float) Math.sin(tabPulse / 0.35f * Math.PI) : 1;
-            paint.setColor(Color.argb(235, 255, 255, 255));
-            rect.set(X(28), Y(52), X(142), Y(tabY(NCAT - 1) + 40));
-            c.drawRoundRect(rect, 50 * s, 50 * s, paint);
+            ui.panel(c, 28, 52, 142, tabY(NCAT - 1) + 40, 50, Color.WHITE);
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(X(85), Y(hy), (40 * pulse + 3.5f) * s, paint);
             paint.setColor(Color.rgb(255, 179, 0));
             c.drawCircle(X(85), Y(hy), 40 * pulse * s, paint);
+            paint.setColor(Color.argb(90, 255, 255, 255));
+            c.drawCircle(X(72), Y(hy - 16), 9 * pulse * s, paint);
             for (int i = 0; i < NCAT; i++) {
                 boolean on = i == cat;
                 text.setTextSize((on ? 46 : 38) * s * e);
@@ -617,6 +647,10 @@ public class DressUpActivity extends Activity {
                 paint.setColor(Color.argb(alpha * 50 / 255, 0, 0, 0));
                 rect.set((-half + 4) * s, (-half + 8) * s, (half + 4) * s, (half + 8) * s);
                 c.drawRoundRect(rect, 30 * s, 30 * s, paint);
+                float o = 3.5f * s;
+                paint.setColor((Toon.OUTLINE & 0x00FFFFFF) | (alpha << 24));
+                rect.set(-half * s - o, -half * s - o, half * s + o, half * s + o);
+                c.drawRoundRect(rect, 30 * s + o, 30 * s + o, paint);
                 paint.setColor(worn ? Color.argb(alpha, 255, 241, 118) : Color.argb(alpha, 255, 255, 255));
                 rect.set(-half * s, -half * s, half * s, half * s);
                 c.drawRoundRect(rect, 30 * s, 30 * s, paint);
@@ -713,6 +747,15 @@ public class DressUpActivity extends Activity {
             c.scale(size / 140f * k, size / 140f * k);
             c.translate(-fx, -fy);
             int saveA = paint.getAlpha();
+            inkOn(2 * 2.6f * s / (size / 140f * k));   // 小图也描一圈深色边
+            drawIconItem(c, ct, i, v);
+            inkOff();
+            drawIconItem(c, ct, i, v);
+            paint.setAlpha(saveA);
+            c.restore();
+        }
+
+        private void drawIconItem(Canvas c, int ct, int i, int v) {
             if (ct == FRIEND) drawHead(c, i, FUR[i][v % 3], false);
             else if (ct == HAT) drawHat(c, i, v);
             else if (ct == TOP) { drawTop(c, i, v); drawSleeve(c, i, v, -80, -235, 22); drawSleeve(c, i, v, 80, -235, -22); }
@@ -720,9 +763,35 @@ public class DressUpActivity extends Activity {
             else if (ct == SHOES) drawShoes(c, i, v);
             else if (ct == GLASSES) drawGlasses(c, i, v);
             else drawAccIcon(c, i, v);
-            paint.setAlpha(saveA);
-            c.restore();
         }
+
+        /** 描边模式：所有形状都画成深色并往外扩一圈；再正常画一遍盖上去，就只剩外面一圈描边。 */
+        private void inkOn(float w) {
+            inkPass = true;
+            paint.setColorFilter(inkFilter);
+            line.setColorFilter(inkFilter);
+            paint.setStyle(Paint.Style.FILL_AND_STROKE);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(w);
+        }
+
+        private void inkOff() {
+            inkPass = false;
+            paint.setColorFilter(null);
+            line.setColorFilter(null);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setStrokeWidth(0);
+        }
+
+        private void drawCharInked(Canvas c, int[] it, int[] v, boolean live, float w) {
+            inkOn(w);
+            drawChar(c, it, v, live);
+            inkOff();
+            drawChar(c, it, v, live);
+        }
+
+        /** 正常画的时候给盖在身体上的部件（胳膊、头）也描一圈边。 */
+        private void olRect(Canvas c, float rad) { if (!inkPass) c.drawRoundRect(rect, rad, rad, olP); }
 
         // ------------------------------------------------------------ 角色
 
@@ -760,6 +829,7 @@ public class DressUpActivity extends Activity {
             drawBottom(c, it[BOTTOM], v[BOTTOM], false);
             drawTop(c, it[TOP], v[TOP]);
             drawBottomOverlay(c, it[BOTTOM], v[BOTTOM]);
+            if (!inkPass) { shade.setShader(bodyShade); c.drawPath(bodyPath, shade); }   // 身体（连衣服）上亮下暗
             if (acc == 1) drawScarf(c, v[ACC]);
             if (acc == 2) drawBowtie(c, v[ACC]);
             if (acc == 3) drawNecklace(c, v[ACC]);
@@ -781,17 +851,19 @@ public class DressUpActivity extends Activity {
             c.save();
             c.translate(sx, sy);
             c.rotate(deg);
+            if (!inkPass) c.drawCircle(0, 104, 23, olP);
             paint.setColor(fur);
-            rect.set(-21, -14, 21, 110); c.drawRoundRect(rect, 21, 21, paint);
+            rect.set(-21, -14, 21, 110); olRect(c, 21); c.drawRoundRect(rect, 21, 21, paint);
             int sl = sleeveLen(top);
             if (sl > 0) {
                 int col = topColor(top, tv);
                 paint.setColor(col);
-                rect.set(-24, -18, 24, sl); c.drawRoundRect(rect, 22, 22, paint);
+                rect.set(-24, -18, 24, sl); olRect(c, 22); c.drawRoundRect(rect, 22, 22, paint);
                 paint.setColor(dark(col));
                 rect.set(-24, sl - 12, 24, sl); c.drawRoundRect(rect, 6, 6, paint);
             } else if (top == 7) {   // 连衣裙：泡泡袖
                 paint.setColor(topColor(top, tv));
+                if (!inkPass) c.drawCircle(0, 4, 30, olP);
                 c.drawCircle(0, 4, 30, paint);
             }
             paint.setColor(light(fur));
@@ -852,8 +924,15 @@ public class DressUpActivity extends Activity {
                     c.drawPath(p1, paint);
                 }
             }
+            if (!inkPass) c.drawCircle(hx, hy, 118, olP);
             paint.setColor(fur);
             c.drawCircle(hx, hy, 118, paint);
+            if (!inkPass) {   // 上亮下暗 + 一小块高光
+                shade.setShader(headShade);
+                c.drawCircle(hx, hy, 118, shade);
+                paint.setColor(Color.argb(80, 255, 255, 255));
+                rect.set(-74, -462, -30, -444); c.drawOval(rect, paint);
+            }
             if (sp == 2) {   // 小猫额头上的花纹
                 line.setStrokeWidth(9);
                 line.setColor(dk);
@@ -861,29 +940,9 @@ public class DressUpActivity extends Activity {
                 c.drawLine(-28, -470, -22, -446, line);
                 c.drawLine(28, -470, 22, -446, line);
             }
-            // 脸颊
-            paint.setColor(Color.argb(110, 244, 143, 177));
-            rect.set(-94, -350, -54, -326); c.drawOval(rect, paint);
-            rect.set(54, -350, 94, -326); c.drawOval(rect, paint);
-            // 眼睛：会眨眼、会看来看去
             float blink = 0;
             if (live && blinkT < 0.18f) blink = (float) Math.sin(blinkT / 0.18f * Math.PI);
             float lx = live ? lookX : 0, ly = live ? lookY : 0;
-            for (int side = -1; side <= 1; side += 2) {
-                float ex = side * 42 + lx, ey = -385 + ly;
-                if (blink > 0.75f) {
-                    line.setStrokeWidth(6);
-                    line.setColor(INK);
-                    rect.set(ex - 13, ey - 8, ex + 13, ey + 8);
-                    c.drawArc(rect, 20, 140, false, line);
-                } else {
-                    float ry = 15 * (1 - blink);
-                    paint.setColor(INK);
-                    rect.set(ex - 13, ey - ry, ex + 13, ey + ry); c.drawOval(rect, paint);
-                    paint.setColor(Color.WHITE);
-                    c.drawCircle(ex + 4, ey - 6 * (1 - blink), 4.5f * (1 - blink * 0.5f), paint);
-                }
-            }
             // 嘴巴周围、鼻子、嘴
             boolean happy = live && happyT < 1.2f;
             if (sp == 0) {
@@ -912,21 +971,11 @@ public class DressUpActivity extends Activity {
                 c.drawLine(-42, -338, -104, -350, line); c.drawLine(-42, -328, -104, -320, line);
                 c.drawLine(42, -338, 104, -350, line); c.drawLine(42, -328, 104, -320, line);
             }
-            if (happy) {   // 开心：张嘴笑
-                p1.rewind();
-                rect.set(-17, -342, 17, -312);
-                p1.arcTo(rect, 0, 180, true);
-                p1.close();
-                paint.setColor(Color.rgb(136, 14, 79));
-                c.drawPath(p1, paint);
-                paint.setColor(Color.rgb(244, 143, 177));
-                rect.set(-9, -324, 9, -313); c.drawOval(rect, paint);
-            } else {
-                line.setStrokeWidth(5);
-                line.setColor(INK);
-                c.drawLine(0, -340, 0, -330, line);
-                rect.set(-18, -342, 0, -322); c.drawArc(rect, 10, 160, false, line);
-                rect.set(0, -342, 18, -322); c.drawArc(rect, 10, 160, false, line);
+            // 眼睛、眉毛、嘴：和共享角色库用同一套五官（会眨眼、会看来看去）
+            if (!inkPass) {
+                int mood = !live ? Toon.CALM : flashT < 0.5f ? Toon.WOW : happy ? Toon.JOY : waveT < 1.4f ? Toon.EXCITED : Toon.CALM;
+                Toon.Face.draw(c, faceP, faceRect, lx * 0.6f, -372.6f + ly * 0.6f, 100, mood, 1 - blink, 1, time, INK,
+                        Math.max(-1, Math.min(1, lx / 5f)));
             }
         }
 
@@ -1338,9 +1387,9 @@ public class DressUpActivity extends Activity {
             for (int side = -1; side <= 1; side += 2) {
                 c.save();
                 c.rotate(side * (18 + flap), side * 40, -220);
-                paint.setColor((col & 0x00FFFFFF) | 0xCC000000);
+                paint.setColor(col);
                 rect.set(side > 0 ? 40 : -210, -340, side > 0 ? 210 : -40, -200); c.drawOval(rect, paint);
-                paint.setColor((light(col) & 0x00FFFFFF) | 0xCC000000);
+                paint.setColor(light(col));
                 rect.set(side > 0 ? 40 : -170, -220, side > 0 ? 170 : -40, -120); c.drawOval(rect, paint);
                 paint.setColor(Color.argb(170, 255, 255, 255));
                 c.drawCircle(side * 140, -275, 18, paint);
@@ -1688,7 +1737,8 @@ public class DressUpActivity extends Activity {
             c.translate(X(il + iw / 2), Y(it + ih * 0.97f));
             float ck = ih / 720f;
             c.scale(s * ck, s * ck);
-            drawChar(c, iv, vv, false);
+            if (k > 1.2f) drawCharInked(c, iv, vv, false, OLW * 2);   // 大图（看照片、飞进相册）才描边，缩略图省一点
+            else drawChar(c, iv, vv, false);
             c.restore();
             c.restore();
             c.restore();
@@ -1771,77 +1821,21 @@ public class DressUpActivity extends Activity {
 
         // ------------------------------------------------------------ HUD
 
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
-        private void pill(Canvas c, float lx, float cyy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float ph = size * 1.7f, ccx = lx + pwFixed / 2;
-            c.save();
-            c.scale(k, k, ccx, cyy);
-            paint.setColor(Color.argb(160, 173, 20, 87));
-            rect.set(lx, cyy - ph / 2, lx + pwFixed, cyy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);   // 固定宽度 + 靠左：数字变化时不左右晃
-            c.drawText(str, lx + size * 0.7f, cyy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
         private void drawHud(Canvas c) {
-            float size = 30 * s, cyy = Y(58);
-            String a = "📒 " + album.size();
-            float wa = pw("📒 88", size);
-            float k = flyT < 1.4f && flyT > 1.0f ? 1 + 0.08f * (float) Math.sin((flyT - 1.0f) / 0.4f * Math.PI) : 1;
-            float right = X(1560);
-            pill(c, right - wa, cyy, a, size, Color.WHITE, k, wa);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wb = pw(bs, size);
-                pill(c, right - wa - size * 0.6f - wb, cyy, bs, size, Color.rgb(255, 205, 210), 1, wb);
-            }
+            float k = flyT < 1.4f && flyT > 1.0f ? (flyT - 1.0f) / 0.4f : 0;
+            ui.pill(c, 1560 - 190, 26, 190, "📒", String.valueOf(album.size()), 0xFFD81B60, k);
+            if (baby) ui.pill(c, 1560 - 190 - 16 - 260, 26, 260, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
         private void drawMenu(Canvas c, int w, int h) {
-            float t = cardT, e = easeOutBack(t);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float cw = w * 0.5f, ch = h * 0.48f, mx = w / 2f, my = h * 0.5f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, mx, my);
-            paint.setColor(Color.argb(245, 255, 255, 255));
-            rect.set(mx - cw / 2, my - ch / 2, mx + cw / 2, my + ch / 2);
-            c.drawRoundRect(rect, h * 0.04f, h * 0.04f, paint);
-            float y = my - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(h * 0.075f);
-            text.setColor(ACCENT);
-            c.drawText("休息一下 ☕", mx, y + ch * 0.22f, text);
-            String[] icons = {"▶", "🧺", "📒"};
-            String[] items = {"继续", "全脱下", "相册"};
-            float iw = cw * 0.26f, ih = ch * 0.3f;
-            for (int i = 0; i < 3; i++) {
-                float ix = mx + (i - 1) * iw * 1.15f;
-                boolean on = i == menuSel;
-                float kk = on ? 1.06f : 1f;
-                c.save();
-                c.scale(kk, kk, ix, y + ch * 0.48f);
-                paint.setColor(on ? Color.rgb(216, 27, 96) : Color.argb(40, 216, 27, 96));
-                rect.set(ix - iw / 2, y + ch * 0.33f, ix + iw / 2, y + ch * 0.33f + ih);
-                c.drawRoundRect(rect, ih * 0.3f, ih * 0.3f, paint);
-                text.setTextSize(ih * 0.4f);
-                text.setColor(on ? Color.WHITE : ACCENT);
-                c.drawText(icons[i], ix, y + ch * 0.33f + ih * 0.5f, text);
-                text.setTextSize(ih * 0.22f);
-                c.drawText(items[i], ix, y + ch * 0.33f + ih * 0.85f, text);
-                c.restore();
-            }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(190, 173, 20, 87));
-            c.drawText("▲ 🎵 " + (musicOn ? "开" : "关") + "　　▼ 🔔 " + (soundOn ? "开" : "关"), mx, y + ch * 0.78f, text);
-            c.drawText("◀ ▶ 选择 · OK 确定 · 再按返回 退出", mx, y + ch * 0.9f, text);
-            c.restore();
+            ui.beginCard(c, cardT, 900, 520, 0xFFD81B60);
+            ui.title(c, "休息一下 ☕", 800, 300, 72, ACCENT);
+            String[] items = {"▶ 继续", "🧺 全脱下", "📒 相册"};
+            int[] cols = {0xFF43A047, 0xFFFF8F00, 0xFFD81B60};
+            for (int i = 0; i < 3; i++) ui.button(c, 800 + (i - 1) * 270, 430, 240, 90, items[i], cols[i], menuF[i]);
+            ui.hints(c, 560, "▲ 🎵 " + (musicOn ? "开" : "关"), "▼ 🔔 " + (soundOn ? "开" : "关"));
+            ui.center(c, "◀ ▶ 选择 · OK 确定 · 再按返回 退出", 800, 650, 30, 0xFF8D7B83);
+            ui.endCard(c);
         }
     }
 }

@@ -121,6 +121,9 @@ public class TraceActivity extends Activity {
         private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
+        private final Ui ui = new Ui();
+        private final Toon mascot = new Toon();   // 卡片上的吉祥物：拿着铅笔的小朋友
+        private final float[] focus = {1, 0, 0};
         private final Path path = new Path(), star = new Path(), arrow = new Path();
         private final float[] btnK = {1, 1, 1};
         private Sfx sfx = new Sfx();
@@ -183,6 +186,24 @@ public class TraceActivity extends Activity {
             }
             star.close();
             arrow.moveTo(1, 0); arrow.lineTo(-0.6f, -0.75f); arrow.lineTo(-0.25f, 0); arrow.lineTo(-0.6f, 0.75f); arrow.close();
+            mascot.shirt = 0xFF66BB6A; mascot.pants = 0xFF3949AB; mascot.hairStyle = Toon.HAIR_BOB; mascot.hair = 0xFF6D4C41;
+            mascot.rebuild();
+            mascot.holding = true; mascot.aim = 35;
+            mascot.hand = new Toon.Hand() {
+                @Override public void draw(Canvas c, Paint p) {   // 一支铅笔：描边 + 黄色笔杆 + 笔尖
+                    p.setStyle(Paint.Style.FILL);
+                    p.setColor(Toon.OUTLINE);
+                    c.drawRoundRect(-4, -9, 52, 9, 6, 6, p);
+                    p.setColor(0xFFFFCA28);
+                    c.drawRoundRect(0, -5, 40, 5, 4, 4, p);
+                    p.setColor(0xFFF48FB1);
+                    c.drawRoundRect(-1, -5, 8, 5, 3, 3, p);
+                    p.setColor(0xFFFFE0B2);
+                    c.drawRect(40, -5, 47, 5, p);
+                    p.setColor(Color.argb(120, 255, 255, 255));
+                    c.drawRect(10, -4, 38, -2, p);
+                }
+            };
             setFocusable(true);
         }
 
@@ -486,7 +507,11 @@ public class TraceActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            galleryT += dt; enterT = Math.min(1, enterT + dt / 0.45f); cardT = Math.min(1, cardT + dt / 0.38f);
+            galleryT += dt; enterT = Math.min(1, enterT + dt / 0.45f); cardT = Math.min(5, cardT + dt);
+            int fsel = state == DONE ? doneSel : menuSel;
+            for (int i = 0; i < 3; i++) focus[i] = Ui.approach(focus[i], i == fsel ? 1 : 0, 14, dt);
+            mascot.pose = state == DONE ? Toon.HAPPY : Toon.THINK;
+            mascot.update(dt);
             strokeFlashT += dt; starPulse += dt;
             for (int i = 0; i < 16; i++) thumbK[i] += ((state == GALLERY && !onTabs && i == sel ? 1.1f : 1f) - thumbK[i]) * Math.min(1, dt * 12);
             tabK0 += ((onTabs ? 1.1f : 1f) - tabK0) * Math.min(1, dt * 12);
@@ -508,7 +533,7 @@ public class TraceActivity extends Activity {
             for (int i = 0; i < 3; i++) btnK[i] += ((i == hover ? 1.15f : 1f) - btnK[i]) * Math.min(1, dt * 12);
             if (celebrateT < 9) {
                 celebrateT += dt;
-                if (celebrateT > 1.9f) { state = DONE; doneSel = 0; cardT = 0; celebrateT = 9; }
+                if (celebrateT > 1.9f) { state = DONE; doneSel = 0; cardT = 0; celebrateT = 9; mascot.land(1); }
             }
             if (demoT > -1) {
                 demoT += dt;
@@ -549,6 +574,14 @@ public class TraceActivity extends Activity {
         private float Y(float y) { return oy + y * s; }
 
         @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
+            s = Math.min(w / W, h / H);
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
+
+        @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
             s = Math.min(w / W, h / H);
@@ -565,40 +598,17 @@ public class TraceActivity extends Activity {
             if (state == GALLERY) drawGallery(c);
             else {
                 drawTrace(c);
-                if (state == DONE) drawDone(c, w, h);
-                if (state == MENU) drawMenu(c, w, h);
             }
             drawHud(c);
+            if (state == DONE) drawDone(c);
+            if (state == MENU) drawMenu(c);
         }
 
         private void drawHud(Canvas c) {
-            float size = 34 * s, cyy = Y(48), lx = X(36);
-            text.setTextSize(size);
-            text.setFontFeatureSettings("tnum");
-            int total = totalItems();
-            String str = "⭐ " + Math.round(shownStars) + "/" + total;
-            float pw = Math.max(text.measureText("⭐ 88/88"), text.measureText(str)) + size * 1.4f, ph = size * 1.7f;
-            float k = starPulse < 0.35f ? 1 + 0.08f * (float) Math.sin(starPulse / 0.35f * Math.PI) : 1;
-            c.save();
-            c.scale(k, k, lx + pw / 2, cyy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(lx, cyy - ph / 2, lx + pw, cyy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setColor(Color.rgb(255, 236, 130));
-            c.drawText(str, lx + size * 0.7f, cyy + size * 0.36f, text);
-            c.restore();
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float bw = text.measureText(bs) + size * 1.4f, bl = lx + pw + size * 0.6f;
-                paint.setColor(Color.argb(90, 0, 0, 0));
-                rect.set(bl, cyy - ph / 2, bl + bw, cyy + ph / 2);
-                c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-                text.setColor(Color.rgb(255, 205, 210));
-                c.drawText(bs, bl + size * 0.7f, cyy + size * 0.36f, text);
-            }
-            text.setFontFeatureSettings(null);
-            text.setTextAlign(Paint.Align.CENTER);
+            // 胶囊宽度固定，星星数变化时绝不左右晃
+            float bump = starPulse < 0.35f ? 1 - starPulse / 0.35f : 0;
+            ui.pill(c, 30, 10, 250, "⭐", Math.round(shownStars) + "/" + totalItems(), 0xFFFF9F43, bump);
+            if (baby) ui.pill(c, W - 30 - 280, 10, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
         private void drawPreview(Canvas c, Path p, float l, float t, float size, int col, float width) {
@@ -1005,76 +1015,28 @@ public class TraceActivity extends Activity {
             c.restore();
         }
 
-        private void drawCardBase(Canvas c, int w, int h, float cw, float ch) {
-            float t = cardT, e = easeOutBack(t);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float mx = w / 2f, my = h * 0.5f;
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, mx, my);
-            paint.setColor(Color.argb(245, 255, 255, 255));
-            rect.set(mx - cw / 2, my - ch / 2, mx + cw / 2, my + ch / 2);
-            c.drawRoundRect(rect, h * 0.04f, h * 0.04f, paint);
+        private void drawDone(Canvas c) {
+            ui.beginCard(c, cardT, 1000, 560, 0xFF66BB6A);
+            mascot.draw(c, ui.X(430), ui.Y(640), 230 * s);
+            float cx = 880;
+            ui.stars(c, cx, 290, 3, 3, cardT);   // 一排星星依次弹出
+            ui.title(c, "描得真棒！", cx, 410, 72, 0xFF2E7D32);
+            ui.button(c, cx - 140, 515, 250, 80, "▶ 下一个", 0xFF66BB6A, focus[0]);
+            ui.button(c, cx + 140, 515, 250, 80, "↻ 再描一次", 0xFF42A5F5, focus[1]);
+            ui.hints(c, 680, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"), "◀ ▶ 选择", "返回 回到画册");
+            ui.endCard(c);
         }
 
-        private void drawItems(Canvas c, String[] items, int selIdx, float mx, float top, float cw, float ch) {
-            int n = items.length;
-            float iw = cw * (n == 2 ? 0.36f : 0.29f), ih = ch * 0.17f;
-            for (int i = 0; i < n; i++) {
-                float ix = mx + (i - (n - 1) / 2f) * iw * 1.12f;
-                boolean on = i == selIdx;
-                float kk = on ? 1 + 0.04f * (float) Math.sin(time * 5) : 1;
-                c.save();
-                c.scale(kk, kk, ix, top + ih / 2);
-                paint.setColor(on ? Color.rgb(67, 160, 71) : Color.argb(45, 67, 160, 71));
-                rect.set(ix - iw / 2, top, ix + iw / 2, top + ih);
-                c.drawRoundRect(rect, ih / 2, ih / 2, paint);
-                text.setTextSize(ih * 0.4f);
-                text.setColor(on ? Color.WHITE : Color.rgb(46, 125, 50));
-                c.drawText(items[i], ix, top + ih * 0.64f, text);
-                c.restore();
-            }
-        }
-
-        private void drawDone(Canvas c, int w, int h) {
-            float cw = w * 0.5f, ch = h * 0.56f, mx = w / 2f, my = h * 0.5f;
-            c.save();
-            drawCardBase(c, w, h, cw, ch);
-            float y = my - ch / 2;
-            // 一排星星依次弹出
-            for (int i = 0; i < 3; i++) {
-                float pk = easeOutBack(Math.min(1, Math.max(0, (cardT - i * 0.15f) / 0.6f)));
-                float sx = mx + (i - 1) * h * 0.13f, sy = y + ch * 0.2f - (i == 1 ? h * 0.025f : 0);
-                paint.setColor(Color.rgb(255, 202, 40));
-                c.save(); c.translate(sx, sy); c.rotate((float) Math.sin(time * 2 + i) * 8); c.scale(h * 0.055f * pk, h * 0.055f * pk); c.drawPath(star, paint); c.restore();
-            }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(h * 0.07f);
-            text.setColor(Color.rgb(46, 125, 50));
-            c.drawText("描得真棒！", mx, y + ch * 0.43f, text);
-            drawItems(c, new String[]{"▶ 下一个", "↻ 再描一次"}, doneSel, mx, y + ch * 0.53f, cw, ch);
-            text.setTextSize(h * 0.028f);
-            text.setColor(Color.argb(190, 46, 125, 50));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), mx, y + ch * 0.82f, text);
-            c.drawText("◀ ▶ 选择 · OK 确定 · 返回 回到画册", mx, y + ch * 0.92f, text);
-            c.restore();
-        }
-
-        private void drawMenu(Canvas c, int w, int h) {
-            float cw = w * 0.52f, ch = h * 0.48f, mx = w / 2f, my = h * 0.5f;
-            c.save();
-            drawCardBase(c, w, h, cw, ch);
-            float y = my - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(h * 0.075f);
-            text.setColor(Color.rgb(46, 125, 50));
-            c.drawText("休息一下", mx, y + ch * 0.22f, text);
-            drawItems(c, new String[]{"✏️ 继续描", "↻ 重来", "🖼 选别的"}, menuSel, mx, y + ch * 0.38f, cw, ch);
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(190, 46, 125, 50));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), mx, y + ch * 0.72f, text);
-            c.drawText("◀ ▶ 选择 · OK 确定 · 再按 返回 退出", mx, y + ch * 0.87f, text);
-            c.restore();
+        private void drawMenu(Canvas c) {
+            ui.beginCard(c, cardT, 1040, 500, 0xFFFFB300);
+            mascot.draw(c, ui.X(400), ui.Y(600), 200 * s);
+            float cx = 880;
+            ui.title(c, "休息一下", cx, 310, 72, 0xFF2E7D32);
+            ui.button(c, cx - 250, 430, 230, 80, "✏️ 继续描", 0xFF66BB6A, focus[0]);
+            ui.button(c, cx, 430, 230, 80, "↻ 重来", 0xFF42A5F5, focus[1]);
+            ui.button(c, cx + 250, 430, 230, 80, "🖼 选别的", 0xFFFF7043, focus[2]);
+            ui.hints(c, 640, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"), "◀ ▶ 选择", "再按 返回 退出");
+            ui.endCard(c);
         }
     }
 }

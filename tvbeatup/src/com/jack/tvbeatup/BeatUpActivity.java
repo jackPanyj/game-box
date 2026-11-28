@@ -152,12 +152,13 @@ public class BeatUpActivity extends Activity {
             // 敌人
             float cd, flash, sq, sqV, hopT, stunDur, ax, ay, bx, by, restDur, shotT; boolean token, entered, wave, angry;
             int lastSpin = -1, move, shots, moveIdx;
+            Toon toon;      // 玩家：共享角色库的小人
+            Critter cr;     // 果冻怪 / 果冻大王：共享角色库的小怪物
         }
         static final class Ctrl { final boolean[] held = new boolean[4]; boolean okHeld, okJumped; float okT, lastDown = -9; }
         static final class Item { float x, y, z, vz, t, life, sq; int type, fruit; }
         static final class Shot { float x0, y0, x1, y1, t, dur; }
         static final class Bit { float x, y, vx, vy, life, max, size, rot, vr; int color, kind; }   // kind 0 圆点 1 星星 2 螺丝
-        static final class Pop { float x, y, age, life, size; String s; int color; }
         static final class Ring { float x, y, age, life, r; int color; }
 
         private final Actor[] players = new Actor[2];
@@ -167,7 +168,13 @@ public class BeatUpActivity extends Activity {
         private final ArrayList<Item> items = new ArrayList<>();
         private final ArrayList<Shot> shots = new ArrayList<>();
         private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Toon cardKid;          // 卡片上的吉祥物
+        private final Critter cardGoo = Critter.slime();
+        private int pass = 1;                // 画机器人：0 描边、1 上色、2 明暗
+        private final LinearGradient shadeG = new LinearGradient(0, -190, 0, 0,
+                new int[]{Color.argb(70, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(0, 40, 20, 40), Color.argb(60, 40, 20, 40)},
+                new float[]{0, 0.38f, 0.62f, 1}, Shader.TileMode.CLAMP);
         private final ArrayList<Ring> rings = new ArrayList<>();
         private final ArrayList<Integer> queue = new ArrayList<>();
         private final Random random = new Random();
@@ -203,8 +210,40 @@ public class BeatUpActivity extends Activity {
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
+            cardKid = makeKid(0);
+            cardKid.holding = true; cardKid.aim = 30;
+            cardKid.hand = new Toon.Hand() {
+                @Override public void draw(Canvas c, Paint p) { for (pass = 0; pass < 3; pass++) drawPillow(c, 0, 0); endPasses(); }
+            };
+            cardGoo.body = 0xFF81C784; cardGoo.belly = 0xFFA5D6A7; cardGoo.ears = Critter.EAR_NONE; cardGoo.rebuild();
             setFocusable(true);
         }
+
+        /** 1P 橙衣服红帽子，2P 青衣服蓝帽子。 */
+        private Toon makeKid(int who) {
+            Toon t = new Toon();
+            t.shirt = who == 0 ? Color.rgb(255, 152, 0) : Color.rgb(38, 198, 218);
+            t.hat = Toon.HAT_CAP;
+            t.hatColor = who == 0 ? Color.rgb(229, 57, 53) : Color.rgb(57, 73, 171);
+            t.pants = Color.rgb(93, 64, 55); t.shoes = Color.rgb(66, 66, 66);
+            t.hair = who == 0 ? Color.rgb(93, 64, 55) : Color.rgb(33, 33, 33);
+            t.hairStyle = who == 0 ? Toon.HAIR_SHORT : Toon.HAIR_BOB;
+            t.shadow = false;
+            t.rebuild();
+            return t;
+        }
+
+        /** 玩家手里的枕头 / 玩具大锤子（在手的坐标系里画，带描边和明暗）。 */
+        private final class PlayerHand implements Toon.Hand {
+            final Actor p;
+            PlayerHand(Actor p) { this.p = p; }
+            @Override public void draw(Canvas c, Paint unused) {
+                for (pass = 0; pass < 3; pass++) { if (p.weaponT > 0) drawToyHammer(c, 0, 0); else drawPillow(c, 0, 0); }
+                endPasses();
+            }
+        }
+
+        private void endPasses() { pass = 1; paint.setShader(null); paint.setStyle(Paint.Style.FILL); }
 
         // ------------------------------------------------------------ 流程
 
@@ -220,6 +259,8 @@ public class BeatUpActivity extends Activity {
                 p.maxHp = baby ? 6 : 5;
                 p.lives = baby ? 5 : 3;
                 p.energy = 50;
+                p.toon = makeKid(i);
+                p.toon.hand = new PlayerHand(p);
                 players[i] = p;
             }
             startStage();
@@ -227,7 +268,7 @@ public class BeatUpActivity extends Activity {
 
         private void startStage() {
             cam = 0; wave = 0; phase = PH_WALK; boss = null; livesLost = 0;
-            foes.clear(); items.clear(); shots.clear(); bits.clear(); pops.clear(); rings.clear(); queue.clear();
+            foes.clear(); items.clear(); shots.clear(); bits.clear(); ui.fx.clear(); rings.clear(); queue.clear();
             for (Ctrl c : ctrl) clearCtrl(c);
             for (int i = 0; i < 2; i++) {
                 Actor p = players[i];
@@ -253,7 +294,7 @@ public class BeatUpActivity extends Activity {
         }
 
         private void stageClear() {
-            state = CLEAR; cardT = 0;
+            state = CLEAR; cardT = 0; cardKid.land(1);
             earnedStars = livesLost == 0 ? 3 : livesLost <= 1 ? 2 : 1;
             String sk = "star" + stage + (baby ? "_baby" : "");
             if (earnedStars > prefs.getInt(sk, 0)) prefs.edit().putInt(sk, earnedStars).apply();
@@ -359,12 +400,12 @@ public class BeatUpActivity extends Activity {
                         if (musicOn && music != null) music.resume();
                         break;
                     case CLEAR:
-                        if (cardT < 0.35f) break;
+                        if (cardT < 0.14f) break;
                         if (stage < 3) { stage++; sel = Math.min(unlocked * 2 - 1, stage * 2 + (twoPlayer ? 1 : 0)); prefs.edit().putInt("sel", sel).apply(); startStage(); }
                         else { state = TITLE; cardT = 0; sound(Sfx.CLICK); }
                         break;
                     case OVER:
-                        if (cardT < 0.35f) break;
+                        if (cardT < 0.14f) break;
                         sel = stage * 2 + (twoPlayer ? 1 : 0);
                         newRun();
                         break;
@@ -421,6 +462,7 @@ public class BeatUpActivity extends Activity {
             if (!canAct(p) || p.z > 0) return;
             p.st = P_NORMAL; p.vz = JUMP_V; p.z = 0.01f; p.jumpAtk = false;
             p.sqV -= 3;
+            if (p.toon != null) p.toon.jump(1);
             sound(Sfx.JUMP);
         }
 
@@ -428,7 +470,7 @@ public class BeatUpActivity extends Activity {
             if (!canAct(p)) return;
             float cost = baby ? 25 : 40;
             if (p.energy < cost) {
-                pop(p.x, p.y - 230, "能量不够哦", Color.rgb(179, 229, 252), 34);
+                pop(p.x, p.y - 230, "能量不够哦", Color.rgb(41, 182, 246), 34);
                 sound(Sfx.CLICK);
                 return;
             }
@@ -469,7 +511,15 @@ public class BeatUpActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.4f);
+            cardT = Math.min(5, cardT + dt);
+            ui.fx.update(dt);
+            for (Actor p : players) if (p != null) updateToon(p, dt);
+            cardKid.pose = state == CLEAR ? Toon.HAPPY : state == OVER ? Toon.SAD : state == PAUSE ? Toon.SIT : Toon.WAVE;
+            cardKid.holding = state == TITLE;
+            cardKid.update(dt);
+            cardGoo.pose = state == OVER ? Toon.HAPPY : state == CLEAR ? Toon.SAD : Toon.IDLE;
+            cardGoo.face = -1;
+            cardGoo.update(dt);
             menuPulse = Math.max(0, menuPulse - dt * 4);
             scorePulse = Math.max(0, scorePulse - dt * 4);
             shake = Math.max(0, shake - dt);
@@ -495,7 +545,6 @@ public class BeatUpActivity extends Activity {
         }
 
         private void updateFx(float dt) {
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
             for (Iterator<Ring> it = rings.iterator(); it.hasNext(); ) { Ring r = it.next(); r.age += dt; if (r.age >= r.life) it.remove(); }
             for (Iterator<Bit> it = bits.iterator(); it.hasNext(); ) {
                 Bit b = it.next();
@@ -520,7 +569,7 @@ public class BeatUpActivity extends Activity {
                     if (p.lives > 0) respawn(p);
                     else {
                         p.st = P_GONE; p.out = true;
-                        pop(p.x, p.y - 200, "休息一下～", Color.WHITE, 40);
+                        pop(p.x, p.y - 200, "休息一下～", Color.rgb(126, 87, 194), 40);
                     }
                 }
                 return;
@@ -548,7 +597,7 @@ public class BeatUpActivity extends Activity {
             if (!air) p.walkPh += (Math.abs(p.vx) + Math.abs(p.vy)) * dt / 28;
             boolean wasAir = air;
             physicsZ(p, dt);
-            if (wasAir && p.z == 0) { p.sqV += 3; p.jumpAtk = false; dust(p.x, p.y); }
+            if (wasAir && p.z == 0) { p.sqV += 3; p.jumpAtk = false; dust(p.x, p.y); p.toon.land(1); }
 
             switch (p.st) {
                 case P_ATTACK: {
@@ -587,10 +636,10 @@ public class BeatUpActivity extends Activity {
                     int heal = baby ? p.maxHp : 2;
                     p.hp = Math.min(p.maxHp, p.hp + heal);
                     score += 50; scorePulse = 1;
-                    pop(p.x, p.y - 220, "好吃！+❤", Color.rgb(255, 138, 128), 42);
+                    pop(p.x, p.y - 220, "好吃！+❤", Color.rgb(255, 82, 82), 42);
                 } else {
                     p.weaponT = baby ? 25 : 15;
-                    pop(p.x, p.y - 220, "玩具大锤子！", Color.rgb(255, 213, 79), 42);
+                    pop(p.x, p.y - 220, "玩具大锤子！", Color.rgb(255, 160, 0), 42);
                 }
                 sparkle(it.x, it.y - 40, 10, Color.rgb(255, 241, 118));
                 sound(Sfx.PICK);
@@ -644,7 +693,7 @@ public class BeatUpActivity extends Activity {
                 any = true;
                 if (spin < 0) {
                     sparkle((e.x + p.x) / 2 + p.face * 30, e.y - e.z - 120, 6, Color.rgb(255, 241, 118));
-                    pop(e.x, e.y - e.z - 200, HIT_WORD[p.st == P_ATTACK ? p.step : 2], Color.WHITE, 40);
+                    pop(e.x, e.y - e.z - 200, HIT_WORD[p.st == P_ATTACK ? p.step : 2], Color.rgb(255, 112, 67), 40);
                 }
             }
             if (any) {
@@ -658,6 +707,7 @@ public class BeatUpActivity extends Activity {
         private void hitFoe(Actor e, Actor p, int dir, int dmg, boolean big) {
             e.flash = 0.16f;
             e.sqV += big ? 6 : 3.5f;
+            if (e.cr != null) e.cr.hurt();
             if (e.type == CRATE) {
                 e.hp--;
                 sound(Sfx.BOX);
@@ -670,7 +720,7 @@ public class BeatUpActivity extends Activity {
                 if (e.hp <= 0) popFoe(e, p);
                 else if (!e.angry && e.hp <= e.maxHp / 2) {
                     e.angry = true;
-                    pop(e.x, e.y - 420, "生气啦！", Color.rgb(255, 138, 101), 46);
+                    pop(e.x, e.y - 420, "生气啦！", Color.rgb(255, 112, 67), 46);
                 }
                 return;
             }
@@ -686,7 +736,7 @@ public class BeatUpActivity extends Activity {
             int pts = SCORE[e.type];
             score += pts; scorePulse = 1;
             if (p != null) p.energy = Math.min(100, p.energy + 15);
-            if (e.type != CRATE) pop(e.x, e.y - e.z - 260, "+" + pts, Color.rgb(255, 213, 79), e.type == BOSS ? 70 : 46);
+            if (e.type != CRATE) pop(e.x, e.y - e.z - 260, "+" + pts, Color.rgb(255, 160, 0), e.type == BOSS ? 70 : 46);
             if (e.type == CRATE) {
                 dropItem(e.x, e.y, e.moveIdx == 1 ? ITEM_HAMMER : ITEM_FRUIT);
             } else if (e.type == BOSS) {
@@ -754,6 +804,14 @@ public class BeatUpActivity extends Activity {
             e.hp = e.maxHp = baby ? HP_BABY[type] : HP[type];
             e.st = E_MOVE; e.wave = true;
             e.cd = 0.8f + random.nextFloat();
+            if (type == GOO || (type == BOSS && stage == 1)) {   // 果冻怪用共享角色库
+                Critter k = Critter.slime();
+                k.ears = Critter.EAR_NONE; k.shadow = false;
+                if (type == GOO) { k.body = Color.rgb(129, 199, 132); k.belly = Color.rgb(165, 214, 167); }
+                else { k.body = Color.rgb(240, 98, 146); k.belly = Color.rgb(248, 187, 208); }
+                k.rebuild();
+                e.cr = k;
+            }
             return e;
         }
 
@@ -791,7 +849,13 @@ public class BeatUpActivity extends Activity {
             spring(e, dt);
             e.x += e.kb * dt;
             e.kb *= (float) Math.exp(-dt * (e.st == E_POP ? 3 : 5));   // 被打飞后缓缓滑停
+            boolean wasAir = e.z > 0;
             physicsZ(e, dt);
+            if (e.cr != null) {
+                if (wasAir && e.z == 0) e.cr.land(1);
+                critterPose(e);
+                e.cr.update(dt);
+            }
             if (e.type == CRATE || e.st == E_POP) return;
             float spd = SPEED[e.type] * (baby ? 0.6f : 1) * (1 + stage * 0.06f);
             float tvx = 0, tvy = 0;
@@ -812,7 +876,7 @@ public class BeatUpActivity extends Activity {
                     tvy = Math.max(-spd * 0.7f, Math.min(spd * 0.7f, dy * 3));
                     if (e.type == GOO) {   // 果冻一蹦一蹦地走
                         e.hopT += dt;
-                        if (e.z == 0 && e.hopT > 0.55f && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) { e.vz = 480; e.hopT = 0; e.sqV += 3; }
+                        if (e.z == 0 && e.hopT > 0.55f && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) { e.vz = 480; e.hopT = 0; e.sqV += 3; e.cr.jump(0.6f); }
                         if (e.z == 0) { tvx = 0; tvy = 0; } else { tvx *= 1.6f; tvy *= 1.6f; }
                     }
                     e.face = p.x > e.x ? 1 : -1;
@@ -859,6 +923,7 @@ public class BeatUpActivity extends Activity {
             if (p.invuln > 0 || p.st == P_DOWN || p.st == P_GONE || p.st == P_SPIN) return;
             p.hp--;
             p.flash = 0.2f;
+            p.toon.hurt();
             p.kb = dir * 320;
             p.sqV += 4;
             p.jumpAtk = false;
@@ -866,7 +931,7 @@ public class BeatUpActivity extends Activity {
             sound(Sfx.HURT);
             if (p.hp <= 0) {
                 p.hp = 0; p.st = P_DOWN; p.t = 0; p.invuln = 99;
-                pop(p.x, p.y - 230, "哎呀，晕乎乎～", Color.rgb(255, 205, 210), 40);
+                pop(p.x, p.y - 230, "哎呀，晕乎乎～", Color.rgb(236, 64, 122), 40);
             } else {
                 p.st = P_HURT; p.t = 0; p.hurtT = 0.35f;
                 p.invuln = baby ? 1.6f : 1.1f;
@@ -897,6 +962,11 @@ public class BeatUpActivity extends Activity {
             b.t += dt;
             b.flash = Math.max(0, b.flash - dt);
             spring(b, dt);
+            if (b.cr != null) {
+                if (b.st == B_SDOWN && b.t >= 0.28f && b.t - dt < 0.28f) b.cr.land(1.5f);
+                critterPose(b);
+                b.cr.update(dt);
+            }
             b.x += b.kb * dt; b.kb *= (float) Math.exp(-dt * 6);
             if (b.st == E_POP) return;
             float spdMul = (b.angry ? 1.25f : 1f) * (baby ? 0.7f : 1f) * (1 + stage * 0.05f);
@@ -1120,8 +1190,47 @@ public class BeatUpActivity extends Activity {
             Ring g = new Ring(); g.x = x; g.y = y; g.r = r; g.color = color; g.life = 0.45f; rings.add(g);
         }
 
-        private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.0f; pops.add(p);
+        /** 飘字（x 是世界坐标，换成屏幕上的虚拟坐标交给 ui.fx）。 */
+        private void pop(float x, float y, String s, int color, float size) { ui.fx.text(x - cam, y, s, color, size); }
+
+        /** 按游戏状态给玩家的小人摆动作。 */
+        private void updateToon(Actor p, float dt) {
+            Toon t = p.toon;
+            boolean moving = Math.abs(p.vx) + Math.abs(p.vy) > 40 && p.z == 0;
+            if (p.st == P_DOWN || p.st == P_GONE) {
+                t.pose = Toon.SIT; t.mood = Toon.OUCH; t.holding = false;
+            } else {
+                t.holding = true;
+                t.aim = -weaponAngle(p);
+                t.mood = p.st == P_ATTACK || p.st == P_SPIN || p.jumpAtk ? Toon.BRAVE : Toon.MOOD_AUTO;
+                if (p.st == P_HURT) t.pose = Toon.HURT;
+                else if (p.z > 0) t.pose = p.vz > 0 ? Toon.JUMP : Toon.FALL;
+                else if (p.st == P_ATTACK || p.st == P_SPIN) t.pose = Toon.IDLE;
+                else if (moving) t.pose = Math.abs(p.vx) > SPD_X * 0.7f ? Toon.RUN : Toon.WALK;
+                else t.pose = Toon.IDLE;
+            }
+            t.walkSpeed = 0.6f + (Math.abs(p.vx) + Math.abs(p.vy)) / 500f;
+            if (p.st == P_SPIN) { t.face = ((int) (p.t * 16)) % 2 == 0 ? 1 : -1; t.snapFace(); }
+            else t.face = p.face;
+            t.update(dt);
+        }
+
+        /** 果冻怪 / 果冻大王的动作。 */
+        private void critterPose(Actor e) {
+            Critter k = e.cr;
+            k.face = e.face;
+            k.mood = Toon.MOOD_AUTO;
+            int st = e.st;
+            if (st == E_POP || st == E_STUN) k.pose = Toon.HURT;
+            else if (e.type == BOSS) {
+                if (st == B_REST) k.pose = Toon.SAD;
+                else if (st == B_SUP || st == B_ENTER) k.pose = Toon.JUMP;
+                else if (st == B_SDOWN) k.pose = Toon.FALL;
+                else if (st == B_CHARGE) k.pose = Toon.RUN;
+                else { k.pose = Math.abs(e.vx) + Math.abs(e.vy) > 20 ? Toon.WALK : Toon.IDLE; if (e.angry || st == B_CTELE || st == B_THROW) k.mood = Toon.BRAVE; }
+            } else if (st == E_STRIKE || e.z > 0) k.pose = Toon.JUMP;
+            else if (st == E_WIND) { k.pose = Toon.IDLE; k.mood = Toon.BRAVE; }
+            else k.pose = Toon.IDLE;
         }
 
         // ------------------------------------------------------------ 缓动
@@ -1147,22 +1256,51 @@ public class BeatUpActivity extends Activity {
             return Color.argb(Color.alpha(c), (int) (r + (255 - r) * flashMix), (int) (g + (255 - g) * flashMix), (int) (b + (255 - b) * flashMix));
         }
 
-        private void fill(int c) { paint.setColor(col(c)); }
+        /** 上色：pass 0 先画一圈深色描边，pass 1 正常上色，pass 2 叠一层上亮下暗。 */
+        private void fill(int c) {
+            if (pass == 0) {
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.FILL_AND_STROKE);
+                paint.setStrokeJoin(Paint.Join.ROUND);
+                paint.setStrokeWidth(9);
+                paint.setColor(Toon.OUTLINE);
+            } else if (pass == 2) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Color.WHITE);
+                paint.setShader(shadeG);
+            } else {
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(col(c));
+            }
+        }
+
+        private float bs = 1, box, boy;
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            bs = Math.max(w / W, h / H);
+            box = (w - W * bs) / 2; boy = (h - H * bs) / 2;
+            s = bs; ox = box; oy = boy;
+            ui.frame(bs, box, boy, w, h);   // 界面不跟着画面抖
+            shaderH = -1;
+        }
 
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
-            s = Math.max(w / W, h / H);
+            s = bs;
             float shx = shake > 0 ? (random.nextFloat() - 0.5f) * 26 * shake : 0, shy = shake > 0 ? (random.nextFloat() - 0.5f) * 26 * shake : 0;
-            ox = (w - W * s) / 2 + shx; oy = (h - H * s) / 2 + shy;
+            ox = box + shx; oy = boy + shy;
             int st = state == TITLE ? sel / 2 : stage;
             if (state == TITLE) cam = time * 60 % 4000;   // 开始画面：背景慢慢卷动
             drawBg(c, w, h, st);
             if (state != TITLE) drawWorld(c);
             drawFx(c);
-            if (state != TITLE) drawHud(c, w, h);
-            if (state == PLAY) drawBanners(c, w, h);
-            if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            ui.fx.draw(c);
+            if (state != TITLE) drawHud(c);
+            if (state == PLAY) drawBanners(c);
+            if (state != PLAY && cardT > 0) drawCard(c);
         }
 
         private void drawWorld(Canvas c) {
@@ -1248,87 +1386,12 @@ public class BeatUpActivity extends Activity {
 
         private void drawPlayer(Canvas c, Actor p) {
             if (p.invuln > 0 && p.st != P_DOWN && ((int) (p.invuln * 10)) % 2 == 0) return;   // 无敌时一闪一闪
-            flashMix = p.flash > 0 ? p.flash / 0.2f * 0.8f : 0;
+            flashMix = 0;   // 小人自己会闪白（Toon.hurt）
             float k = depthK(p.y);
             c.save();
             c.translate(WX(p.x), Y(p.y - p.z));
-            float sx = 1 + p.sq, sy = 1 - p.sq;
-            c.scale(s * k * sx, s * k * sy);
-            int face = p.face;
-            if (p.st == P_SPIN) face = ((int) (p.t * 16)) % 2 == 0 ? 1 : -1;
-            c.scale(face, 1);
-            int suit = p.who == 0 ? Color.rgb(255, 152, 0) : Color.rgb(38, 198, 218);
-            int cap = p.who == 0 ? Color.rgb(229, 57, 53) : Color.rgb(57, 73, 171);
-            boolean down = p.st == P_DOWN;
-            if (down) c.translate(0, 40);
-            boolean moving = Math.abs(p.vx) + Math.abs(p.vy) > 40 && p.z == 0;
-            float sw = moving ? (float) Math.sin(p.walkPh) * 16 : 0;
-            // 腿
-            fill(Color.rgb(93, 64, 55));
-            if (p.z > 0) {
-                rect.set(-24, -58, -6, -20); c.drawRoundRect(rect, 8, 8, paint);
-                rect.set(6, -62, 24, -26); c.drawRoundRect(rect, 8, 8, paint);
-            } else if (!down) {
-                rect.set(-22 + sw, -50, -6 + sw, 0); c.drawRoundRect(rect, 8, 8, paint);
-                rect.set(6 - sw, -50, 22 - sw, 0); c.drawRoundRect(rect, 8, 8, paint);
-                fill(Color.rgb(66, 66, 66));
-                rect.set(-26 + sw, -10, 0 + sw, 2); c.drawRoundRect(rect, 6, 6, paint);
-                rect.set(2 - sw, -10, 28 - sw, 2); c.drawRoundRect(rect, 6, 6, paint);
-            } else {
-                rect.set(-40, -18, 30, 0); c.drawRoundRect(rect, 9, 9, paint);
-            }
-            // 身体
-            float lean = p.st == P_ATTACK && p.step == 2 ? 8 : 0;
-            c.save();
-            c.rotate(lean, 0, -50);
-            fill(suit);
-            rect.set(-32, -122, 32, -44); c.drawRoundRect(rect, 22, 22, paint);
-            fill(Color.WHITE);   // 小围裙
-            rect.set(-18, -100, 18, -48); c.drawRoundRect(rect, 8, 8, paint);
-            fill(suit);
-            c.drawCircle(0, -86, 5, paint);
-            // 头
-            fill(Color.rgb(255, 224, 189));
-            c.drawCircle(4, -160, 38, paint);
-            fill(cap);
-            rect.set(-34, -200, 42, -150); c.drawArc(rect, 180, 180, true, paint);
-            rect.set(26, -168, 66, -158); c.drawRoundRect(rect, 5, 5, paint);
-            fill(Color.WHITE);
-            c.drawCircle(4, -196, 6, paint);
-            // 脸
-            if (down || p.st == P_HURT) {
-                paint.setColor(Color.rgb(33, 33, 33)); paint.setStrokeWidth(4);
-                if (down) {
-                    c.drawLine(14, -164, 26, -152, paint); c.drawLine(26, -164, 14, -152, paint);
-                } else {
-                    c.drawLine(14, -166, 24, -160, paint); c.drawLine(14, -154, 24, -160, paint);
-                }
-                fill(Color.rgb(121, 85, 72));
-                c.drawCircle(22, -138, 5, paint);
-            } else {
-                fill(Color.rgb(33, 33, 33));
-                c.drawCircle(20, -160, 5.5f, paint);
-                fill(Color.WHITE);
-                c.drawCircle(22, -162, 1.8f, paint);
-                fill(Color.rgb(255, 171, 145));
-                c.drawCircle(30, -144, 6, paint);
-                paint.setColor(Color.rgb(121, 85, 72)); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3.5f);
-                rect.set(12, -150, 30, -136); c.drawArc(rect, 20, 140, false, paint);
-                paint.setStyle(Paint.Style.FILL);
-            }
-            c.restore();
-            // 手臂 + 枕头 / 锤子
-            if (!down) {
-                float ang = weaponAngle(p);
-                c.save();
-                c.translate(6, -104);
-                c.rotate(ang);
-                fill(Color.rgb(255, 224, 189));
-                rect.set(0, -8, 46, 8); c.drawRoundRect(rect, 8, 8, paint);
-                if (p.weaponT > 0) drawToyHammer(c, 46, 0);
-                else drawPillow(c, 46, 0);
-                c.restore();
-            }
+            c.scale(1 + p.sq, 1 - p.sq);
+            p.toon.draw(c, 0, 0, 205 * s * k);
             c.restore();
             if (p.st == P_SPIN) {   // 旋风圈
                 float u = clamp01(p.t / 0.6f);
@@ -1341,13 +1404,10 @@ public class BeatUpActivity extends Activity {
                 paint.setStyle(Paint.Style.FILL);
             }
             if (p.st == P_DOWN) dizzyStars(c, p.x, p.y - 150, 1);
-            flashMix = 0;
             // 头顶的 1P / 2P 小标
-            if (twoPlayer) {
-                text.setTextSize(26 * s);
-                text.setColor(p.who == 0 ? Color.rgb(255, 183, 77) : Color.rgb(128, 222, 234));
-                c.drawText(p.who == 0 ? "1P" : "2P", WX(p.x), Y(p.y - p.z - 222 * k), text);
-            }
+            if (twoPlayer)
+                ui.label(c, p.who == 0 ? "1P" : "2P", p.x - cam, p.y - p.z - 222 * k, 28,
+                        p.who == 0 ? Color.rgb(255, 152, 0) : Color.rgb(0, 172, 193), Color.WHITE, Paint.Align.CENTER);
         }
 
         private void drawPillow(Canvas c, float x, float y) {
@@ -1401,15 +1461,28 @@ public class BeatUpActivity extends Activity {
             float jitter = e.type == BOSS && e.st == B_CTELE ? (random.nextFloat() - 0.5f) * 6 : 0;
             c.save();
             c.translate(WX(e.x) + jitter * s, Y(e.y - e.z));
-            c.scale(s * k * sx * popK * big, s * k * sy * popK * big);
-            c.scale(e.face, 1);
-            switch (e.type) {
-                case WALKER: drawWalker(c, e); break;
-                case ZIPPY: drawZippy(c, e); break;
-                case BIG: drawBigBot(c, e); break;
-                case GOO: drawGoo(c, e, Color.rgb(129, 199, 132), Color.rgb(165, 214, 167)); break;
-                case CRATE: drawCrate(c); break;
-                case BOSS: drawBoss(c, e); break;
+            if (e.cr != null) {   // 果冻怪 / 果冻大王：共享角色库 Critter
+                c.scale(sx * popK, sy * popK);
+                e.cr.draw(c, 0, 0, 166 * s * k * big);
+                if (e.type == BOSS) {   // 小王冠
+                    c.scale(s * k * big, s * k * big);
+                    c.scale(e.face, 1);
+                    for (pass = 0; pass < 3; pass++) drawCrown(c);
+                    endPasses();
+                }
+            } else {
+                c.scale(s * k * sx * popK * big, s * k * sy * popK * big);
+                c.scale(e.face, 1);
+                for (pass = 0; pass < 3; pass++) {
+                    switch (e.type) {
+                        case WALKER: drawWalker(c, e); break;
+                        case ZIPPY: drawZippy(c, e); break;
+                        case BIG: drawBigBot(c, e); break;
+                        case CRATE: drawCrate(c); break;
+                        case BOSS: drawBoss(c, e); break;
+                    }
+                }
+                endPasses();
             }
             c.restore();
             flashMix = 0;
@@ -1509,24 +1582,15 @@ public class BeatUpActivity extends Activity {
             c.drawCircle(-58, -128, 20, paint);
         }
 
-        private void drawGoo(Canvas c, Actor e, int body, int light) {
-            float wob = (float) Math.sin(time * 6 + e.id) * 4;
-            fill(body);
+        /** 果冻大王头上的王冠（本地单位，脚底在 0）。 */
+        private void drawCrown(Canvas c) {
+            fill(Color.rgb(255, 202, 40));
             path.reset();
-            path.moveTo(-58, 0);
-            path.cubicTo(-62, -70 - wob, -34, -118, 0, -118);
-            path.cubicTo(34, -118, 62, -70 + wob, 58, 0);
-            path.close();
+            path.moveTo(-26, -128); path.lineTo(-30, -166); path.lineTo(-14, -148); path.lineTo(0, -172);
+            path.lineTo(14, -148); path.lineTo(30, -166); path.lineTo(26, -128); path.close();
             c.drawPath(path, paint);
-            fill(light);
-            rect.set(-38, -96, -16, -64); c.drawOval(rect, paint);
-            fill(Color.argb(200, 255, 255, 255));
-            c.drawCircle(-26, -88, 6, paint);
-            drawEye(c, 4, -66, 13, Color.rgb(27, 94, 32));
-            drawEye(c, 34, -66, 13, Color.rgb(27, 94, 32));
-            paint.setColor(col(Color.rgb(27, 94, 32))); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(4);
-            rect.set(10, -46, 34, -30); c.drawArc(rect, 20, 140, false, paint);
-            paint.setStyle(Paint.Style.FILL);
+            fill(Color.rgb(77, 208, 225));
+            c.drawCircle(0, -142, 5, paint);
         }
 
         private void drawCrate(Canvas c) {
@@ -1552,17 +1616,6 @@ public class BeatUpActivity extends Activity {
         }
 
         private void drawBoss(Canvas c, Actor e) {
-            if (stage == 1) {   // 果冻大王：粉色大果冻 + 小王冠
-                drawGoo(c, e, Color.rgb(240, 98, 146), Color.rgb(248, 187, 208));
-                fill(Color.rgb(255, 202, 40));
-                path.reset();
-                path.moveTo(-26, -112); path.lineTo(-30, -150); path.lineTo(-14, -132); path.lineTo(0, -156);
-                path.lineTo(14, -132); path.lineTo(30, -150); path.lineTo(26, -112); path.close();
-                c.drawPath(path, paint);
-                fill(Color.rgb(77, 208, 225));
-                c.drawCircle(0, -128, 5, paint);
-                return;
-            }
             int body, dark, light;
             if (stage == 0) { body = Color.rgb(255, 167, 38); dark = Color.rgb(230, 81, 0); light = Color.rgb(255, 224, 178); }
             else if (stage == 2) { body = Color.rgb(236, 239, 241); dark = Color.rgb(144, 164, 174); light = Color.WHITE; }
@@ -1657,7 +1710,8 @@ public class BeatUpActivity extends Activity {
             } else {
                 c.rotate(-30, 0, -30);
                 c.translate(-50, -40);
-                drawToyHammer(c, 0, 0);
+                for (pass = 0; pass < 3; pass++) drawToyHammer(c, 0, 0);
+                endPasses();
             }
             c.restore();
         }
@@ -1673,6 +1727,8 @@ public class BeatUpActivity extends Activity {
             c.translate(WX(x), Y(y - z));
             c.scale(s, s);
             c.rotate(sh.t * 400);
+            paint.setColor(Toon.OUTLINE);   // 深色描边
+            c.drawCircle(0, 0, 27, paint);
             if (stage == 1) {   // 小果冻球
                 paint.setColor(Color.rgb(178, 255, 89)); c.drawCircle(0, 0, 22, paint);
                 paint.setColor(Color.argb(200, 255, 255, 255)); c.drawCircle(-7, -7, 6, paint);
@@ -1742,19 +1798,6 @@ public class BeatUpActivity extends Activity {
                     paint.setColor(colr);
                     c.drawCircle(x, y, b.size * 0.5f * s, paint);
                 }
-            }
-            for (Pop p : pops) {   // 飘字：弹出 → 减速上浮 → 淡出
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 70 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, WX(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, WX(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, WX(p.x), Y(y), text);
-                c.restore();
             }
         }
 
@@ -1961,202 +2004,148 @@ public class BeatUpActivity extends Activity {
 
         // ---- HUD ----
 
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);   // 固定宽度 + 靠左，数字变化时不晃
-            c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
-        private void heart(Canvas c, float cx, float cy, float r, int color) {
-            paint.setColor(color);
-            c.drawCircle(cx - r * 0.5f, cy - r * 0.2f, r * 0.55f, paint);
-            c.drawCircle(cx + r * 0.5f, cy - r * 0.2f, r * 0.55f, paint);
+        private void heart(Canvas c, float cx, float cy, float r, int color) {   // 虚拟坐标
+            float x = ui.X(cx), y = ui.Y(cy), rr = r * ui.s;
             path.reset();
-            path.moveTo(cx - r * 1.02f, cy - r * 0.05f); path.lineTo(cx + r * 1.02f, cy - r * 0.05f); path.lineTo(cx, cy + r * 0.95f); path.close();
+            path.moveTo(x, y + rr * 0.9f);
+            path.cubicTo(x - rr * 1.6f, y - rr * 0.2f, x - rr * 0.6f, y - rr * 1.3f, x, y - rr * 0.45f);
+            path.cubicTo(x + rr * 0.6f, y - rr * 1.3f, x + rr * 1.6f, y - rr * 0.2f, x, y + rr * 0.9f);
+            path.close();
+            paint.setStyle(Paint.Style.FILL_AND_STROKE);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(5 * ui.s);
+            paint.setColor(Toon.dark(color | 0xFF000000, 0.6f) & 0x00FFFFFF | (Color.alpha(color) << 24));
+            c.drawPath(path, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(color);
             c.drawPath(path, paint);
         }
 
+        private float panelW(Actor p) { return 26 + 52 + p.maxHp * 42 + 10 + 64 + 20; }
+
         /** 玩家面板：固定宽度，心 + 命 + 能量条。 */
-        private void playerPanel(Canvas c, Actor p, float x0, float cy, float size) {
-            float r = size * 0.42f, gap = r * 2.5f;
-            int maxH = p.maxHp;
-            text.setTextSize(size);
-            float labelW = text.measureText("1P ");
-            float livesW = text.measureText("×8");
-            float pw = size * 0.7f + labelW + gap * maxH + size * 0.3f + livesW + size * 0.7f, ph = size * 1.7f;
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(x0, cy - ph / 2, x0 + pw, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setColor(p.who == 0 ? Color.rgb(255, 183, 77) : Color.rgb(128, 222, 234));
-            float tx = x0 + size * 0.7f;
-            c.drawText(p.who == 0 ? "1P" : "2P", tx, cy + size * 0.36f, text);
-            tx += labelW;
-            for (int i = 0; i < maxH; i++) {
-                boolean on = i < p.hp;
-                heart(c, tx + gap * i + r, cy, r, on ? Color.rgb(255, 82, 82) : Color.argb(90, 255, 255, 255));
-            }
-            tx += gap * maxH + size * 0.3f;
-            text.setColor(Color.WHITE);
-            c.drawText("×" + Math.max(0, p.lives), tx, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
+        private void playerPanel(Canvas c, Actor p, float x0) {
+            float pw = panelW(p), y0 = 26;
+            int col = p.who == 0 ? 0xFFFF9800 : 0xFF26C6DA;
+            ui.panel(c, x0, y0, x0 + pw, y0 + 64, 32, col);
+            float tx = x0 + 26;
+            ui.label(c, p.who == 0 ? "1P" : "2P", tx, y0 + 45, 34, Color.WHITE, Toon.dark(col, 0.6f), Paint.Align.LEFT);
+            tx += 52;
+            for (int i = 0; i < p.maxHp; i++)
+                heart(c, tx + 42 * i + 18, y0 + 32, 15, i < p.hp ? Color.rgb(255, 82, 82) : Color.argb(110, 255, 255, 255));
+            tx += 42 * p.maxHp + 10;
+            ui.label(c, "×" + Math.max(0, p.lives), tx, y0 + 45, 34, Color.WHITE, Toon.dark(col, 0.6f), Paint.Align.LEFT);
             // 能量条：够放旋风时发光
-            float by = cy + ph / 2 + size * 0.35f, bh = size * 0.32f, bw = pw - size;
+            float bx = x0 + 18, bw = pw - 36, by = y0 + 76, bh = 14;
             float cost = baby ? 25 : 40;
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(x0 + size * 0.5f, by, x0 + size * 0.5f + bw, by + bh);
-            c.drawRoundRect(rect, bh / 2, bh / 2, paint);
-            boolean ready = p.energy >= cost;
-            paint.setColor(ready ? Color.argb((int) (200 + 55 * Math.sin(time * 6)), 129, 212, 250) : Color.rgb(100, 181, 246));
-            rect.set(x0 + size * 0.5f, by, x0 + size * 0.5f + bw * p.energy / 100f, by + bh);
-            c.drawRoundRect(rect, bh / 2, bh / 2, paint);
-            if (p.weaponT > 0) {
-                paint.setColor(Color.rgb(255, 213, 79));
-                rect.set(x0 + size * 0.5f, by + bh + size * 0.15f, x0 + size * 0.5f + bw * Math.min(1, p.weaponT / (baby ? 25 : 15)), by + bh * 1.6f + size * 0.15f);
-                c.drawRoundRect(rect, bh / 2, bh / 2, paint);
+            bar(c, bx, by, bw, bh, p.energy / 100f, p.energy >= cost
+                    ? Color.argb((int) (200 + 55 * Math.sin(time * 6)), 129, 212, 250) : Color.rgb(100, 181, 246));
+            if (p.weaponT > 0) bar(c, bx, by + 22, bw, 10, Math.min(1, p.weaponT / (baby ? 25 : 15)), Color.rgb(255, 213, 79));
+        }
+
+        /** 进度条：深色描边的槽 + 彩色进度 + 高光（虚拟坐标）。 */
+        private void bar(Canvas c, float x, float y, float w, float h, float frac, int color) {
+            float o = 3;
+            paint.setColor(Toon.OUTLINE);
+            rect.set(ui.X(x - o), ui.Y(y - o), ui.X(x + w + o), ui.Y(y + h + o));
+            c.drawRoundRect(rect, (h / 2 + o) * ui.s, (h / 2 + o) * ui.s, paint);
+            paint.setColor(Color.argb(150, 255, 255, 255));
+            rect.set(ui.X(x), ui.Y(y), ui.X(x + w), ui.Y(y + h));
+            c.drawRoundRect(rect, h / 2 * ui.s, h / 2 * ui.s, paint);
+            float f = clamp01(frac);
+            if (f > 0) {
+                paint.setColor(color);
+                rect.set(ui.X(x), ui.Y(y), ui.X(x + w * f), ui.Y(y + h));
+                c.drawRoundRect(rect, h / 2 * ui.s, h / 2 * ui.s, paint);
+                paint.setColor(Color.argb(90, 255, 255, 255));
+                rect.set(ui.X(x + h * 0.4f), ui.Y(y + h * 0.15f), ui.X(x + Math.max(h * 0.5f, w * f - h * 0.4f)), ui.Y(y + h * 0.4f));
+                c.drawRoundRect(rect, h * 0.2f * ui.s, h * 0.2f * ui.s, paint);
             }
         }
 
-        private float panelWidth(Actor p, float size) {
-            float r = size * 0.42f, gap = r * 2.5f;
-            text.setTextSize(size);
-            return size * 0.7f + text.measureText("1P ") + gap * p.maxHp + size * 0.3f + text.measureText("×8") + size * 0.7f;
-        }
-
-        private void drawHud(Canvas c, int w, int h) {
-            float size = h * 0.036f, cy = h * 0.06f, left = w * 0.025f, right = w * 0.975f;
-            if (players[0] != null) playerPanel(c, players[0], left, cy, size);
-            if (players[1] != null) playerPanel(c, players[1], right - panelWidth(players[1], size), cy, size);
-            String sc = "得分 " + Math.round(shownScore);
-            float wsc = Math.max(pw("得分 888888", size), pw(sc, size));
-            pill(c, w / 2f, cy, sc, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(scorePulse * Math.PI), wsc);
+        private void drawHud(Canvas c) {
+            if (players[0] != null) playerPanel(c, players[0], 30);
+            if (players[1] != null) playerPanel(c, players[1], 1570 - panelW(players[1]));
+            ui.pill(c, 640, 26, 320, "⭐", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
             String stg = "第 " + (stage + 1) + " 关  " + Math.min(wave + (phase == PH_FIGHT ? 1 : 0), 3) + "/3";
             if (phase >= PH_BOSS) stg = "第 " + (stage + 1) + " 关  大机器人";
-            float sz2 = size * 0.8f;
-            float wst = Math.max(pw("第 8 关  大机器人", sz2), pw(stg, sz2));
-            pill(c, w / 2f, cy + size * 1.75f, stg, sz2, Color.rgb(255, 213, 79), 1, wst);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, sz2);
-                pill(c, left + wbb / 2, cy + size * 2.9f, bs, sz2, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            ui.pill(c, 630, 100, 340, null, stg, 0xFF7E8CE0, 0);
+            if (baby) ui.pill(c, 30, 140, 280, "👶", "宝宝模式", 0xFFFF8FB1, 0);
             if (boss != null && phase == PH_BOSS) {   // 大机器人的血条：平滑减少
-                float bw = w * 0.5f, bh = h * 0.024f, bx = w / 2f - bw / 2, by = h * 0.93f;
+                float bw = 800, bh = 24, bx = 800 - bw / 2, by = 836;
                 float appear = easeOutBack(clamp01(bossBannerT / 0.5f));
                 c.save();
-                c.scale(appear, appear, w / 2f, by);
-                text.setTextSize(size * 0.85f);
-                text.setColor(Color.WHITE);
-                c.drawText(BOSS_NAME[stage], w / 2f, by - bh * 0.6f, text);
-                paint.setColor(Color.argb(120, 0, 0, 0));
-                rect.set(bx, by, bx + bw, by + bh);
-                c.drawRoundRect(rect, bh / 2, bh / 2, paint);
-                paint.setColor(boss.angry ? Color.rgb(255, 112, 67) : Color.rgb(255, 202, 40));
-                rect.set(bx, by, bx + bw * clamp01(bossShownHp / boss.maxHp), by + bh);
-                c.drawRoundRect(rect, bh / 2, bh / 2, paint);
+                c.scale(appear, appear, ui.X(800), ui.Y(by));
+                ui.label(c, BOSS_NAME[stage], 800, by - 14, 34, Color.WHITE, Ui.INK, Paint.Align.CENTER);
+                bar(c, bx, by, bw, bh, bossShownHp / boss.maxHp, boss.angry ? Color.rgb(255, 112, 67) : Color.rgb(255, 202, 40));
                 c.restore();
             }
         }
 
-        private void drawBanners(Canvas c, int w, int h) {
+        private void drawBanners(Canvas c) {
             float t = Math.min(bannerT, bossBannerT);
             if (t > 2.4f) return;
-            String str = bossBannerT < bannerT ? banner : "第 " + (stage + 1) + " 关 · " + STAGE_NAME[stage];
+            boolean isBoss = bossBannerT < bannerT;
+            String str = isBoss ? banner : "第 " + (stage + 1) + " 关 · " + STAGE_NAME[stage];
             float in = easeOutBack(clamp01(t / 0.45f));
             float out = t > 1.9f ? easeInCubic(clamp01((t - 1.9f) / 0.5f)) : 0;
-            float cx = w / 2f + (1 - in) * -w * 0.6f + out * w * 0.7f, cy = h * 0.36f;
-            text.setTextSize(h * 0.08f);
-            float bw = text.measureText(str) + h * 0.12f, bh = h * 0.14f;
-            paint.setColor(Color.argb(170, 0, 0, 0));
-            rect.set(cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2);
-            c.drawRoundRect(rect, bh / 2, bh / 2, paint);
-            text.setColor(bossBannerT < bannerT ? Color.rgb(255, 138, 101) : Color.rgb(255, 241, 118));
-            c.drawText(str, cx, cy + h * 0.028f, text);
+            float cx = W / 2 + (1 - in) * -W * 0.6f + out * W * 0.7f, cy = 324;
+            ui.text.setTextSize(72 * ui.s);
+            float bw = ui.text.measureText(str) / ui.s + 110, bh = 120;
+            int col = isBoss ? 0xFFE64A19 : 0xFF5E35B1;
+            ui.panel(c, cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2, bh / 2, col);
+            ui.label(c, str, cx, cy + 25, 72, isBoss ? Color.rgb(255, 224, 178) : Color.rgb(255, 241, 118), Toon.dark(col, 0.55f), Paint.Align.CENTER);
         }
 
         // ---- 卡片 ----
 
-        private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.62f, ch = h * 0.7f, cx = w / 2f, cy = h * 0.52f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(238, 40, 36, 66));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            String title, sub, l1 = null, l2 = null, l3 = null, hint;
-            int tc = Color.rgb(178, 255, 89);
-            String stars = null;
+        private void drawCard(Canvas c) {
+            float cw = 1000, ch = state == TITLE ? 640 : 520, cx = W / 2, top = H / 2 - ch / 2;
+            int accent = state == OVER ? 0xFFFF7043 : state == CLEAR ? 0xFF66BB6A : state == PAUSE ? 0xFFFFB300 : 0xFF7E57C2;
+            ui.beginCard(c, cardT, cw, ch, accent);
+            // 吉祥物：小清洁员站在左边，小果冻在右边
+            cardKid.draw(c, ui.X(cx - cw / 2 - 95), ui.Y(top + ch - 20), 240 * ui.s);
+            if (state != PAUSE) cardGoo.draw(c, ui.X(cx + cw / 2 + 95), ui.Y(top + ch - 20), 190 * ui.s);
+            String mus = "▲ 音乐 " + (musicOn ? "开" : "关"), snd = "▼ 音效 " + (soundOn ? "开" : "关");
+            int sub = 0xFF6D5A63, gold = 0xFFF57C00;
             if (state == TITLE) {
-                title = "机器人大扫除"; sub = "把捣蛋机器人敲成星星！";
+                ui.title(c, "机器人大扫除", cx, top + 105, 80, 0xFF5E35B1);
+                ui.center(c, "把捣蛋机器人敲成星星！", cx, top + 165, 38, gold);
                 int st = sel / 2;
                 int got = prefs.getInt("star" + st + (baby ? "_baby" : ""), 0);
-                stars = "◀  第 " + (st + 1) + " 关 · " + STAGE_NAME[st] + " · " + (sel % 2 == 1 ? "双人" : "单人") + "  ▶";
-                l1 = got > 0 ? starStr(got) : (sel % 2 == 1 ? "遥控器是 1P，手柄是 2P" : "一个人也能玩");
-                l2 = "方向键走 · OK 挥枕头（连按三下）· 按住 OK 跳 · 跳起来按 OK 飞扑";
-                l3 = "▼ 连按两下放旋风　手柄：X 打　A 跳　Y 旋风";
-                hint = "按 OK 键开始";
-            } else if (state == PAUSE) {
-                title = "暂停"; tc = Color.rgb(255, 213, 79); sub = "得分 " + score;
-                l2 = "◀ 重新开始这一关　　再按 返回 退出"; hint = "按 OK 键继续";
-            } else if (state == CLEAR) {
-                title = stage < 3 ? "打扫干净啦！" : "全部打扫干净！"; tc = Color.WHITE;
-                sub = "第 " + (stage + 1) + " 关 · " + score + " 分" + (newRecord ? " · 新纪录！" : "");
-                stars = starStr(earnedStars);
-                l2 = stage < 3 ? "下一关：" + STAGE_NAME[stage + 1] : "你们是最棒的清洁小队！";
-                hint = stage < 3 ? "按 OK 去下一关" : "按 OK 回到开始";
-            } else {
-                title = "差一点点！"; tc = Color.WHITE; sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
-                l2 = "机器人还在捣蛋，再来一次吧！"; hint = "真棒！按 OK 再试一次";
-            }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.085f);
-            c.drawText(title, cx, y + ch * 0.16f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * 0.042f);
-            c.drawText(sub, cx, y + ch * 0.28f, text);
-            if (stars != null) {
-                float k = state == TITLE ? 1 + 0.06f * (float) Math.sin(menuPulse * Math.PI) : 1;
+                float k = 1 + 0.06f * (float) Math.sin(menuPulse * Math.PI);
                 c.save();
-                c.scale(k, k, cx, y + ch * 0.4f);
-                text.setTextSize(h * 0.045f);
-                text.setColor(state == CLEAR ? Color.rgb(255, 213, 79) : Color.WHITE);
-                c.drawText(stars, cx, y + ch * 0.41f, text);
+                c.scale(k, k, ui.X(cx), ui.Y(top + 230));
+                ui.label(c, "◀  第 " + (st + 1) + " 关 · " + STAGE_NAME[st] + " · " + (sel % 2 == 1 ? "双人" : "单人") + "  ▶",
+                        cx, top + 245, 42, Ui.INK, 0, Paint.Align.CENTER);
                 c.restore();
+                if (got > 0) for (int i = 0; i < 3; i++) ui.star(c, cx + (i - 1) * 64, top + 300, 26, i < got, 0);
+                else ui.center(c, sel % 2 == 1 ? "遥控器是 1P，手柄是 2P" : "一个人也能玩", cx, top + 312, 32, gold);
+                ui.center(c, "方向键走 · OK 挥枕头（连按三下）· 按住 OK 跳 · 跳起来按 OK 飞扑", cx, top + 370, 28, sub);
+                ui.center(c, "▼ 连按两下放旋风　手柄：X 打　A 跳　Y 旋风", cx, top + 412, 28, sub);
+                ui.button(c, cx, top + 495, 300, 86, "OK 开始", 0xFF4CAF50, 1);
+                ui.hints(c, top + 592, mus, snd);
+            } else if (state == PAUSE) {
+                ui.title(c, "暂停", cx, top + 110, 80, gold);
+                ui.center(c, "得分 " + score, cx, top + 180, 42, gold);
+                ui.button(c, cx, top + 280, 300, 86, "OK 继续", 0xFF4CAF50, 1);
+                ui.hints(c, top + 400, "◀ 重新开始这一关", "返回 退出");
+                ui.hints(c, top + 465, mus, snd);
+            } else if (state == CLEAR) {
+                ui.title(c, stage < 3 ? "打扫干净啦！" : "全部打扫干净！", cx, top + 105, 76, 0xFF43A047);
+                ui.center(c, "第 " + (stage + 1) + " 关 · " + score + " 分" + (newRecord ? " · 新纪录！" : ""), cx, top + 168, 38, gold);
+                ui.stars(c, cx, top + 245, earnedStars, 3, cardT);
+                ui.center(c, stage < 3 ? "下一关：" + STAGE_NAME[stage + 1] : "你们是最棒的清洁小队！", cx, top + 330, 32, sub);
+                ui.button(c, cx, top + 405, 360, 86, stage < 3 ? "OK 下一关" : "OK 回到开始", 0xFF4CAF50, 1);
+                ui.hints(c, top + 482, mus, snd, "返回 首页");
+            } else {
+                ui.title(c, "差一点点！", cx, top + 110, 80, 0xFFFF7043);
+                ui.center(c, score + " 分" + (newRecord ? " · 新纪录！" : ""), cx, top + 185, 46, gold);
+                ui.center(c, "机器人还在捣蛋，再来一次吧！", cx, top + 260, 34, sub);
+                ui.button(c, cx, top + 360, 380, 86, "OK 再试一次", 0xFF4CAF50, 1);
+                ui.hints(c, top + 470, mus, snd, "返回 首页");
             }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            if (l1 != null) { text.setColor(Color.rgb(255, 213, 79)); c.drawText(l1, cx, y + ch * 0.49f, text); text.setColor(Color.argb(220, 255, 255, 255)); }
-            if (l2 != null) c.drawText(l2, cx, y + ch * 0.59f, text);
-            if (l3 != null) c.drawText(l3, cx, y + ch * 0.66f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.76f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.9f, text);
-            c.restore();
-        }
-
-        private static String starStr(int n) {
-            StringBuilder b = new StringBuilder();
-            for (int i = 0; i < 3; i++) b.append(i < n ? "★" : "☆");
-            return b.toString();
+            ui.endCard(c);
         }
     }
 }

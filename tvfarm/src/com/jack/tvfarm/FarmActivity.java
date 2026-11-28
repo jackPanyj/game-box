@@ -108,18 +108,21 @@ public class FarmActivity extends Activity {
         private static final int B_DOT = 0, B_STAR = 1, B_DROP = 2, B_SOIL = 3, B_LEAF = 4;
 
         static final class Plot { boolean owned, wet, w2; int crop = -1, shownStage; float g, anim = 9, waterT = 9, plantT = 9, popT = 9, buyT = 9, pokeT = 9; }
-        static final class Animal { int kind; float prog, x, tx, wait, face = 1, hopT = 9; }
+        static final class Animal { int kind; float prog, x, tx, wait, face = 1, hopT = 9; Critter k; }
         static final class Fly { boolean on, coin; int item; float x0, y0, x1, y1, t, dur, delay; }
         static final class Order { final int[] item = new int[3], need = new int[3]; int n, reward; float slideT = 9; }
         static final class Bit { boolean on; int type, color; float x, y, vx, vy, life, max; }
-        static final class Pop { boolean on; float x, y, age, life, size; String s; int color; }
+
 
         private final Plot[] plots = new Plot[NPLOT];
         private final ArrayList<Animal> animals = new ArrayList<>();
         private final Order[] orders = new Order[3];
         private final Fly[] flies = new Fly[40];
         private final Bit[] bits = new Bit[200];
-        private final Pop[] pops = new Pop[20];
+        private final Ui ui = new Ui();
+        private final Critter iconHen = hen(), iconCow = cow(), cardHen = hen(), cardCow = cow(), shopChick = Critter.chick();
+        private final Paint ol = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private boolean olPass;
         private final int[] inv = new int[NITEM], inFlight = new int[NITEM];
         private final float[] invPulse = new float[NITEM];
         private final Random random = new Random();
@@ -155,7 +158,11 @@ public class FarmActivity extends Activity {
             for (int i = 0; i < 3; i++) orders[i] = new Order();
             for (int i = 0; i < flies.length; i++) flies[i] = new Fly();
             for (int i = 0; i < bits.length; i++) bits[i] = new Bit();
-            for (int i = 0; i < pops.length; i++) pops[i] = new Pop();
+            ol.setColor(Toon.OUTLINE);
+            ol.setStyle(Paint.Style.FILL_AND_STROKE);
+            ol.setStrokeJoin(Paint.Join.ROUND);
+            ol.setStrokeCap(Paint.Cap.ROUND);
+            cardCow.face = -1;
             load();
             shownCoins = coins;
             curX = tx(cur); curY = ty(cur);
@@ -282,9 +289,27 @@ public class FarmActivity extends Activity {
         private int animalPrice(int kind) { int n = count(kind); return kind == 0 ? 30 + 15 * n : 60 + 30 * n; }
         private int animalMax(int kind) { return kind == 0 ? 3 : 2; }
 
+        /** 母鸡：小鸡预设改成白身子、红冠子。 */
+        private static Critter hen() {
+            Critter k = Critter.chick();
+            k.body = 0xFFFFFDF7; k.belly = 0xFFFFF3E0; k.accent = 0xFFFFA000; k.inner = 0xFFE53935;
+            k.rebuild();
+            return k;
+        }
+
+        /** 奶牛：白身子、粉鼻子、一对小角。 */
+        private static Critter cow() {
+            Critter k = Critter.bear();
+            k.body = 0xFFF5F5F5; k.belly = 0xFFFFFFFF; k.inner = 0xFFFFB0C4; k.accent = 0xFFFFE0A0;
+            k.ears = Critter.EAR_HORNS; k.tail = Critter.TAIL_CAT; k.snout = true;
+            k.rebuild();
+            return k;
+        }
+
         private Animal newAnimal(int kind) {
             Animal a = new Animal();
             a.kind = kind;
+            a.k = kind == 0 ? hen() : cow();
             float base = kind == 0 ? BX[2] : BX[3];
             a.x = a.tx = base - 40 + random.nextFloat() * 120;
             a.wait = random.nextFloat() * 2;
@@ -650,7 +675,10 @@ public class FarmActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.38f);
+            cardT = Math.min(5, cardT + dt);   // 秒，ui.beginCard 里做淡入 + 升起 + 回弹
+            ui.fx.update(dt);
+            iconHen.update(dt); iconCow.update(dt); cardHen.update(dt); cardCow.update(dt); shopChick.update(dt);
+            cardHen.pose = cardCow.pose = card == C_PAUSE ? Toon.SLEEP : Toon.HAPPY;
             panelT = Math.min(1, panelT + dt / 0.38f);
             coinPulse = Math.max(0, coinPulse - dt * 3);
             starPulse = Math.max(0, starPulse - dt * 3);
@@ -700,6 +728,16 @@ public class FarmActivity extends Activity {
                 float dx = a.tx - a.x;
                 if (Math.abs(dx) > 2) a.face = dx > 0 ? 1 : -1;
                 a.x += dx * Math.min(1, dt * (a.kind == 0 ? 2.2f : 1.2f));   // 缓动走到目标点
+                // 小动物的动作：被点到跳一下、做好了开心、走路、晚上睡觉
+                Critter k = a.k;
+                k.face = a.face;
+                if (a.hopT < 0.45f) k.pose = Toon.JUMP;
+                else if (a.prog >= prodT(a.kind)) k.pose = Toon.HAPPY;
+                else if (Math.abs(dx) > 3) k.pose = Toon.WALK;
+                else k.pose = night() > 0.6f ? Toon.SLEEP : Toon.IDLE;
+                if (a.hopT < dt * 1.5f) k.jump(1);
+                if (a.hopT >= 0.45f && a.hopT - dt < 0.45f) k.land(1);
+                k.update(dt);
             }
         }
 
@@ -729,13 +767,7 @@ public class FarmActivity extends Activity {
         }
 
         private void burst(float x, float y, int n, int type, int color) {
-            for (int i = 0; i < n; i++) {
-                Bit b = bit(type, x, y, color);
-                if (b == null) return;
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 180 + random.nextFloat() * 360;
-                b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 220;
-            }
+            ui.fx.burst(x, y, color, n);
         }
 
         private void updateBits(float dt) {
@@ -743,17 +775,10 @@ public class FarmActivity extends Activity {
                 if (!b.on) continue;
                 b.life -= dt;
                 if (b.life <= 0) { b.on = false; continue; }
-                b.vy += (b.type == B_STAR ? 600 : 1400) * dt;
+                b.vy += 1400 * dt;
                 b.vx *= (float) Math.exp(-1.5f * dt);
                 b.x += b.vx * dt; b.y += b.vy * dt;
             }
-            for (Pop p : pops) if (p.on) { p.age += dt; if (p.age >= p.life) p.on = false; }
-        }
-
-        private void pop(float x, float y, String s, int color, float size) {
-            Pop best = pops[0];
-            for (Pop p : pops) { if (!p.on) { best = p; break; } if (p.age > best.age) best = p; }
-            best.on = true; best.x = x; best.y = y; best.s = s; best.color = color; best.size = size; best.age = 0; best.life = 1f;
         }
 
         // ------------------------------------------------------------ 缓动
@@ -775,6 +800,38 @@ public class FarmActivity extends Activity {
         private float X(float x) { return ox + x * s; }
         private float Y(float y) { return oy + y * s; }
 
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            s = Math.min(w / W, h / H);
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
+
+        /** 深色描边的圆角块：先描边再填色，再加一条顶部高光（统一画风）。 */
+        private void oRR(float l, float t, float r, float b, float rad, int color) {
+            ol.setStrokeWidth(7 * s);
+            rect.set(X(l), Y(t), X(r), Y(b));
+            c0.drawRoundRect(rect, rad * s, rad * s, ol);
+            paint.setColor(color);
+            c0.drawRoundRect(rect, rad * s, rad * s, paint);
+            paint.setColor(Color.argb(40, 40, 20, 40));
+            rect.set(X(l), Y(b - (b - t) * 0.28f), X(r), Y(b));
+            c0.drawRoundRect(rect, rad * s, rad * s, paint);
+            paint.setColor(Color.argb(70, 255, 255, 255));
+            rect.set(X(l + Math.min(rad, (r - l) * 0.2f)), Y(t + 6), X(r - Math.min(rad, (r - l) * 0.2f)), Y(t + 6 + Math.min(14, (b - t) * 0.16f)));
+            c0.drawRoundRect(rect, 7 * s, 7 * s, paint);
+        }
+
+        /** 当前 path 先描边再填色。 */
+        private void oPath(int color) {
+            ol.setStrokeWidth(7 * s);
+            c0.drawPath(path, ol);
+            paint.setColor(color);
+            c0.drawPath(path, paint);
+        }
+
+        private Canvas c0;
+
         /** 0 = 白天，1 = 最深的夜。周期 3 分钟，夜里大约占三分之一。 */
         private float night() {
             double ph = (dayClock % 180) / 180.0;
@@ -786,8 +843,7 @@ public class FarmActivity extends Activity {
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
-            s = Math.min(w / W, h / H);
-            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            c0 = c;
             float nt = night();
             drawWorld(c, w, h, nt);
             for (int i = 0; i < NPLOT; i++) drawPlot(c, i);
@@ -807,8 +863,8 @@ public class FarmActivity extends Activity {
             }
             drawHint(c);
             drawBits(c);
+            ui.fx.draw(c);
             drawFlies(c);
-            drawPops(c);
             drawHud(c);
             if (panel != P_NONE) drawPanel(c, w, h);
             if (newSeedT < 2.4f && newSeed >= 0) drawNewSeed(c, w, h);
@@ -1003,6 +1059,14 @@ public class FarmActivity extends Activity {
                 c.translate(X(cx + poke), Y(cy + 40));
                 c.rotate(sway);
                 c.scale(s * grow, s * grow);
+                // 两遍：先用深色把整株的轮廓描出来，再正常上色 → 统一的描边画风
+                olPass = true;
+                paint.setStyle(Paint.Style.FILL_AND_STROKE);
+                paint.setStrokeJoin(Paint.Join.ROUND);
+                paint.setStrokeWidth(OLW);
+                drawCrop(c, p.crop, st, i);
+                paint.setStyle(Paint.Style.FILL);
+                olPass = false;
                 drawCrop(c, p.crop, st, i);
                 c.restore();
                 if (thirsty(p)) {   // 口渴：水滴泡泡
@@ -1058,99 +1122,127 @@ public class FarmActivity extends Activity {
         private final int[] harvestedCrop = new int[NPLOT];
         private int lastHarvest(int i) { return harvestedCrop[i]; }
 
+        private static final float OLW = 8;
+
+        /** 描边那一遍统一用深色；上色那一遍用真颜色。 */
+        private void col(int color) { paint.setColor(olPass ? Toon.OUTLINE : color); }
+
+        /** 粗线：描边那一遍线更粗，画完把描边宽度还原。 */
+        private void line(Canvas c, float x1, float y1, float x2, float y2, float w) {
+            paint.setStrokeWidth(olPass ? w + OLW : w);
+            c.drawLine(x1, y1, x2, y2, paint);
+            paint.setStrokeWidth(OLW);
+        }
+
+        /** 果实上的小高光（只在上色那一遍画）。 */
+        private void shine(Canvas c, float x, float y, float r) {
+            if (olPass) return;
+            paint.setColor(Color.argb(150, 255, 255, 255));
+            c.drawCircle(x, y, r, paint);
+        }
+
         /** 作物：原点在地块下沿附近（根部）。 */
         private void drawCrop(Canvas c, int crop, int st, int seed) {
             int leaf = Color.rgb(102, 187, 106), leafDark = Color.rgb(56, 142, 60);
             if (st == 0) {   // 小土包 + 种子
-                paint.setColor(Color.rgb(121, 85, 72));
+                col(Color.rgb(121, 85, 72));
                 rect.set(-30, -24, 30, 6); c.drawArc(rect, 180, 180, true, paint);
-                paint.setColor(Color.rgb(255, 224, 130));
+                col(Color.rgb(255, 224, 130));
                 c.drawCircle(0, -20, 6, paint);
                 return;
             }
             if (st == 1) {   // 小芽
-                paint.setColor(leafDark); paint.setStrokeWidth(6);
-                c.drawLine(0, 0, 0, -40, paint);
-                paint.setColor(leaf);
+                col(leafDark);
+                line(c, 0, 0, 0, -40, 6);
+                col(leaf);
                 c.save(); c.rotate(-30, 0, -38); rect.set(0, -58, 40, -36); c.drawOval(rect, paint); c.restore();
                 c.save(); c.rotate(30, 0, -38); rect.set(-40, -58, 0, -36); c.drawOval(rect, paint); c.restore();
                 return;
             }
             switch (crop) {
                 case 0:   // 胡萝卜：羽毛状叶子
-                    paint.setColor(leaf);
+                    col(leaf);
                     for (int k = -2; k <= 2; k++) { c.save(); c.rotate(k * 18, 0, -10); rect.set(-9, -90, 9, -10); c.drawOval(rect, paint); c.restore(); }
                     if (st == 3) {
-                        paint.setColor(Color.rgb(255, 152, 0));
+                        col(Color.rgb(255, 152, 0));
                         path.reset(); path.moveTo(-24, -12); path.lineTo(24, -12); path.lineTo(0, 30); path.close(); c.drawPath(path, paint);
-                        paint.setColor(Color.rgb(255, 183, 77));
+                        col(Color.rgb(255, 183, 77));
                         rect.set(-26, -22, 26, -4); c.drawOval(rect, paint);
+                        shine(c, -12, -15, 4);
                     }
                     break;
                 case 1:   // 玉米：高高的杆子
-                    paint.setColor(leafDark);
+                    col(leafDark);
                     c.drawRect(-6, st == 3 ? -130 : -95, 6, 0, paint);
-                    paint.setColor(leaf);
+                    col(leaf);
                     c.save(); c.rotate(-40, 0, -40); rect.set(-8, -100, 8, -30); c.drawOval(rect, paint); c.restore();
                     c.save(); c.rotate(40, 0, -60); rect.set(-8, -120, 8, -50); c.drawOval(rect, paint); c.restore();
                     if (st == 3) {
                         for (int sd = -1; sd <= 1; sd += 2) {
-                            paint.setColor(Color.rgb(255, 213, 79));
+                            col(Color.rgb(255, 213, 79));
                             rect.set(sd * 22 - 14, -100, sd * 22 + 14, -40); c.drawOval(rect, paint);
-                            paint.setColor(Color.rgb(174, 213, 129));
+                            shine(c, sd * 22 - 5, -86, 4);
+                            if (olPass) continue;
+                            col(Color.rgb(174, 213, 129));
                             path.reset(); path.moveTo(sd * 8, -40); path.lineTo(sd * 36, -40); path.lineTo(sd * 22, -110); path.close();
                             c.save(); c.clipRect(sd > 0 ? sd * 22 : -60, -120, sd > 0 ? 60 : sd * 22, 0); c.drawPath(path, paint); c.restore();
                         }
                     }
                     break;
                 case 2:   // 向日葵
-                    paint.setColor(leafDark);
+                    col(leafDark);
                     c.drawRect(-5, -110, 5, 0, paint);
-                    paint.setColor(leaf);
+                    col(leaf);
                     rect.set(-40, -60, -4, -40); c.drawOval(rect, paint);
                     rect.set(4, -80, 40, -60); c.drawOval(rect, paint);
                     if (st == 3) {
                         float spin = (float) Math.sin(time * 1.2f + seed) * 10;
                         c.save(); c.rotate(spin, 0, -120);
-                        paint.setColor(Color.rgb(255, 202, 40));
+                        col(Color.rgb(255, 202, 40));
                         for (int k = 0; k < 10; k++) {
                             double a = k * Math.PI / 5;
                             c.drawCircle((float) Math.cos(a) * 30, -120 + (float) Math.sin(a) * 30, 14, paint);
                         }
-                        paint.setColor(Color.rgb(121, 85, 72)); c.drawCircle(0, -120, 22, paint);
+                        col(Color.rgb(121, 85, 72)); c.drawCircle(0, -120, 22, paint);
+                        shine(c, -8, -128, 5);
                         c.restore();
                     } else {
-                        paint.setColor(leafDark); c.drawCircle(0, -112, 14, paint);
+                        col(leafDark); c.drawCircle(0, -112, 14, paint);
                     }
                     break;
                 case 3:   // 草莓小丛
-                    paint.setColor(leaf);
+                    col(leaf);
                     c.drawCircle(-24, -26, 24, paint); c.drawCircle(24, -26, 24, paint); c.drawCircle(0, -46, 26, paint);
                     if (st == 3) {
                         for (int k = 0; k < 3; k++) {
                             float bx = -30 + k * 30, by = -14 - (k == 1 ? 28 : 0);
-                            paint.setColor(Color.rgb(229, 57, 53));
+                            col(Color.rgb(229, 57, 53));
                             path.reset(); path.moveTo(bx - 12, by - 6); path.lineTo(bx + 12, by - 6); path.lineTo(bx, by + 16); path.close(); c.drawPath(path, paint);
                             c.drawCircle(bx, by - 6, 12, paint);
-                            paint.setColor(Color.rgb(255, 241, 118));
+                            if (olPass) continue;
+                            col(Color.rgb(255, 241, 118));
                             c.drawCircle(bx - 4, by - 4, 2, paint); c.drawCircle(bx + 4, by + 2, 2, paint);
+                            shine(c, bx - 5, by - 10, 3);
                         }
                     } else {
-                        paint.setColor(Color.WHITE);
+                        col(Color.WHITE);
                         c.drawCircle(-20, -40, 7, paint); c.drawCircle(18, -30, 7, paint);
                     }
                     break;
                 default:   // 南瓜藤
-                    paint.setColor(leaf);
+                    col(leaf);
                     c.drawCircle(-34, -20, 20, paint); c.drawCircle(36, -24, 22, paint);
-                    paint.setColor(leafDark); paint.setStrokeWidth(5);
-                    c.drawLine(-50, -10, 50, -14, paint);
+                    col(leafDark);
+                    line(c, -50, -10, 50, -14, 5);
                     float r = st == 3 ? 42 : 18;
-                    paint.setColor(st == 3 ? Color.rgb(255, 143, 0) : Color.rgb(174, 213, 129));
+                    col(st == 3 ? Color.rgb(255, 143, 0) : Color.rgb(174, 213, 129));
                     rect.set(-r * 1.2f, -r * 2, r * 1.2f, 0); c.drawOval(rect, paint);
-                    paint.setColor(Color.argb(60, 0, 0, 0));
-                    rect.set(-r * 0.3f, -r * 2, r * 0.3f, 0); c.drawOval(rect, paint);
-                    paint.setColor(leafDark); c.drawRect(-4, -r * 2 - 12, 4, -r * 2 + 4, paint);
+                    if (!olPass) {
+                        paint.setColor(Color.argb(60, 0, 0, 0));
+                        rect.set(-r * 0.3f, -r * 2, r * 0.3f, 0); c.drawOval(rect, paint);
+                    }
+                    shine(c, -r * 0.6f, -r * 1.45f, r * 0.16f);
+                    col(leafDark); c.drawRect(-4, -r * 2 - 12, 4, -r * 2 + 4, paint);
                     break;
             }
         }
@@ -1158,11 +1250,9 @@ public class FarmActivity extends Activity {
         private void drawBuildings(Canvas c, float nt) {
             // 订单板
             float bx = BX[0], by = BY[0];
-            paint.setColor(Color.rgb(141, 110, 99));
-            c.drawRect(X(bx - 70), Y(by + 40), X(bx - 58), Y(by + 110), paint);
-            c.drawRect(X(bx + 58), Y(by + 40), X(bx + 70), Y(by + 110), paint);
-            paint.setColor(Color.rgb(188, 143, 98));
-            rect.set(X(bx - 105), Y(by - 85), X(bx + 105), Y(by + 60)); c.drawRoundRect(rect, 14 * s, 14 * s, paint);
+            oRR(bx - 70, by + 40, bx - 58, by + 110, 3, Color.rgb(141, 110, 99));
+            oRR(bx + 58, by + 40, bx + 70, by + 110, 3, Color.rgb(141, 110, 99));
+            oRR(bx - 105, by - 85, bx + 105, by + 60, 14, Color.rgb(188, 143, 98));
             for (int k = 0; k < 3; k++) {
                 Order o = orders[k];
                 float nx = bx - 64 + k * 64, ny = by - 10;
@@ -1182,10 +1272,10 @@ public class FarmActivity extends Activity {
             }
             // 小商店
             bx = BX[1]; by = BY[1];
-            paint.setColor(Color.rgb(255, 236, 179));
-            rect.set(X(bx - 95), Y(by - 30), X(bx + 95), Y(by + 90)); c.drawRect(rect, paint);
-            paint.setColor(Color.rgb(188, 143, 98));
-            rect.set(X(bx - 105), Y(by + 30), X(bx + 105), Y(by + 52)); c.drawRect(rect, paint);
+            oRR(bx - 95, by - 30, bx + 95, by + 90, 6, Color.rgb(255, 236, 179));
+            oRR(bx - 105, by + 30, bx + 105, by + 52, 6, Color.rgb(188, 143, 98));
+            ol.setStrokeWidth(7 * s);
+            rect.set(X(bx - 110), Y(by - 90), X(bx + 112), Y(by - 30)); c.drawRect(rect, ol);
             for (int k = 0; k < 6; k++) {   // 条纹遮阳棚，边缘轻轻飘
                 paint.setColor(k % 2 == 0 ? Color.rgb(239, 83, 80) : Color.WHITE);
                 float wx = bx - 110 + k * 37;
@@ -1194,55 +1284,51 @@ public class FarmActivity extends Activity {
                 rect.set(X(wx), Y(by - 48 + wv), X(wx + 37), Y(by - 14 + wv)); c.drawArc(rect, 0, 180, true, paint);
             }
             emoji(c, "🛒", bx - 40, by + 10, 46, 255);
-            emoji(c, "🐣", bx + 40, by + 10, 46, 255);
+            shopChick.shadow = false;
+            shopChick.draw(c, X(bx + 40), Y(by + 36), 62 * s);
             // 鸡舍
             bx = BX[2]; by = BY[2];
-            paint.setColor(Color.rgb(255, 204, 128));
-            rect.set(X(bx - 105), Y(by + 30), X(bx + 105), Y(by + 100)); c.drawRoundRect(rect, 16 * s, 16 * s, paint);
-            paint.setColor(Color.rgb(239, 154, 154));
-            rect.set(X(bx - 100), Y(by - 50), X(bx - 10), Y(by + 30)); c.drawRect(rect, paint);
-            paint.setColor(Color.rgb(198, 40, 40));
-            path.reset(); path.moveTo(X(bx - 115), Y(by - 45)); path.lineTo(X(bx + 5), Y(by - 45)); path.lineTo(X(bx - 55), Y(by - 100)); path.close(); c.drawPath(path, paint);
-            paint.setColor(nt > 0.3f ? Color.rgb(255, 241, 118) : Color.rgb(93, 64, 55));
-            rect.set(X(bx - 72), Y(by - 20), X(bx - 38), Y(by + 30)); c.drawRoundRect(rect, 16 * s, 16 * s, paint);
+            oRR(bx - 105, by + 30, bx + 105, by + 100, 16, Color.rgb(255, 204, 128));
+            oRR(bx - 100, by - 50, bx - 10, by + 30, 4, Color.rgb(239, 154, 154));
+            path.reset(); path.moveTo(X(bx - 115), Y(by - 45)); path.lineTo(X(bx + 5), Y(by - 45)); path.lineTo(X(bx - 55), Y(by - 100)); path.close();
+            oPath(Color.rgb(198, 40, 40));
+            oRR(bx - 72, by - 20, bx - 38, by + 30, 16, nt > 0.3f ? Color.rgb(255, 241, 118) : Color.rgb(93, 64, 55));
             // 牛棚
             bx = BX[3]; by = BY[3];
-            paint.setColor(Color.rgb(200, 230, 201));
-            rect.set(X(bx - 105), Y(by + 30), X(bx + 105), Y(by + 100)); c.drawRoundRect(rect, 16 * s, 16 * s, paint);
-            paint.setColor(Color.rgb(211, 47, 47));
-            rect.set(X(bx + 0), Y(by - 50), X(bx + 100), Y(by + 30)); c.drawRect(rect, paint);
-            paint.setColor(Color.rgb(183, 28, 28));
-            path.reset(); path.moveTo(X(bx - 10), Y(by - 45)); path.lineTo(X(bx + 110), Y(by - 45)); path.lineTo(X(bx + 50), Y(by - 100)); path.close(); c.drawPath(path, paint);
+            oRR(bx - 105, by + 30, bx + 105, by + 100, 16, Color.rgb(200, 230, 201));
+            oRR(bx, by - 50, bx + 100, by + 30, 4, Color.rgb(211, 47, 47));
+            path.reset(); path.moveTo(X(bx - 10), Y(by - 45)); path.lineTo(X(bx + 110), Y(by - 45)); path.lineTo(X(bx + 50), Y(by - 100)); path.close();
+            oPath(Color.rgb(183, 28, 28));
             paint.setColor(Color.WHITE); paint.setStrokeWidth(5 * s);
             c.drawLine(X(bx + 25), Y(by - 20), X(bx + 75), Y(by + 30), paint);
             c.drawLine(X(bx + 75), Y(by - 20), X(bx + 25), Y(by + 30), paint);
-            // 动物
+            // 动物（共享角色库的小鸡 / 奶牛）
             for (Animal a : animals) {
                 float ay = animalY(a), hop = a.hopT < 0.45f ? -40 * (float) Math.sin(Math.PI * a.hopT / 0.45f) : 0;
-                float walk = Math.abs(a.tx - a.x) > 3 ? (float) Math.abs(Math.sin(time * 10 + a.x)) * -6 : 0;
-                c.save();
-                c.translate(X(a.x), Y(ay + hop + walk));
-                c.scale(-a.face, 1);   // emoji 默认朝左
-                text.setTextSize((a.kind == 0 ? 54 : 78) * s); text.setColor(Color.WHITE);
-                c.drawText(a.kind == 0 ? "🐔" : "🐄", 0, 18 * s, text);
-                c.restore();
+                a.k.draw(c, X(a.x), Y(ay + 30 + hop), (a.kind == 0 ? 82 : 116) * s);
                 if (a.prog >= prodT(a.kind)) {   // 做好了：头顶冒出蛋 / 奶
                     float b = (float) Math.sin(time * 3 + a.x) * 5;
-                    paint.setColor(Color.argb(230, 255, 255, 255));
-                    c.drawCircle(X(a.x), Y(ay - 62 + b), 24 * s, paint);
-                    emoji(c, a.kind == 0 ? "🥚" : "🥛", a.x, ay - 62 + b, 30, 255);
+                    float by2 = ay - (a.kind == 0 ? 66 : 94) + b;
+                    ol.setStrokeWidth(5 * s);
+                    c.drawCircle(X(a.x), Y(by2), 24 * s, ol);
+                    paint.setColor(Color.argb(240, 255, 255, 255));
+                    c.drawCircle(X(a.x), Y(by2), 24 * s, paint);
+                    emoji(c, a.kind == 0 ? "🥚" : "🥛", a.x, by2, 30, 255);
                 }
             }
-            if (count(0) == 0) emoji(c, "🐣", BX[2] + 40, BY[2] + 60, 50, 140);
-            if (count(1) == 0) emoji(c, "🐄", BX[3] - 50, BY[3] + 60, 60, 110);
+            if (count(0) == 0) { iconHen.alpha = 0.45f; iconHen.draw(c, X(BX[2] + 40), Y(BY[2] + 92), 70 * s); iconHen.alpha = 1; }
+            if (count(1) == 0) { iconCow.alpha = 0.4f; iconCow.draw(c, X(BX[3] - 50), Y(BY[3] + 96), 96 * s); iconCow.alpha = 1; }
             // 卖菜小推车
             bx = BX[4]; by = BY[4];
-            paint.setColor(Color.rgb(161, 136, 127));
-            rect.set(X(bx - 100), Y(by - 20), X(bx + 100), Y(by + 40)); c.drawRoundRect(rect, 12 * s, 12 * s, paint);
-            paint.setColor(Color.rgb(121, 85, 72));
-            c.drawCircle(X(bx - 60), Y(by + 50), 22 * s, paint); c.drawCircle(X(bx + 60), Y(by + 50), 22 * s, paint);
-            paint.setColor(Color.rgb(188, 170, 164));
-            c.drawCircle(X(bx - 60), Y(by + 50), 9 * s, paint); c.drawCircle(X(bx + 60), Y(by + 50), 9 * s, paint);
+            oRR(bx - 100, by - 20, bx + 100, by + 40, 12, Color.rgb(161, 136, 127));
+            for (int sd = -1; sd <= 1; sd += 2) {
+                ol.setStrokeWidth(6 * s);
+                c.drawCircle(X(bx + sd * 60), Y(by + 50), 22 * s, ol);
+                paint.setColor(Color.rgb(121, 85, 72));
+                c.drawCircle(X(bx + sd * 60), Y(by + 50), 22 * s, paint);
+                paint.setColor(Color.rgb(188, 170, 164));
+                c.drawCircle(X(bx + sd * 60), Y(by + 50), 9 * s, paint);
+            }
             int shown = 0;
             for (int k = 0; k < NITEM && shown < 4; k++) if (inv[k] > 0) { emoji(c, ICON[k], bx - 60 + shown * 40, by - 30, 40, 255); shown++; }
             drawCoin(c, bx + 80, by - 50, 20);
@@ -1271,6 +1357,8 @@ public class FarmActivity extends Activity {
         }
 
         private void drawCoin(Canvas c, float x, float y, float r) {
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(X(x), Y(y), (r + Math.max(1.5f, r * 0.12f)) * s, paint);
             paint.setColor(Color.rgb(255, 160, 0));
             c.drawCircle(X(x), Y(y), r * s, paint);
             paint.setColor(Color.rgb(255, 213, 79));
@@ -1278,6 +1366,8 @@ public class FarmActivity extends Activity {
             paint.setColor(Color.rgb(255, 160, 0));
             rect.set(X(x - r * 0.15f), Y(y - r * 0.45f), X(x + r * 0.15f), Y(y + r * 0.45f));
             c.drawRoundRect(rect, r * 0.1f * s, r * 0.1f * s, paint);
+            paint.setColor(Color.argb(170, 255, 255, 255));
+            c.drawCircle(X(x - r * 0.42f), Y(y - r * 0.42f), r * 0.16f * s, paint);
         }
 
         private void drawFlies(Canvas c) {
@@ -1297,11 +1387,7 @@ public class FarmActivity extends Activity {
             for (Bit b : bits) {
                 if (!b.on) continue;
                 int a = (int) (255 * Math.min(1, b.life / b.max * 1.6f));
-                if (b.type == B_STAR) {
-                    text.setTextSize(32 * s);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", X(b.x), Y(b.y) + 11 * s, text);
-                } else if (b.type == B_DROP) {
+                if (b.type == B_DROP) {
                     paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
                     rect.set(X(b.x - 5), Y(b.y - 12), X(b.x + 5), Y(b.y + 5)); c.drawOval(rect, paint);
                 } else {
@@ -1311,21 +1397,6 @@ public class FarmActivity extends Activity {
             }
         }
 
-        private void drawPops(Canvas c) {
-            for (Pop p : pops) {
-                if (!p.on) continue;
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 70 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save(); c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.4f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
-        }
 
         private void emoji(Canvas c, String e, float x, float y, float size, int a) {
             text.setTextSize(size * s);
@@ -1333,25 +1404,16 @@ public class FarmActivity extends Activity {
             c.drawText(e, X(x), Y(y) + size * 0.36f * s, text);
         }
 
-        private void pillBg(Canvas c, float x, float cy, float pw, float ph) {
-            paint.setColor(Color.argb(100, 51, 105, 30));
-            rect.set(X(x), Y(cy - ph / 2), X(x + pw), Y(cy + ph / 2));
-            c.drawRoundRect(rect, ph / 2 * s, ph / 2 * s, paint);
-        }
-
         private void drawHud(Canvas c) {
             float cy = INV_Y;
-            // 金币：固定宽度，等宽数字靠左
+            // 金币：固定宽度胶囊，等宽数字靠左
             float k = 1 + 0.08f * (float) Math.sin(coinPulse * Math.PI);
-            c.save(); c.scale(k, k, X(160), Y(cy));
-            pillBg(c, 30, cy, 260, 70);
-            drawCoin(c, 70, cy, 22);
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(42 * s); text.setColor(Color.WHITE);
-            c.drawText(String.valueOf(Math.round(shownCoins)), X(104), Y(cy + 15), text);
+            ui.pill(c, 30, cy - 32, 240, "", String.valueOf(Math.round(shownCoins)), 0xFFFFA726, coinPulse);
+            c.save(); c.scale(k, k, X(150), Y(cy));
+            drawCoin(c, 62, cy, 20);
             c.restore();
             // 篮子：7 格固定位置
-            pillBg(c, invX(0) - 56, cy, invX(6) - invX(0) + 112, 70);
+            ui.panel(c, invX(0) - 56, cy - 34, invX(6) + 56, cy + 34, 34, 0xFF8BC34A);
             for (int i = 0; i < NITEM; i++) {
                 int n = inv[i] - inFlight[i];
                 float pk = 1 + 0.08f * (float) Math.sin(invPulse[i] * Math.PI);
@@ -1363,20 +1425,9 @@ public class FarmActivity extends Activity {
                 c.restore();
             }
             // 交了几张订单
-            float sk = 1 + 0.08f * (float) Math.sin(starPulse * Math.PI);
-            c.save(); c.scale(sk, sk, X(W - 130), Y(cy));
-            pillBg(c, W - 230, cy, 200, 70);
-            text.setTextSize(42 * s); text.setColor(Color.rgb(255, 213, 79));
-            c.drawText("★ " + ordersDone, X(W - 204), Y(cy + 15), text);
-            c.restore();
             text.setTextAlign(Paint.Align.CENTER);
-            if (baby) {
-                pillBg(c, 30, cy + 76, 230, 54);
-                text.setTextAlign(Paint.Align.LEFT);
-                text.setTextSize(30 * s); text.setColor(Color.rgb(255, 205, 210));
-                c.drawText("👶 宝宝模式", X(50), Y(cy + 86), text);
-                text.setTextAlign(Paint.Align.CENTER);
-            }
+            ui.pill(c, W - 230, cy - 32, 200, "★", String.valueOf(ordersDone), 0xFFFFB300, starPulse);
+            if (baby) ui.pill(c, 30, cy + 42, 250, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
         // ---- 面板
@@ -1394,10 +1445,10 @@ public class FarmActivity extends Activity {
             c.translate(0, (1 - e) * h * 0.12f);
             c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, X(W / 2), Y(470));
             float pw = panel == P_SELL ? 1160 : panel == P_SHOP ? 1060 : 1060, ph = panel == P_SHOP ? 540 : 420;
-            paint.setColor(Color.argb(245, 255, 248, 225));
-            rect.set(X(W / 2 - pw / 2), Y(470 - ph / 2), X(W / 2 + pw / 2), Y(470 + ph / 2));
-            c.drawRoundRect(rect, 44 * s, 44 * s, paint);
+            ui.panel(c, W / 2 - pw / 2, 470 - ph / 2, W / 2 + pw / 2, 470 + ph / 2, 44, 0xFFFFF8E1);
             String head = panel == P_SEED ? "🌱" : panel == P_ORDER ? "📋" : panel == P_SHOP ? "🏪" : "💰";
+            ol.setStrokeWidth(7 * s);
+            c.drawCircle(X(W / 2), Y(470 - ph / 2), 52 * s, ol);
             paint.setColor(Color.rgb(139, 195, 74));
             c.drawCircle(X(W / 2), Y(470 - ph / 2), 52 * s, paint);
             emoji(c, head, W / 2, 470 - ph / 2, 56, 255);
@@ -1457,7 +1508,11 @@ public class FarmActivity extends Activity {
                         float x = W / 2 + (i - 0.5f) * 220;
                         boolean max = count(i) >= animalMax(i), afford = coins >= animalPrice(i);
                         tile(c, x + (prow == 0 && i == pcol ? shake : 0), 360, prow == 0 && i == pcol, false);
-                        emoji(c, i == 0 ? "🐔" : "🐄", x, 330, 72, max || !afford ? 140 : 255);
+                        Critter ic = i == 0 ? iconHen : iconCow;
+                        ic.alpha = max || !afford ? 0.55f : 1;
+                        ic.pose = prow == 0 && i == pcol ? Toon.HAPPY : Toon.IDLE;
+                        ic.draw(c, X(x), Y(i == 0 ? 372 : 378), (i == 0 ? 92 : 104) * s);
+                        ic.alpha = 1;
                         if (max) emoji(c, "✅", x, 410, 40, 255);
                         else priceTag(c, x, 410, animalPrice(i), afford);
                         text.setTextSize(26 * s); text.setColor(Color.rgb(140, 120, 100));
@@ -1538,35 +1593,22 @@ public class FarmActivity extends Activity {
 
         private void drawCard(Canvas c, int w, int h) {
             float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (120 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cx = X(W / 2), cy = Y(450), cw = 760 * s, ch = 500 * s;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(242, 255, 248, 225));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, 50 * s, 50 * s, paint);
-            float top = cy - ch / 2;
-            text.setTextSize(78 * s); text.setColor(Color.rgb(104, 159, 56));
-            c.drawText(card == C_TITLE ? "开心小农场" : "休息一下", cx, top + 110 * s, text);
+            float ch = 560, top = H / 2 - ch / 2;
+            ui.beginCard(c, t, 860, ch, 0xFF7CB342);
+            ui.title(c, card == C_TITLE ? "开心小农场" : "休息一下", W / 2, top + 120, 80, 0xFF689F38);
+            // 母鸡和奶牛站两边，中间一排蹦蹦跳的作物
+            cardHen.draw(c, X(W / 2 - 330), Y(top + 260), 110 * s);
+            cardCow.draw(c, X(W / 2 + 330), Y(top + 262), 130 * s);
             for (int i = 0; i < 5; i++) {
                 float bounce = (float) Math.abs(Math.sin(time * 3 + i * 0.6f)) * 14;
-                text.setTextSize(64 * s); text.setColor(Color.WHITE);
-                c.drawText(ICON[i], cx + (i - 2) * 100 * s, top + 220 * s - bounce * s, text);
+                emoji(c, ICON[i], W / 2 + (i - 2) * 90, top + 215 - bounce, 60, 255);
             }
-            text.setTextSize(36 * s); text.setColor(Color.rgb(120, 100, 90));
-            c.drawText("▲ 🎵 " + (musicOn ? "开" : "关") + "　　▼ 🔊 " + (soundOn ? "开" : "关"), cx, top + 310 * s, text);
-            if (card == C_PAUSE) { text.setTextSize(30 * s); c.drawText("再按 返回 退出", cx, top + 360 * s, text); }
-            float b = 1 + 0.05f * (float) Math.abs(Math.sin(time * 3.5f));
-            c.save(); c.scale(b, b, cx, top + 435 * s);
-            paint.setColor(Color.rgb(124, 179, 66));
-            rect.set(cx - 130 * s, top + 400 * s, cx + 130 * s, top + 470 * s); c.drawRoundRect(rect, 35 * s, 35 * s, paint);
-            text.setTextSize(40 * s); text.setColor(Color.WHITE);
-            c.drawText("OK ▶", cx, top + 450 * s, text);
-            c.restore();
-            c.restore();
+            float pulse = 0.85f + 0.15f * (float) Math.sin(time * 4);
+            ui.button(c, W / 2, top + 365, 300, 84, card == C_TITLE ? "OK 开始" : "OK 继续", 0xFF7CB342, pulse);
+            if (card == C_PAUSE) ui.hints(c, top + ch - 50, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"), "返回 退出");
+            else ui.hints(c, top + ch - 50, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+            ui.endCard(c);
         }
+
     }
 }

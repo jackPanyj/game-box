@@ -110,6 +110,10 @@ public class MinesActivity extends Activity {
         private final Handler handler = new Handler(Looper.getMainLooper());
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Ui ui = new Ui();
+        private final Toon kid = new Toon();   // 卡片上的小吉祥物（戴安全帽的小工兵）
+        private final float[] levelK = new float[3];
+        private float flagBump;
         private final Paint emoji = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private Sfx sfx = new Sfx();
@@ -152,6 +156,9 @@ public class MinesActivity extends Activity {
             text.setFontFeatureSettings("tnum");   // 等宽数字，计时变化时顶部不晃
             text.setTextAlign(Paint.Align.CENTER);
             emoji.setTextAlign(Paint.Align.CENTER);
+            kid.hat = Toon.HAT_HELMET; kid.hatColor = 0xFFFFCA28; kid.shirt = 0xFFFF7043; kid.pants = 0xFF455A64;
+            kid.shoes = 0xFF6D4C41; kid.hairStyle = Toon.HAIR_SPIKY;
+            kid.rebuild();
             setFocusable(true);
             reset();
             dispX = cx; dispY = cy;
@@ -176,6 +183,7 @@ public class MinesActivity extends Activity {
             state = PLAY;
             prefs.edit().putInt("level", level).apply();
             cardT = 0;
+            ui.fx.clear();
             sound(Sfx.START);
             if (musicOn && music != null) music.restart();
         }
@@ -251,13 +259,16 @@ public class MinesActivity extends Activity {
             if (cell[cy][cx] == OPEN) return;
             if (cell[cy][cx] == FLAG) { cell[cy][cx] = COVERED; flags--; unflagAt[cy][cx] = now(); sound(Sfx.UNFLAG); }
             else { cell[cy][cx] = FLAG; flags++; flagAt[cy][cx] = now(); sound(Sfx.FLAG); }
+            flagBump = 1;
             invalidate();
         }
 
         private void checkWin() {
             if (opened == cols * rows - mines) {
                 state = WIN;
-                cardT = -0.7f;   // 先看旗子一个个插上，再弹出结算
+                cardT = -0.27f;   // 先看旗子一个个插上，再弹出结算
+                ui.fx.burst(800, 420, 0, 36, Ui.Fx.CONFETTI);
+                kid.jump(1);
                 endAt = SystemClock.uptimeMillis();
                 float t0 = now() + 0.25f;
                 for (int y = 0; y < rows; y++)
@@ -274,7 +285,8 @@ public class MinesActivity extends Activity {
 
         private void lose(int x, int y) {
             state = LOSE;
-            cardT = -0.9f;   // 先看地雷从爆炸点一圈圈亮出来，再弹出结算
+            cardT = -0.34f;   // 先看地雷从爆炸点一圈圈亮出来，再弹出结算
+            kid.hurt();
             endAt = SystemClock.uptimeMillis();
             boomX = x; boomY = y;
             float t0 = now();
@@ -309,7 +321,12 @@ public class MinesActivity extends Activity {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.05f, (nanos - lastFrame) / 1e9f);
             lastFrame = nanos;
-            cardT = Math.min(1, cardT + dt / 0.38f);
+            cardT = Math.min(10, cardT + dt);
+            flagBump = Math.max(0, flagBump - dt * 3);
+            for (int i = 0; i < 3; i++) levelK[i] = Ui.approach(levelK[i], i == level ? 1 : 0, 14, dt);
+            kid.pose = state == WIN ? Toon.HAPPY : state == LOSE ? Toon.SAD : state == MENU ? Toon.THINK : Toon.WAVE;
+            kid.update(dt);
+            ui.fx.update(dt);
             // 光标缓动跟随；从一边绕到另一边时直接跳过去
             if (Math.abs(cx - dispX) > 1.5f || Math.abs(cy - dispY) > 1.5f) { dispX = cx; dispY = cy; }
             dispX += (cx - dispX) * Math.min(1, dt * 20);
@@ -391,6 +408,7 @@ public class MinesActivity extends Activity {
                 else if (state == TITLE || state == WIN || state == LOSE) {
                     level = Math.max(0, Math.min(LEVELS.length - 1, level + dx));
                     reset();
+                    kid.poke();
                     state = TITLE;
                     sound(Sfx.CLICK);
                 } else if (state == MENU && dx < 0) { state = TITLE; cardT = 0; reset(); sound(Sfx.CLICK); }
@@ -411,7 +429,7 @@ public class MinesActivity extends Activity {
 
         private void ok() {
             switch (state) {
-                case TITLE: case WIN: case LOSE: if (cardT > 0.3f || state == TITLE) start(); break;
+                case TITLE: case WIN: case LOSE: if (cardT > 0.11f || state == TITLE) start(); break;
                 case MENU:
                     state = PLAY; sound(Sfx.CLICK);
                     if (musicOn && music != null) music.resume();
@@ -422,6 +440,12 @@ public class MinesActivity extends Activity {
         }
 
         // ------------------------------------------------------------ 绘制
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            float s = Math.min(w / 1600f, h / 900f);
+            ui.frame(s, (w - 1600 * s) / 2, (h - 900 * s) / 2, w, h);
+        }
 
         @Override
         protected void onDraw(Canvas c) {
@@ -475,13 +499,14 @@ public class MinesActivity extends Activity {
                         c.save();
                         c.scale(k, k, l + cs / 2, t + cs / 2);
                         if (open && op > 0) c.translate(0, -cs * 0.25f * easeOutCubic(op));
-                        paint.setColor(Color.rgb(69, 90, 100));
-                        rect.set(l + p, t + p + cs * 0.04f, l + cs - p, t + cs - p + cs * 0.04f);
-                        c.drawRoundRect(rect, r, r, paint);
+                        float o = cs * 0.035f;   // 深色描边，同时露出底下一点当厚度
+                        paint.setColor(Toon.OUTLINE);
+                        rect.set(l + p - o, t + p - o, l + cs - p + o, t + cs - p + o + cs * 0.05f);
+                        c.drawRoundRect(rect, r + o, r + o, paint);
                         paint.setColor(Color.rgb(120, 144, 156));
                         rect.set(l + p, t + p, l + cs - p, t + cs - p);
                         c.drawRoundRect(rect, r, r, paint);
-                        paint.setColor(Color.argb(50, 255, 255, 255));
+                        paint.setColor(Color.argb(80, 255, 255, 255));
                         rect.set(l + cs * 0.18f, t + cs * 0.14f, l + cs * 0.82f, t + cs * 0.3f);
                         c.drawRoundRect(rect, cs * 0.06f, cs * 0.06f, paint);
                         c.restore();
@@ -505,91 +530,62 @@ public class MinesActivity extends Activity {
                 }
             if (state == PLAY || state == MENU) {   // 选框
                 paint.setStyle(Paint.Style.STROKE);
+                rect.set(gx + dispX * cs + cs * 0.02f, gy + dispY * cs + cs * 0.02f, gx + (dispX + 1) * cs - cs * 0.02f, gy + (dispY + 1) * cs - cs * 0.02f);
+                paint.setStrokeWidth(cs * 0.17f);
+                paint.setColor(Toon.OUTLINE);
+                c.drawRoundRect(rect, cs * 0.16f, cs * 0.16f, paint);
                 paint.setStrokeWidth(cs * 0.1f);
                 paint.setColor(Color.rgb(255, 213, 79));
-                rect.set(gx + dispX * cs + cs * 0.02f, gy + dispY * cs + cs * 0.02f, gx + (dispX + 1) * cs - cs * 0.02f, gy + (dispY + 1) * cs - cs * 0.02f);
                 c.drawRoundRect(rect, cs * 0.16f, cs * 0.16f, paint);
                 paint.setStyle(Paint.Style.FILL);
             }
-            drawHud(c, w, h, top);
-            if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            ui.fx.draw(c);
+            drawHud(c);
+            if (state != PLAY && cardT > 0) drawCard(c);
         }
 
-        /** template 决定胶囊宽度（按最长的样子算），数字变化时胶囊不伸缩、文字靠左不挪动。 */
-        private float pill(Canvas c, float x, float cy, String s, String template, float size, int fg, boolean alignLeft) {
-            text.setTextSize(size);
-            float pw = Math.max(text.measureText(s), text.measureText(template)) + size * 1.4f, ph = size * 1.7f;
-            float cx = alignLeft ? x + pw / 2 : x - pw / 2;
-            paint.setColor(Color.argb(40, 255, 255, 255));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);
-            c.drawText(s, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            return pw;
-        }
-
-        private void drawHud(Canvas c, int w, int h, float top) {
-            float size = top * 0.3f, cy = top * 0.5f;
+        private void drawHud(Canvas c) {
             long secs = !placed ? 0 : ((state == PLAY || state == MENU) ? SystemClock.uptimeMillis() : endAt) - startAt;
             secs /= 1000;
             if (state != PLAY && state != MENU && !placed) secs = 0;
-            String a = LEVEL_NAMES[level] + " " + cols + "×" + rows;
-            String b = "雷 " + (mines - flags);
             int best = prefs.getInt("best" + level, 0);
-            String d = "用时 " + secs + " 秒" + (best > 0 ? "　最快 " + best + " 秒" : "");
-            float wa = pill(c, w * 0.03f, cy, a, a, size, Color.rgb(178, 255, 89), true);
-            pill(c, w * 0.03f + wa + size * 0.6f, cy, b, "雷 88", size, Color.rgb(255, 138, 128), true);
-            pill(c, w * 0.97f, cy, d, "用时 888 秒" + (best > 0 ? "　最快 888 秒" : ""), size, Color.rgb(255, 213, 79), false);
-            text.setTextSize(size * 0.72f);
-            text.setColor(Color.argb(160, 255, 255, 255));
-            c.drawText("OK 翻开 · 按住 OK 插旗 · 数字上按 OK 自动翻开周围", w / 2f, cy + size * 0.3f, text);
+            ui.pill(c, 30, 22, 280, "🎯", LEVEL_NAMES[level] + " " + cols + "×" + rows, 0xFF66BB6A, 0);
+            ui.pill(c, 325, 22, 190, "💣", "雷 " + (mines - flags), 0xFFFF7043, flagBump);
+            ui.pill(c, 1370, 22, 200, "⏱", secs + " 秒", 0xFF29B6F6, 0);
+            if (best > 0) ui.pill(c, 1085, 22, 270, "🏆", "最快 " + best + " 秒", 0xFFFFB300, 0);
+            ui.center(c, "OK 翻开 · 按住 OK 插旗 · 数字上按 OK 自动翻开周围", 800, 62, 22, Color.argb(170, 255, 255, 255));
         }
 
-        private void drawCard(Canvas c, int w, int h) {
-            float ct = Math.max(0, cardT), e = easeOutBack(ct);
-            paint.setColor(Color.argb((int) ((state == LOSE || state == WIN ? 80 : 120) * Math.min(1, ct * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float cw = w * 0.46f, ch = h * 0.5f, cx = w / 2f, cy = h * 0.54f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);   // 从下面带一点回弹地弹上来
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(235, 22, 38, 46));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            String title, sub = null, l1 = null, hint;
-            int tc = Color.rgb(178, 255, 89);
-            switch (state) {
-                case TITLE:
-                    title = "扫雷"; sub = "◀  " + LEVEL_NAMES[level] + "：" + cols + "×" + rows + "，" + mines + " 颗雷  ▶";
-                    l1 = "第一下保证不会踩雷"; hint = "按 OK 键开始"; break;
-                case MENU:
-                    title = "暂停"; tc = Color.rgb(255, 213, 79); l1 = "◀ 回到选难度　　再按 返回 退出"; hint = "按 OK 键继续"; break;
-                case WIN:
-                    title = "全部找出来啦！"; sub = (endAt - startAt) / 1000 + " 秒" + (newBest ? " · 新纪录！" : "");
-                    l1 = "◀ ▶ 换难度"; hint = "按 OK 键再来一局"; break;
-                default:
-                    title = "哎呀，碰到地雷啦"; tc = Color.rgb(255, 183, 77); sub = "翻开了 " + opened + " 格，真棒！";
-                    l1 = "◀ ▶ 换难度"; hint = "按 OK 再来一次吧！"; break;
+        private static final int SOFT = 0xFF6D5A63;
+
+        private void drawCard(Canvas c) {
+            float ct = Math.max(0, cardT);
+            String musicS = "▲ 音乐：" + (musicOn ? "开" : "关"), sfxS = "▼ 音效：" + (soundOn ? "开" : "关");
+            if (state == TITLE) {
+                ui.beginCard(c, ct, 900, 540, 0xFF66BB6A);
+                ui.title(c, "扫雷", 800, 285, 84, 0xFF43A047);
+                int[] cols3 = {0xFF66BB6A, 0xFFFFA726, 0xFFEF5350};
+                for (int i = 0; i < 3; i++) ui.button(c, 800 + (i - 1) * 215, 375, 190, 76, LEVEL_NAMES[i], cols3[i], levelK[i]);
+                ui.center(c, "◀ ▶ " + cols + "×" + rows + "，" + mines + " 颗雷 · 第一下保证不会踩雷", 820, 462, 28, SOFT);
+                ui.title(c, "按 OK 键开始", 820, 550, 46, 0xFF43A047);
+                ui.hints(c, 645, musicS, sfxS);
+            } else if (state == MENU) {
+                ui.beginCard(c, ct, 900, 500, 0xFFFFB300);
+                ui.title(c, "暂停", 800, 300, 84, 0xFFFF8F00);
+                ui.center(c, "◀ 回到选难度　　再按 返回 退出", 820, 400, 30, SOFT);
+                ui.title(c, "按 OK 键继续", 820, 500, 46, 0xFF43A047);
+                ui.hints(c, 620, musicS, sfxS);
+            } else {
+                boolean win = state == WIN;
+                ui.beginCard(c, ct, 900, 520, win ? 0xFF66BB6A : 0xFFFFA726);
+                ui.title(c, win ? "全部找出来啦！" : "哎呀，碰到地雷啦", 800, 290, 70, win ? 0xFF43A047 : 0xFFFF7043);
+                ui.center(c, win ? (endAt - startAt) / 1000 + " 秒" + (newBest ? " · 新纪录！" : "") : "翻开了 " + opened + " 格，真棒！", 820, 370, 42, 0xFFFF8F00);
+                ui.center(c, "◀ ▶ 换难度", 820, 438, 30, SOFT);
+                ui.title(c, win ? "按 OK 键再来一局" : "按 OK 再来一次吧！", 820, 530, 46, 0xFF43A047);
+                ui.hints(c, 630, musicS, sfxS);
             }
-            text.setColor(tc);
-            text.setTextSize(h * 0.085f);
-            c.drawText(title, cx, y + ch * 0.24f, text);
-            if (sub != null) {
-                text.setColor(Color.rgb(255, 213, 79));
-                text.setTextSize(h * 0.042f);
-                c.drawText(sub, cx, y + ch * 0.4f, text);
-            }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(210, 255, 255, 255));
-            if (l1 != null) c.drawText(l1, cx, y + ch * 0.53f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.65f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.85f, text);
-            c.restore();
+            kid.draw(c, ui.X(430), ui.Y(state == MENU ? 690 : 700), 150 * ui.s);
+            ui.endCard(c);
         }
     }
 }

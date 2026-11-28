@@ -5,10 +5,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
@@ -127,11 +125,7 @@ public class BoxesActivity extends Activity {
         private long cardAt, goalAt;
         private float selX = -1, selY;
         private static float sec(long ms) { return (SystemClock.uptimeMillis() - ms) / 1000f; }
-        private static float easeOutCubic(float t) { float u = 1 - t; return 1 - u * u * u; }
-        private static float easeOutBack(float t) { float c1 = 1.70158f, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; }
         private boolean newBest;
-        private Shader bg;
-        private int bgH = -1;
 
         private final Runnable winCheck = new Runnable() {
             @Override public void run() { if (state == PLAY && solved()) win(); }
@@ -203,11 +197,11 @@ public class BoxesActivity extends Activity {
         private void move(int d) {
             int nx = px + DX[d], ny = py + DY[d];
             if (DX[d] != 0) facing = DX[d];
-            if (wall[ny][nx]) { sound(Sfx.BUMP); return; }
+            if (wall[ny][nx]) { sound(Sfx.BUMP); bear.poke(); return; }
             boolean pushed = false;
             if (box[ny][nx]) {
                 int bx = nx + DX[d], by = ny + DY[d];
-                if (wall[by][bx] || box[by][bx]) { sound(Sfx.BUMP); return; }
+                if (wall[by][bx] || box[by][bx]) { sound(Sfx.BUMP); bear.poke(); return; }
                 box[ny][nx] = false; box[by][bx] = true;
                 boxFromX = nx; boxFromY = ny; boxToX = bx; boxToY = by;
                 pushed = true;
@@ -255,6 +249,7 @@ public class BoxesActivity extends Activity {
             e.apply();
             if (music != null) music.pause();
             sound(Sfx.WIN);
+            ui.fx.burst(800, 330, 0, 30, Ui.Fx.CONFETTI);
             invalidate();
         }
 
@@ -350,55 +345,78 @@ public class BoxesActivity extends Activity {
 
         // ------------------------------------------------------------ 绘制
 
+        private final Ui ui = new Ui();
+        private final Critter bear = Critter.bear();
+        private final Critter mascot = Critter.bear();
+        private float s = 1, ox, oy;
+        private long lastFrame;
+        private int lastPose = -1;
+        private final float[] menuF = new float[3];
+
+        @Override
+        protected void onSizeChanged(int nw, int nh, int ow, int oh) {
+            s = Math.min(nw / Ui.W, nh / Ui.H);
+            ox = (nw - Ui.W * s) / 2; oy = (nh - Ui.H * s) / 2;
+            ui.frame(s, ox, oy, nw, nh);
+        }
+
         @Override
         protected void onDraw(Canvas c) {
             int vw = getWidth(), vh = getHeight();
-            if (bgH != vh) {
-                bg = new LinearGradient(0, 0, 0, vh, new int[]{Color.rgb(36, 22, 54), Color.rgb(58, 38, 80), Color.rgb(84, 58, 104)},
-                        null, Shader.TileMode.CLAMP);
-                bgH = vh;
-            }
-            paint.setColor(Color.WHITE);   // 防止上一帧残留的半透明颜色让背景变暗
-            paint.setShader(bg);
-            c.drawRect(0, 0, vw, vh, paint);
-            paint.setShader(null);
+            long now = SystemClock.uptimeMillis();
+            float dt = lastFrame == 0 ? 0.016f : Math.min(0.05f, (now - lastFrame) / 1000f);
+            lastFrame = now;
+
+            ui.sky(c, 0xFF3A2650, 0xFF6A4A88);
 
             float top = vh * 0.13f, bottom = vh * 0.07f;
             float cs = Math.min(vw * 0.86f / w, (vh - top - bottom) / h);
             cs = Math.min(cs, vh * 0.13f);
             float gx = (vw - cs * w) / 2, gy = top + (vh - top - bottom - cs * h) / 2;
 
-            long now = SystemClock.uptimeMillis();
             float t = animAt == 0 ? 1f : Math.min(1f, (now - animAt) / (float) STEP_MS);
             float e = 1 - (1 - t) * (1 - t);   // 缓出
             boolean animating = t < 1f;
 
             // 地板 + 墙
+            float o = Math.max(1.5f, cs * 0.025f);
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++) {
                     float l = gx + x * cs, tp = gy + y * cs;
-                    if (wall[y][x]) {
-                        paint.setColor(Color.rgb(121, 85, 72));
-                        rect.set(l + cs * 0.03f, tp + cs * 0.06f, l + cs * 0.97f, tp + cs * 0.99f);
-                        c.drawRoundRect(rect, cs * 0.14f, cs * 0.14f, paint);
-                        paint.setColor(Color.rgb(161, 120, 100));
-                        rect.set(l + cs * 0.03f, tp + cs * 0.01f, l + cs * 0.97f, tp + cs * 0.9f);
-                        c.drawRoundRect(rect, cs * 0.14f, cs * 0.14f, paint);
-                        paint.setColor(Color.rgb(141, 102, 84));   // 砖缝
-                        c.drawRect(l + cs * 0.08f, tp + cs * 0.43f, l + cs * 0.92f, tp + cs * 0.48f, paint);
-                        c.drawRect(l + cs * 0.47f, tp + cs * 0.06f, l + cs * 0.52f, tp + cs * 0.43f, paint);
-                        c.drawRect(l + cs * 0.25f, tp + cs * 0.48f, l + cs * 0.30f, tp + cs * 0.86f, paint);
-                        c.drawRect(l + cs * 0.70f, tp + cs * 0.48f, l + cs * 0.75f, tp + cs * 0.86f, paint);
-                    } else if (floor[y][x]) {
+                    if (floor[y][x]) {
                         paint.setColor((x + y) % 2 == 0 ? Color.rgb(236, 224, 200) : Color.rgb(226, 212, 186));
                         c.drawRect(l, tp, l + cs + 0.5f, tp + cs + 0.5f, paint);
                         if (goal[y][x]) {
+                            paint.setColor(Toon.OUTLINE);
+                            c.drawCircle(l + cs / 2, tp + cs / 2, cs * 0.2f + o, paint);
                             paint.setColor(Color.rgb(255, 112, 67));
                             c.drawCircle(l + cs / 2, tp + cs / 2, cs * 0.2f, paint);
                             paint.setColor(Color.rgb(255, 204, 188));
-                            c.drawCircle(l + cs / 2, tp + cs / 2, cs * 0.1f, paint);
+                            c.drawCircle(l + cs / 2 - cs * 0.04f, tp + cs / 2 - cs * 0.04f, cs * 0.07f, paint);
                         }
                     }
+                }
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    if (!wall[y][x]) continue;
+                    float l = gx + x * cs, tp = gy + y * cs;
+                    paint.setColor(Toon.OUTLINE);
+                    rect.set(l + cs * 0.03f - o, tp + cs * 0.01f - o, l + cs * 0.97f + o, tp + cs * 0.99f + o);
+                    c.drawRoundRect(rect, cs * 0.16f, cs * 0.16f, paint);
+                    paint.setColor(Color.rgb(121, 85, 72));
+                    rect.set(l + cs * 0.03f, tp + cs * 0.01f, l + cs * 0.97f, tp + cs * 0.99f);
+                    c.drawRoundRect(rect, cs * 0.14f, cs * 0.14f, paint);
+                    paint.setColor(Color.rgb(161, 120, 100));
+                    rect.set(l + cs * 0.03f, tp + cs * 0.01f, l + cs * 0.97f, tp + cs * 0.86f);
+                    c.drawRoundRect(rect, cs * 0.14f, cs * 0.14f, paint);
+                    paint.setColor(Color.rgb(141, 102, 84));   // 砖缝
+                    c.drawRect(l + cs * 0.08f, tp + cs * 0.41f, l + cs * 0.92f, tp + cs * 0.46f, paint);
+                    c.drawRect(l + cs * 0.47f, tp + cs * 0.06f, l + cs * 0.52f, tp + cs * 0.41f, paint);
+                    c.drawRect(l + cs * 0.25f, tp + cs * 0.46f, l + cs * 0.30f, tp + cs * 0.82f, paint);
+                    c.drawRect(l + cs * 0.70f, tp + cs * 0.46f, l + cs * 0.75f, tp + cs * 0.82f, paint);
+                    paint.setColor(Color.argb(70, 255, 255, 255));
+                    rect.set(l + cs * 0.12f, tp + cs * 0.06f, l + cs * 0.42f, tp + cs * 0.14f);
+                    c.drawRoundRect(rect, cs * 0.04f, cs * 0.04f, paint);
                 }
 
             // 箱子（正在被推的那个画在插值位置）
@@ -423,193 +441,146 @@ public class BoxesActivity extends Activity {
             float ppx = px, ppy = py;
             if (animating) { ppx = fromX + (px - fromX) * e; ppy = fromY + (py - fromY) * e; }
             float hop = animating ? (float) Math.sin(t * Math.PI) * cs * 0.08f : 0;
-            float pcx = gx + ppx * cs + cs / 2, pcy = gy + ppy * cs + cs / 2 - hop;
-            paint.setColor(Color.argb(60, 0, 0, 0));
-            rect.set(pcx - cs * 0.3f, gy + ppy * cs + cs * 0.78f, pcx + cs * 0.3f, gy + ppy * cs + cs * 0.92f);
-            c.drawOval(rect, paint);
-            emoji.setTextSize(cs * 0.72f);
-            c.save();
-            if (facing < 0) c.scale(-1, 1, pcx, pcy);
-            c.drawText("🐻", pcx, pcy + cs * 0.25f, emoji);
-            c.restore();
-
-            drawHud(c, vw, vh, top, bottom);
-            if (state != drawnState) { drawnState = state; cardAt = SystemClock.uptimeMillis(); selX = -1; }
-            if (state != PLAY) {
-                drawCard(c, vw, vh);
-                animating = true;   // 卡片上有弹入、选框滑动、星星，一直刷新
+            int pose = state == WIN ? Toon.HAPPY : animating ? Toon.WALK : Toon.IDLE;
+            if (pose != lastPose) {
+                if (pose == Toon.HAPPY) bear.land(1);
+                lastPose = pose;
             }
-            if (animating) postInvalidateOnAnimation();
+            bear.pose = pose;
+            bear.face = facing;
+            bear.update(dt);
+            bear.draw(c, gx + ppx * cs + cs / 2, gy + ppy * cs + cs * 0.9f - hop, cs * 0.92f);
+
+            drawHud(c, vw, vh);
+            if (state != drawnState) {
+                drawnState = state; cardAt = SystemClock.uptimeMillis(); selX = -1;
+                mascot.land(1);
+            }
+            if (state != PLAY) drawCard(c, dt);
+            ui.fx.update(dt);
+            ui.fx.draw(c);
+            postInvalidateOnAnimation();   // 小熊一直在呼吸、眨眼
         }
 
+        /** 箱子：深色描边 + 上亮下暗 + 小高光。 */
         private void drawBox(Canvas c, float l, float t, float cs, boolean onGoal) {
-            float p = cs * 0.1f, r = cs * 0.1f;
-            int dark = onGoal ? Color.rgb(46, 125, 50) : Color.rgb(160, 92, 30);
-            int main = onGoal ? Color.rgb(102, 187, 106) : Color.rgb(230, 145, 56);
+            float p = cs * 0.1f, r = cs * 0.12f, o = Math.max(1.5f, cs * 0.03f);
+            int dark = onGoal ? Color.rgb(46, 125, 50) : Color.rgb(170, 98, 32);
+            int main = onGoal ? Color.rgb(102, 187, 106) : Color.rgb(236, 150, 60);
             int line = onGoal ? Color.rgb(56, 142, 60) : Color.rgb(184, 108, 36);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(l + p - o, t + p - o, l + cs - p + o, t + cs - p + o);
+            c.drawRoundRect(rect, r + o, r + o, paint);
             paint.setColor(dark);
-            rect.set(l + p, t + p + cs * 0.05f, l + cs - p, t + cs - p + cs * 0.05f);
-            c.drawRoundRect(rect, r, r, paint);
-            paint.setColor(main);
             rect.set(l + p, t + p, l + cs - p, t + cs - p);
             c.drawRoundRect(rect, r, r, paint);
+            paint.setColor(main);
+            rect.set(l + p, t + p, l + cs - p, t + cs - p - cs * 0.1f);
+            c.drawRoundRect(rect, r, r, paint);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(cs * 0.06f);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(cs * 0.055f);
             paint.setColor(line);
-            float q = cs * 0.2f;
-            rect.set(l + q, t + q, l + cs - q, t + cs - q);
+            float q = cs * 0.22f;
+            rect.set(l + q, t + q, l + cs - q, t + cs - q - cs * 0.06f);
             c.drawRect(rect, paint);
-            c.drawLine(l + q, t + q, l + cs - q, t + cs - q, paint);
-            c.drawLine(l + cs - q, t + q, l + q, t + cs - q, paint);
+            c.drawLine(rect.left, rect.top, rect.right, rect.bottom, paint);
+            c.drawLine(rect.right, rect.top, rect.left, rect.bottom, paint);
             paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.argb(90, 255, 255, 255));
+            rect.set(l + p + r * 0.6f, t + p + cs * 0.03f, l + cs - p - r * 0.6f, t + p + cs * 0.09f);
+            c.drawRoundRect(rect, cs * 0.03f, cs * 0.03f, paint);
+            paint.setColor(Color.argb(150, 255, 255, 255));
+            c.drawCircle(l + p + cs * 0.1f, t + p + cs * 0.15f, cs * 0.04f, paint);
             if (onGoal) {
                 emoji.setTextSize(cs * 0.34f);
-                c.drawText("⭐", l + cs / 2, t + cs * 0.62f, emoji);
+                c.drawText("⭐", l + cs / 2, t + cs * 0.6f, emoji);
             }
         }
 
-        private void pill(Canvas c, float x, float cy, String s, float size, int fg, int align) {
-            text.setTextSize(size);
-            // 右边那个胶囊按最长的样子定宽，步数变化时不伸缩
-            float pw = Math.max(text.measureText(s), align > 0 ? text.measureText(s.replaceAll("[0-9]", "8").replaceFirst("步数 8+", "步数 888")) : 0) + size * 1.4f, ph = size * 1.7f;
-            float cx = align < 0 ? x + pw / 2 : align > 0 ? x - pw / 2 : x;
-            paint.setColor(Color.argb(40, 255, 255, 255));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            c.drawText(s, cx, cy + size * 0.36f, text);
-        }
-
-        private void drawHud(Canvas c, int vw, int vh, float top, float bottom) {
-            float size = top * 0.28f, cy = top * 0.5f;
-            pill(c, vw * 0.03f, cy, "第 " + (level + 1) + " 关 · " + NAMES[level], size, Color.rgb(255, 213, 79), -1);
+        private void drawHud(Canvas c, int vw, int vh) {
+            ui.pill(c, 30, 24, 470, "📦", "第 " + (level + 1) + " 关 · " + NAMES[level], 0xFFFF9F43, 0);
             int best = prefs.getInt("best" + level, 0);
-            pill(c, vw * 0.97f, cy, "步数 " + moves + "　目标 " + PAR[level] + (best > 0 ? "　最好 " + best : ""), size, Color.rgb(178, 255, 89), 1);
-            text.setTextSize(bottom * 0.4f);
-            text.setColor(Color.argb(170, 255, 255, 255));
-            c.drawText("方向键 走路推箱子 · OK 撤销一步（按住连续撤） · 返回 菜单", vw / 2f, vh - bottom * 0.4f, text);
+            float x = 1570;
+            if (best > 0) { x -= 250; ui.pill(c, x, 24, 250, "🏆", "最好 " + best, 0xFF7E8CE0, 0); x -= 16; }
+            x -= 230; ui.pill(c, x, 24, 230, "🎯", "目标 " + PAR[level], 0xFFFF5C8A, 0);
+            x -= 266; ui.pill(c, x, 24, 250, "👣", "步数 " + moves, 0xFF4CAF50, stepBump());
+            ui.label(c, "方向键 走路推箱子 · OK 撤销一步（按住连续撤） · 返回 菜单", 800, 875, 28,
+                    Color.argb(210, 255, 255, 255), 0, Paint.Align.CENTER);
         }
 
-        private void drawCard(Canvas c, int vw, int vh) {
-            float ct = Math.min(1, sec(cardAt) / 0.38f), ce = easeOutBack(ct);
-            paint.setColor(Color.argb((int) ((state == WIN ? 90 : 140) * Math.min(1, ct * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, vw, vh, paint);
-            float cw = vw * 0.5f, ch = vh * 0.56f, cx = vw / 2f, cy = vh * 0.53f, rad = vh * 0.04f;
-            c.save();
-            c.translate(0, (1 - ce) * vh * 0.12f);   // 从下面带一点回弹地弹上来
-            c.scale(0.6f + 0.4f * ce, 0.6f + 0.4f * ce, cx, cy);
-            paint.setColor(Color.argb(238, 44, 28, 62));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            String title, hint;
+        private float stepBump() {
+            if (animAt == 0) return 0;
+            float k = sec(animAt) / 0.3f;
+            return k < 1 ? k : 0;
+        }
+
+        private void drawCard(Canvas c, float dt) {
+            float cardT = sec(cardAt);
+            int accent = state == WIN ? 0xFF66BB6A : state == MENU ? 0xFF7E8CE0 : 0xFFFF9F43;
+            ui.beginCard(c, cardT, 900, 600, accent);
+            String title;
             switch (state) {
-                case TITLE: title = "推箱子"; hint = "◀ ▶ 选关　按 OK 开始"; break;
-                case MENU: title = "暂停"; hint = "◀ ▶ 选择　按 OK 确定　再按 返回 退出"; break;
-                default: title = level + 1 < MAPS.length ? "过关啦！" : "全部通关！🎉";
-                    hint = level + 1 < MAPS.length ? "按 OK 下一关　返回 选关" : "按 OK 回到第一关"; break;
+                case TITLE: title = "推箱子"; break;
+                case MENU: title = "暂停"; break;
+                default: title = level + 1 < MAPS.length ? "过关啦！" : "全部通关！🎉"; break;
             }
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(vh * 0.08f);
-            c.drawText(title, cx, y + ch * 0.2f, text);
+            ui.title(c, title, 800, 262, 72, Toon.dark(accent, 0.85f));
+            if (state != MENU) {
+                mascot.pose = state == WIN ? Toon.HAPPY : Toon.WAVE;
+                mascot.update(dt);
+                mascot.draw(c, ui.X(state == WIN ? 500 : 610), ui.Y(282), 120 * s);
+            }
+            String sound = "▲ 音乐 " + (musicOn ? "开" : "关"), sfxs = "▼ 音效 " + (soundOn ? "开" : "关");
 
             if (state == TITLE) {
                 // 10 个关卡格子
                 int n = MAPS.length;
-                float tw = cw * 0.84f / 5, th = ch * 0.15f;
-                float stx = cx - cw * 0.42f + (level % 5) * tw, sty = y + ch * 0.27f + (level / 5) * (th * 1.12f);
+                float tw = 150, th = 96;
+                float stx = 800 + (level % 5 - 2) * 160, sty = 350 + (level / 5) * 108;
                 if (selX < 0) { selX = stx; selY = sty; }
-                selX += (stx - selX) * 0.25f; selY += (sty - selY) * 0.25f;   // 白色选框缓动滑过去
-                paint.setColor(Color.WHITE);
-                rect.set(selX + tw * 0.06f - 6, selY - 6, selX + tw * 0.94f + 6, selY + th + 6);
-                c.drawRoundRect(rect, th * 0.24f, th * 0.24f, paint);
+                selX = Ui.approach(selX, stx, 16, dt); selY = Ui.approach(selY, sty, 16, dt);   // 选框缓动滑过去
+                ui.p.setColor(accent);
+                ui.rf.set(ui.X(selX - tw / 2 - 8), ui.Y(selY - th / 2 - 8), ui.X(selX + tw / 2 + 8), ui.Y(selY + th / 2 + 8));
+                c.drawRoundRect(ui.rf, 28 * s, 28 * s, ui.p);
                 for (int i = 0; i < n; i++) {
-                    float tx = cx - cw * 0.42f + (i % 5) * tw, ty = y + ch * 0.27f + (i / 5) * (th * 1.12f);
-                    boolean open = i <= unlocked, sel = i == level;
-                    paint.setColor(sel ? Color.argb(0, 0, 0, 0) : open ? Color.argb(70, 255, 255, 255) : Color.argb(30, 255, 255, 255));
-                    rect.set(tx + tw * 0.06f, ty, tx + tw * 0.94f, ty + th);
-                    c.drawRoundRect(rect, th * 0.2f, th * 0.2f, paint);
+                    float tx = 800 + (i % 5 - 2) * 160, ty = 350 + (i / 5) * 108;
+                    boolean open = i <= unlocked;
                     int best = prefs.getInt("best" + i, 0);
+                    ui.panel(c, tx - tw / 2, ty - th / 2, tx + tw / 2, ty + th / 2, 22, open ? 0xFFFFF3E0 : 0xFFE0D6CF);
                     if (open) {
-                        text.setColor(sel ? Color.rgb(44, 28, 62) : Color.WHITE);
-                        text.setTextSize(th * 0.42f);
-                        c.drawText(String.valueOf(i + 1), tx + tw / 2, ty + th * (best > 0 ? 0.5f : 0.66f), text);
+                        ui.center(c, String.valueOf(i + 1), tx, ty + (best > 0 ? 2 : 14), 40, Ui.INK);
                         if (best > 0) {
-                            int s = best <= PAR[i] ? 3 : best <= PAR[i] * 3 / 2 ? 2 : 1;
-                            emoji.setTextSize(th * 0.24f);
-                            c.drawText(starStr(s), tx + tw / 2, ty + th * 0.86f, emoji);
+                            int st = best <= PAR[i] ? 3 : best <= PAR[i] * 3 / 2 ? 2 : 1;
+                            for (int k = 0; k < 3; k++) ui.star(c, tx + (k - 1) * 30, ty + 28, 12, k < st, 0);
                         }
                     } else {
-                        emoji.setTextSize(th * 0.4f);
-                        c.drawText("🔒", tx + tw / 2, ty + th * 0.64f, emoji);
+                        ui.center(c, "🔒", tx, ty + 14, 38, Ui.INK);
                     }
                 }
-                text.setColor(Color.argb(220, 255, 255, 255));
-                text.setTextSize(vh * 0.032f);
-                c.drawText("第 " + (level + 1) + " 关「" + NAMES[level] + "」　目标 " + PAR[level] + " 步", cx, y + ch * 0.68f, text);
+                ui.center(c, "第 " + (level + 1) + " 关「" + NAMES[level] + "」　目标 " + PAR[level] + " 步", 800, 548, 32, 0xFF6D5A63);
+                ui.hints(c, 630, sound, sfxs);
+                ui.hints(c, 692, "◀ ▶ 选关", "OK 开始");
             } else if (state == MENU) {
                 String[] items = {"继续", "重玩本关", "选关"};
-                float iw = cw * 0.28f, ih = ch * 0.14f;
-                float mtx = cx + (menuSel - 1) * iw * 1.08f;
-                if (selX < 0) selX = mtx;
-                selX += (mtx - selX) * 0.25f;   // 黄色高亮缓动滑过去
+                int[] cols = {0xFF4CAF50, 0xFFFF9F43, 0xFF42A5F5};
                 for (int i = 0; i < 3; i++) {
-                    float ix = cx + (i - 1) * iw * 1.08f;
-                    paint.setColor(Color.argb(60, 255, 255, 255));
-                    rect.set(ix - iw / 2, y + ch * 0.36f, ix + iw / 2, y + ch * 0.36f + ih);
-                    c.drawRoundRect(rect, ih / 2, ih / 2, paint);
+                    menuF[i] = Ui.approach(menuF[i], i == menuSel ? 1 : 0, 14, dt);
+                    ui.button(c, 800 + (i - 1) * 270, 400, 240, 86, items[i], cols[i], menuF[i]);
                 }
-                paint.setColor(Color.rgb(255, 213, 79));
-                rect.set(selX - iw / 2, y + ch * 0.36f, selX + iw / 2, y + ch * 0.36f + ih);
-                c.drawRoundRect(rect, ih / 2, ih / 2, paint);
-                for (int i = 0; i < 3; i++) {
-                    float ix = cx + (i - 1) * iw * 1.08f;
-                    boolean sel = i == menuSel;
-                    paint.setColor(Color.argb(0, 0, 0, 0));
-                    rect.set(ix - iw / 2, y + ch * 0.36f, ix + iw / 2, y + ch * 0.36f + ih);
-                    c.drawRoundRect(rect, ih / 2, ih / 2, paint);
-                    text.setColor(sel ? Color.rgb(44, 28, 62) : Color.WHITE);
-                    text.setTextSize(ih * 0.42f);
-                    c.drawText(items[i], ix, y + ch * 0.36f + ih * 0.65f, text);
-                }
-                text.setColor(Color.argb(220, 255, 255, 255));
-                text.setTextSize(vh * 0.032f);
-                c.drawText("已走 " + moves + " 步　目标 " + PAR[level] + " 步", cx, y + ch * 0.66f, text);
+                ui.center(c, "已走 " + moves + " 步　目标 " + PAR[level] + " 步", 800, 525, 32, 0xFF6D5A63);
+                ui.hints(c, 630, sound, sfxs);
+                ui.hints(c, 692, "◀ ▶ 选择", "OK 确定", "返回 退出");
             } else {
-                for (int i = 0; i < 3; i++) {   // 星星一颗一颗弹出来
-                    float sp = (sec(cardAt) - 0.3f - i * 0.2f) / 0.35f;
-                    if (sp <= 0) continue;
-                    float sk = easeOutBack(Math.min(1, sp));
-                    float sx = cx + (i - 1) * vh * 0.085f, sy = y + ch * 0.4f;
-                    c.save();
-                    c.scale(sk, sk, sx, sy - vh * 0.025f);
-                    emoji.setTextSize(vh * 0.07f);
-                    c.drawText(i < lastWinStars ? "⭐" : "☆", sx, sy, emoji);
-                    c.restore();
-                }
-                text.setColor(Color.argb(230, 255, 255, 255));
-                text.setTextSize(vh * 0.038f);
+                ui.stars(c, 800, 372, lastWinStars, 3, cardT);
                 String line = "用了 " + moves + " 步，目标 " + PAR[level] + " 步" + (newBest ? " · 新纪录！" : "");
-                c.drawText(line, cx, y + ch * 0.56f, text);
-                if (lastWinStars < 3) {
-                    text.setTextSize(vh * 0.028f);
-                    text.setColor(Color.argb(170, 255, 255, 255));
-                    c.drawText("步数再少一点，就能拿三颗星", cx, y + ch * 0.66f, text);
-                }
+                ui.center(c, line, 800, 478, 36, Ui.INK);
+                if (lastWinStars < 3) ui.center(c, "步数再少一点，就能拿三颗星", 800, 528, 28, 0xFF8D7A83);
+                ui.hints(c, 630, sound, sfxs);
+                if (level + 1 < MAPS.length) ui.hints(c, 692, "OK 下一关", "返回 选关");
+                else ui.hints(c, 692, "OK 回到第一关");
             }
-            text.setTextSize(vh * 0.028f);
-            text.setColor(Color.argb(200, 255, 255, 255));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.8f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(vh * 0.038f);
-            c.drawText(hint, cx, y + ch * 0.93f, text);
-            c.restore();
-        }
-
-        private static String starStr(int n) {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < 3; i++) sb.append(i < n ? "⭐" : "☆");
-            return sb.toString();
+            ui.endCard(c);
         }
     }
 }

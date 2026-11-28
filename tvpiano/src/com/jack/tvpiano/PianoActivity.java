@@ -121,14 +121,15 @@ public class PianoActivity extends Activity {
         static final class Note { float x, y, dx, rise, age, life, size, rot, phase; String g; int color; }   // 飘起来的 ♪ ♫
         static final class Spark { float x, y, vx, vy, age, life, size; int color; boolean star; }
         static final class Ripple { float x, age, life; int color; boolean black; }                           // 琴键根部的一圈光
-        static final class Pop { float x, y, age, life, size; String s; int color; }                          // 飘字
         static final class Confetti { float x, y, vx, vy, rot, vr, age, life, w, h, sway; int color; }
         static final class Pending { float t; int semi; }                                                    // 定时要弹的音（庆祝的小琶音）
 
         private final ArrayList<Note> notes = new ArrayList<>();
         private final ArrayList<Spark> sparks = new ArrayList<>();
         private final ArrayList<Ripple> ripples = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Toon mascot = new Toon();
+        private final Paint textStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final ArrayList<Confetti> confetti = new ArrayList<>();
         private final ArrayList<Pending> pending = new ArrayList<>();
         private final Random random = new Random();
@@ -173,6 +174,15 @@ public class PianoActivity extends Activity {
             text.setFontFeatureSettings("tnum");   // 等宽数字，进度变化时不晃
             text.setTextAlign(Paint.Align.CENTER);
             emoji.setTextAlign(Paint.Align.CENTER);
+            textStroke.setTypeface(text.getTypeface());
+            textStroke.setTextAlign(Paint.Align.CENTER);
+            textStroke.setStyle(Paint.Style.STROKE);
+            textStroke.setStrokeJoin(Paint.Join.ROUND);
+            textStroke.setColor(Color.WHITE);
+            // 卡片上的吉祥物小人
+            mascot.hairStyle = Toon.HAIR_PIGTAIL; mascot.hair = 0xFF3E2723; mascot.shirt = 0xFFAB47BC;
+            mascot.pants = 0xFF5C6BC0; mascot.shoes = 0xFFFFFFFF; mascot.skirt = true;
+            mascot.rebuild();
             for (int i = 0; i < WHITES; i++) {
                 int sm = 12 * (i / 7) + WHITE_OFF[i % 7];
                 whiteSemi[i] = sm;
@@ -214,7 +224,7 @@ public class PianoActivity extends Activity {
         private void startFree() {
             mode = FREE; state = PLAY; cardT = 0;
             lastNote = -1; prevNote = -1; hintT = 0;
-            hudLeft = MODE_ICONS[FREE] + " " + MODE_NAMES[FREE];
+            hudLeft = MODE_NAMES[FREE];
         }
 
         private void startSong(int m, int sg) {
@@ -222,7 +232,7 @@ public class PianoActivity extends Activity {
             scroll = -4; scrollTarget = 0;   // 音符从上面缓缓落下来
             glideDelay = -1; finishDelay = -1; listenT = -1.0f;
             confetti.clear(); pending.clear();
-            hudLeft = MODE_ICONS[m] + " " + MODE_NAMES[m] + " · " + Songs.NAMES[sg];
+            hudLeft = MODE_NAMES[m] + " · " + Songs.NAMES[sg];
             if (m == LEARN && guide) selectSemi(Songs.NOTE[sg][0]);
         }
 
@@ -493,7 +503,7 @@ public class PianoActivity extends Activity {
         }
 
         private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.0f; pops.add(p);
+            ui.fx.text(x, y, s, color, size);
         }
 
         // ------------------------------------------------------------ 更新
@@ -541,7 +551,9 @@ public class PianoActivity extends Activity {
             int sel = state == TITLE ? titleSel : state == SONGS ? songSel : menuSel;
             for (int i = 0; i < hl.length; i++) hl[i] += ((i == sel ? 1 : 0) - hl[i]) * Math.min(1, dt * 12);
 
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
+            ui.fx.update(dt);
+            mascot.pose = state == DONE ? Toon.HAPPY : state == PAUSE ? Toon.THINK : Toon.WAVE;
+            mascot.update(dt);
             for (Iterator<Note> it = notes.iterator(); it.hasNext(); ) { Note p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
             for (Iterator<Ripple> it = ripples.iterator(); it.hasNext(); ) { Ripple r = it.next(); r.age += dt; if (r.age >= r.life) it.remove(); }
             float drag = (float) Math.exp(-4 * dt);
@@ -629,11 +641,19 @@ public class PianoActivity extends Activity {
 
         private float s, ox, oy;
 
+        private float X(float x) { return ox + x * s; }
+        private float Y(float y) { return oy + y * s; }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            s = Math.min(w / W, h / H);
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
+
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
-            s = Math.min(w / W, h / H);
-            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
             if (bgH != h) {
                 bg = new LinearGradient(0, 0, 0, h, Color.rgb(225, 245, 254), Color.rgb(252, 228, 236), Shader.TileMode.CLAMP);
                 bgH = h;
@@ -655,9 +675,13 @@ public class PianoActivity extends Activity {
             drawNotes(c);
             drawSparks(c);
             if (state == PLAY || state == PAUSE) drawPointer(c);
+            c.restore();
             if (inGame) drawHud(c);
             if (state != PLAY) drawCard(c);
-            drawPops(c);   // 飘字画在卡片上面（比如"马上就好～"）
+            ui.fx.draw(c);   // 飘字画在卡片上面（比如"马上就好～"）
+            c.save();
+            c.translate(ox, oy);
+            c.scale(s, s);
             drawConfetti(c);
             c.restore();
         }
@@ -677,6 +701,9 @@ public class PianoActivity extends Activity {
             paint.setColor(Color.argb(40, 80, 40, 120));   // 地上的影子
             rect.set(CASE_L + 20, CASE_B - 12, CASE_R - 20, CASE_B + 26);
             c.drawOval(rect, paint);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(CASE_L - 5, CASE_T - 5, CASE_R + 5, CASE_B + 5);
+            c.drawRoundRect(rect, 39, 39, paint);
             paint.setColor(Color.WHITE);
             paint.setShader(caseShader);
             rect.set(CASE_L, CASE_T, CASE_R, CASE_B);
@@ -882,22 +909,6 @@ public class PianoActivity extends Activity {
             }
         }
 
-        private void drawPops(Canvas c) {
-            for (Pop p : pops) {   // 飘字：弹出 → 减速上浮 → 淡出
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 70 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size);
-                c.save();
-                c.scale(k, k, p.x, y);
-                text.setColor(Color.argb(a, 255, 255, 255));
-                c.drawText(p.s, p.x + 3, y + 3, text);
-                text.setColor(alpha(p.color, a));
-                c.drawText(p.s, p.x, y, text);
-                c.restore();
-            }
-        }
-
         private void drawConfetti(Canvas c) {
             for (Confetti f : confetti) {
                 float t = f.age / f.life;
@@ -1005,68 +1016,36 @@ public class PianoActivity extends Activity {
             c.restore();
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(205, 255, 255, 255));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {   // 固定宽度：文字靠左，位数变化时不挪动
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-                text.setTextAlign(Paint.Align.CENTER);
-            } else c.drawText(str, cx, cy + size * 0.36f, text);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c) {
-            float size = 30, cy = 52, left = 40, right = W - 40;
-            float bump = 1 + 0.1f * (float) Math.sin(hudPulse * Math.PI);
-            float wl = pw(hudLeft, size);
-            pill(c, left + wl / 2, cy, hudLeft, size, INK, 1, wl);
-            String r;
-            float wr;
-            if (mode == FREE) { r = "弹了 " + played + " 下"; wr = Math.max(pw("弹了 8888 下", size), pw(r, size)); }
-            else { r = "进度 " + idx + "/" + songLen(); wr = Math.max(pw("进度 88/88", size), pw(r, size)); }
-            pill(c, right - wr / 2, cy, r, size, PURPLE, bump, wr);
+            ui.pill(c, 40, 22, 500, MODE_ICONS[mode], hudLeft, 0xFF9575CD, 0);
+            String r = mode == FREE ? "弹了 " + played + " 下" : "进度 " + idx + "/" + songLen();
+            ui.pill(c, W - 40 - 320, 22, 320, "🎵", r, 0xFFF06292, hudPulse);
             if (state == PLAY && hintT < 6) {   // 开头几秒的操作提示，淡入淡出
                 float a = hintT < 0.4f ? easeOutCubic(hintT / 0.4f) : hintT > 5.2f ? 1 - easeOutCubic((hintT - 5.2f) / 0.8f) : 1;
                 String hs = mode == FREE ? "◀ ▶ 选琴键 · OK 弹 · ▲ 黑键 ▼ 白键"
                         : mode == LEARN ? "按发光的琴键 · 弹错了也没关系" : "钢琴弹给你听，听完再跟着弹";
-                text.setTextSize(26);
-                text.setColor(alpha(INK, (int) (220 * a)));
-                c.drawText(hs, CARD_CX, cy + 10 + 8 * (1 - a), text);
+                ui.label(c, hs, CARD_CX, 120 + 8 * (1 - a), 26, alpha(INK, (int) (230 * a)), alpha(Color.WHITE, (int) (200 * a)), Paint.Align.CENTER);
             }
         }
 
         // ------------------------------------------------------------ 卡片
 
+        /** 卡片放在上半屏（琴键一直露在下面）：先整体上移，再用共享的 ui.beginCard。 */
+        private static final float CARD_TOP = 72, CARD_OFF = H / 2 - (CARD_TOP + CARD_B) / 2;
+
         private void drawCard(Canvas c) {
             float t = Math.max(0, cardT);
             if (t <= 0) return;
-            boolean light = state == TITLE || state == SONGS;
-            paint.setColor(Color.argb((int) ((light ? 30 : 70) * Math.min(1, t * 1.5f)), 60, 30, 90));
-            c.drawRect(-ox / s, -oy / s, (getWidth() - ox) / s, (getHeight() - oy) / s, paint);
-            float e = easeOutBack(t), cy = (CARD_T + CARD_B) / 2;
+            float sec = t * 0.4f;
             c.save();
-            c.translate(0, (1 - e) * 60);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, CARD_CX, cy);
-            paint.setColor(Color.argb(45, 60, 30, 90));
-            rect.set(CARD_L + 6, CARD_T + 10, CARD_R + 6, CARD_B + 10);
-            c.drawRoundRect(rect, 36, 36, paint);
-            paint.setColor(Color.argb(248, 255, 255, 255));
-            rect.set(CARD_L, CARD_T, CARD_R, CARD_B);
-            c.drawRoundRect(rect, 36, 36, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(6);
-            paint.setColor(Color.rgb(206, 147, 216));
-            c.drawRoundRect(rect, 36, 36, paint);
-            paint.setStyle(Paint.Style.FILL);
+            c.translate(0, -CARD_OFF * s);
+            // 上移后遮罩下面露出的一条，补上同样的遮罩
+            paint.setColor(Color.argb((int) (140 * Ui.outCubic(sec / 0.38f)), 25, 15, 35));
+            c.drawRect(0, getHeight(), getWidth(), getHeight() + CARD_OFF * s + 2, paint);
+            ui.beginCard(c, sec, CARD_R - CARD_L, CARD_B - CARD_TOP, 0xFFAB47BC);
+            c.save();
+            c.translate(ox, oy + CARD_OFF * s);
+            c.scale(s, s);
             switch (state) {
                 case TITLE: drawTitleCard(c); break;
                 case SONGS: drawSongsCard(c); break;
@@ -1074,6 +1053,56 @@ public class PianoActivity extends Activity {
                 case DONE: drawDoneCard(c); break;
             }
             c.restore();
+            if (state == TITLE) mascot.draw(c, X(470), Y(219 + CARD_OFF), 112 * s);
+            else if (state == PAUSE) mascot.draw(c, X(470), Y(248 + CARD_OFF), 120 * s);
+            else if (state == DONE) {
+                mascot.draw(c, X(470), Y(300 + CARD_OFF), 150 * s);
+                // 三颗星星依次蹦出来（跟着弹是金星星，听一听是彩色音符）
+                for (int i = 0; i < 3; i++) {
+                    float st = clamp01((doneT - starTime(i)) / 0.4f);
+                    if (st <= 0) continue;
+                    float k = easeOutBack(st), rot = -90 * (1 - easeOutCubic(st));
+                    float x = CARD_CX + (i - 1) * 110, y = (i == 1 ? 252 : 262) + CARD_OFF;
+                    if (mode == LEARN) ui.star(c, x, y, (i == 1 ? 46 : 38) * k, true, rot);
+                    else {
+                        float size = i == 1 ? 76 : 62;
+                        c.save();
+                        c.rotate(rot, X(x), Y(y));
+                        c.scale(k, k, X(x), Y(y));
+                        ui.label(c, GLYPHS[i % 2], x, y + size * 0.35f, size, VIVID[i * 5 + 2], Toon.OUTLINE, Paint.Align.CENTER);
+                        c.restore();
+                    }
+                }
+            }
+            ui.endCard(c);
+            c.restore();
+        }
+
+        /** 统一风格的圆角块：深色描边 + 上亮下暗 + 顶部高光条（虚拟坐标，画在缩放过的画布里）。 */
+        private void blob(Canvas c, float l, float t, float r, float b, float rad, int color) {
+            paint.setColor(Toon.OUTLINE);
+            rect.set(l - 4, t - 4, r + 4, b + 4);
+            c.drawRoundRect(rect, rad + 4, rad + 4, paint);
+            paint.setColor(Toon.dark(color, 0.86f));
+            rect.set(l, t, r, b);
+            c.drawRoundRect(rect, rad, rad, paint);
+            paint.setColor(color);
+            rect.set(l, t, r, b - Math.min(10, (b - t) * 0.12f));
+            c.drawRoundRect(rect, rad, rad, paint);
+            paint.setColor(Color.argb(90, 255, 255, 255));
+            rect.set(l + rad * 0.6f, t + 6, r - rad * 0.6f, t + 6 + Math.min(12, (b - t) * 0.14f));
+            c.drawRoundRect(rect, 6, 6, paint);
+        }
+
+        /** 带白色描边的文字（在缩放过的画布里用）。 */
+        private void olText(Canvas c, String str, float x, float y, float size, int color) {
+            textStroke.setTextSize(size);
+            textStroke.setStrokeWidth(size * 0.16f);
+            textStroke.setColor(alpha(Color.WHITE, Color.alpha(color)));
+            c.drawText(str, x, y, textStroke);
+            text.setTextSize(size);
+            text.setColor(color);
+            c.drawText(str, x, y, text);
         }
 
         private void drawTitleCard(Canvas c) {
@@ -1085,8 +1114,7 @@ public class PianoActivity extends Activity {
                 String ch = title.substring(i, i + 1);
                 float cw = text.measureText(ch);
                 float hop = (float) Math.max(0, Math.sin(time * 3 - i * 0.7f));
-                text.setColor(VIVID[(i * 4 + 1) % 15]);
-                c.drawText(ch, x + cw / 2, 180 - 14 * hop * hop, text);
+                olText(c, ch, x + cw / 2, 180 - 14 * hop * hop, 72, VIVID[(i * 4 + 1) % 15]);
                 x += cw;
             }
             text.setTextSize(24);
@@ -1115,14 +1143,13 @@ public class PianoActivity extends Activity {
             boolean on = titleSel == i;
             c.save();
             c.scale(k, k, cx, cy);
-            paint.setColor(mix(Color.rgb(246, 241, 252), PASTEL[i * 5 + 1], hl[i]));
-            rect.set(cx - tw / 2, cy - th / 2, cx + tw / 2, cy + th / 2);
-            c.drawRoundRect(rect, 26, 26, paint);
+            blob(c, cx - tw / 2, cy - th / 2, cx + tw / 2, cy + th / 2, 26, mix(Color.rgb(246, 241, 252), PASTEL[i * 5 + 1], hl[i]));
             if (on) {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(5);
                 paint.setColor(VIVID[i * 5 + 1]);
-                c.drawRoundRect(rect, 26, 26, paint);
+                rect.set(cx - tw / 2 + 5, cy - th / 2 + 5, cx + tw / 2 - 5, cy + th / 2 - 5);
+                c.drawRoundRect(rect, 21, 21, paint);
                 paint.setStyle(Paint.Style.FILL);
             }
             float bob = on ? 4 * (float) Math.sin(time * 4) : 0;
@@ -1139,23 +1166,20 @@ public class PianoActivity extends Activity {
         }
 
         private void drawSongsCard(Canvas c) {
-            text.setTextSize(44);
-            text.setColor(PURPLE);
-            c.drawText(MODE_ICONS[mode] + " " + MODE_NAMES[mode] + " · 选一首歌", CARD_CX, 150, text);
+            olText(c, MODE_ICONS[mode] + " " + MODE_NAMES[mode] + " · 选一首歌", CARD_CX, 150, 44, PURPLE);
             float tw = 196, gap = 14, x0 = CARD_CX - (Songs.count() * tw + (Songs.count() - 1) * gap) / 2;
             for (int i = 0; i < Songs.count(); i++) {
                 float cx = x0 + i * (tw + gap) + tw / 2, cy = 258, th = 160, k = 1 + 0.08f * hl[i];
                 boolean on = songSel == i;
                 c.save();
                 c.scale(k, k, cx, cy);
-                paint.setColor(mix(Color.rgb(246, 241, 252), PASTEL[(i * 3) % 15], hl[i]));
-                rect.set(cx - tw / 2, cy - th / 2, cx + tw / 2, cy + th / 2);
-                c.drawRoundRect(rect, 24, 24, paint);
+                blob(c, cx - tw / 2, cy - th / 2, cx + tw / 2, cy + th / 2, 24, mix(Color.rgb(246, 241, 252), PASTEL[(i * 3) % 15], hl[i]));
                 if (on) {
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setStrokeWidth(5);
                     paint.setColor(VIVID[(i * 3) % 15]);
-                    c.drawRoundRect(rect, 24, 24, paint);
+                    rect.set(cx - tw / 2 + 5, cy - th / 2 + 5, cx + tw / 2 - 5, cy + th / 2 - 5);
+                    c.drawRoundRect(rect, 19, 19, paint);
                     paint.setStyle(Paint.Style.FILL);
                 }
                 float bob = on ? 4 * (float) Math.sin(time * 4) : 0;
@@ -1169,6 +1193,8 @@ public class PianoActivity extends Activity {
                 text.setColor(GOLD);
                 c.drawText(Songs.LEVEL[i] == 1 ? "★☆☆" : Songs.LEVEL[i] == 2 ? "★★☆" : "★★★", cx, cy + 62, text);
                 if (done[i]) {   // 学会了的歌：右上角一个小徽章
+                    paint.setColor(Toon.OUTLINE);
+                    c.drawCircle(cx + tw / 2 - 18, cy - th / 2 + 18, 22, paint);
                     paint.setColor(GOLD);
                     c.drawCircle(cx + tw / 2 - 18, cy - th / 2 + 18, 19, paint);
                     text.setTextSize(22);
@@ -1188,9 +1214,7 @@ public class PianoActivity extends Activity {
         }
 
         private void drawPauseCard(Canvas c) {
-            text.setTextSize(60);
-            text.setColor(PURPLE);
-            c.drawText("休息一下", CARD_CX, 172, text);
+            olText(c, "休息一下", CARD_CX, 172, 60, PURPLE);
             String sub = mode == FREE ? "已经弹了 " + played + " 个音"
                     : mode == LEARN ? "《" + Songs.NAMES[song] + "》弹到第 " + idx + "/" + songLen() + " 个音"
                     : "《" + Songs.NAMES[song] + "》";
@@ -1209,31 +1233,10 @@ public class PianoActivity extends Activity {
             float fl = 4 * (float) Math.sin(doneT * 2.5f);
             c.save();
             c.scale(bk, bk, CARD_CX, 160);
-            text.setTextSize(72);
             String banner = mode == LEARN ? "弹完啦！" : "听完啦！";
-            text.setColor(Color.argb(60, 106, 63, 181));
-            c.drawText(banner, CARD_CX + 4, 184 + fl, text);
-            text.setColor(VIVID[7]);
-            c.drawText(banner, CARD_CX, 180 + fl, text);
+            olText(c, banner, CARD_CX, 180 + fl, 72, VIVID[7]);
             c.restore();
-            // 三颗星星依次蹦出来（跟着弹是金星星，听一听是彩色音符）
-            for (int i = 0; i < 3; i++) {
-                float t = clamp01((doneT - starTime(i)) / 0.4f);
-                if (t <= 0) continue;
-                float k = easeOutBack(t), rot = -90 * (1 - easeOutCubic(t));
-                float x = CARD_CX + (i - 1) * 110, y = i == 1 ? 262 : 272, size = i == 1 ? 76 : 62;
-                c.save();
-                c.translate(x, y);
-                c.rotate(rot);
-                c.scale(k, k);
-                text.setTextSize(size);
-                String g = mode == LEARN ? "★" : GLYPHS[i % 2];
-                text.setColor(Color.argb(70, 120, 60, 0));
-                c.drawText(g, 3, size * 0.35f + 3, text);
-                text.setColor(mode == LEARN ? GOLD : VIVID[i * 5 + 2]);
-                c.drawText(g, 0, size * 0.35f, text);
-                c.restore();
-            }
+            // 三颗星星在 drawCard 里用 ui 画
             float oa = clamp01((doneT - 1.0f) / 0.3f);   // 选项稍后再出现，避免误按
             if (oa > 0) {
                 c.save();
@@ -1259,9 +1262,7 @@ public class PianoActivity extends Activity {
                 float pwid = text.measureText(items[i]) + size * 1.6f, cx = x + pwid / 2, k = 1 + 0.1f * hl[i];
                 c.save();
                 c.scale(k, k, cx, cy);
-                paint.setColor(mix(Color.rgb(237, 231, 246), Color.rgb(126, 87, 194), hl[i]));
-                rect.set(cx - pwid / 2, cy - ph / 2, cx + pwid / 2, cy + ph / 2);
-                c.drawRoundRect(rect, ph / 2, ph / 2, paint);
+                blob(c, cx - pwid / 2, cy - ph / 2, cx + pwid / 2, cy + ph / 2, ph / 2, mix(Color.rgb(237, 231, 246), Color.rgb(126, 87, 194), hl[i]));
                 text.setColor(mix(Color.rgb(94, 53, 177), Color.WHITE, hl[i]));
                 c.drawText(items[i], cx, cy + size * 0.36f, text);
                 c.restore();

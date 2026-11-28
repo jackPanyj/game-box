@@ -10,7 +10,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Choreographer;
 import android.view.InputDevice;
@@ -95,25 +94,24 @@ public class DinoActivity extends Activity {
         static final class Fruit { float x, y, phase; boolean star; String face; }
         static final class Fly { float x, y, t; String face; }                 // 吃到的水果飞向左上角分数
         static final class Puff { float x, y, vx, vy, r, life, max; }          // 脚下的尘土
-        static final class Pop { float x, y, age, life; String s; int color; }
         static final class Cloud { float x, y, k, speed; }
 
         private final ArrayList<Ob> obs = new ArrayList<>();
         private final ArrayList<Fruit> fruits = new ArrayList<>();
         private final ArrayList<Fly> flies = new ArrayList<>();
         private final ArrayList<Puff> puffs = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
         private final ArrayList<Cloud> clouds = new ArrayList<>();
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint emoji = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final Path path = new Path();
         private Sfx sfx = new Sfx();
         private Music music = new Music();
         private boolean soundOn, musicOn;
+        private final Ui ui = new Ui();
+        private final Critter dino = makeDino(), mascot = makeDino();
 
         // 宝宝模式：这几个数在构造时按模式定好，普通模式和原来完全一样
         private final boolean baby = KidCare.baby();
@@ -125,13 +123,13 @@ public class DinoActivity extends Activity {
         private boolean newRecord, hidden, frameScheduled;
         private long lastFrame;
         // 小恐龙
-        private float dy = GROUND, vy, legT, flipT = 9, sq, sqV, invuln, fallT, blinkT = 3;
+        private float dy = GROUND, vy, flipT = 9, invuln, fallT;
         private boolean onGround = true;
         private int jumps;
         // 世界
         private float speed = startSpeed, dist, runTime, nextOb, bonus;
         // 动画计时
-        private float shake, flash, cardT, bannerT = 9, scorePulse, heartPulse, shownScore;
+        private float shake, flash, cardT, bannerT = 9, scorePulse, heartPulse, shownScore, btnFocus;
         private float skyKey = -1;
         private Shader sky;
 
@@ -141,9 +139,6 @@ public class DinoActivity extends Activity {
             best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            text.setFontFeatureSettings("tnum");   // 等宽数字：1 和 8 一样宽
-            text.setTextAlign(Paint.Align.CENTER);
             emoji.setTextAlign(Paint.Align.CENTER);
             for (int i = 0; i < 6; i++) {
                 Cloud cl = new Cloud();
@@ -154,12 +149,21 @@ public class DinoActivity extends Activity {
             setFocusable(true);
         }
 
+        /** 小恐龙：用角色库的 Critter，绿身子、浅肚皮、一对小角、粗尾巴。 */
+        private static Critter makeDino() {
+            Critter k = Critter.dog();
+            k.body = 0xFF66BB6A; k.belly = 0xFFDCEDC8; k.inner = 0xFF43A047; k.accent = 0xFFFFB74D;
+            k.ears = Critter.EAR_HORNS; k.tail = Critter.TAIL_DOG; k.snout = true;
+            k.rebuild();
+            return k;
+        }
+
         private int score() { return (int) (dist / 40) + (int) bonus; }
 
         // ------------------------------------------------------------ 流程
 
         private void newGame() {
-            obs.clear(); fruits.clear(); flies.clear(); pops.clear();
+            obs.clear(); fruits.clear(); flies.clear(); ui.fx.clear();
             lives = maxLives; eaten = 0; bonus = 0; dist = 0; runTime = 0; speed = startSpeed; speedTier = 0;
             dy = GROUND; vy = 0; onGround = true; jumps = 0; invuln = 0; flipT = 9; fallT = 0;
             nextOb = 700; shownScore = 0; newRecord = false; bannerT = 9;
@@ -172,7 +176,7 @@ public class DinoActivity extends Activity {
         private void gameOver() {
             state = OVER;
             fallT = 0;
-            cardT = -0.7f;   // 先看小恐龙摔倒，再弹出结算
+            cardT = -0.7f;   // 先看小恐龙摔倒，再弹出结算（秒）
             int sc = score();
             if (sc > best) { best = sc; newRecord = true; prefs.edit().putInt(bestKey, best).apply(); }
             if (music != null) music.pause();
@@ -240,19 +244,19 @@ public class DinoActivity extends Activity {
         private void jump() {
             if (onGround) {
                 vy = -JUMP_V; onGround = false; jumps = 1;
-                sqV -= 2.2f;                       // 起跳：身体拉长
+                dino.jump(1);                      // 起跳：身体拉长
                 dust(DINO_X, GROUND, 6);
                 sound(Sfx.JUMP);
             } else if (jumps < 2) {
                 vy = -DJUMP_V; jumps = 2; flipT = 0;   // 二段跳：空中翻个跟头
-                sqV -= 1.6f;
+                dino.jump(0.8f);
                 sound(Sfx.DJUMP);
             }
         }
 
         private void land(float impact) {
             onGround = true; jumps = 0; flipT = 9;
-            sqV += Math.min(3.2f, 1.2f + impact / 900f);   // 落地：压扁再弹回
+            dino.land(Math.min(1.4f, 0.5f + impact / 1800f));   // 落地：压扁再弹回
             dust(DINO_X, GROUND, 8);
             if (impact > 700) sound(Sfx.LAND);
         }
@@ -286,7 +290,7 @@ public class DinoActivity extends Activity {
         }
 
         private void update(float dt) {
-            for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
+            ui.fx.update(dt);
             for (Iterator<Puff> it = puffs.iterator(); it.hasNext(); ) {
                 Puff p = it.next(); p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 60 * dt; if (p.life <= 0) it.remove();
             }
@@ -294,16 +298,24 @@ public class DinoActivity extends Activity {
                 Fly f = it.next(); f.t += dt / 0.55f;
                 if (f.t >= 1) { it.remove(); scorePulse = 1; }
             }
-            // 弹簧：sq > 0 压扁，< 0 拉长
-            float acc = -190 * sq - 15 * sqV;
-            sqV += acc * dt; sq += sqV * dt;
             shake = Math.max(0, shake - dt);
             flash = Math.max(0, flash - dt * 2.5f);
             scorePulse = Math.max(0, scorePulse - dt * 4);
             heartPulse = Math.max(0, heartPulse - dt * 2.5f);
-            cardT = Math.min(1, cardT + dt / 0.4f);
+            cardT = Math.min(10, cardT + dt);
+            btnFocus = Ui.approach(btnFocus, 1, 10, dt);
             bannerT += dt; flipT += dt;
-            blinkT -= dt; if (blinkT < -0.15f) blinkT = 2 + random.nextFloat() * 3;
+            // 小恐龙的动作
+            if (state == PLAY) {
+                if (invuln > (baby ? 2.6f : 1.6f) - 0.35f) dino.pose = Toon.HURT;
+                else dino.pose = onGround ? Toon.RUN : (vy < 0 ? Toon.JUMP : Toon.FALL);
+                dino.walkSpeed = speed / 520f;
+            } else if (state == TITLE) { dino.pose = Toon.WALK; dino.walkSpeed = 1; }
+            else if (state == OVER) dino.pose = Toon.HURT;
+            else dino.pose = Toon.IDLE;
+            dino.update(dt);
+            mascot.pose = state == TITLE ? Toon.HAPPY : state == PAUSE ? Toon.SIT : newRecord ? Toon.HAPPY : Toon.SAD;
+            mascot.update(dt);
             shownScore += (score() - shownScore) * Math.min(1, dt * 10);
             if (Math.abs(score() - shownScore) < 0.5f) shownScore = score();
             for (Cloud cl : clouds) {
@@ -313,7 +325,6 @@ public class DinoActivity extends Activity {
 
             if (state == TITLE) {   // 开始画面：慢慢跑
                 dist += 150 * dt;
-                legT += dt * 8;
                 return;
             }
             if (state == OVER) { fallT += dt; return; }
@@ -332,7 +343,6 @@ public class DinoActivity extends Activity {
                 dy += vy * dt;
                 if (dy >= GROUND) { float impact = vy; dy = GROUND; vy = 0; land(impact); }
             } else {
-                legT += dt * speed / 42f;
                 if (random.nextFloat() < dt * 6) dust(DINO_X - 30, GROUND, 1);
             }
 
@@ -406,7 +416,7 @@ public class DinoActivity extends Activity {
         private void hit() {
             lives--;
             heartPulse = 1; invuln = baby ? 2.6f : 1.6f; shake = 0.4f; flash = 1;
-            sqV += 3;
+            dino.hurt();
             pop(DINO_X, dy - 150, "-1 ❤", Color.rgb(255, 82, 82));
             sound(Sfx.HIT);
             if (lives <= 0) { gameOver(); return; }
@@ -423,22 +433,13 @@ public class DinoActivity extends Activity {
             }
         }
 
-        private void pop(float x, float y, String s, int color) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.life = 0.9f; pops.add(p);
-        }
+        private void pop(float x, float y, String s, int color) { ui.fx.text(x, y, s, color, 48); }
 
         // ------------------------------------------------------------ 缓动
 
         private static float easeOutCubic(float t) { float u = 1 - t; return 1 - u * u * u; }
         private static float easeInOutCubic(float t) { return t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2; }
         private static float easeOutBack(float t) { float c1 = 1.70158f, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; }
-        private static float easeOutBounce(float t) {
-            float n = 7.5625f, d = 2.75f;
-            if (t < 1 / d) return n * t * t;
-            if (t < 2 / d) { t -= 1.5f / d; return n * t * t + 0.75f; }
-            if (t < 2.5 / d) { t -= 2.25f / d; return n * t * t + 0.9375f; }
-            t -= 2.625f / d; return n * t * t + 0.984375f;
-        }
         private static int mix(int a, int b, float t) {
             return Color.rgb((int) (Color.red(a) + (Color.red(b) - Color.red(a)) * t),
                     (int) (Color.green(a) + (Color.green(b) - Color.green(a)) * t),
@@ -456,7 +457,9 @@ public class DinoActivity extends Activity {
             int w = getWidth(), h = getHeight();
             s = Math.max(w / W, h / H);
             float shx = shake > 0 ? (random.nextFloat() - 0.5f) * 30 * shake : 0;
-            ox = (w - W * s) / 2 + shx; oy = (h - H * s) / 2;
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);   // HUD / 卡片不跟着抖
+            ox += shx;
 
             // 白天 ↔ 黄昏 ↔ 夜晚，慢慢过渡（约 80 秒一圈）
             float night = state == PLAY || state == PAUSE || state == OVER
@@ -534,21 +537,10 @@ public class DinoActivity extends Activity {
                 c.drawCircle(X(p.x), Y(p.y), p.r * s * (0.6f + 0.8f * easeOutCubic(t)), paint);
             }
             drawDino(c);
-            text.setTextAlign(Paint.Align.CENTER);
-            for (Pop p : pops) {   // 飘字：弹出 → 减速上浮 → 淡出
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 70 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(48 * s);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
+            ui.fx.draw(c);
             for (Fly f : flies) {   // 吃到的水果沿弧线飞进分数
                 float e = easeInOutCubic(Math.min(1, f.t));
-                float tx = (w * 0.03f + h * 0.09f - ox) / s, ty = (h * 0.06f - oy) / s;
+                float tx = FRUIT_PILL_X + 32, ty = 58;   // 飞进 🍓 胶囊的图标
                 float x = f.x + (tx - f.x) * e, y = f.y + (ty - f.y) * e - (float) Math.sin(e * Math.PI) * 120;
                 float k = 1 - 0.55f * e;
                 emoji.setTextSize(64 * s * k);
@@ -561,11 +553,9 @@ public class DinoActivity extends Activity {
             if (bannerT < 1.6f && state == PLAY) {   // 加速横幅
                 float k = easeOutBack(Math.min(1, bannerT / 0.35f));
                 int a = (int) (255 * (bannerT < 1.2f ? 1 : 1 - (bannerT - 1.2f) / 0.4f));
-                text.setTextSize(h * 0.09f);
-                text.setColor((a << 24) | 0xFFD54F);
                 c.save();
-                c.scale(k, k, w / 2f, h * 0.32f);
-                c.drawText("跑得更快啦！", w / 2f, h * 0.32f, text);
+                c.scale(k, k, ui.X(800), ui.Y(288));
+                ui.label(c, "跑得更快啦！", 800, 310, 80, (a << 24) | 0xFFB300, Color.argb(a, 255, 255, 255), Paint.Align.CENTER);
                 c.restore();
             }
             drawHud(c, w, h);
@@ -587,15 +577,37 @@ public class DinoActivity extends Activity {
             c.drawPath(path, paint);
         }
 
+        // ---- 障碍物：统一画风（深色描边 + 上亮下暗 + 小高光）----
+
+        private final Paint olPaint = makeOutline();
+
+        private static Paint makeOutline() {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(Toon.OUTLINE);
+            p.setStyle(Paint.Style.FILL_AND_STROKE);
+            p.setStrokeJoin(Paint.Join.ROUND);
+            return p;
+        }
+
         private void drawOb(Canvas c, Ob o) {
             float l = o.x, b = GROUND + 4;
             if (o.kind == ROCK) {
-                paint.setColor(Color.rgb(120, 144, 156));
                 rect.set(X(l), Y(b - o.h), X(l + o.w), Y(b + 10));
+                olPaint.setStrokeWidth(7 * s);
+                c.drawRoundRect(rect, 30 * s, 30 * s, olPaint);
+                paint.setColor(Color.rgb(120, 144, 156));
                 c.drawRoundRect(rect, 30 * s, 30 * s, paint);
+                c.save();
+                c.clipRect(rect);
+                paint.setColor(Color.rgb(84, 110, 122));   // 下半边暗一点
+                rect.set(X(l), Y(b - o.h * 0.42f), X(l + o.w), Y(b + 10));
+                c.drawRoundRect(rect, 30 * s, 30 * s, paint);
+                c.restore();
                 paint.setColor(Color.rgb(176, 190, 197));
                 rect.set(X(l + 14), Y(b - o.h + 8), X(l + o.w * 0.55f), Y(b - o.h + 24));
                 c.drawRoundRect(rect, 8 * s, 8 * s, paint);
+                paint.setColor(Color.argb(200, 255, 255, 255));
+                c.drawCircle(X(l + o.w * 0.66f), Y(b - o.h + 16), 5 * s, paint);
                 return;
             }
             if (o.kind == TWIN) {
@@ -606,28 +618,42 @@ public class DinoActivity extends Activity {
             cactus(c, l, b, o.w, o.h, o.kind == BIG);
         }
 
+        private void cactusShape(Canvas c, float l, float b, float w, float h, Paint p) {
+            float trunk = w * 0.42f, cx = l + w / 2, arm = trunk * 0.62f;
+            rect.set(X(cx - trunk / 2), Y(b - h), X(cx + trunk / 2), Y(b));
+            c.drawRoundRect(rect, trunk / 2 * s, trunk / 2 * s, p);
+            rect.set(X(l), Y(b - h * 0.62f), X(l + arm), Y(b - h * 0.3f));
+            c.drawRoundRect(rect, arm / 2 * s, arm / 2 * s, p);
+            rect.set(X(l + arm / 2), Y(b - h * 0.38f), X(cx), Y(b - h * 0.3f));
+            c.drawRect(rect, p);
+            rect.set(X(l + w - arm), Y(b - h * 0.78f), X(l + w), Y(b - h * 0.45f));
+            c.drawRoundRect(rect, arm / 2 * s, arm / 2 * s, p);
+            rect.set(X(cx), Y(b - h * 0.53f), X(l + w - arm / 2), Y(b - h * 0.45f));
+            c.drawRect(rect, p);
+        }
+
         private void cactus(Canvas c, float l, float b, float w, float h, boolean flower) {
             float trunk = w * 0.42f, cx = l + w / 2;
-            paint.setColor(Color.rgb(56, 142, 60));
-            rect.set(X(cx - trunk / 2), Y(b - h), X(cx + trunk / 2), Y(b));
-            c.drawRoundRect(rect, trunk / 2 * s, trunk / 2 * s, paint);
-            float arm = trunk * 0.62f;
-            rect.set(X(l), Y(b - h * 0.62f), X(l + arm), Y(b - h * 0.3f));
-            c.drawRoundRect(rect, arm / 2 * s, arm / 2 * s, paint);
-            rect.set(X(l), Y(b - h * 0.38f), X(cx), Y(b - h * 0.3f));
-            c.drawRect(rect, paint);
-            rect.set(X(l + w - arm), Y(b - h * 0.78f), X(l + w), Y(b - h * 0.45f));
-            c.drawRoundRect(rect, arm / 2 * s, arm / 2 * s, paint);
-            rect.set(X(cx), Y(b - h * 0.53f), X(l + w), Y(b - h * 0.45f));
-            c.drawRect(rect, paint);
-            paint.setColor(Color.rgb(102, 187, 106));   // 高光
-            rect.set(X(cx - trunk * 0.25f), Y(b - h + 10), X(cx - trunk * 0.05f), Y(b - 12));
+            olPaint.setStrokeWidth(7 * s);
+            cactusShape(c, l, b, w, h, olPaint);
+            paint.setColor(Color.rgb(67, 160, 71));
+            cactusShape(c, l, b, w, h, paint);
+            paint.setColor(Color.rgb(46, 125, 50));   // 右半边暗面
+            rect.set(X(cx + trunk * 0.08f), Y(b - h + trunk * 0.4f), X(cx + trunk / 2), Y(b));
+            c.drawRoundRect(rect, trunk / 3 * s, trunk / 3 * s, paint);
+            paint.setColor(Color.rgb(129, 199, 132));   // 高光
+            rect.set(X(cx - trunk * 0.3f), Y(b - h + 12), X(cx - trunk * 0.08f), Y(b - 14));
             c.drawRoundRect(rect, 4 * s, 4 * s, paint);
+            paint.setColor(Color.argb(210, 255, 255, 255));
+            c.drawCircle(X(cx - trunk * 0.18f), Y(b - h + 10), 3.5f * s, paint);
             if (flower) {
-                paint.setColor(Color.rgb(244, 143, 177));
-                for (int i = 0; i < 5; i++) {
-                    double a = i * Math.PI * 2 / 5;
-                    c.drawCircle(X(cx + (float) Math.cos(a) * 8), Y(b - h - 2 + (float) Math.sin(a) * 8), 7 * s, paint);
+                for (int pass = 0; pass < 2; pass++) {
+                    paint.setColor(pass == 0 ? Toon.OUTLINE : Color.rgb(244, 143, 177));
+                    float rr = pass == 0 ? 10 : 7;
+                    for (int i = 0; i < 5; i++) {
+                        double a = i * Math.PI * 2 / 5;
+                        c.drawCircle(X(cx + (float) Math.cos(a) * 8), Y(b - h - 2 + (float) Math.sin(a) * 8), rr * s, paint);
+                    }
                 }
                 paint.setColor(Color.rgb(255, 235, 59));
                 c.drawCircle(X(cx), Y(b - h - 2), 5 * s, paint);
@@ -636,12 +662,9 @@ public class DinoActivity extends Activity {
 
         private void drawDino(Canvas c) {
             if (state == PLAY && invuln > 0 && ((int) (invuln * 10)) % 2 == 0) return;   // 受伤后闪烁
-            float stretch = onGround ? 0 : Math.min(1, Math.abs(vy) / JUMP_V) * 0.08f;
-            float sy = 1 - sq + stretch, sx = 1 + sq * 0.8f - stretch * 0.6f;
-            float bob = onGround && state != OVER ? -Math.abs((float) Math.sin(legT)) * 5 : 0;
             float rot = 0;
             if (flipT < 0.45f) rot = -360 * easeOutCubic(flipT / 0.45f);
-            if (state == OVER) rot = -85 * easeOutBounce(Math.min(1, fallT / 0.7f));
+            if (state == OVER) rot = -85 * Ui.outBounce(Math.min(1, fallT / 0.7f));
 
             // 影子（离地越高越小越淡）
             float hgt = Math.max(0, GROUND - dy);
@@ -651,151 +674,64 @@ public class DinoActivity extends Activity {
             c.drawOval(rect, paint);
 
             c.save();
-            c.translate(X(DINO_X), Y(dy + bob));
-            c.scale(s * sx, s * sy);
-            if (rot != 0) c.rotate(rot, 0, state == OVER ? 0 : -60);
-
-            int body = Color.rgb(102, 187, 106), dark = Color.rgb(67, 160, 71), belly = Color.rgb(197, 225, 165), spike = Color.rgb(255, 167, 38);
-            boolean air = !onGround && state != OVER;
-            float lift1 = air ? 10 : Math.max(0, (float) Math.sin(legT)) * 12;
-            float lift2 = air ? 6 : Math.max(0, -(float) Math.sin(legT)) * 12;
-            // 后腿
-            paint.setColor(dark);
-            rect.set(-24, -36 - lift2, -6, -lift2); c.drawRoundRect(rect, 7, 7, paint);
-            // 尾巴
-            path.reset(); path.moveTo(-30, -66); path.quadTo(-70, -60, -84, -34); path.quadTo(-58, -40, -30, -36); path.close();
-            paint.setColor(body); c.drawPath(path, paint);
-            // 背刺
-            paint.setColor(spike);
-            for (int i = 0; i < 4; i++) {
-                float bx = -34 + i * 15;
-                path.reset(); path.moveTo(bx, -82 - i * 2); path.lineTo(bx + 7, -98 - i * 3); path.lineTo(bx + 14, -84 - i * 2); path.close();
-                c.drawPath(path, paint);
-            }
-            // 身体、肚子
-            paint.setColor(body);
-            rect.set(-42, -90, 34, -28); c.drawOval(rect, paint);
-            paint.setColor(belly);
-            rect.set(-16, -72, 28, -32); c.drawOval(rect, paint);
-            // 前腿
-            paint.setColor(body);
-            rect.set(4, -36 - lift1, 22, -lift1); c.drawRoundRect(rect, 7, 7, paint);
-            // 小手
-            rect.set(18, -62, 36, -52); c.drawRoundRect(rect, 5, 5, paint);
-            // 脖子 + 头
-            rect.set(4, -112, 34, -70); c.drawRoundRect(rect, 12, 12, paint);
-            rect.set(8, -134, 70, -94); c.drawRoundRect(rect, 20, 20, paint);
-            paint.setColor(spike);
-            path.reset(); path.moveTo(16, -132); path.lineTo(24, -146); path.lineTo(32, -133); path.close(); c.drawPath(path, paint);
-            // 脸
-            paint.setColor(Color.rgb(255, 171, 145));
-            c.drawCircle(52, -104, 6, paint);
-            if (state == OVER) {   // 晕了：X 眼睛
-                paint.setColor(Color.rgb(33, 33, 33));
-                paint.setStrokeWidth(4); paint.setStyle(Paint.Style.STROKE);
-                c.drawLine(40, -124, 52, -112, paint); c.drawLine(52, -124, 40, -112, paint);
-                paint.setStyle(Paint.Style.FILL);
-            } else {
-                float eye = blinkT < 0 ? 0.15f : 1;
-                paint.setColor(Color.WHITE);
-                rect.set(37, -127 + 9 * (1 - eye), 55, -109 - 9 * (1 - eye)); c.drawOval(rect, paint);
-                paint.setColor(Color.rgb(33, 33, 33));
-                if (eye > 0.5f) c.drawCircle(49, -118, 5, paint);
-                paint.setColor(Color.WHITE);
-                if (eye > 0.5f) c.drawCircle(51, -120, 1.8f, paint);
-            }
-            paint.setColor(Color.rgb(46, 125, 50));
-            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3.5f); paint.setStrokeCap(Paint.Cap.ROUND);
-            rect.set(52, -112, 66, -100);
-            c.drawArc(rect, 20, 120, false, paint);
-            paint.setStyle(Paint.Style.FILL);
+            if (rot != 0) c.rotate(rot, X(DINO_X), Y(dy - (state == OVER ? 0 : 60)));
+            dino.shadow = false;
+            dino.draw(c, X(DINO_X), Y(dy), DINO_SIZE * s);
             c.restore();
         }
 
-        /** pwFixed > 0 时用固定宽度，数字变化时胶囊不跟着伸缩。 */
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(70, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            if (pwFixed > 0) {   // 固定宽度的胶囊：文字靠左，位数变化时也不挪动
-                text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-            } else {
-                text.setTextAlign(Paint.Align.CENTER);
-                c.drawText(str, cx, cy + size * 0.36f, text);
-            }
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
+        // ---- HUD ----
 
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
+        private static final float DINO_SIZE = 180, FRUIT_PILL_X = 660;
 
         private void drawHud(Canvas c, int w, int h) {
             if (state == TITLE) return;
-            float size = h * 0.038f, cy = h * 0.06f, left = w * 0.03f, right = w * 0.97f;
-            String a = "得分 " + Math.round(shownScore), b = "最高 " + best, f = "🍓 " + eaten;
-            // 宽度按“最多 5 位数”固定（数字用等宽字形），分数滚动时后面的胶囊不会左右晃
-            float wa = Math.max(pw("得分 88888", size), pw(a, size));
-            float wb = Math.max(pw("最高 88888", size), pw(b, size));
-            float wf = Math.max(pw("🍓 888", size), pw(f, size));
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.18f * (float) Math.sin(scorePulse * Math.PI), wa);
-            pill(c, left + wa + size * 0.6f + wb / 2, cy, b, size, Color.rgb(255, 213, 79), 1, wb);
-            pill(c, left + wa + wb + size * 1.2f + wf / 2, cy, f, size, Color.WHITE, 1, wf);
-            StringBuilder hs = new StringBuilder();
-            for (int i = 0; i < maxLives; i++) hs.append(i < lives ? "❤" : "🤍");
-            String hstr = hs.toString();
-            pill(c, right - pw(hstr, size) / 2, cy, hstr, size, Color.rgb(239, 83, 80), 1 + 0.22f * (float) Math.sin(heartPulse * Math.PI), 0);
-            if (baby) {   // 宝宝模式标记：第二行靠左，固定宽度
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, left + wbb / 2, cy + size * 2.1f, bs, size, Color.rgb(255, 205, 210), 1, wbb);
+            ui.pill(c, 30, 26, 300, "⭐", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
+            ui.pill(c, 345, 26, 300, "🏆", "最高 " + best, 0xFF7E8CE0, 0);
+            ui.pill(c, FRUIT_PILL_X, 26, 200, "🍓", String.valueOf(eaten), 0xFFFF5C8A, 0);
+            // 命：固定宽度，丢掉的心变淡
+            float hw = 44 + maxLives * 44, hx = 1570 - hw;
+            float k = 1 + 0.08f * (float) Math.sin(Math.PI * Ui.clamp(heartPulse));
+            c.save();
+            c.scale(k, k, ui.X(hx + hw / 2), ui.Y(58));
+            ui.pill(c, hx, 26, hw, null, "", 0xFFEF5350, 0);
+            ui.text.setTextAlign(Paint.Align.CENTER);
+            ui.text.setTextSize(34 * s);
+            for (int i = 0; i < maxLives; i++) {
+                ui.text.setColor(i < lives ? Color.WHITE : Color.argb(70, 255, 255, 255));
+                c.drawText("❤", ui.X(hx + 44 + i * 44), ui.Y(70), ui.text);
             }
+            c.restore();
+            if (baby) ui.pill(c, 30, 104, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
+
+        // ---- 卡片 ----
 
         private void drawCard(Canvas c, int w, int h) {
             float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.5f, ch = h * 0.52f, cx = w / 2f, cy = h * 0.47f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(238, 30, 42, 56));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            String title, sub, l1, hint;
-            int tc = Color.rgb(178, 255, 89);
+            int accent = state == PAUSE ? 0xFFFFB300 : 0xFF66BB6A;
+            ui.beginCard(c, t, 960, 560, accent);
+            String title, sub, l1;
+            int tc = 0xFF43A047;
             if (state == TITLE) {
                 title = "小恐龙快跑"; sub = "跳过仙人掌和石头，吃水果加分";
-                l1 = "OK 跳 · 空中再按 OK 二段跳 · ▼ 快速落地"; hint = "按 OK 键开始";
+                l1 = "OK 跳 · 空中再按 OK 二段跳 · ▼ 快速落地";
             } else if (state == PAUSE) {
-                title = "暂停"; tc = Color.rgb(255, 213, 79); sub = "得分 " + score();
-                l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续";
+                title = "暂停"; tc = 0xFFFF8F00; sub = "得分 " + score();
+                l1 = "◀ 重新开始";
             } else {
-                title = "差一点点！"; tc = Color.WHITE; sub = score() + " 分" + (newRecord ? " · 新纪录！" : "");
-                l1 = "跑了 " + (int) (dist / 100) + " 米 · 吃到 " + eaten + " 个水果"; hint = "真棒！按 OK 再跑一次";
+                title = "差一点点！"; tc = 0xFFFF7043;
+                sub = score() + " 分" + (newRecord ? " · 新纪录！" : "");
+                l1 = "跑了 " + (int) (dist / 100) + " 米 · 吃到 " + eaten + " 个水果";
             }
-            text.setColor(tc);
-            text.setTextSize(h * 0.09f);
-            c.drawText(title, cx, y + ch * 0.23f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * (state == OVER ? 0.06f : 0.04f));
-            c.drawText(sub, cx, y + ch * 0.4f, text);
-            text.setTextSize(h * 0.032f);
-            text.setColor(Color.argb(215, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * 0.54f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.66f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.86f, text);
-            c.restore();
+            ui.title(c, title, 800, 278, 78, tc);
+            ui.center(c, sub, 800, 352, 40, Ui.INK);
+            ui.center(c, l1, 800, 418, 30, 0xFF7A6870);
+            String btn = state == TITLE ? "OK 开始" : state == PAUSE ? "OK 继续" : "OK 再跑一次";
+            ui.button(c, 800, 520, 360, 86, btn, 0xFF4CAF50, btnFocus * (0.85f + 0.15f * (float) Math.sin(t * 4)));
+            ui.hints(c, 650, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"), state == TITLE ? "返回 退出" : state == PAUSE ? "再按 返回 退出" : "返回 回首页");
+            mascot.draw(c, ui.X(395), ui.Y(612), 150 * s);
+            ui.endCard(c);
         }
     }
 }

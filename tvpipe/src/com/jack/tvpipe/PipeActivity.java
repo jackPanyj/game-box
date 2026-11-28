@@ -103,6 +103,7 @@ public class PipeActivity extends Activity {
         private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint emoji = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint olp = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final Path path = new Path();
         private final ArrayList<Bit> bits = new ArrayList<>(), bitPool = new ArrayList<>();
@@ -116,8 +117,11 @@ public class PipeActivity extends Activity {
         private float[] ang, angFrom, spinT, wetA, okA;
         private int[] dist, entry;
         // 缓动：选框、卡片、放水、开花
-        private float kx = -1, ky, cardT, winT, time, flowT, flowDur, flowLen, bloom, selX = -1, selY, menuX = -1, turnPulse, solveWait = -1;
+        private float kx = -1, ky, cardT, winT, time, flowT, flowDur, flowLen, bloom, selX = -1, selY, turnPulse, solveWait = -1;
         private boolean bloomed;
+        private final Ui ui = new Ui();
+        private final Toon gardener = makeGardener();
+        private final float[] menuF = new float[3];
         private Shader sky, ground;
         private int shaderH = -1;
 
@@ -134,8 +138,20 @@ public class PipeActivity extends Activity {
             emoji.setTextAlign(Paint.Align.CENTER);
             line.setStyle(Paint.Style.STROKE);
             line.setStrokeCap(Paint.Cap.ROUND);
+            olp.setColor(Toon.OUTLINE);
+            olp.setStyle(Paint.Style.FILL_AND_STROKE);
+            olp.setStrokeJoin(Paint.Join.ROUND);
             setFocusable(true);
             load(level);
+        }
+
+        /** 卡片上的小园丁：扎辫子、绿衣服。 */
+        private static Toon makeGardener() {
+            Toon k = new Toon();
+            k.hairStyle = Toon.HAIR_PIGTAIL; k.hair = 0xFF4E342E; k.shirt = 0xFF66BB6A; k.pants = 0xFF29B6F6;
+            k.skirt = true; k.shoes = 0xFFFF7043;
+            k.rebuild();
+            return k;
         }
 
         // ------------------------------------------------------------ 关卡
@@ -206,7 +222,7 @@ public class PipeActivity extends Activity {
 
         private void win() {
             state = WIN;
-            cardT = 0; winT = 0;
+            cardT = 0;
             lastStars = starsFor(turnsUsed);
             SharedPreferences.Editor e = prefs.edit();
             int oldStars = prefs.getInt("stars" + level + modeKey, 0);
@@ -222,7 +238,7 @@ public class PipeActivity extends Activity {
 
         void onLeave() {
             hidden = true;
-            if (state == PLAY) { state = PAUSE; cardT = 0; menuSel = 0; menuX = -1; }
+            if (state == PLAY) { state = PAUSE; cardT = 0; menuSel = 0; }
             if (music != null) music.pause();
         }
 
@@ -232,7 +248,7 @@ public class PipeActivity extends Activity {
 
         boolean back() {
             if (state == PLAY) {
-                state = PAUSE; cardT = 0; menuSel = 0; menuX = -1;
+                state = PAUSE; cardT = 0; menuSel = 0;
                 if (music != null) music.pause();
                 sound(Sfx.CLICK);
                 return false;
@@ -340,8 +356,11 @@ public class PipeActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.38f);
-            winT += dt;
+            cardT = Math.min(10, cardT + dt);
+            for (int i = 0; i < 3; i++) menuF[i] = Ui.approach(menuF[i], menuSel == i ? 1 : 0, 14, dt);
+            gardener.pose = state == TITLE ? Toon.WAVE : state == PAUSE ? Toon.SIT
+                    : lastStars >= 2 ? Toon.HAPPY : Toon.SAD;
+            gardener.update(dt);
             turnPulse = Math.max(0, turnPulse - dt * 4);
             int cells = g.w * g.h;
             for (int i = 0; i < cells; i++) {
@@ -419,6 +438,7 @@ public class PipeActivity extends Activity {
             int w = getWidth(), h = getHeight();
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
             if (shaderH != h) {
                 sky = new LinearGradient(0, 0, 0, h, Color.rgb(178, 235, 242), Color.rgb(232, 245, 233), Shader.TileMode.CLAMP);
                 ground = new LinearGradient(0, Y(760), 0, h, Color.rgb(139, 195, 74), Color.rgb(85, 139, 47), Shader.TileMode.CLAMP);
@@ -487,10 +507,18 @@ public class PipeActivity extends Activity {
             c.rotate(a, X(cx), Y(cy));
             c.scale(sk, sk, X(cx), Y(cy));
             int m = g.base[i];
-            // 管子外壳
-            line.setStrokeWidth(cs * 0.34f * s);
-            line.setColor(Color.rgb(84, 110, 122));
+            // 管子：深色描边 → 外壳 → 里面（管口平头，接上邻格时缝是齐的）
+            float ow = cs * 0.035f;
+            line.setStrokeCap(Paint.Cap.BUTT);
+            line.setStrokeWidth((cs * 0.34f + ow * 2) * s);
+            line.setColor(Toon.OUTLINE);
             for (int d = 0; d < 4; d++) if ((m & PipeGen.BIT[d]) != 0) c.drawLine(X(cx), Y(cy), X(cx + PipeGen.DX[d] * half), Y(cy + PipeGen.DY[d] * half), line);
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(X(cx), Y(cy), (cs * 0.2f + ow) * s, paint);
+            line.setStrokeWidth(cs * 0.34f * s);
+            line.setColor(Color.rgb(96, 125, 139));
+            for (int d = 0; d < 4; d++) if ((m & PipeGen.BIT[d]) != 0) c.drawLine(X(cx), Y(cy), X(cx + PipeGen.DX[d] * half), Y(cy + PipeGen.DY[d] * half), line);
+            line.setStrokeCap(Paint.Cap.ROUND);
             // 管子里面：通到水龙头的变成浅蓝
             int inner = blend(Color.rgb(176, 190, 197), Color.rgb(179, 229, 252), wetA[i]);
             line.setStrokeWidth(cs * 0.22f * s);
@@ -498,7 +526,7 @@ public class PipeActivity extends Activity {
             line.setStrokeCap(Paint.Cap.BUTT);
             for (int d = 0; d < 4; d++) if ((m & PipeGen.BIT[d]) != 0) c.drawLine(X(cx), Y(cy), X(cx + PipeGen.DX[d] * half), Y(cy + PipeGen.DY[d] * half), line);
             line.setStrokeCap(Paint.Cap.ROUND);
-            paint.setColor(Color.rgb(84, 110, 122));
+            paint.setColor(Color.rgb(96, 125, 139));
             c.drawCircle(X(cx), Y(cy), cs * 0.2f * s, paint);
             paint.setColor(inner);
             c.drawCircle(X(cx), Y(cy), cs * 0.12f * s, paint);
@@ -508,10 +536,17 @@ public class PipeActivity extends Activity {
                 if ((m & PipeGen.BIT[d]) == 0) continue;
                 float ex = cx + PipeGen.DX[d] * (half - cs * 0.06f), ey = cy + PipeGen.DY[d] * (half - cs * 0.06f);
                 float hw = PipeGen.DX[d] != 0 ? cs * 0.05f : cs * 0.2f, hh = PipeGen.DX[d] != 0 ? cs * 0.2f : cs * 0.05f;
+                rect.set(X(ex - hw) - ow * s, Y(ey - hh) - ow * s, X(ex + hw) + ow * s, Y(ey + hh) + ow * s);
+                paint.setColor(Toon.OUTLINE);
+                c.drawRoundRect(rect, 6 * s, 6 * s, paint);
                 rect.set(X(ex - hw), Y(ey - hh), X(ex + hw), Y(ey + hh));
+                paint.setColor(Color.rgb(69, 90, 100));
                 c.drawRoundRect(rect, 4 * s, 4 * s, paint);
             }
             c.restore();
+            // 中心小高光（不跟着转：永远在左上）
+            paint.setColor(Color.argb(150, 255, 255, 255));
+            c.drawCircle(X(cx - cs * 0.1f), Y(cy - cs * 0.1f), cs * 0.035f * s, paint);
             // 放水：水从进口流到中间，再从中间流向其它出口（用世界方向画，这时水管都不转了）
             if (fp > -5 && dist[i] >= 0) {
                 float f = clamp01(fp - dist[i]);
@@ -573,23 +608,41 @@ public class PipeActivity extends Activity {
                 line.setColor(WATER);
                 c.drawLine(X(x + 40), Y(y), X(x + 40 + (bx - x - 40) * f), Y(y), line);
             }
-            // 水箱
-            paint.setColor(Color.rgb(2, 136, 209));
+            // 水箱：描边 + 上亮下暗 + 高光
+            paint.setColor(Toon.OUTLINE);
+            rect.set(X(x - 68), Y(y - 74), X(x + 48), Y(y + 58));
+            c.drawRoundRect(rect, 25 * s, 25 * s, paint);
+            paint.setColor(Color.rgb(2, 119, 189));
             rect.set(X(x - 64), Y(y - 70), X(x + 44), Y(y + 54));
+            c.drawRoundRect(rect, 22 * s, 22 * s, paint);
+            paint.setColor(Color.rgb(3, 155, 229));
+            rect.set(X(x - 64), Y(y - 70), X(x + 44), Y(y + 20));
             c.drawRoundRect(rect, 22 * s, 22 * s, paint);
             paint.setColor(Color.rgb(129, 212, 250));
             float wave = (float) Math.sin(time * 3) * 4;
             rect.set(X(x - 54), Y(y - 30 + wave), X(x + 34), Y(y + 44));
             c.drawRoundRect(rect, 14 * s, 14 * s, paint);
+            paint.setColor(Color.argb(150, 255, 255, 255));
+            rect.set(X(x - 52), Y(y - 62), X(x - 30), Y(y - 54));
+            c.drawRoundRect(rect, 4 * s, 4 * s, paint);
             emoji.setTextSize(40 * s);
             c.drawText("💧", X(x - 10), Y(y - 26), emoji);
             // 龙头把手
             paint.setColor(Color.rgb(239, 83, 80));
             c.save();
             c.rotate(state == FLOW || state == WIN ? 90 * easeOutBack(clamp01(flowT / 0.4f)) : 0, X(x - 10), Y(y - 82));
+            rect.set(X(x - 48), Y(y - 96), X(x + 28), Y(y - 68));
+            paint.setColor(Toon.OUTLINE);
+            c.drawRoundRect(rect, 13 * s, 13 * s, paint);
             rect.set(X(x - 44), Y(y - 92), X(x + 24), Y(y - 72));
+            paint.setColor(Color.rgb(239, 83, 80));
             c.drawRoundRect(rect, 10 * s, 10 * s, paint);
+            paint.setColor(Color.argb(140, 255, 255, 255));
+            rect.set(X(x - 38), Y(y - 89), X(x - 14), Y(y - 85));
+            c.drawRoundRect(rect, 2 * s, 2 * s, paint);
             c.restore();
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(X(x - 10), Y(y - 82), 13 * s, paint);
             paint.setColor(Color.rgb(198, 40, 40));
             c.drawCircle(X(x - 10), Y(y - 82), 10 * s, paint);
         }
@@ -611,14 +664,24 @@ public class PipeActivity extends Activity {
                 line.setColor(WATER);
                 c.drawLine(X(right), Y(y), X(right + (x - 30 - right) * f), Y(y), line);
             }
-            // 花盆
-            paint.setColor(Color.rgb(216, 112, 72));
+            // 花盆：描边 + 上亮下暗 + 高光
             path.reset();
             path.moveTo(X(x - 52), Y(y - 10)); path.lineTo(X(x + 52), Y(y - 10)); path.lineTo(X(x + 38), Y(y + 64)); path.lineTo(X(x - 38), Y(y + 64)); path.close();
+            olp.setStrokeWidth(7 * s);
+            c.drawPath(path, olp);
+            rect.set(X(x - 58), Y(y - 22), X(x + 58), Y(y - 2));
+            c.drawRoundRect(rect, 8 * s, 8 * s, olp);
+            paint.setColor(Color.rgb(216, 112, 72));
             c.drawPath(path, paint);
+            paint.setColor(Color.rgb(184, 88, 56));
+            rect.set(X(x - 46), Y(y + 34), X(x + 46), Y(y + 64));
+            c.save(); c.clipPath(path); c.drawRect(rect, paint); c.restore();
             paint.setColor(Color.rgb(191, 90, 54));
             rect.set(X(x - 58), Y(y - 22), X(x + 58), Y(y - 2));
             c.drawRoundRect(rect, 8 * s, 8 * s, paint);
+            paint.setColor(Color.argb(130, 255, 255, 255));
+            rect.set(X(x - 48), Y(y - 18), X(x - 14), Y(y - 13));
+            c.drawRoundRect(rect, 3 * s, 3 * s, paint);
             // 花茎：没水时弯着腰，浇到水慢慢直起来
             float droop = 1 - easeOutCubic(bloom);
             float sway = (float) Math.sin(time * 2) * 3 * (1 - droop);
@@ -676,165 +739,81 @@ public class PipeActivity extends Activity {
             c.drawRoundRect(rect, cs * 0.14f * s, cs * 0.14f * s, line);
         }
 
-        private void pill(Canvas c, float lx, float cy, String str, float size, int fg, float pw, float k) {
-            text.setTextSize(size * s);
-            float ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, X(lx + pw / 2), Y(cy));
-            paint.setColor(Color.argb(110, 0, 0, 0));
-            rect.set(X(lx), Y(cy - ph / 2), X(lx + pw), Y(cy + ph / 2));
-            c.drawRoundRect(rect, ph / 2 * s, ph / 2 * s, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);   // 固定宽度 + 靠左：数字变了也不左右晃
-            c.drawText(str, X(lx + size * 0.7f), Y(cy + size * 0.36f), text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size * s); return text.measureText(str) / s + size * 1.4f; }
-
         private void drawHud(Canvas c) {
-            float size = 32, cy = 50, x = 60;
-            String a = "第 " + (level + 1) + " 关 · " + g.w + "×" + g.h;
-            float wa = pw("第 88 关 · 8×8", size);
-            pill(c, x, cy, a, size, Color.rgb(255, 224, 130), wa, 1);
-            x += wa + 16;
-            String t = "转了 " + turnsUsed + " 下";
-            float wt = pw("转了 888 下", size);
-            pill(c, x, cy, t, size, Color.WHITE, wt, 1 + 0.06f * (float) Math.sin(turnPulse * Math.PI));
-            x += wt + 16;
-            String p = "⭐ " + g.par + " 下以内";
-            float wp = pw("⭐ 88 下以内", size);
-            pill(c, x, cy, p, size, Color.rgb(255, 241, 118), wp, 1);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wb = pw(bs, size);
-                pill(c, W - 60 - wb, cy, bs, size, Color.rgb(255, 205, 210), wb, 1);
-            }
-            if (state == PLAY) {
-                text.setTextSize(26 * s);
-                text.setColor(Color.argb(200, 40, 70, 40));
-                c.drawText("方向键 移动　OK 转水管　把水龙头和小花接起来", X(W / 2), Y(886), text);
-            }
+            ui.pill(c, 30, 20, 360, "🚰", "第 " + (level + 1) + " 关 · " + g.w + "×" + g.h, 0xFF26A69A, 0);
+            ui.pill(c, 405, 20, 290, "🔄", "转了 " + turnsUsed + " 下", 0xFFFF9F43, turnPulse);
+            ui.pill(c, 710, 20, 290, "⭐", g.par + " 下以内", 0xFFFFB300, 0);
+            if (baby) ui.pill(c, 1290, 20, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);
+            if (state == PLAY) ui.center(c, "方向键 移动　OK 转水管　把水龙头和小花接起来", W / 2, 886, 26, 0xFF33691E);
         }
 
         private void drawCard(Canvas c, int w, int h) {
             float t = cardT;
-            paint.setColor(Color.argb((int) ((state == WIN ? 80 : 130) * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = 1040, ch = 600, cx = W / 2, cy = 480;
-            c.save();
-            c.translate(0, (1 - e) * 110 * s);   // 从下面带一点回弹地升上来
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, X(cx), Y(cy));
-            paint.setColor(Color.argb(240, 33, 66, 60));
-            rect.set(X(cx - cw / 2), Y(cy - ch / 2), X(cx + cw / 2), Y(cy + ch / 2));
-            c.drawRoundRect(rect, 36 * s, 36 * s, paint);
-            float top = cy - ch / 2;
-            String title, hint;
-            switch (state) {
-                case TITLE: title = "接水管"; hint = "◀ ▶ 选关　按 OK 开始"; break;
-                case PAUSE: title = "休息一下"; hint = "◀ ▶ 选择　OK 确定　再按 返回 退出"; break;
-                default: title = level + 1 < levels ? "浇到小花啦！🌸" : "全部通关！🎉";
-                    hint = level + 1 < levels ? "按 OK 下一关　返回 选关" : "按 OK 回到第一关"; break;
-            }
-            text.setColor(Color.rgb(255, 224, 130));
-            text.setTextSize(70 * s);
-            c.drawText(title, X(cx), Y(top + 100), text);
-
+            int accent = state == PAUSE ? 0xFFFFB300 : state == WIN ? 0xFFFF80AB : 0xFF29B6F6;
+            ui.beginCard(c, t, 1040, 600, accent);
+            float cx = W / 2, top = 150;
+            String music = "▲ 音乐 " + (musicOn ? "开" : "关"), sfxs = "▼ 音效 " + (soundOn ? "开" : "关");
             if (state == TITLE) {
+                ui.title(c, "接水管", cx, top + 92, 76, 0xFF0288D1);
+                gardener.draw(c, ui.X(cx - 250), ui.Y(top + 120), 118 * s);
                 int perRow = baby ? 6 : 12, rows = (levels + perRow - 1) / perRow;
                 float tw = baby ? 120 : 76, th = baby ? 96 : 72, gap = 8;
                 float x0 = cx - (perRow * tw + (perRow - 1) * gap) / 2, y0 = top + 140;
                 float stx = x0 + (level % perRow) * (tw + gap), sty = y0 + (level / perRow) * (th + gap);
                 if (selX < 0) { selX = stx; selY = sty; }
-                selX += (stx - selX) * 0.25f; selY += (sty - selY) * 0.25f;   // 白色选框缓动滑过去
-                paint.setColor(Color.WHITE);
-                rect.set(X(selX - 5), Y(selY - 5), X(selX + tw + 5), Y(selY + th + 5));
-                c.drawRoundRect(rect, 16 * s, 16 * s, paint);
+                selX += (stx - selX) * 0.25f; selY += (sty - selY) * 0.25f;   // 选框缓动滑过去
+                for (int i = 0; i < levels; i++) {
+                    float lx = x0 + (i % perRow) * (tw + gap), ly = y0 + (i / perRow) * (th + gap);
+                    boolean open = i <= unlocked;
+                    paint.setColor(open ? 0xFFE1F5FE : 0xFFEDE7E3);
+                    rect.set(X(lx), Y(ly), X(lx + tw), Y(ly + th));
+                    c.drawRoundRect(rect, 14 * s, 14 * s, paint);
+                }
+                // 选中的那一格：描边的彩色块，滑过去
+                ui.panel(c, selX - 4, selY - 4, selX + tw + 4, selY + th + 4, 16, 0xFF29B6F6);
                 for (int i = 0; i < levels; i++) {
                     float lx = x0 + (i % perRow) * (tw + gap), ly = y0 + (i / perRow) * (th + gap);
                     boolean open = i <= unlocked, sel = i == level;
-                    if (!sel) {
-                        paint.setColor(open ? Color.argb(70, 255, 255, 255) : Color.argb(28, 255, 255, 255));
-                        rect.set(X(lx), Y(ly), X(lx + tw), Y(ly + th));
-                        c.drawRoundRect(rect, 14 * s, 14 * s, paint);
-                    }
                     if (open) {
                         int st = prefs.getInt("stars" + i + modeKey, 0);
                         text.setTextSize(th * 0.4f * s);
-                        text.setColor(sel ? Color.rgb(33, 66, 60) : Color.WHITE);
+                        text.setColor(sel ? Color.WHITE : Ui.INK);
                         c.drawText(String.valueOf(i + 1), X(lx + tw / 2), Y(ly + th * (st > 0 ? 0.5f : 0.64f)), text);
-                        if (st > 0) {
-                            emoji.setTextSize(th * 0.2f * s);
-                            c.drawText(starStr(st), X(lx + tw / 2), Y(ly + th * 0.85f), emoji);
+                        if (st > 0) for (int k = 0; k < 3; k++) {
+                            float sx = X(lx + tw / 2 + (k - 1) * th * 0.24f), sy = Y(ly + th * 0.78f);
+                            paint.setColor(Toon.OUTLINE);
+                            ui.starRaw(c, sx, sy, th * 0.13f * s, 0, paint);
+                            paint.setColor(k < st ? 0xFFFFCA28 : 0xFFE0D6CF);
+                            ui.starRaw(c, sx, sy, th * 0.09f * s, 0, paint);
                         }
                     } else {
                         emoji.setTextSize(th * 0.36f * s);
                         c.drawText("🔒", X(lx + tw / 2), Y(ly + th * 0.62f), emoji);
                     }
                 }
-                text.setTextSize(30 * s);
-                text.setColor(Color.argb(230, 255, 255, 255));
                 int best = prefs.getInt("best" + level + modeKey, 0);
-                c.drawText("第 " + (level + 1) + " 关　" + g.w + "×" + g.h + "　转 " + g.par + " 下以内拿三颗星" + (best > 0 ? "　最好 " + best + " 下" : ""),
-                        X(cx), Y(y0 + rows * (th + gap) + 44), text);
+                ui.center(c, "第 " + (level + 1) + " 关　" + g.w + "×" + g.h + "　转 " + g.par + " 下以内拿三颗星" + (best > 0 ? "　最好 " + best + " 下" : ""),
+                        cx, y0 + rows * (th + gap) + 44, 30, Ui.INK);
+                ui.hints(c, top + 545, "◀ ▶ 选关", "OK 开始", music, sfxs);
             } else if (state == PAUSE) {
+                ui.title(c, "休息一下", cx, top + 100, 76, 0xFFFF8F00);
                 String[] items = {"继续", "重玩本关", "选关"};
-                float iw = 230, ih = 80, gap = 20, total = 3 * iw + 2 * gap, x0 = cx - total / 2, y0 = top + 170;
-                float tx = x0 + menuSel * (iw + gap);
-                if (menuX < 0) menuX = tx;
-                menuX += (tx - menuX) * 0.25f;   // 黄色高亮缓动滑过去
-                for (int i = 0; i < 3; i++) {
-                    paint.setColor(Color.argb(60, 255, 255, 255));
-                    rect.set(X(x0 + i * (iw + gap)), Y(y0), X(x0 + i * (iw + gap) + iw), Y(y0 + ih));
-                    c.drawRoundRect(rect, ih / 2 * s, ih / 2 * s, paint);
-                }
-                paint.setColor(Color.rgb(255, 224, 130));
-                rect.set(X(menuX), Y(y0), X(menuX + iw), Y(y0 + ih));
-                c.drawRoundRect(rect, ih / 2 * s, ih / 2 * s, paint);
-                for (int i = 0; i < 3; i++) {
-                    text.setTextSize(34 * s);
-                    text.setColor(i == menuSel ? Color.rgb(33, 66, 60) : Color.WHITE);
-                    c.drawText(items[i], X(x0 + i * (iw + gap) + iw / 2), Y(y0 + 52), text);
-                }
-                text.setTextSize(30 * s);
-                text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText("已经转了 " + turnsUsed + " 下，三颗星要 " + g.par + " 下以内", X(cx), Y(top + 330), text);
+                int[] cols = {0xFF4CAF50, 0xFF42A5F5, 0xFFAB47BC};
+                for (int i = 0; i < 3; i++) ui.button(c, cx + (i - 1) * 270, top + 230, 240, 84, items[i], cols[i], menuF[i]);
+                ui.center(c, "已经转了 " + turnsUsed + " 下，三颗星要 " + g.par + " 下以内", cx, top + 350, 30, Ui.INK);
+                ui.hints(c, top + 545, "◀ ▶ 选择", "OK 确定", music, sfxs, "再按 返回 退出");
+                gardener.draw(c, ui.X(cx - 330), ui.Y(top + 125), 110 * s);
             } else {
-                for (int i = 0; i < 3; i++) {   // 星星一颗一颗弹出来
-                    float sp = (winT - 0.3f - i * 0.2f) / 0.35f;
-                    if (sp <= 0) continue;
-                    float sk = easeOutBack(Math.min(1, sp));
-                    float sx = cx + (i - 1) * 90, sy = top + 210;
-                    c.save();
-                    c.scale(sk, sk, X(sx), Y(sy - 24));
-                    emoji.setTextSize(66 * s);
-                    c.drawText(i < lastStars ? "⭐" : "☆", X(sx), Y(sy), emoji);
-                    c.restore();
-                }
-                text.setTextSize(36 * s);
-                text.setColor(Color.argb(235, 255, 255, 255));
-                c.drawText("转了 " + turnsUsed + " 下，目标 " + g.par + " 下" + (newBest ? "　新纪录！" : ""), X(cx), Y(top + 300), text);
-                if (lastStars < 3) {
-                    text.setTextSize(28 * s);
-                    text.setColor(Color.argb(170, 255, 255, 255));
-                    c.drawText("少转几下，就能拿三颗星", X(cx), Y(top + 352), text);
-                }
+                String title = level + 1 < levels ? "浇到小花啦！🌸" : "全部通关！🎉";
+                ui.title(c, title, cx, top + 100, 72, 0xFFEC407A);
+                ui.stars(c, cx, top + 200, lastStars, 3, t);
+                ui.center(c, "转了 " + turnsUsed + " 下，目标 " + g.par + " 下" + (newBest ? "　新纪录！" : ""), cx, top + 315, 36, Ui.INK);
+                if (lastStars < 3) ui.center(c, "少转几下，就能拿三颗星", cx, top + 365, 28, 0xFF8A7880);
+                ui.button(c, cx, top + 450, 360, 84, level + 1 < levels ? "OK 下一关" : "OK 回到第一关", 0xFF4CAF50, 1);
+                ui.hints(c, top + 545, "返回 选关", music, sfxs);
+                gardener.draw(c, ui.X(cx - 420), ui.Y(top + 420), 170 * s);
             }
-            text.setTextSize(28 * s);
-            text.setColor(Color.argb(200, 255, 255, 255));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), X(cx), Y(top + 480), text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(38 * s);
-            c.drawText(hint, X(cx), Y(top + 555), text);
-            c.restore();
-        }
-
-        private static String starStr(int k) {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < 3; i++) sb.append(i < k ? "⭐" : "☆");
-            return sb.toString();
+            ui.endCard(c);
         }
     }
 }

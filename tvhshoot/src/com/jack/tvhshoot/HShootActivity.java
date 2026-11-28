@@ -149,6 +149,7 @@ public class HShootActivity extends Activity {
             int type, phase, pat, patIdx, shots;
             float x, y, vx, vy, t, wait, baseY, hp, maxHp, fireT, hitT, appear, param, ang, r;
             float fromX, fromY, toX, toY, phaseT, phaseDur, shotT, spin;
+            Critter cr; int crKind = -1;   // 机器鸟 / 果冻怪用共享角色库画
         }
         static final class Item { boolean alive; int type; float x, y, t; }
         static final class Bit { boolean alive; int kind; float x, y, vx, vy, life, max, size, rot, vr; int color; }
@@ -168,6 +169,9 @@ public class HShootActivity extends Activity {
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint olP = new Paint(Paint.ANTI_ALIAS_FLAG);   // 统一风格的深色描边
+        private final Ui ui = new Ui();
+        private final Toon[] pilots = {new Toon(), new Toon()};
         private final RectF rect = new RectF();
         private final Path path = new Path();
         private final boolean baby = KidCare.baby();
@@ -206,7 +210,43 @@ public class HShootActivity extends Activity {
             for (int i = 0; i < pops.length; i++) pops[i] = new Pop();
             for (int i = 0; i < rings.length; i++) rings[i] = new Ring();
             stage = sel;
+            olP.setStyle(Paint.Style.FILL_AND_STROKE);
+            olP.setStrokeJoin(Paint.Join.ROUND);
+            olP.setColor(Toon.OUTLINE);
+            // 两个小飞行员：1P 红头盔，2P 蓝头盔
+            for (int i = 0; i < 2; i++) {
+                Toon t = pilots[i];
+                t.hat = Toon.HAT_HELMET;
+                t.hatColor = i == 0 ? Color.rgb(239, 83, 80) : Color.rgb(66, 165, 245);
+                t.shirt = i == 0 ? Color.rgb(255, 202, 40) : Color.rgb(129, 199, 132);
+                t.hairStyle = i == 0 ? Toon.HAIR_SHORT : Toon.HAIR_PIGTAIL;
+                t.shadow = false;
+                t.rebuild();
+            }
             setFocusable(true);
+        }
+
+        /** 给敌人配一个 Critter（同一个槽位换类型时重建）。 */
+        private void ensureCritter(Foe f) {
+            int kind = f.type == BIRD ? 0 : f.type == DIVER ? 1 : f.type == GOO ? 2 : -1;
+            if (kind < 0) return;
+            if (f.cr == null || f.crKind != kind) {
+                Critter k;
+                if (kind == 2) {
+                    k = Critter.slime();
+                    k.body = Color.rgb(102, 187, 106); k.belly = Color.rgb(200, 230, 201); k.ears = Critter.EAR_NONE;
+                } else {
+                    k = Critter.chick();
+                    k.ears = Critter.EAR_ANTENNA; k.accent = Color.rgb(255, 82, 82);
+                    if (kind == 0) { k.body = Color.rgb(144, 164, 174); k.belly = Color.rgb(207, 216, 220); }
+                    else { k.body = Color.rgb(255, 138, 101); k.belly = Color.rgb(255, 204, 188); }
+                }
+                k.shadow = false;
+                k.rebuild();
+                f.cr = k; f.crKind = kind;
+            }
+            f.cr.face = -1;
+            f.cr.pose = kind == 0 ? Toon.JUMP : kind == 1 ? Toon.RUN : Toon.WALK;
         }
 
         // ------------------------------------------------------------ 流程
@@ -450,6 +490,13 @@ public class HShootActivity extends Activity {
             shownScore += (score - shownScore) * Math.min(1, dt * 8);
             if (Math.abs(score - shownScore) < 0.5f) shownScore = score;
             updateFx(dt);
+            for (int i = 0; i < 2; i++) {
+                Ship p = ships[i];
+                Toon t = pilots[i];
+                t.pose = state == CLEAR || bossDead ? Toon.HAPPY : state == OVER ? Toon.SAD
+                        : p.enterT < 1 ? Toon.WAVE : state == PAUSE ? Toon.SIT : Toon.IDLE;
+                t.update(dt);
+            }
             if (state == PAUSE) return;
             float spd = state == PLAY ? 1 : 0.4f;
             scroll += 140 * dt * spd;
@@ -459,6 +506,7 @@ public class HShootActivity extends Activity {
             for (int i = 0; i < 2; i++) updateShip(i, dt);
             updateShots(dt);
             updateFoes(dt);
+            for (Foe f : foes) if (f.alive && f.cr != null && f.crKind >= 0 && f.wait <= 0) f.cr.update(dt);
             updateItems(dt);
             collide();
             if (boss != null) {
@@ -625,6 +673,7 @@ public class HShootActivity extends Activity {
                 f.alive = true; f.type = type; f.x = x; f.y = y; f.baseY = y; f.wait = wait;
                 f.t = 0; f.vx = f.vy = 0; f.hitT = 0; f.appear = 0; f.param = random.nextFloat() * 6.28f;
                 f.carrier = false; f.ang = (float) Math.PI; f.phase = 0; f.phaseT = 0; f.shotT = 0; f.spin = 0; f.shots = 0; f.patIdx = 0;
+                ensureCritter(f);
                 int extra = baby ? 0 : stage / 2;
                 switch (type) {
                     case BIRD: f.hp = 1; f.r = 34; f.fireT = 2 + random.nextFloat() * 2; break;
@@ -897,6 +946,7 @@ public class HShootActivity extends Activity {
         private void damage(Foe f, float d) {
             f.hp -= d;
             f.hitT = 1;
+            if (f.cr != null && f.crKind >= 0 && (f.type == BIRD || f.type == DIVER || f.type == GOO)) f.cr.hurt();
             if (f.hp > 0) { if (f.type == BOSS || f.type == MID) { if (random.nextFloat() < 0.25f) sound(Sfx.THUNK); } return; }
             f.alive = false;
             float fy = f.type == TURRET ? f.y - 30 : f.y;
@@ -942,12 +992,14 @@ public class HShootActivity extends Activity {
             Ship p = ships[i];
             if (p.shield > 0) {   // 宝宝模式的护盾挡一下
                 p.shield = 0; p.shieldT = 0; p.invuln = 1.2f;
+                pilots[i].hurt();
                 ring(p.x, p.y, 50, 120, Color.rgb(128, 222, 234), 0.45f, 8);
                 pop(p.x, p.y - 70, "护盾挡住啦！", Color.rgb(128, 222, 234), 40);
                 sound(Sfx.SHIELD);
                 return;
             }
             p.lives--;
+            pilots[i].hurt();
             starBurst(p.x, p.y, 12, 6, false);
             ring(p.x, p.y, 20, 140, Color.WHITE, 0.5f, 8);
             pop(p.x, p.y - 60, "哎呀！", Color.WHITE, 46);
@@ -1111,6 +1163,14 @@ public class HShootActivity extends Activity {
         private float Y(float y) { return oy + y * s; }
 
         @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            s = Math.max(w / W, h / H);
+            ui.frame(s, (w - W * s) / 2, (h - H * s) / 2, w, h);
+        }
+
+        private Paint ol(float sw) { olP.setStrokeWidth(sw); return olP; }
+
+        @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
             s = Math.max(w / W, h / H);
@@ -1144,7 +1204,7 @@ public class HShootActivity extends Activity {
             if (flash > 0) { paint.setColor(Color.argb((int) (120 * easeInCubic(flash)), 255, 255, 255)); c.drawRect(0, 0, w, h, paint); }
             if (state == PLAY || state == PAUSE) { drawBossBar(c, w, h); drawBanner(c, w, h); }
             drawHud(c, w, h);
-            if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            if (state != PLAY && cardT > 0) drawCard(c);
         }
 
         private void drawBackground(Canvas c, int w, int h) {
@@ -1296,31 +1356,7 @@ public class HShootActivity extends Activity {
             c.rotate(p.tilt);
             float sq = p.sq * 0.06f;
             c.scale(1 - sq, 1 + sq);
-            int body = i == 0 ? Color.rgb(239, 83, 80) : Color.rgb(66, 165, 245);
-            int dark = i == 0 ? Color.rgb(198, 40, 40) : Color.rgb(21, 101, 192);
-            paint.setColor(dark);   // 尾翼
-            path.reset(); path.moveTo(-34, -6); path.lineTo(-56, -36); path.lineTo(-40, -36); path.lineTo(-14, -6); path.close();
-            c.drawPath(path, paint);
-            rect.set(-20, -26, 22, -16); c.drawRoundRect(rect, 5, 5, paint);   // 上翼
-            paint.setColor(body);
-            rect.set(-52, -20, 46, 22); c.drawRoundRect(rect, 22, 22, paint);
-            paint.setColor(Color.argb(90, 255, 255, 255));
-            rect.set(-40, -16, 30, -6); c.drawRoundRect(rect, 5, 5, paint);
-            paint.setColor(dark);   // 下翼
-            rect.set(-22, 6, 26, 18); c.drawRoundRect(rect, 6, 6, paint);
-            paint.setColor(Color.rgb(179, 229, 252));   // 驾驶舱 + 小飞行员
-            c.drawCircle(4, -16, 15, paint);
-            paint.setColor(Color.rgb(255, 204, 128));
-            c.drawCircle(4, -16, 9, paint);
-            paint.setColor(Color.rgb(121, 85, 72));
-            rect.set(-6, -27, 14, -19); c.drawRoundRect(rect, 4, 4, paint);
-            paint.setColor(Color.rgb(33, 33, 33));
-            c.drawCircle(8, -16, 2, paint);
-            paint.setColor(Color.rgb(255, 213, 79));   // 机头
-            c.drawCircle(48, 1, 9, paint);
-            paint.setColor(Color.argb(170, 66, 66, 66));   // 转动的螺旋桨
-            float ph = Math.abs((float) Math.sin(p.prop)) * 26 + 4;
-            rect.set(52, 1 - ph, 58, 1 + ph); c.drawRoundRect(rect, 3, 3, paint);
+            drawPlane(c, i, p.prop);
             c.restore();
             if (p.shield > 0) {   // 宝宝模式护盾
                 paint.setStyle(Paint.Style.STROKE);
@@ -1334,12 +1370,51 @@ public class HShootActivity extends Activity {
             c.drawText(i == 0 ? "1P" : "2P", X(p.x - 6), Y(p.y + 52), text);
         }
 
+        /** 小飞机（本地坐标，机身中心在原点）：深色描边 + 明暗 + 高光，驾驶舱里坐着 Toon 小飞行员。 */
+        private void drawPlane(Canvas c, int i, float prop) {
+            int body = i == 0 ? Color.rgb(239, 83, 80) : Color.rgb(66, 165, 245);
+            int dark = i == 0 ? Color.rgb(198, 40, 40) : Color.rgb(21, 101, 192);
+            Paint o = ol(7);
+            path.reset(); path.moveTo(-34, -6); path.lineTo(-56, -36); path.lineTo(-40, -36); path.lineTo(-14, -6); path.close();
+            c.drawPath(path, o);
+            rect.set(-20, -26, 22, -16); c.drawRoundRect(rect, 5, 5, o);
+            paint.setColor(dark);   // 尾翼
+            c.drawPath(path, paint);
+            c.drawRoundRect(rect, 5, 5, paint);   // 上翼
+            // 小飞行员：先画人，机身再盖住下半身
+            paint.setColor(Color.argb(150, 179, 229, 252));   // 驾驶舱玻璃（后面）
+            c.drawCircle(4, -22, 20, paint);
+            pilots[i].draw(c, 4, 6, 56);
+            rect.set(-52, -20, 46, 22); c.drawRoundRect(rect, 22, 22, o);
+            paint.setColor(dark);
+            c.drawRoundRect(rect, 22, 22, paint);
+            paint.setColor(body);
+            rect.set(-52, -20, 46, 16); c.drawRoundRect(rect, 20, 20, paint);
+            paint.setColor(Color.argb(90, 255, 255, 255));
+            rect.set(-40, -16, 30, -8); c.drawRoundRect(rect, 4, 4, paint);
+            paint.setColor(Color.argb(170, 255, 255, 255));
+            c.drawCircle(-42, -10, 3.5f, paint);
+            rect.set(-22, 6, 26, 18); c.drawRoundRect(rect, 6, 6, o);
+            paint.setColor(dark);   // 下翼
+            c.drawRoundRect(rect, 6, 6, paint);
+            c.drawCircle(48, 1, 9, o);
+            paint.setColor(Color.rgb(255, 213, 79));   // 机头
+            c.drawCircle(48, 1, 9, paint);
+            paint.setColor(Color.argb(170, 66, 66, 66));   // 转动的螺旋桨
+            float ph = Math.abs((float) Math.sin(prop)) * 26 + 4;
+            rect.set(52, 1 - ph, 58, 1 + ph); c.drawRoundRect(rect, 3, 3, paint);
+        }
+
         private void drawDrone(Canvas c, float x, float y, float k) {
             c.save();
             c.translate(X(x), Y(y));
             c.scale(s * k, s * k);
+            rect.set(-26, -4, 6, 6); c.drawRoundRect(rect, 5, 5, ol(6));
+            c.drawCircle(0, 0, 18, olP);
             paint.setColor(Color.rgb(255, 202, 40));
             c.drawCircle(0, 0, 18, paint);
+            paint.setColor(Color.argb(150, 255, 255, 255));
+            c.drawCircle(-6, -8, 4, paint);
             paint.setColor(Color.rgb(255, 160, 0));
             rect.set(-26, -4, 6, 6); c.drawRoundRect(rect, 5, 5, paint);
             paint.setColor(Color.WHITE);
@@ -1363,9 +1438,10 @@ public class HShootActivity extends Activity {
             c.scale(s * k * (1 + 0.14f * e), s * k * (1 - 0.14f * e));
             boolean white = f.hitT > 0.75f && (f.type == BOSS || f.type == MID);
             switch (f.type) {
-                case BIRD: case DIVER: drawBird(c, f, white); break;
+                case BIRD: case DIVER: case GOO:
+                    if (f.cr != null) f.cr.draw(c, 0, f.type == GOO ? 40 : 36, f.type == GOO ? 104 : 100);
+                    break;
                 case BALLOON: drawBalloon(c, f); break;
-                case GOO: drawGoo(c, f); break;
                 case TURRET: drawTurret(c, f); break;
                 default: drawBoss(c, f, white); break;
             }
@@ -1386,34 +1462,17 @@ public class HShootActivity extends Activity {
             }
         }
 
-        private void drawBird(Canvas c, Foe f, boolean white) {
-            boolean diver = f.type == DIVER;
-            int body = diver ? Color.rgb(255, 112, 67) : Color.rgb(120, 144, 156);
-            float flap = (float) Math.sin(f.t * 14) * 18;
-            paint.setColor(diver ? Color.rgb(230, 74, 25) : Color.rgb(84, 110, 122));   // 后翅膀
-            path.reset(); path.moveTo(4, -6); path.lineTo(26, -30 - flap); path.lineTo(34, -4); path.close(); c.drawPath(path, paint);
-            paint.setColor(body);
-            c.drawCircle(0, 0, 32, paint);
-            paint.setColor(Color.argb(80, 255, 255, 255));
-            c.drawCircle(-6, -12, 12, paint);
-            paint.setColor(Color.rgb(255, 152, 0));   // 嘴
-            path.reset(); path.moveTo(-28, -4); path.lineTo(-50, 4); path.lineTo(-28, 12); path.close(); c.drawPath(path, paint);
-            eyes(c, -12, -6, 10, diver);
-            paint.setColor(Color.rgb(176, 190, 197));   // 天线
-            paint.setStrokeWidth(4);
-            c.drawLine(4, -30, 10, -46, paint);
-            paint.setColor(Color.rgb(255, 82, 82));
-            c.drawCircle(10, -48, 6, paint);
-            paint.setColor(diver ? Color.rgb(255, 171, 145) : Color.rgb(207, 216, 220));   // 前翅膀
-            path.reset(); path.moveTo(-2, 4); path.lineTo(26, -8 + flap); path.lineTo(30, 14); path.close(); c.drawPath(path, paint);
-        }
-
         private void drawBalloon(Canvas c, Foe f) {
             paint.setColor(Color.rgb(121, 85, 72));
             paint.setStrokeWidth(3);
             c.drawLine(-14, 30, -10, 54, paint); c.drawLine(14, 30, 10, 54, paint);
-            paint.setColor(BALLOON_COLS[(int) (f.param * 10) % 3]);
+            rect.set(-40, -50, 40, 34); c.drawOval(rect, ol(7));
+            rect.set(-20, 52, 20, 82); c.drawRoundRect(rect, 8, 8, olP);
+            int bc = BALLOON_COLS[(int) (f.param * 10) % 3];
+            paint.setColor(Toon.dark(bc, 0.85f));
             rect.set(-40, -50, 40, 34); c.drawOval(rect, paint);
+            paint.setColor(bc);
+            rect.set(-40, -50, 40, 26); c.drawOval(rect, paint);
             paint.setColor(Color.argb(100, 255, 255, 255));
             rect.set(-26, -40, -10, -10); c.drawOval(rect, paint);
             paint.setColor(Color.rgb(144, 164, 174));   // 吊篮小机器人
@@ -1422,39 +1481,24 @@ public class HShootActivity extends Activity {
             eyes(c, 9, 64, 6, false);
         }
 
-        private void drawGoo(Canvas c, Foe f) {
-            float wob = (float) Math.sin(f.t * 6) * 4;
-            paint.setColor(Color.rgb(102, 187, 106));
-            path.reset();
-            for (int i = 0; i <= 16; i++) {
-                double a = i * Math.PI * 2 / 16;
-                float r = 40 + (float) Math.sin(a * 3 + f.t * 5) * 5 + wob * (float) Math.cos(a * 2);
-                float x = (float) Math.cos(a) * r, y = (float) Math.sin(a) * r * 0.9f;
-                if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
-            }
-            path.close();
-            c.drawPath(path, paint);
-            paint.setColor(Color.argb(110, 255, 255, 255));
-            c.drawCircle(-14, -18, 9, paint);
-            eyes(c, -14, -2, 10, false);
-            eyes(c, 12, -2, 10, false);
-            paint.setColor(Color.rgb(46, 125, 50));
-            rect.set(-10, 12, 10, 24); c.drawArc(rect, 0, 180, true, paint);
-        }
-
         private void drawTurret(Canvas c, Foe f) {
             if (stage == 1) {   // 海上：小船底座
                 paint.setColor(Color.rgb(161, 136, 127));
-                path.reset(); path.moveTo(-56, -14); path.lineTo(56, -14); path.lineTo(38, 10); path.lineTo(-38, 10); path.close(); c.drawPath(path, paint);
+                path.reset(); path.moveTo(-56, -14); path.lineTo(56, -14); path.lineTo(38, 10); path.lineTo(-38, 10); path.close();
+                c.drawPath(path, ol(7)); c.drawPath(path, paint);
             }
             c.save();
             c.translate(0, -40);
             c.rotate((float) Math.toDegrees(f.ang));
             paint.setColor(Color.rgb(84, 110, 122));
-            rect.set(0, -9, 54 + 6 * f.hitT, 9); c.drawRoundRect(rect, 8, 8, paint);
+            rect.set(0, -9, 54 + 6 * f.hitT, 9); c.drawRoundRect(rect, 8, 8, ol(7)); c.drawRoundRect(rect, 8, 8, paint);
             c.restore();
+            rect.set(-36, -66, 36, -6); c.drawArc(rect, 180, 180, true, ol(7));
+            rect.set(-44, -24, 44, 0); c.drawRoundRect(rect, 10, 10, olP);
             paint.setColor(Color.rgb(255, 167, 38));
             rect.set(-36, -66, 36, -6); c.drawArc(rect, 180, 180, true, paint);
+            paint.setColor(Color.argb(120, 255, 255, 255));
+            c.drawCircle(-14, -50, 5, paint);
             paint.setColor(Color.rgb(239, 108, 0));
             rect.set(-44, -24, 44, 0); c.drawRoundRect(rect, 10, 10, paint);
             eyes(c, -12, -44, 8, false);
@@ -1507,10 +1551,15 @@ public class HShootActivity extends Activity {
                     break;
                 }
             }
+            c.drawCircle(0, bob * 0.5f, 120, ol(12));
             paint.setColor(col);
             c.drawCircle(0, bob * 0.5f, 120, paint);
+            paint.setColor(Color.argb(45, 40, 20, 40));   // 下半边暗一点
+            rect.set(-120, bob * 0.5f, 120, 120 + bob * 0.5f); c.drawArc(rect, 0, 180, true, paint);
             paint.setColor(Color.argb(70, 255, 255, 255));
             c.drawCircle(-30, -50 + bob * 0.5f, 40, paint);
+            paint.setColor(Color.argb(160, 255, 255, 255));
+            c.drawCircle(-52, -72 + bob * 0.5f, 12, paint);
             if (stage == 3 && !white) {   // 月亮上的小坑
                 paint.setColor(Color.argb(70, 255, 160, 0));
                 c.drawCircle(50, 50, 22, paint); c.drawCircle(70, -30, 14, paint);
@@ -1542,8 +1591,11 @@ public class HShootActivity extends Activity {
             c.scale(s * k, s * k);
             paint.setColor(Color.argb(90, 255, 255, 255));
             c.drawCircle(0, 0, 50 + 6 * (float) Math.sin(it.t * 5), paint);
+            rect.set(-40, -30, 40, 30); c.drawRoundRect(rect, 30, 30, ol(8));
+            paint.setColor(Toon.dark(ITEM_COLS[it.type], 0.85f));
+            c.drawRoundRect(rect, 30, 30, paint);
             paint.setColor(ITEM_COLS[it.type]);
-            rect.set(-40, -30, 40, 30); c.drawRoundRect(rect, 30, 30, paint);
+            rect.set(-40, -30, 40, 24); c.drawRoundRect(rect, 28, 28, paint);
             paint.setColor(Color.argb(110, 255, 255, 255));
             rect.set(-30, -24, 20, -12); c.drawRoundRect(rect, 6, 6, paint);
             text.setTextSize(38);
@@ -1588,13 +1640,10 @@ public class HShootActivity extends Activity {
                 float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
                 float y = p.y - 70 * easeOutCubic(t);
                 int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
                 c.save();
                 c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
+                c.translate(ox - ui.ox, oy - ui.oy);   // 跟着屏幕抖动
+                ui.label(c, p.s, p.x, y, p.size, (p.color & 0x00FFFFFF) | (a << 24), (Toon.OUTLINE & 0x00FFFFFF) | (a << 24), Paint.Align.CENTER);
                 c.restore();
             }
         }
@@ -1637,131 +1686,80 @@ public class HShootActivity extends Activity {
             c.restore();
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);   // 固定宽度 + 靠左：位数变化时不挪动
-            c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
         private void drawHud(Canvas c, int w, int h) {
             if (state == TITLE) return;
-            float size = h * 0.034f, cy = h * 0.055f, left = w * 0.025f, right = w * 0.975f, gap = size * 0.5f;
-            String a = "得分 " + Math.round(shownScore), b = "最高 " + best;
-            float wa = Math.max(pw("得分 8888888", size), pw(a, size)), wb = Math.max(pw("最高 8888888", size), pw(b, size));
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(scorePulse * Math.PI), wa);
-            pill(c, left + wa + gap + wb / 2, cy, b, size, Color.rgb(255, 213, 79), 1, wb);
-            String st = "第 " + (stage + 1) + " 关";
-            float wst = pw("第 8 关", size);
-            pill(c, left + wa + gap + wb + gap + wst / 2, cy, st, size, Color.rgb(178, 255, 89), 1, wst);
-            float wp = pw("1P ❤8 💣8 ⚡8", size);
+            ui.pill(c, 40, 22, 320, "⭐", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
+            ui.pill(c, 376, 22, 320, "🏆", "最高 " + best, 0xFFFFB300, 0);
+            ui.pill(c, 712, 22, 210, "🚩", "第 " + (stage + 1) + " 关", 0xFF66BB6A, 0);
             for (int i = 0; i < 2; i++) {
                 Ship p = ships[i];
                 if (!p.active) continue;
-                String ps = (i == 0 ? "1P " : "2P ") + "❤" + Math.min(9, p.lives) + " 💣" + p.bombs + " ⚡" + (p.weapon + 1);
-                pill(c, right - wp / 2, cy + i * size * 1.95f, ps, size, p.out ? Color.argb(150, 255, 255, 255) : (i == 0 ? Color.rgb(255, 205, 210) : Color.rgb(187, 222, 251)), 1, wp);
+                String ps = "❤" + Math.min(9, p.lives) + " 💣" + p.bombs + " ⚡" + (p.weapon + 1);
+                ui.pill(c, W - 40 - 330, 22 + i * 76, 330, i == 0 ? "1P" : "2P", ps,
+                        p.out ? 0xFF9E9E9E : i == 0 ? 0xFFEF5350 : 0xFF42A5F5, 0);
             }
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, left + wbb / 2, cy + size * 1.95f, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            if (baby) ui.pill(c, 40, 98, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
-        private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.6f, ch = h * 0.66f, cx = w / 2f, cy = h * 0.5f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(240, 26, 44, 78));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
+        private void drawCard(Canvas c) {
+            final int ink = Ui.INK, soft = 0xFF6D5A63;
+            float cw = 960, ch = 594, cx = W / 2, top = H / 2 - ch / 2;
             String title, sub, l1, l2 = null, l3 = null, hint;
-            int tc = Color.rgb(128, 222, 234);
-            boolean select = false;
+            int tc = 0xFF0288D1, accent = 0xFF29B6F6;
             if (state == TITLE) {
-                title = "云端飞行队"; select = true;
+                title = "云端飞行队";
                 sub = "第 " + (sel + 1) + " 关 · " + STAGE_NAMES[sel];
                 l1 = baby ? "方向键飞 · 会自动发射 · 连按两下 OK 放炸弹" : "方向键飞 · 按住 OK 发射 · 连按两下 OK 放炸弹";
                 l2 = "手柄：A / X 发射 · Y 或 R1 放炸弹";
                 l3 = "两个人玩：另一个人（手柄或遥控器）按发射键就能加入 2P";
-                hint = "按 OK 键起飞";
+                hint = "OK 起飞";
             } else if (state == PAUSE) {
-                title = "暂停"; tc = Color.rgb(255, 213, 79); sub = "得分 " + score + " · 第 " + (stage + 1) + " 关";
-                l1 = "◀ 重新开始这一关　　再按 返回 退出"; hint = "按 OK 键继续";
+                title = "暂停"; tc = 0xFFFF8F00; accent = 0xFFFFB300; sub = "得分 " + score + " · 第 " + (stage + 1) + " 关";
+                l1 = "◀ 重新开始这一关　　再按 返回 退出"; hint = "OK 继续";
             } else if (state == CLEAR) {
                 boolean last = stage + 1 >= STAGES;
-                title = last ? "全部通关，太厉害了！" : "第 " + (stage + 1) + " 关 通过！"; tc = Color.rgb(178, 255, 89);
+                title = last ? "全部通关，太厉害了！" : "第 " + (stage + 1) + " 关 通过！"; tc = 0xFF43A047; accent = 0xFF66BB6A;
                 sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
                 l1 = last ? "云端飞行队把机器人都变成星星啦" : "下一关：" + STAGE_NAMES[stage + 1];
-                hint = last ? "按 OK 回到开始" : "按 OK 去下一关";
+                hint = last ? "OK 回到开始" : "OK 下一关";
             } else {
-                title = "差一点点！"; tc = Color.WHITE; select = true;
+                title = "差一点点！"; tc = 0xFFFF7043; accent = 0xFFFF8A65;
                 sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
                 l1 = "飞到了第 " + (reached + 1) + " 关 · 选关：第 " + (sel + 1) + " 关 " + STAGE_NAMES[sel];
-                hint = "真棒！按 OK 再飞一次";
+                hint = "OK 再飞一次";
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.08f);
-            c.drawText(title, cx, y + ch * 0.17f, text);
+            ui.beginCard(c, cardT * 0.4f, cw, ch, accent);
+            ui.title(c, title, cx, top + 108, state == CLEAR && stage + 1 >= STAGES ? 60 : 72, tc);
             float pk = 1 + 0.08f * (float) Math.sin(selPulse * Math.PI);
             c.save();
-            c.scale(pk, pk, cx, y + ch * 0.3f);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * (state == OVER || state == CLEAR ? 0.055f : 0.045f));
-            c.drawText(sub, cx, y + ch * 0.3f, text);
-            if (state == TITLE && unlocked > 1) {   // 选关箭头：轻轻左右晃
-                float nud = (float) Math.sin(time * 4) * h * 0.006f;
-                text.setColor(sel > 0 ? Color.WHITE : Color.argb(60, 255, 255, 255));
-                c.drawText("◀", cx - cw * 0.36f - nud, y + ch * 0.3f, text);
-                text.setColor(sel < unlocked - 1 ? Color.WHITE : Color.argb(60, 255, 255, 255));
-                c.drawText("▶", cx + cw * 0.36f + nud, y + ch * 0.3f, text);
+            c.scale(pk, pk, X(cx), Y(top + 170));
+            ui.center(c, sub, cx, top + 185, state == OVER || state == CLEAR ? 48 : 40, 0xFFFF8F00);
+            if ((state == TITLE || state == OVER) && unlocked > 1) {   // 选关箭头：轻轻左右晃
+                float nud = (float) Math.sin(time * 4) * 5;
+                ui.center(c, "◀", cx - cw * 0.36f - nud, top + 185, 40, sel > 0 ? ink : 0x333B2A2F);
+                ui.center(c, "▶", cx + cw * 0.36f + nud, top + 185, 40, sel < unlocked - 1 ? ink : 0x333B2A2F);
             }
             c.restore();
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(225, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * 0.43f, text);
-            if (l2 != null) c.drawText(l2, cx, y + ch * 0.51f, text);
-            if (l3 != null) c.drawText(l3, cx, y + ch * 0.59f, text);
+            ui.center(c, l1, cx, top + 245, 28, ink);
+            if (l2 != null) ui.center(c, l2, cx, top + 290, 28, soft);
+            if (l3 != null) ui.center(c, l3, cx, top + 335, 28, soft);
             if (state == TITLE) {   // 小飞机示范：上下飘，后面跟着小帮手
-                float px = cx - cw * 0.05f, py = y + ch * 0.68f + (float) Math.sin(time * 2) * h * 0.01f;
-                float so = s; s = so * 0.7f;
-                float oxs = ox, oys = oy; ox = px; oy = py;
-                drawDrone(c, -110, 10, 1);
-                c.save(); c.translate(px, py); c.scale(s, s);
-                paint.setColor(Color.rgb(239, 83, 80));
-                rect.set(-52, -20, 46, 22); c.drawRoundRect(rect, 22, 22, paint);
-                paint.setColor(Color.rgb(198, 40, 40));
-                rect.set(-22, 6, 26, 18); c.drawRoundRect(rect, 6, 6, paint);
-                path.reset(); path.moveTo(-34, -6); path.lineTo(-56, -36); path.lineTo(-40, -36); path.lineTo(-14, -6); path.close(); c.drawPath(path, paint);
-                paint.setColor(Color.rgb(179, 229, 252)); c.drawCircle(4, -16, 15, paint);
+                float px = cx - 40, py = top + 405 + (float) Math.sin(time * 2) * 9;
+                drawDrone(c, px - 80, py + 7, 0.7f);
+                c.save(); c.translate(X(px), Y(py)); c.scale(s * 0.75f, s * 0.75f);
+                drawPlane(c, 0, time * 40);
                 paint.setColor(Color.rgb(128, 222, 234));
                 for (int i = 0; i < 3; i++) c.drawCircle(90 + mod(time * 300 + i * 80, 240), 2, 9, paint);
                 c.restore();
-                s = so; ox = oxs; oy = oys;
+            } else {
+                // 小飞行员站在卡片左边：通关开心、差一点难过
+                pilots[0].draw(c, X(cx - cw / 2 + 120), Y(top + 440), 160 * s);
             }
-            String sel2 = (state == TITLE || state == OVER) && unlocked > 1 ? "◀ ▶ 选关　　" : "";
-            c.drawText(sel2 + "▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.8f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.92f, text);
-            c.restore();
+            ui.button(c, cx, top + 470, 340, 80, hint, 0xFF4CAF50, 0.5f + 0.5f * (float) Math.sin(time * 4));
+            String mus = "▲ 音乐 " + (musicOn ? "开" : "关"), snd = "▼ 音效 " + (soundOn ? "开" : "关");
+            if ((state == TITLE || state == OVER) && unlocked > 1) ui.hints(c, top + 552, "◀ ▶ 选关", mus, snd);
+            else ui.hints(c, top + 552, mus, snd);
+            ui.endCard(c);
         }
     }
 }

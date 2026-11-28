@@ -3,11 +3,15 @@ package com.jack.tvinvade;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -102,8 +106,6 @@ public class InvadeActivity extends Activity {
 
         static final class Alien { int type, row, col; boolean alive; float die = -1, flash; }
         static final class Bomb { float x, y, vy, age; }
-        static final class Bit { float x, y, vx, vy, life, max, size; int color; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
 
         private final boolean baby = KidCare.baby();
         private final int rows = baby ? 4 : 5, cols = baby ? 8 : 9;
@@ -113,9 +115,16 @@ public class InvadeActivity extends Activity {
         private final float[] shieldX = new float[4];
         private final ArrayList<Bomb> bombs = new ArrayList<>();
         private final ArrayList<Bomb> bombPool = new ArrayList<>();
-        private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Bit> bitPool = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Critter pilot = Critter.slime(), mascot = Critter.monster();
+        // 小怪同屏 30~45 只：不用 Critter，预先画成带描边/明暗/高光的小图，每帧只贴图
+        private final Bitmap[][] sprite = new Bitmap[3][2];
+        private float spriteS = -1;
+        private boolean outlinePass;
+        private final Paint bmp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Paint ol = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint shadeP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private Shader bodyShade;
         private final float[] starX = new float[70], starY = new float[70], starP = new float[70];
         private final Random random = new Random();
         private final SharedPreferences prefs;
@@ -152,6 +161,8 @@ public class InvadeActivity extends Activity {
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             text.setFontFeatureSettings("tnum");   // 等宽数字，分数变化时不晃
             text.setTextAlign(Paint.Align.CENTER);
+            ol.setColor(Toon.OUTLINE);
+            ol.setStrokeJoin(Paint.Join.ROUND);
             for (int i = 0; i < aliens.length; i++) { aliens[i] = new Alien(); aliens[i].row = i / cols; aliens[i].col = i % cols; }
             for (int i = 0; i < starX.length; i++) { starX[i] = random.nextFloat() * W; starY[i] = random.nextFloat() * 760; starP[i] = random.nextFloat() * 6; }
             for (int i = 0; i < 4; i++) shieldX[i] = W * (i + 1) / 5f;
@@ -167,7 +178,7 @@ public class InvadeActivity extends Activity {
             score = 0; shownScore = 0; lives = maxLives; popped = 0; newRecord = false;
             nextLife = baby ? 1500 : 2500;
             px = W / 2; pv = 0; hitT = 9; invuln = 0; overDelay = -1;
-            bits.clear(); pops.clear();
+            ui.fx.clear();
             buildShields();
             setupWave(1);
             state = PLAY;
@@ -330,11 +341,9 @@ public class InvadeActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            for (int i = pops.size() - 1; i >= 0; i--) { Pop p = pops.get(i); p.age += dt; if (p.age >= p.life) pops.remove(i); }
-            for (int i = bits.size() - 1; i >= 0; i--) {
-                Bit b = bits.get(i); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 500 * dt; b.vx *= 1 - Math.min(1, dt * 1.2f);
-                if (b.life <= 0) { bitPool.add(b); bits.remove(i); }
-            }
+            ui.fx.update(dt);
+            pilot.update(dt);
+            mascot.update(dt);
             shake = Math.max(0, shake - dt);
             scorePulse = Math.max(0, scorePulse - dt * 4);
             lifePulse = Math.max(0, lifePulse - dt * 3);
@@ -578,19 +587,11 @@ public class InvadeActivity extends Activity {
         }
 
         private void sparkle(float x, float y, int n, int color, boolean stars) {
-            for (int i = 0; i < n && bits.size() < 220; i++) {
-                Bit b = bitPool.isEmpty() ? new Bit() : bitPool.remove(bitPool.size() - 1);
-                double a = Math.PI * 2 * random.nextFloat();
-                float sp = 140 + random.nextFloat() * 320;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 120;
-                b.max = b.life = 0.45f + random.nextFloat() * 0.35f; b.color = color;
-                b.star = stars && i % 2 == 0; b.size = b.star ? 24 + random.nextFloat() * 10 : 5;
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, color, n, stars ? Ui.Fx.STAR : Ui.Fx.DOT);
         }
 
         private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.0f; pops.add(p);
+            ui.fx.text(x, y, s, color, size);
         }
 
         // ------------------------------------------------------------ 缓动
@@ -612,6 +613,8 @@ public class InvadeActivity extends Activity {
             s = Math.min(w / W, h / H);
             float shx = shake > 0 ? (random.nextFloat() - 0.5f) * 22 * shake * s : 0, shy = shake > 0 ? (random.nextFloat() - 0.5f) * 22 * shake * s : 0;
             ox = (w - W * s) / 2 + shx; oy = (h - H * s) / 2 + shy;
+            ui.frame(s, ox, oy, w, h);
+            buildSprites();
             if (shaderH != h) {
                 sky = new LinearGradient(0, 0, 0, h, Color.rgb(26, 35, 76), Color.rgb(74, 40, 110), Shader.TileMode.CLAMP);
                 shaderH = h;
@@ -651,32 +654,7 @@ public class InvadeActivity extends Activity {
                 c.drawRoundRect(rect, 5 * s, 5 * s, paint);
             }
             if (state != TITLE) drawCannon(c);
-            for (int i = 0, n = bits.size(); i < n; i++) {
-                Bit b = bits.get(i);
-                int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
-                if (b.star) {
-                    text.setTextSize(b.size * s);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", X(b.x), Y(b.y) + b.size * 0.35f * s, text);
-                } else {
-                    paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawCircle(X(b.x), Y(b.y), b.size * s, paint);
-                }
-            }
-            for (int i = 0, n = pops.size(); i < n; i++) {   // 飘字：弹出 → 减速上浮 → 淡出
-                Pop p = pops.get(i);
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 60 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
+            ui.fx.draw(c);
             if (state == PLAY && bannerT < 1.8f) drawBanner(c);
             drawHud(c, w, h);
             if (state != PLAY && cardT > 0) drawCard(c, w, h);
@@ -688,11 +666,7 @@ public class InvadeActivity extends Activity {
             int a = (int) (255 * Math.min(1, k));
             c.save();
             c.scale(k, k, X(W / 2), Y(470));
-            text.setTextSize(84 * s);
-            text.setColor(Color.argb(a / 2, 0, 0, 0));
-            c.drawText("第 " + wave + " 波", X(W / 2) + 4 * s, Y(500) + 4 * s, text);
-            text.setColor(Color.argb(a, 255, 241, 118));
-            c.drawText("第 " + wave + " 波", X(W / 2), Y(500), text);
+            ui.label(c, "第 " + wave + " 波", W / 2, 500, 84, Color.argb(a, 255, 241, 118), Color.argb(a, 59, 42, 47), Paint.Align.CENTER);
             c.restore();
         }
 
@@ -724,22 +698,71 @@ public class InvadeActivity extends Activity {
             // 每走一步轻轻压扁再弹回
             float sq = (1 - easeOutBack(stepT)) * 0.12f;
             float bob = (float) Math.sin(time * 3 + a.col * 0.7f + a.row) * 3;
+            Bitmap bm = sprite[a.type][frame == 1 ? 1 : 0];
+            if (bm == null) return;
             c.save();
             c.translate(X(x), Y(y + bob));
-            c.scale(s * k * (1 + sq), s * k * (1 - sq));
+            c.scale(k * (1 + sq), k * (1 - sq));
             c.rotate(rot);
-            boolean leg = frame == 1;
-            if (a.type == 0) drawBubbler(c, leg);
-            else if (a.type == 1) drawFuzz(c, leg);
-            else drawJelly(c, leg);
+            c.drawBitmap(bm, -bm.getWidth() / 2f, -bm.getHeight() / 2f, bmp);
             c.restore();
+        }
+
+        // ---- 小怪贴图：第一遍深色胖一圈（描边），第二遍上色，最后盖一层上亮下暗 ----
+        private static final float SPR = 56, OUT_W = 5;
+
+        private void fillStyle() {
+            if (outlinePass) { paint.setStyle(Paint.Style.FILL_AND_STROKE); paint.setStrokeWidth(OUT_W); }
+            else paint.setStyle(Paint.Style.FILL);
+        }
+
+        private void sw(float w) { paint.setStrokeWidth(outlinePass ? w + OUT_W : w); }
+
+        private void buildSprites() {
+            if (spriteS == s || s <= 0) return;
+            spriteS = s;
+            int px = Math.max(8, (int) Math.ceil(SPR * 2 * s));
+            PorterDuffColorFilter cf = new PorterDuffColorFilter(Toon.OUTLINE, PorterDuff.Mode.SRC_IN);
+            int[] g = {Color.argb(85, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(0, 40, 20, 40), Color.argb(70, 40, 20, 40)};
+            shadeP.setShader(new LinearGradient(0, -36, 0, 30, g, new float[]{0, 0.4f, 0.6f, 1}, Shader.TileMode.CLAMP));
+            shadeP.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            for (int t = 0; t < 3; t++)
+                for (int l = 0; l < 2; l++) {
+                    if (sprite[t][l] != null) sprite[t][l].recycle();
+                    Bitmap bm = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+                    Canvas bc = new Canvas(bm);
+                    bc.translate(px / 2f, px / 2f);
+                    bc.scale(s, s);
+                    paint.setColorFilter(cf);
+                    outlinePass = true;
+                    drawAlienShape(bc, t, l == 1);
+                    outlinePass = false;
+                    paint.setColorFilter(null);
+                    drawAlienShape(bc, t, l == 1);
+                    bc.drawRect(-SPR, -SPR, SPR, SPR, shadeP);
+                    sprite[t][l] = bm;
+                }
+            paint.setStyle(Paint.Style.FILL);
+            paint.setStrokeWidth(0);
+            int[] g2 = {Color.argb(90, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(0, 40, 20, 40), Color.argb(60, 40, 20, 40)};
+            bodyShade = new LinearGradient(0, -16, 0, 30, g2, new float[]{0, 0.4f, 0.6f, 1}, Shader.TileMode.CLAMP);
+        }
+
+        private void drawAlienShape(Canvas c, int type, boolean leg) {
+            fillStyle();
+            if (type == 0) drawBubbler(c, leg);
+            else if (type == 1) drawFuzz(c, leg);
+            else drawJelly(c, leg);
         }
 
         /** 泡泡怪：粉色圆身子、一只大眼睛、头顶天线。 */
         private void drawBubbler(Canvas c, boolean leg) {
             paint.setColor(Color.rgb(240, 98, 146));
-            paint.setStrokeWidth(4);
+            sw(4);
             c.drawLine(0, -22, leg ? 8 : -8, -40, paint);
+            fillStyle();
             paint.setColor(Color.rgb(255, 241, 118));
             c.drawCircle(leg ? 8 : -8, -42, 7, paint);
             paint.setColor(Color.rgb(240, 98, 146));
@@ -758,12 +781,14 @@ public class InvadeActivity extends Activity {
             c.drawCircle(leg ? 2 : -2, 0, 7.5f, paint);
             paint.setColor(Color.WHITE);
             c.drawCircle(leg ? 4 : 0, -3, 2.6f, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(3);
-            paint.setColor(Color.rgb(173, 20, 87));
-            rect.set(-8, 10, 8, 20);
-            c.drawArc(rect, 20, 140, false, paint);
-            paint.setStyle(Paint.Style.FILL);
+            if (!outlinePass) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(3);
+                paint.setColor(Color.rgb(173, 20, 87));
+                rect.set(-8, 10, 8, 20);
+                c.drawArc(rect, 20, 140, false, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
         }
 
         /** 毛球怪：紫色毛茸茸，两只小角。 */
@@ -805,12 +830,14 @@ public class InvadeActivity extends Activity {
             rect.set(-22, -18, -8, -8);
             c.drawOval(rect, paint);
             drawEyes2(c, 0, -2, 7.5f);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(3);
-            paint.setColor(Color.rgb(0, 96, 100));
-            rect.set(-9, 4, 9, 14);
-            c.drawArc(rect, 20, 140, false, paint);
-            paint.setStyle(Paint.Style.FILL);
+            if (!outlinePass) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(3);
+                paint.setColor(Color.rgb(0, 96, 100));
+                rect.set(-9, 4, 9, 14);
+                c.drawArc(rect, 20, 140, false, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
         }
 
         private void drawEyes2(Canvas c, float cx, float cy, float r) {
@@ -831,16 +858,23 @@ public class InvadeActivity extends Activity {
             c.translate(X(x), Y(y + bob));
             c.scale(s, s);
             c.rotate((float) Math.sin(time * 3) * 6);
+            olOval(c, -68, -6, 68, 24);   // 飞碟底盘描边
             paint.setColor(Color.argb(120, 179, 229, 252));   // 玻璃罩
             c.drawCircle(0, -10, 30, paint);
-            paint.setColor(Color.rgb(165, 214, 167));   // 里面坐着的小家伙
-            c.drawCircle(0, -6, 16, paint);
-            paint.setColor(Color.rgb(33, 33, 33));
-            c.drawCircle(-6, -8, 3.5f, paint);
-            c.drawCircle(6, -8, 3.5f, paint);
+            pilot.lookFront = true;
+            pilot.shadow = false;
+            pilot.draw(c, 0, 10, 44);   // 里面坐着的小家伙（共享角色库）
+            ol.setStyle(Paint.Style.STROKE);
+            ol.setStrokeWidth(3.5f);
+            c.drawCircle(0, -10, 30, ol);
+            ol.setStyle(Paint.Style.FILL);
             paint.setColor(Color.rgb(255, 128, 171));
             rect.set(-68, -6, 68, 24);
             c.drawOval(rect, paint);
+            paint.setShader(bodyShade);
+            paint.setColor(Color.WHITE);
+            c.drawOval(rect, paint);
+            paint.setShader(null);
             paint.setColor(Color.rgb(255, 205, 210));
             rect.set(-56, -4, 56, 10);
             c.drawOval(rect, paint);
@@ -862,6 +896,10 @@ public class InvadeActivity extends Activity {
             paint.setColor(Color.rgb(186, 104, 200));
             path.reset();
             path.moveTo(0, -18); path.quadTo(12, -2, 11, 6); path.quadTo(0, 18, -11, 6); path.quadTo(-12, -2, 0, -18); path.close();
+            ol.setStyle(Paint.Style.FILL_AND_STROKE);
+            ol.setStrokeWidth(6);
+            c.drawPath(path, ol);
+            ol.setStyle(Paint.Style.FILL);
             c.drawPath(path, paint);
             paint.setColor(Color.argb(170, 255, 255, 255));
             c.drawCircle(-4, 0, 3.5f, paint);
@@ -887,6 +925,12 @@ public class InvadeActivity extends Activity {
             paint.setColor(Color.argb(60, 0, 0, 0));
             rect.set(-56, 34, 56, 48);
             c.drawOval(rect, paint);
+            // 先画一层深色轮廓（统一描边风格），再上色
+            olRound(c, -10, -52 + recoil, 10, -6, 8);
+            olRound(c, -13, -58 + recoil, 13, -46 + recoil, 6);
+            olRound(c, -52, -16, 52, 30, 22);
+            olRound(c, -30, -30, 30, 4, 18);
+            for (int i = -1; i <= 1; i++) c.drawCircle(i * 32, 30, 12 + 3.5f, ol);
             paint.setColor(Color.rgb(255, 202, 40));   // 炮管
             rect.set(-10, -52 + recoil, 10, -6);
             c.drawRoundRect(rect, 8, 8, paint);
@@ -896,13 +940,20 @@ public class InvadeActivity extends Activity {
             paint.setColor(Color.rgb(41, 182, 246));   // 车身
             rect.set(-52, -16, 52, 30);
             c.drawRoundRect(rect, 22, 22, paint);
+            paint.setShader(bodyShade);
+            paint.setColor(Color.WHITE);
+            c.drawRoundRect(rect, 22, 22, paint);
+            paint.setShader(null);
             paint.setColor(Color.rgb(129, 212, 250));
             rect.set(-30, -30, 30, 4);
             c.drawRoundRect(rect, 18, 18, paint);
+            paint.setColor(Color.argb(150, 255, 255, 255));   // 小高光
+            rect.set(-40, -10, -22, -2);
+            c.drawRoundRect(rect, 4, 4, paint);
             paint.setColor(Color.WHITE);
             c.drawCircle(-10, -14, 7, paint);
             c.drawCircle(10, -14, 7, paint);
-            paint.setColor(Color.rgb(33, 33, 33));
+            paint.setColor(Toon.OUTLINE);
             c.drawCircle(-9, -13, 4, paint);
             c.drawCircle(11, -13, 4, paint);
             paint.setColor(Color.rgb(1, 87, 155));   // 轮子
@@ -916,86 +967,61 @@ public class InvadeActivity extends Activity {
             c.restore();
         }
 
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);   // 文字靠左：位数变化时不挪动
-            c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
+        private void olRound(Canvas c, float l, float t, float r, float b, float rad) {
+            float o = 3.5f;
+            rect.set(l - o, t - o, r + o, b + o);
+            c.drawRoundRect(rect, rad + o, rad + o, ol);
         }
 
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
+        private void olOval(Canvas c, float l, float t, float r, float b) {
+            float o = 3.5f;
+            rect.set(l - o, t - o, r + o, b + o);
+            c.drawOval(rect, ol);
+        }
 
         private void drawHud(Canvas c, int w, int h) {
             if (state == TITLE) return;
-            float size = h * 0.038f, cy = h * 0.06f, left = w * 0.03f, right = w * 0.97f;
-            String a = "得分 " + Math.round(shownScore), b = "最高 " + best, wv = "第 " + wave + " 波", lv = "❤ " + lives;
-            float wa = Math.max(pw("得分 88888", size), pw(a, size));
-            float wb = Math.max(pw("最高 88888", size), pw(b, size));
-            float ww = Math.max(pw("第 88 波", size), pw(wv, size));
-            float wl = Math.max(pw("❤ 8", size), pw(lv, size));
-            pill(c, left + wa / 2, cy, a, size, Color.WHITE, 1 + 0.08f * (float) Math.sin(scorePulse * Math.PI), wa);
-            pill(c, left + wa + size * 0.6f + wb / 2, cy, b, size, Color.rgb(255, 213, 79), 1, wb);
-            pill(c, right - wl - size * 0.6f - ww / 2, cy, wv, size, Color.rgb(128, 222, 234), 1, ww);
-            pill(c, right - wl / 2, cy, lv, size, Color.rgb(255, 138, 128), 1 + 0.08f * (float) Math.sin(lifePulse * Math.PI), wl);
-            if (baby) {   // 宝宝模式标记：第二行靠左，固定宽度
-                String bs = "👶 宝宝模式";
-                float wbb = pw(bs, size);
-                pill(c, left + wbb / 2, cy + size * 2.1f, bs, size, Color.rgb(255, 205, 210), 1, wbb);
-            }
+            ui.pill(c, 40, 24, 300, "⭐", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
+            ui.pill(c, 360, 24, 300, "🏆", "最高 " + best, 0xFFFFB300, 0);
+            ui.pill(c, 1150, 24, 240, null, "第 " + wave + " 波", 0xFF26C6DA, 0);
+            ui.pill(c, 1410, 24, 150, "❤", "" + lives, 0xFFFF5C8A, lifePulse);
+            if (baby) ui.pill(c, 40, 100, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
         private void drawCard(Canvas c, int w, int h) {
-            float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.54f, ch = h * 0.56f, cx = w / 2f, cy = h * 0.5f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(238, 40, 30, 70));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
+            ui.beginCard(c, cardT * 0.4f, 860, 520, state == OVER ? 0xFFFF8A80 : 0xFF26C6DA);
             String title, sub, l1, l2 = null, hint;
-            int tc = Color.rgb(128, 222, 234);
+            int tc = 0xFF00ACC1, mp;
             if (state == TITLE) {
                 title = "外星小怪"; sub = "◀ ▶ 移动小炮台，OK 发射";
                 l1 = "把一排排走下来的小怪都变成星星！";
                 l2 = "躲在绿色小盾牌后面 · 打中飞碟有大奖";
                 hint = "按 OK 键开始";
+                mp = Toon.WAVE;
             } else if (state == PAUSE) {
-                title = "暂停"; tc = Color.rgb(255, 213, 79); sub = "得分 " + score + " · 第 " + wave + " 波";
+                title = "暂停"; tc = 0xFFFFA000; sub = "得分 " + score + " · 第 " + wave + " 波";
                 l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续";
+                mp = Toon.SLEEP;
             } else {
-                title = "差一点点！"; tc = Color.WHITE; sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
+                title = "差一点点！"; tc = 0xFFFF7043; sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
                 l1 = "打到第 " + wave + " 波 · " + popped + " 只小怪变成了星星";
                 hint = "真棒！按 OK 再来一次吧";
+                mp = newRecord ? Toon.HAPPY : Toon.SAD;
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.09f);
-            c.drawText(title, cx, y + ch * 0.21f, text);
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * (state == OVER ? 0.06f : 0.045f));
-            c.drawText(sub, cx, y + ch * 0.38f, text);
-            text.setTextSize(h * 0.031f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * 0.51f, text);
-            if (l2 != null) c.drawText(l2, cx, y + ch * 0.6f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.71f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.87f, text);
+            ui.title(c, title, 800, 295, 80, tc);
+            ui.center(c, sub, 800, state == OVER ? 385 : 375, state == OVER ? 52 : 40, 0xFFFFA000);
+            ui.center(c, l1, 800, l2 == null ? 455 : 435, 30, 0xFF6D5A63);
+            if (l2 != null) ui.center(c, l2, 800, 480, 30, 0xFF6D5A63);
+            ui.hints(c, 565, "▲ 音乐：" + (musicOn ? "开" : "关"), "▼ 音效：" + (soundOn ? "开" : "关"));
+            float pulse = 1 + 0.04f * (float) Math.sin(time * 4);
+            c.save(); c.scale(pulse, pulse, X(800), Y(645));
+            ui.title(c, hint, 800, 660, 44, tc);
             c.restore();
+            // 吉祥物小怪：开始挥手、暂停打盹、结算差一点就难过（破纪录就开心）
+            mascot.pose = mp;
+            mascot.face = -1;
+            mascot.draw(c, X(1130), Y(340), 130 * s);
+            ui.endCard(c);
         }
     }
 }

@@ -12,7 +12,6 @@ import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Choreographer;
 import android.view.InputDevice;
@@ -25,7 +24,6 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.Random;
 
 /**
@@ -147,7 +145,6 @@ public class FlipbookActivity extends Activity {
         ArrayList<Stroke> old;
     }
 
-    static final class Bit { float x, y, vx, vy, life, max, size, rot; int color; boolean star; }
 
     static class GameView extends View implements Choreographer.FrameCallback {
         private static final float W = 1600, H = 900;
@@ -170,13 +167,15 @@ public class FlipbookActivity extends Activity {
         private final ArrayList<Anim> saved = new ArrayList<>();
         private final Anim[] templates = new Anim[3];
         private final ArrayList<Action> undo = new ArrayList<>();
-        private final ArrayList<Bit> bits = new ArrayList<>(), bitPool = new ArrayList<>();
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Context ctx;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint ol = new Paint(Paint.ANTI_ALIAS_FLAG);   // 深色描边
+        private final Ui ui = new Ui();
+        private final Toon painter = new Toon();   // 小画家吉祥物
+        private final float[] menuK = new float[3];
         private final Paint bmpPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
         private final RectF rect = new RectF();
         private final Rect dst = new Rect();
@@ -215,9 +214,27 @@ public class FlipbookActivity extends Activity {
             musicOn = prefs.getBoolean("music", true);
             color = prefs.getInt("color", 0) % PALETTE.length;
             size = baby ? 2 : 1;
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setFontFeatureSettings("tnum");
+            ol.setColor(Toon.OUTLINE);
+            ol.setStyle(Paint.Style.FILL_AND_STROKE);
+            ol.setStrokeJoin(Paint.Join.ROUND);
+            painter.hairStyle = Toon.HAIR_BOB; painter.hair = 0xFF6D4C41; painter.shirt = 0xFFFFCA28; painter.pants = 0xFF5C6BC0;
+            painter.hat = Toon.HAT_BEANIE; painter.hatColor = 0xFFEF5350; painter.skirt = true;
+            painter.rebuild();
+            painter.holding = true; painter.aim = 35;
+            painter.hand = new Toon.Hand() {   // 手里一支大蜡笔
+                @Override public void draw(Canvas c, Paint p) {
+                    p.setStyle(Paint.Style.FILL);
+                    p.setColor(Toon.OUTLINE);
+                    c.drawRoundRect(-6, -11, 62, 11, 8, 8, p);
+                    c.drawCircle(68, 0, 9, p);
+                    p.setColor(PALETTE[color]);
+                    c.drawRoundRect(-2, -7, 58, 7, 6, 6, p);
+                    p.setColor(0xFFFFE0B2);
+                    c.drawCircle(64, 0, 6, p);
+                    p.setColor(Color.argb(120, 255, 255, 255));
+                    c.drawRect(4, -5, 50, -2, p);
+                }
+            };
             line.setStyle(Paint.Style.STROKE);
             line.setStrokeCap(Paint.Cap.ROUND);
             line.setStrokeJoin(Paint.Join.ROUND);
@@ -653,28 +670,12 @@ public class FlipbookActivity extends Activity {
 
         // ------------------------------------------------------------ 粒子
 
-        private Bit obtain() { return bitPool.isEmpty() ? new Bit() : bitPool.remove(bitPool.size() - 1); }
-
         private void starBurst(float x, float y, int n) {
-            for (int i = 0; i < n; i++) {
-                Bit b = obtain();
-                float a = random.nextFloat() * 6.283f, v = 80 + random.nextFloat() * 140;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * v; b.vy = (float) Math.sin(a) * v - 60;
-                b.life = b.max = 0.6f + random.nextFloat() * 0.4f; b.size = 10 + random.nextFloat() * 8;
-                b.rot = random.nextFloat() * 360; b.star = true; b.color = PALETTE[1 + random.nextInt(PALETTE.length - 1)];
-                bits.add(b);
-            }
+            for (int i = 0; i < n; i++) ui.fx.burst(x, y, PALETTE[1 + random.nextInt(PALETTE.length - 1)], 1, Ui.Fx.STAR);
         }
 
         private void puff(float x, float y, int n) {
-            for (int i = 0; i < n; i++) {
-                Bit b = obtain();
-                float a = random.nextFloat() * 6.283f, v = 40 + random.nextFloat() * 90;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * v; b.vy = (float) Math.sin(a) * v;
-                b.life = b.max = 0.45f + random.nextFloat() * 0.3f; b.size = 10 + random.nextFloat() * 12;
-                b.rot = 0; b.star = false; b.color = Color.rgb(200, 200, 210);
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, Color.rgb(200, 200, 210), n, Ui.Fx.DOT);
         }
 
         // ------------------------------------------------------------ 按键
@@ -682,7 +683,7 @@ public class FlipbookActivity extends Activity {
         boolean back() {
             if (state == EDIT) {
                 endStroke();
-                state = MENU; menuSel = 0; cardT = 0;
+                state = MENU; menuSel = 0; cardT = 0; painter.poke();
                 left = right = up = down = okHeld = false;
                 sound(Sfx.CLICK);
                 return false;
@@ -832,7 +833,7 @@ public class FlipbookActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            homeT += dt; enterT = Math.min(1, enterT + dt / 0.45f); cardT = Math.min(1, cardT + dt / 0.38f);
+            homeT += dt; enterT = Math.min(1, enterT + dt / 0.45f); cardT = Math.min(10, cardT + dt);
             pressT += dt; flipT = Math.min(1, flipT + dt / 0.3f); speedPulse += dt;
             int n = tileCount();
             for (int i = 0; i < n && i < tileK.length; i++) tileK[i] += ((state == HOME && i == homeSel ? 1.08f : 1f) - tileK[i]) * Math.min(1, dt * 12);
@@ -843,12 +844,10 @@ public class FlipbookActivity extends Activity {
                 float target = t == hover ? 1.18f : (active ? 1.08f : 1f);
                 toolK[t] += (target - toolK[t]) * Math.min(1, dt * 12);
             }
-            for (Iterator<Bit> it = bits.iterator(); it.hasNext(); ) {
-                Bit b = it.next();
-                b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += 180 * dt;
-                b.vx *= 1 - dt * 2.5f; b.vy = b.vy * (1 - dt * 2.5f) + (b.star ? 80 : -20) * dt;
-                if (b.life <= 0) { it.remove(); bitPool.add(b); }
-            }
+            ui.fx.update(dt);
+            for (int i = 0; i < 3; i++) menuK[i] = Ui.approach(menuK[i], state == MENU && i == menuSel ? 1 : 0, 14, dt);
+            painter.pose = state == MENU ? Toon.HAPPY : Toon.WAVE;
+            painter.update(dt);
             if (cur != null) {
                 for (int i = 0; i < cur.frames.size(); i++) {
                     Frame f = cur.frames.get(i);
@@ -898,10 +897,15 @@ public class FlipbookActivity extends Activity {
         private float Y(float y) { return oy + y * s; }
 
         @Override
-        protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
             if (bgH != h) {
                 bg = new LinearGradient(0, 0, 0, h, new int[]{Color.rgb(227, 242, 253), Color.rgb(237, 231, 246), Color.rgb(255, 243, 224)},
                         null, Shader.TileMode.CLAMP);
@@ -925,9 +929,9 @@ public class FlipbookActivity extends Activity {
             else if (state == PLAY) drawPlay(c, w, h);
             else {
                 drawEdit(c);
-                if (state == MENU) drawMenu(c, w, h);
+                if (state == MENU) drawMenu(c);
             }
-            drawBits(c);
+            ui.fx.draw(c);
         }
 
         /** 把一页的笔画画到 (l,t)，k = 纸面 → 虚拟画布的缩放。alpha < 255 时整页淡一些（洋葱皮）。 */
@@ -967,15 +971,14 @@ public class FlipbookActivity extends Activity {
 
         private void drawHome(Canvas c) {
             float head = easeOutCubic(homeT / 0.5f);
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(62 * s);
-            text.setColor(Color.argb((int) (255 * head), 57, 73, 171));
-            c.drawText("🎞️ 小动画", X(70), Y(98 - 30 * (1 - head)), text);
-            text.setTextAlign(Paint.Align.CENTER);
-            if (baby) {
-                float size = 30 * s;
-                pill(c, X(1320), Y(78), "👶 宝宝模式", size, Color.rgb(255, 205, 210), 1, pw("👶 宝宝模式", size));
-            }
+            int ha = (int) (255 * head);
+            ui.label(c, "🎞️ 小动画", 70, 98 - 30 * (1 - head), 62, (ACCENT & 0x00FFFFFF) | (ha << 24), Color.argb(ha, 255, 255, 255), Paint.Align.LEFT);
+            if (baby) ui.pill(c, 1020, 40, 270, "👶", "宝宝模式", 0xFFFF8FB1, 0);
+            // 右上角的小画家
+            c.save();
+            c.translate(0, -40 * (1 - head) * s);
+            painter.draw(c, X(1480), Y(133), 118 * s);
+            c.restore();
             int n = tileCount();
             float tw = 270, th = 169, gap = 30;
             String[] tplNames = {"弹弹球", "走路的小人", "开花"};
@@ -989,40 +992,28 @@ public class FlipbookActivity extends Activity {
                 c.scale(tileK[i], tileK[i], X(l + tw / 2), Y(t + th / 2));
                 if (on) {
                     paint.setColor(Color.argb((int) (150 + 60 * Math.sin(time * 3)), 255, 179, 0));
-                    rect.set(X(l - 10), Y(t - 10), X(l + tw + 10), Y(t + th + 10));
-                    c.drawRoundRect(rect, 22 * s, 22 * s, paint);
+                    rect.set(X(l - 12), Y(t - 12), X(l + tw + 12), Y(t + th + 12));
+                    c.drawRoundRect(rect, 24 * s, 24 * s, paint);
                 }
-                paint.setColor(Color.argb(45, 0, 0, 0));
-                rect.set(X(l + 5), Y(t + 8), X(l + tw + 5), Y(t + th + 8));
-                c.drawRoundRect(rect, 16 * s, 16 * s, paint);
-                paint.setColor(i == 0 ? Color.rgb(232, 234, 246) : Color.WHITE);
-                rect.set(X(l), Y(t), X(l + tw), Y(t + th));
-                c.drawRoundRect(rect, 16 * s, 16 * s, paint);
+                ui.panel(c, l, t, l + tw, t + th, 16, i == 0 ? Color.rgb(232, 234, 246) : Color.WHITE);
                 Anim an = tileAnim(i);
                 if (i == 0) {
                     float pulse = on ? 1 + 0.08f * (float) Math.sin(time * 4) : 1;
-                    text.setTextSize(96 * s * pulse);
-                    text.setColor(ACCENT);
-                    c.drawText("＋", X(l + tw / 2), Y(t + th / 2 + 34), text);
+                    c.save();
+                    c.scale(pulse, pulse, X(l + tw / 2), Y(t + th / 2));
+                    ui.label(c, "＋", l + tw / 2, t + th / 2 + 34, 96, ACCENT, Color.WHITE, Paint.Align.CENTER);
+                    c.restore();
                 } else if (an != null && !an.frames.isEmpty()) {
                     // 选中的那个会在格子里动起来
                     int fr = on ? (int) (time * an.fps) % an.frames.size() : 0;
                     drawThumb(c, an.frames.get(fr), l + 8, t + 8, tw - 16, th - 16);
-                    if (i >= 4) {
-                        text.setTextSize(24 * s);
-                        text.setColor(Color.argb(150, 57, 73, 171));
-                        c.drawText(an.frames.size() + " 页", X(l + tw - 40), Y(t + th - 14), text);
-                    }
+                    if (i >= 4) ui.label(c, an.frames.size() + " 页", l + tw - 16, t + th - 14, 24, Color.argb(170, 57, 73, 171), Color.WHITE, Paint.Align.RIGHT);
                 }
-                text.setTextSize((on ? 30 : 26) * s);
-                text.setColor(on ? ACCENT : Color.argb(190, 57, 73, 171));
                 String label = i == 0 ? "新的动画" : (i <= 3 ? "⭐ " + tplNames[i - 1] : "");
-                if (label.length() > 0) c.drawText(label, X(l + tw / 2), Y(t + th + 42), text);
+                if (label.length() > 0) ui.center(c, label, l + tw / 2, t + th + 44, on ? 30 : 26, on ? ACCENT : Color.argb(190, 57, 73, 171));
                 c.restore();
             }
-            text.setTextSize(28 * s);
-            text.setColor(Color.argb((int) (170 * head), 57, 73, 171));
-            c.drawText("方向键选择 · OK 打开", X(W / 2), Y(878), text);
+            ui.center(c, "方向键选择 · OK 打开", W / 2, 878, 28, Color.argb((int) (170 * head), 57, 73, 171));
         }
 
         private void drawEdit(Canvas c) {
@@ -1034,6 +1025,9 @@ public class FlipbookActivity extends Activity {
             c.scale(k, k, X(PX + pw / 2), Y(PY + ph / 2));
             // 纸后面露出的几页（像一本小本子）
             for (int j = 2; j >= 1; j--) {
+                rect.set(X(PX + j * 7) - 3 * s, Y(PY + j * 7) - 3 * s, X(PX + pw + j * 7) + 3 * s, Y(PY + ph + j * 7) + 3 * s);
+                paint.setColor(Toon.OUTLINE);
+                c.drawRoundRect(rect, 18 * s, 18 * s, paint);
                 paint.setColor(Color.rgb(250 - j * 6, 250 - j * 6, 252 - j * 4));
                 rect.set(X(PX + j * 7), Y(PY + j * 7), X(PX + pw + j * 7), Y(PY + ph + j * 7));
                 c.drawRoundRect(rect, 16 * s, 16 * s, paint);
@@ -1043,6 +1037,9 @@ public class FlipbookActivity extends Activity {
             float slide = flipDir * 70 * (1 - fe);
             c.save();
             c.translate(slide * s, 0);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(X(PX) - 3 * s, Y(PY) - 3 * s, X(PX + pw) + 3 * s, Y(PY + ph) + 3 * s);
+            c.drawRoundRect(rect, 18 * s, 18 * s, paint);
             paint.setColor(Color.WHITE);
             rect.set(X(PX), Y(PY), X(PX + pw), Y(PY + ph));
             c.drawRoundRect(rect, 16 * s, 16 * s, paint);
@@ -1059,27 +1056,21 @@ public class FlipbookActivity extends Activity {
             float slideIn = (1 - easeOutCubic(enterT)) * 500;
             c.save();
             c.translate(slideIn * s, 0);
-            paint.setColor(Color.argb(205, 255, 255, 255));
-            rect.set(X(1140), Y(95), X(1555), Y(745));
-            c.drawRoundRect(rect, 28 * s, 28 * s, paint);
+            ui.panel(c, 1140, 95, 1555, 745, 28, Color.rgb(250, 248, 255));
             for (int t = 0; t < 8; t++) {
                 float tx = toolX(t), ty = toolY(t), kk = toolK[t];
                 if (t == color && !eraser) {
                     paint.setColor(ACCENT);
-                    c.drawCircle(X(tx), Y(ty), 44 * kk * s, paint);
+                    c.drawCircle(X(tx), Y(ty), 46 * kk * s, paint);
                     paint.setColor(Color.WHITE);
-                    c.drawCircle(X(tx), Y(ty), 39 * kk * s, paint);
+                    c.drawCircle(X(tx), Y(ty), 41 * kk * s, paint);
                 }
-                paint.setColor(PALETTE[t]);
-                c.drawCircle(X(tx), Y(ty), 33 * kk * s, paint);
-                paint.setColor(Color.argb(90, 255, 255, 255));
-                c.drawCircle(X(tx - 10 * kk), Y(ty - 10 * kk), 8 * kk * s, paint);
+                gem(c, tx, ty, 33 * kk, PALETTE[t]);
             }
             for (int t = T_SIZE0; t < T_ERASER; t++) {
                 boolean on = t - T_SIZE0 == size && !eraser;
                 toolBox(c, t, on, 52, 44);
-                paint.setColor(PALETTE[color]);
-                c.drawCircle(X(toolX(t)), Y(toolY(t)), SIZES[t - T_SIZE0] * PK * 0.55f * toolK[t] * s + 2 * s, paint);
+                gem(c, toolX(t), toolY(t), SIZES[t - T_SIZE0] * PK * 0.55f * toolK[t] + 2, PALETTE[color]);
             }
             toolIcon(c, T_ERASER, eraser, "🧽");
             toolIcon(c, T_UNDO, false, "↶");
@@ -1091,14 +1082,11 @@ public class FlipbookActivity extends Activity {
             float bx = toolX(T_PLAY), by = toolY(T_PLAY), kk = toolK[T_PLAY];
             c.save();
             c.scale(kk, kk, X(bx), Y(by));
-            paint.setColor(Color.argb(40, 0, 0, 0));
-            rect.set(X(bx - 166), Y(by - 40), X(bx + 174), Y(by + 52));
-            c.drawRoundRect(rect, 46 * s, 46 * s, paint);
-            paint.setColor(Color.rgb(102, 187, 106));
-            rect.set(X(bx - 170), Y(by - 46), X(bx + 170), Y(by + 46));
-            c.drawRoundRect(rect, 46 * s, 46 * s, paint);
+            ui.panel(c, bx - 170, by - 46, bx + 170, by + 46, 46, Color.rgb(102, 187, 106));
             tmpPath.rewind();
             tmpPath.moveTo(X(bx - 22), Y(by - 26)); tmpPath.lineTo(X(bx + 28), Y(by)); tmpPath.lineTo(X(bx - 22), Y(by + 26)); tmpPath.close();
+            ol.setStrokeWidth(7 * s);
+            c.drawPath(tmpPath, ol);
             paint.setColor(Color.WHITE);
             c.drawPath(tmpPath, paint);
             c.restore();
@@ -1116,16 +1104,17 @@ public class FlipbookActivity extends Activity {
                 c.scale(kk2, kk2, X(l + 55), Y(t + 35));
                 if (on) {
                     paint.setColor(Color.rgb(255, 179, 0));
-                    rect.set(X(l - 7), Y(t - 7), X(l + 117), Y(t + 76));
-                    c.drawRoundRect(rect, 12 * s, 12 * s, paint);
+                    rect.set(X(l - 8), Y(t - 8), X(l + 118), Y(t + 77));
+                    c.drawRoundRect(rect, 13 * s, 13 * s, paint);
                 }
-                paint.setColor(Color.argb(40, 0, 0, 0));
-                rect.set(X(l + 3), Y(t + 5), X(l + 113), Y(t + 74));
+                paint.setColor(Color.argb(50, 30, 20, 40));
+                rect.set(X(l + 3), Y(t + 6), X(l + 113), Y(t + 75));
                 c.drawRoundRect(rect, 8 * s, 8 * s, paint);
+                paint.setColor(Toon.OUTLINE);
+                rect.set(X(l) - 3 * s, Y(t) - 3 * s, X(l + 110) + 3 * s, Y(t + 69) + 3 * s);
+                c.drawRoundRect(rect, 7 * s, 7 * s, paint);
                 drawThumb(c, fr, l, t, 110, 69);
-                text.setTextSize(22 * s);
-                text.setColor(on ? Color.rgb(230, 81, 0) : Color.argb(150, 57, 73, 171));
-                c.drawText(String.valueOf(i + 1), X(l + 55), Y(t + 100), text);
+                ui.center(c, String.valueOf(i + 1), l + 55, t + 102, 22, on ? Color.rgb(230, 81, 0) : Color.argb(150, 57, 73, 171));
                 c.restore();
             }
             if (n < MAXF) {   // 末尾的“加一页”格
@@ -1136,27 +1125,34 @@ public class FlipbookActivity extends Activity {
                 rect.set(X(l), Y(t), X(l + 110), Y(t + 69));
                 c.drawRoundRect(rect, 8 * s, 8 * s, paint);
                 paint.setStyle(Paint.Style.FILL);
-                text.setTextSize(44 * s);
-                text.setColor(Color.argb(140, 57, 73, 171));
-                c.drawText("+", X(l + 55), Y(t + 50), text);
+                ui.center(c, "+", l + 55, t + 50, 44, Color.argb(140, 57, 73, 171));
             }
             drawHud(c);
             if (state == EDIT) drawPencil(c);
+        }
+
+        /** 带描边、明暗和高光的小圆球（颜色块、粗细示意）。r 是虚拟单位。 */
+        private void gem(Canvas c, float x, float y, float r, int col) {
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(X(x), Y(y), (r + 3.5f) * s, paint);
+            paint.setColor(col);
+            c.drawCircle(X(x), Y(y), r * s, paint);
+            paint.setColor(Color.argb(45, 40, 20, 40));
+            rect.set(X(x - r * 0.8f), Y(y), X(x + r * 0.8f), Y(y + r * 0.92f));
+            c.drawOval(rect, paint);
+            paint.setColor(Color.argb(140, 255, 255, 255));
+            c.drawCircle(X(x - r * 0.32f), Y(y - r * 0.32f), r * 0.25f * s, paint);
         }
 
         private void toolBox(Canvas c, int t, boolean on, float hw, float hh) {
             float tx = toolX(t), ty = toolY(t), kk = toolK[t];
             c.save();
             c.scale(kk, kk, X(tx), Y(ty));
-            paint.setColor(on ? Color.rgb(197, 202, 233) : Color.argb(30, 57, 73, 171));
-            rect.set(X(tx - hw), Y(ty - hh), X(tx + hw), Y(ty + hh));
-            c.drawRoundRect(rect, 22 * s, 22 * s, paint);
-            if (on) {
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(4 * s);
-                paint.setColor(ACCENT);
+            if (on) ui.panel(c, tx - hw, ty - hh, tx + hw, ty + hh, 22, Color.rgb(197, 202, 233));
+            else {
+                paint.setColor(Color.argb(30, 57, 73, 171));
+                rect.set(X(tx - hw), Y(ty - hh), X(tx + hw), Y(ty + hh));
                 c.drawRoundRect(rect, 22 * s, 22 * s, paint);
-                paint.setStyle(Paint.Style.FILL);
             }
             c.restore();
         }
@@ -1164,9 +1160,10 @@ public class FlipbookActivity extends Activity {
         private void toolIcon(Canvas c, int t, boolean on, String icon) {
             toolBox(c, t, on, 52, 44);
             float kk = toolK[t];
-            text.setTextSize(48 * kk * s);
-            text.setColor(ACCENT);
-            c.drawText(icon, X(toolX(t)), Y(toolY(t) + 17 * kk), text);
+            ui.text.setTextSize(48 * kk * s);
+            ui.text.setTextAlign(Paint.Align.CENTER);
+            ui.text.setColor(ACCENT);
+            c.drawText(icon, X(toolX(t)), Y(toolY(t) + 17 * kk), ui.text);
         }
 
         private void drawPlay(Canvas c, int w, int h) {
@@ -1178,6 +1175,9 @@ public class FlipbookActivity extends Activity {
             c.scale(sc, sc, X(W / 2), Y(t + ph / 2));
             // 底下的小本子
             for (int j = 3; j >= 1; j--) {
+                rect.set(X(l + j * 6) - 3 * s, Y(t + j * 8) - 3 * s, X(l + pw + j * 6) + 3 * s, Y(t + ph + j * 8) + 3 * s);
+                paint.setColor(Toon.OUTLINE);
+                c.drawRoundRect(rect, 20 * s, 20 * s, paint);
                 paint.setColor(Color.rgb(245 - j * 8, 245 - j * 8, 250 - j * 6));
                 rect.set(X(l + j * 6), Y(t + j * 8), X(l + pw + j * 6), Y(t + ph + j * 8));
                 c.drawRoundRect(rect, 18 * s, 18 * s, paint);
@@ -1186,6 +1186,9 @@ public class FlipbookActivity extends Activity {
             float tr = Math.min(0.2f, interval * 0.45f);
             float p = paused || n < 2 ? 0 : clamp01((playClock - (interval - tr)) / tr);
             Frame now = cur.frames.get(playFrame % n), next = cur.frames.get((playFrame + 1) % n);
+            paint.setColor(Toon.OUTLINE);
+            rect.set(X(l) - 3 * s, Y(t) - 3 * s, X(l + pw) + 3 * s, Y(t + ph) + 3 * s);
+            c.drawRoundRect(rect, 20 * s, 20 * s, paint);
             rect.set(X(l), Y(t), X(l + pw), Y(t + ph));
             if (p > 0) {
                 // 翻页：下一页在底下，这一页从右边往左翻起来（缓入缓出）
@@ -1221,93 +1224,42 @@ public class FlipbookActivity extends Activity {
             }
             if (paused) {
                 float pk = 1 + 0.05f * (float) Math.sin(time * 4);
-                paint.setColor(Color.argb(120, 0, 0, 0));
+                paint.setColor(Toon.OUTLINE);
+                c.drawCircle(X(W / 2), Y(t + ph / 2), 74 * pk * s, paint);
+                paint.setColor(ACCENT);
                 c.drawCircle(X(W / 2), Y(t + ph / 2), 70 * pk * s, paint);
                 paint.setColor(Color.WHITE);
-                rect.set(X(W / 2 - 26), Y(t + ph / 2 - 32), X(W / 2 - 8), Y(t + ph / 2 + 32)); c.drawRect(rect, paint);
-                rect.set(X(W / 2 + 8), Y(t + ph / 2 - 32), X(W / 2 + 26), Y(t + ph / 2 + 32)); c.drawRect(rect, paint);
+                rect.set(X(W / 2 - 26), Y(t + ph / 2 - 32), X(W / 2 - 8), Y(t + ph / 2 + 32)); c.drawRoundRect(rect, 5 * s, 5 * s, paint);
+                rect.set(X(W / 2 + 8), Y(t + ph / 2 - 32), X(W / 2 + 26), Y(t + ph / 2 + 32)); c.drawRoundRect(rect, 5 * s, 5 * s, paint);
             }
             c.restore();
 
             // 底部：速度条（🐢 ●●●○○ 🐇）和页码
-            float size = 32 * s, cyy = Y(860);
-            String fs = "🎞 " + (playFrame % n + 1) + "/" + n;
-            float wf = pw("🎞 88/88", size);
-            pill(c, X(90), cyy, fs, size, Color.WHITE, 1, wf);
+            ui.pill(c, 40, 828, 230, "🎞", (playFrame % n + 1) + "/" + n, 0xFF5C6BC0, 0);
             float bx = W / 2, sk = speedPulse < 0.3f ? 1 + 0.08f * (float) Math.sin(speedPulse / 0.3f * Math.PI) : 1;
             c.save();
-            c.scale(sk, sk, X(bx), cyy);
-            paint.setColor(Color.argb(150, 57, 73, 171));
-            rect.set(X(bx - 260), cyy - size * 0.85f, X(bx + 260), cyy + size * 0.85f);
-            c.drawRoundRect(rect, size * 0.85f, size * 0.85f, paint);
-            text.setTextSize(size);
-            text.setColor(Color.WHITE);
-            c.drawText("◀ 🐢", X(bx - 185), cyy + size * 0.36f, text);
-            c.drawText("🐇 ▶", X(bx + 185), cyy + size * 0.36f, text);
+            c.scale(sk, sk, X(bx), Y(860));
+            ui.panel(c, bx - 260, 828, bx + 260, 892, 32, 0xFF5C6BC0);
+            ui.label(c, "◀ 🐢", bx - 185, 872, 32, Color.WHITE, Toon.dark(0xFF5C6BC0, 0.6f), Paint.Align.CENTER);
+            ui.label(c, "🐇 ▶", bx + 185, 872, 32, Color.WHITE, Toon.dark(0xFF5C6BC0, 0.6f), Paint.Align.CENTER);
             for (int i = 0; i < FPS.length; i++) {
-                paint.setColor(i <= speed ? Color.rgb(255, 213, 79) : Color.argb(110, 255, 255, 255));
-                c.drawCircle(X(bx - 80 + i * 40), cyy, (i == speed ? 13 : 10) * s, paint);
+                float r = i == speed ? 13 : 10;
+                paint.setColor(Toon.OUTLINE);
+                c.drawCircle(X(bx - 80 + i * 40), Y(860), (r + 3) * s, paint);
+                paint.setColor(i <= speed ? Color.rgb(255, 213, 79) : Color.rgb(159, 168, 218));
+                c.drawCircle(X(bx - 80 + i * 40), Y(860), r * s, paint);
             }
             c.restore();
-            if (baby) pill(c, X(1290), cyy, "👶 宝宝模式", size, Color.rgb(255, 205, 210), 1, pw("👶 宝宝模式", size));
-        }
-
-        private void drawBits(Canvas c) {
-            for (Bit b : bits) {
-                float a = clamp01(b.life / b.max);
-                paint.setColor((b.color & 0x00FFFFFF) | ((int) (230 * a) << 24));
-                if (b.star) {
-                    float r = b.size * s * (0.5f + 0.5f * a);
-                    c.save();
-                    c.translate(X(b.x), Y(b.y));
-                    c.rotate(b.rot);
-                    tmpPath.rewind();
-                    for (int i = 0; i < 10; i++) {
-                        double ang = Math.PI / 5 * i - Math.PI / 2;
-                        float rr = i % 2 == 0 ? r : r * 0.45f;
-                        if (i == 0) tmpPath.moveTo((float) Math.cos(ang) * rr, (float) Math.sin(ang) * rr);
-                        else tmpPath.lineTo((float) Math.cos(ang) * rr, (float) Math.sin(ang) * rr);
-                    }
-                    tmpPath.close();
-                    c.drawPath(tmpPath, paint);
-                    c.restore();
-                } else {
-                    c.drawCircle(X(b.x), Y(b.y), b.size * s * (1.4f - 0.4f * a), paint);
-                }
-            }
+            if (baby) ui.pill(c, 1290, 828, 270, "👶", "宝宝模式", 0xFFFF8FB1, 0);
         }
 
         // ------------------------------------------------------------ HUD
 
-        private float pw(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
-
-        private void pill(Canvas c, float lx, float cyy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float ph = size * 1.7f, ccx = lx + pwFixed / 2;
-            c.save();
-            c.scale(k, k, ccx, cyy);
-            paint.setColor(Color.argb(150, 57, 73, 171));
-            rect.set(lx, cyy - ph / 2, lx + pwFixed, cyy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);   // 固定宽度 + 靠左：数字变化时不左右晃
-            c.drawText(str, lx + size * 0.7f, cyy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
         private void drawHud(Canvas c) {
-            float size = 30 * s, cyy = Y(52), lx = X(60);
-            String a = "🎞 " + (fi + 1) + "/" + cur.frames.size();
-            float wa = pw("🎞 88/88", size);
-            float k = flipT < 0.5f ? 1 + 0.08f * (float) Math.sin(flipT / 0.5f * Math.PI) : 1;
-            pill(c, lx, cyy, a, size, Color.WHITE, k, wa);
-            lx += wa + size * 0.6f;
-            String o = onion ? "👻 开" : "👻 关";
-            float wo = pw("👻 开", size);
-            pill(c, lx, cyy, o, size, Color.WHITE, 1, wo);
-            lx += wo + size * 0.6f;
-            if (baby) pill(c, lx, cyy, "👶 宝宝模式", size, Color.rgb(255, 205, 210), 1, pw("👶 宝宝模式", size));
+            float bump = flipT < 0.5f ? flipT / 0.5f : 0;
+            ui.pill(c, 40, 18, 230, "🎞", (fi + 1) + "/" + cur.frames.size(), 0xFF5C6BC0, bump);
+            ui.pill(c, 290, 18, 180, "👻", onion ? "开" : "关", 0xFF9575CD, 0);
+            if (baby) ui.pill(c, 490, 18, 270, "👶", "宝宝模式", 0xFFFF8FB1, 0);
         }
 
         /** 画笔光标：笔尖就是画画的位置；拿着橡皮时画一块橡皮。 */
@@ -1328,26 +1280,36 @@ public class FlipbookActivity extends Activity {
             c.translate(x, y);
             c.scale(s * k, s * k);
             c.rotate(-40);
+            ol.setStrokeWidth(6);
             if (eraser) {
                 paint.setColor(Color.argb(60, 0, 0, 0));
                 rect.set(4, -18, 84, 22); c.drawRoundRect(rect, 8, 8, paint);
+                rect.set(0, -20, 80, 20); c.drawRoundRect(rect, 8, 8, ol);
                 paint.setColor(Color.rgb(248, 187, 208));
                 rect.set(0, -20, 44, 20); c.drawRoundRect(rect, 8, 8, paint);
                 paint.setColor(Color.rgb(144, 202, 249));
                 rect.set(40, -20, 80, 20); c.drawRect(rect, paint);
+                paint.setColor(Color.argb(50, 40, 20, 40));
+                rect.set(0, 8, 80, 20); c.drawRect(rect, paint);
+                paint.setColor(Color.argb(140, 255, 255, 255));
+                rect.set(8, -15, 34, -9); c.drawRoundRect(rect, 3, 3, paint);
             } else {
                 int col = PALETTE[color];
                 tmpPath.rewind();
                 tmpPath.moveTo(0, 0); tmpPath.lineTo(30, -13); tmpPath.lineTo(30, 13); tmpPath.close();
                 paint.setColor(Color.argb(60, 0, 0, 0));
                 rect.set(32, -8, 140, 22); c.drawRoundRect(rect, 6, 6, paint);
+                c.drawPath(tmpPath, ol);
+                rect.set(30, -14, 142, 14); c.drawRoundRect(rect, 6, 6, ol);
                 paint.setColor(Color.rgb(255, 224, 178));
                 c.drawPath(tmpPath, paint);
                 paint.setColor(col);
                 c.drawCircle(4, 0, 5, paint);
                 rect.set(30, -14, 118, 14); c.drawRect(rect, paint);
-                paint.setColor(Color.argb(70, 255, 255, 255));
-                rect.set(30, -11, 118, -5); c.drawRect(rect, paint);
+                paint.setColor(Color.argb(50, 40, 20, 40));
+                rect.set(30, 5, 118, 14); c.drawRect(rect, paint);
+                paint.setColor(Color.argb(110, 255, 255, 255));
+                rect.set(30, -11, 118, -6); c.drawRect(rect, paint);
                 paint.setColor(Color.rgb(189, 189, 189));
                 rect.set(118, -14, 128, 14); c.drawRect(rect, paint);
                 paint.setColor(Color.rgb(244, 143, 177));
@@ -1356,46 +1318,16 @@ public class FlipbookActivity extends Activity {
             c.restore();
         }
 
-        private void drawMenu(Canvas c, int w, int h) {
-            float t = cardT, e = easeOutBack(t);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float cw = w * 0.5f, ch = h * 0.48f, mx = w / 2f, my = h * 0.5f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, mx, my);
-            paint.setColor(Color.argb(245, 255, 255, 255));
-            rect.set(mx - cw / 2, my - ch / 2, mx + cw / 2, my + ch / 2);
-            c.drawRoundRect(rect, h * 0.04f, h * 0.04f, paint);
-            float y = my - ch / 2;
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(h * 0.075f);
-            text.setColor(ACCENT);
-            c.drawText("休息一下 ☕", mx, y + ch * 0.22f, text);
-            String[] icons = {"✏️", "▶", "🏠"};
-            String[] items = {"继续画", "播放", "回家"};
-            float iw = cw * 0.26f, ih = ch * 0.3f;
-            for (int i = 0; i < 3; i++) {
-                float ix = mx + (i - 1) * iw * 1.15f;
-                boolean on = i == menuSel;
-                float kk = on ? 1.06f : 1f;
-                c.save();
-                c.scale(kk, kk, ix, y + ch * 0.48f);
-                paint.setColor(on ? Color.rgb(92, 107, 192) : Color.argb(40, 92, 107, 192));
-                rect.set(ix - iw / 2, y + ch * 0.33f, ix + iw / 2, y + ch * 0.33f + ih);
-                c.drawRoundRect(rect, ih * 0.3f, ih * 0.3f, paint);
-                text.setTextSize(ih * 0.4f);
-                text.setColor(on ? Color.WHITE : ACCENT);
-                c.drawText(icons[i], ix, y + ch * 0.33f + ih * 0.5f, text);
-                text.setTextSize(ih * 0.22f);
-                c.drawText(items[i], ix, y + ch * 0.33f + ih * 0.85f, text);
-                c.restore();
-            }
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(190, 57, 73, 171));
-            c.drawText("▲ 🎵 " + (musicOn ? "开" : "关") + "　　▼ 🔔 " + (soundOn ? "开" : "关"), mx, y + ch * 0.78f, text);
-            c.drawText("◀ ▶ 选择 · OK 确定 · 再按返回 退出（会自动保存）", mx, y + ch * 0.9f, text);
-            c.restore();
+        private void drawMenu(Canvas c) {
+            ui.beginCard(c, cardT, 960, 520, ACCENT);
+            ui.title(c, "休息一下 ☕", 800, 300, 70, ACCENT);
+            String[] items = {"✏️ 继续画", "▶ 播放", "🏠 回家"};
+            int[] cols = {0xFF5C6BC0, 0xFF66BB6A, 0xFFFFA726};
+            for (int i = 0; i < 3; i++) ui.button(c, 800 + (i - 1) * 290, 420, 250, 88, items[i], cols[i], menuK[i]);
+            ui.hints(c, 545, "▲ 🎵 " + (musicOn ? "开" : "关"), "▼ 🔔 " + (soundOn ? "开" : "关"));
+            ui.center(c, "◀ ▶ 选择 · OK 确定 · 再按返回 退出（会自动保存）", 840, 628, 26, 0xFF6D5A63);
+            painter.draw(c, X(405), Y(690), 140 * s);
+            ui.endCard(c);
         }
     }
 }

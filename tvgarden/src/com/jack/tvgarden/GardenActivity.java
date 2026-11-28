@@ -107,25 +107,23 @@ public class GardenActivity extends Activity {
         private static final float[] LV_I1 = {12, 9, 8, 7, 6, 5.5f, 5, 4.5f};
         private static final int[][] LV_MIX = {{1, 0, 0, 0}, {3, 1, 0, 0}, {3, 1, 1, 0}, {3, 2, 2, 0}, {3, 2, 2, 1}, {2, 2, 2, 1}, {2, 2, 3, 1}, {2, 2, 3, 2}};
         private static final int[] LV_CARDS = {2, 3, 4, 4, 5, 5, 5, 5};
-        private static final float ENX = 130, ENY = 96;   // 能量罐的位置（能量果飞向这里）
+        private static final float ENX = 54, ENY = 96;   // 能量罐的位置（能量果飞向这里）
         private static final float ROLL_T = 2.4f;
 
         static final class Plant { int kind; float hp, max, t, age, hurt, shot, fuse; }
-        static final class Bug { int kind, row; float x, hp, max, speed, slow, flash, die = -1, phase; boolean eating; }
+        static final class Bug { int kind, row; float x, hp, max, speed, slow, die = -1, phase; boolean eating; Critter k; }
         static final class Seed { int row; float x, age; boolean ice; }
         static final class Drop { float x, y, x0, y0, ty, t; int phase; }   // 0 从天上落下 1 从莓果丛弹出 2 停一下 3 飞向能量罐
-        static final class Bit { float x, y, vx, vy, life, max, size; int color; boolean star; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
         static final class Ring { float x, y, age, life, r; int color; }
 
         private final Plant[][] grid = new Plant[ROWS][COLS];
         private final ArrayList<Bug> bugs = new ArrayList<>();
         private final ArrayList<Seed> seeds = new ArrayList<>();
         private final ArrayList<Drop> drops = new ArrayList<>();
-        private final ArrayList<Bit> bits = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
         private final ArrayList<Ring> rings = new ArrayList<>();
-        private final ArrayList<Bit> bitPool = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Critter progBug = makeBug(SLIME);
+        private boolean ol;   // 描边那一遍：所有颜色都换成深色描边
         private final ArrayList<Seed> seedPool = new ArrayList<>();
         private final int[] rollState = new int[ROWS];   // 0 待命 1 正在滚 2 用掉了
         private final float[] rollX = new float[ROWS], rollT = new float[ROWS], rollBack = new float[ROWS], rollAppear = new float[ROWS];
@@ -180,7 +178,7 @@ public class GardenActivity extends Activity {
                 for (int c = 0; c < COLS; c++) grid[r][c] = null;
                 rollState[r] = 0; rollX[r] = GX - 50; rollT[r] = 0; rollBack[r] = 0; rollAppear[r] = 1;
             }
-            bugs.clear(); seeds.clear(); drops.clear(); bits.clear(); pops.clear(); rings.clear();
+            bugs.clear(); seeds.clear(); drops.clear(); ui.fx.clear(); rings.clear();
             for (int i = 0; i < 6; i++) { cdLeft[i] = 0; cardLift[i] = 0; cardShake[i] = 0; }
             energy = (lv == 0 ? 150 : 150 + 25 * Math.min(4, lv)) + (baby ? 150 : 0);
             shownEnergy = energy;
@@ -197,13 +195,13 @@ public class GardenActivity extends Activity {
         }
 
         private void lose() {
-            state = OVER; cardT = -0.4f;
+            state = OVER; cardT = -0.16f;
             if (music != null) music.pause();
             sound(Sfx.LOSE);
         }
 
         private void win() {
-            state = WIN; cardT = -0.2f;
+            state = WIN; cardT = -0.08f;
             winStars = rollersLeft >= ROWS ? 3 : rollersLeft >= 3 ? 2 : 1;
             SharedPreferences.Editor ed = prefs.edit();
             if (winStars > stars[level]) { stars[level] = winStars; ed.putInt("star" + level + sfxKey, winStars); }
@@ -213,7 +211,7 @@ public class GardenActivity extends Activity {
             levelSel = Math.min(unlocked, level + 1);
             if (music != null) music.pause();
             sound(Sfx.WIN);
-            for (int i = 0; i < 40; i++) burst(200 + random.nextFloat() * 1200, 300 + random.nextFloat() * 400, 1, i % 2 == 0 ? Color.rgb(255, 213, 79) : Color.rgb(255, 138, 128));
+            for (int i = 0; i < 8; i++) ui.fx.burst(200 + random.nextFloat() * 1200, 300 + random.nextFloat() * 400, 0, 6, Ui.Fx.CONFETTI);
         }
 
         void onLeave() {
@@ -284,8 +282,8 @@ public class GardenActivity extends Activity {
                 else if (state == PAUSE) {
                     state = PLAY; lastFrame = 0; sound(Sfx.CLICK);
                     if (musicOn && music != null) music.resume();
-                } else if (state == OVER && cardT > 0.3f) startLevel(level);
-                else if (state == WIN && cardT > 0.3f) startLevel(lastLevelDone ? level : Math.min(LEVELS - 1, level + 1));
+                } else if (state == OVER && cardT > 0.12f) startLevel(level);
+                else if (state == WIN && cardT > 0.12f) startLevel(lastLevelDone ? level : Math.min(LEVELS - 1, level + 1));
                 return true;
             }
             switch (k) {
@@ -295,7 +293,7 @@ public class GardenActivity extends Activity {
                     soundOn = !soundOn; prefs.edit().putBoolean("sound", soundOn).apply(); sound(Sfx.CLICK); return true;
                 case KeyEvent.KEYCODE_DPAD_LEFT:
                     if (state == TITLE) { levelSel = (levelSel + unlocked) % (unlocked + 1); sound(Sfx.MOVE); }
-                    else if (state == PAUSE || (state == WIN && cardT > 0.3f)) startLevel(level);
+                    else if (state == PAUSE || (state == WIN && cardT > 0.12f)) startLevel(level);
                     return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
                     if (state == TITLE) { levelSel = (levelSel + 1) % (unlocked + 1); sound(Sfx.MOVE); }
@@ -359,13 +357,10 @@ public class GardenActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.4f);
-            for (int i = pops.size() - 1; i >= 0; i--) { Pop p = pops.get(i); p.age += dt; if (p.age >= p.life) pops.remove(i); }
+            cardT += dt;
+            ui.fx.update(dt);
+            progBug.update(dt);
             for (int i = rings.size() - 1; i >= 0; i--) { Ring g = rings.get(i); g.age += dt; if (g.age >= g.life) rings.remove(i); }
-            for (int i = bits.size() - 1; i >= 0; i--) {
-                Bit b = bits.get(i); b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 900 * dt; b.vx *= 1 - Math.min(1, dt * 1.5f);
-                if (b.life <= 0) { bitPool.add(b); bits.remove(i); }
-            }
             energyPulse = Math.max(0, energyPulse - dt * 4);
             energyShake = Math.max(0, energyShake - dt * 3);
             shownEnergy += (energy - shownEnergy) * Math.min(1, dt * 10);
@@ -430,6 +425,8 @@ public class GardenActivity extends Activity {
             b.hp = b.max = BHP[kind] * (baby ? 1f : 1f + 0.1f * level);   // 后面的关小虫更耐打（宝宝模式不变）
             b.speed = BSPEED[kind] * (baby ? 0.7f : 1f) * (0.92f + random.nextFloat() * 0.16f);
             b.phase = random.nextFloat() * 6;
+            b.k = makeBug(kind);
+            b.k.face = -1;
             bugs.add(b);
             spawned++;
             if (finalWave) spawnT = (baby ? 4.5f : 2.4f) * (0.7f + random.nextFloat() * 0.6f);
@@ -512,7 +509,7 @@ public class GardenActivity extends Activity {
                     float half = b.kind == BIG ? 56 : 40;
                     if (s.x > b.x - half && s.x < b.x + half) {
                         b.hp -= 20;
-                        b.flash = 0.12f;
+                        b.k.hurt();
                         if (s.ice) b.slow = 4;
                         if (b.hp <= 0) killBug(b);
                         else sound(Sfx.HIT);
@@ -537,8 +534,8 @@ public class GardenActivity extends Activity {
         private void updateBugs(float dt) {
             for (int i = bugs.size() - 1; i >= 0; i--) {
                 Bug b = bugs.get(i);
+                b.k.update(dt);
                 if (b.die >= 0) { b.die += dt; if (b.die > 0.4f) bugs.remove(i); continue; }
-                b.flash = Math.max(0, b.flash - dt);
                 b.slow = Math.max(0, b.slow - dt);
                 float k = b.slow > 0 ? 0.5f : 1f;
                 b.phase += dt * k * (b.eating ? 1.6f : 1f);
@@ -551,7 +548,7 @@ public class GardenActivity extends Activity {
                         b.eating = true;
                         p.hp -= BITE[b.kind] * dt * k;
                         p.hurt = 0.15f;
-                        if ((int) (b.phase * 2.5f) != (int) ((b.phase - dt * k * 1.6f) * 2.5f) && random.nextInt(3) == 0) sound(Sfx.MUNCH);
+                        if ((int) (b.phase * 2.5f) != (int) ((b.phase - dt * k * 1.6f) * 2.5f) && random.nextInt(3) == 0) { sound(Sfx.MUNCH); b.k.poke(); }
                         if (p.hp <= 0) { grid[b.row][c] = null; leaves(cx, rowY(b.row), 8); sound(Sfx.GONE); }
                         break;
                     }
@@ -629,40 +626,34 @@ public class GardenActivity extends Activity {
         // ------------------------------------------------------------ 粒子
 
         private void bit(float x, float y, int color, boolean star, int n) {
-            for (int i = 0; i < n && bits.size() < 240; i++) {
-                Bit b = bitPool.isEmpty() ? new Bit() : bitPool.remove(bitPool.size() - 1);
-                double a = Math.PI * 2 * random.nextFloat();
-                float sp = 120 + random.nextFloat() * 260;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 150;
-                b.max = b.life = 0.4f + random.nextFloat() * 0.35f; b.color = color; b.star = star; b.size = star ? 30 : 7;
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, color, n, star ? Ui.Fx.STAR : Ui.Fx.DOT);
         }
 
         private void burst(float x, float y, int n, int color) {
-            for (int i = 0; i < n && bits.size() < 240; i++) {
-                Bit b = bitPool.isEmpty() ? new Bit() : bitPool.remove(bitPool.size() - 1);
-                double a = Math.PI * 2 * random.nextFloat();
-                float sp = 200 + random.nextFloat() * 380;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 200;
-                b.max = b.life = 0.5f + random.nextFloat() * 0.4f; b.color = color; b.star = i % 2 == 0; b.size = 26 + random.nextFloat() * 14;
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, color, (n + 1) / 2, Ui.Fx.STAR);
+            ui.fx.burst(x, y, color, n / 2, Ui.Fx.DOT);
         }
 
         private void leaves(float x, float y, int n) {
-            for (int i = 0; i < n && bits.size() < 240; i++) {
-                Bit b = bitPool.isEmpty() ? new Bit() : bitPool.remove(bitPool.size() - 1);
-                b.x = x + (random.nextFloat() - 0.5f) * 60; b.y = y;
-                b.vx = (random.nextFloat() - 0.5f) * 300; b.vy = -180 - random.nextFloat() * 260;
-                b.max = b.life = 0.45f + random.nextFloat() * 0.25f;
-                b.color = i % 2 == 0 ? Color.rgb(124, 179, 66) : Color.rgb(141, 110, 99); b.star = false; b.size = 8;
-                bits.add(b);
-            }
+            ui.fx.burst(x, y, Color.rgb(124, 179, 66), (n + 1) / 2, Ui.Fx.DOT);
+            ui.fx.burst(x, y, Color.rgb(141, 110, 99), n / 2, Ui.Fx.DOT);
         }
 
         private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.0f; pops.add(p);
+            ui.fx.text(x, y, s, color == Color.rgb(255, 241, 118) ? 0xFFFF8F00 : color, size);
+        }
+
+        /** 小虫：都换成共享角色库里的小怪物，靠颜色和耳朵区分种类。 */
+        private static Critter makeBug(int kind) {
+            Critter k;
+            switch (kind) {
+                case HOPPER: k = Critter.frog(); k.body = 0xFFAED581; k.belly = 0xFFF1F8E9; k.ears = Critter.EAR_ANTENNA; k.accent = 0xFFFFCA28; break;
+                case SHELL: k = Critter.monster(); k.body = 0xFF42A5F5; k.belly = 0xFFFFE082; k.ears = Critter.EAR_ANTENNA; k.accent = 0xFFFFD54F; break;
+                case BIG: k = Critter.monster(); k.body = 0xFFF48FB1; k.belly = 0xFFFCE4EC; k.ears = Critter.EAR_NONE; break;
+                default: k = Critter.slime(); k.body = 0xFF81C784; k.belly = 0xFFC8E6C9; k.ears = Critter.EAR_NONE; break;
+            }
+            k.rebuild();
+            return k;
         }
 
         // ------------------------------------------------------------ 缓动
@@ -677,6 +668,13 @@ public class GardenActivity extends Activity {
         private float s, ox, oy;
         private float X(float x) { return ox + x * s; }
         private float Y(float y) { return oy + y * s; }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            s = Math.min(w / W, h / H);
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
 
         @Override
         protected void onDraw(Canvas c) {
@@ -712,34 +710,9 @@ public class GardenActivity extends Activity {
                 c.drawCircle(X(g.x), Y(g.y), g.r * s * easeOutCubic(t), paint);
                 paint.setStyle(Paint.Style.FILL);
             }
-            for (int i = 0, n = bits.size(); i < n; i++) {
-                Bit b = bits.get(i);
-                int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
-                if (b.star) {
-                    text.setTextSize(b.size * s);
-                    text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", X(b.x), Y(b.y) + b.size * 0.35f * s, text);
-                } else {
-                    paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawCircle(X(b.x), Y(b.y), b.size * s, paint);
-                }
-            }
+            ui.fx.draw(c);
             drawTopBar(c);
             for (int i = 0, n = drops.size(); i < n; i++) drawDrop(c, drops.get(i));
-            for (int i = 0, n = pops.size(); i < n; i++) {   // 飘字：弹出 → 减速上浮 → 淡出
-                Pop p = pops.get(i);
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 60 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
             if (state == PLAY && finalWave && bannerT < 3) drawBanner(c);
             if (state != PLAY && cardT > 0) drawCard(c, w, h);
         }
@@ -798,25 +771,13 @@ public class GardenActivity extends Activity {
             if (state == TITLE) return;
             // 能量罐：固定宽度胶囊，数字靠左
             float shx = energyShake > 0 ? (float) Math.sin(energyShake * 40) * 8 * energyShake : 0;
-            String es = "☀ " + Math.round(shownEnergy);
-            float size = 42;
-            float ew = Math.max(pwV("☀ 8888", size), pwV(es, size));
-            float k = 1 + 0.08f * (float) Math.sin(energyPulse * Math.PI);
-            pill(c, X(ENX + shx), Y(ENY), es, size * s, Color.rgb(255, 241, 118), k, ew * s);
-            text.setTextSize(22 * s);
-            text.setColor(Color.argb(200, 255, 255, 255));
-            c.drawText("能量", X(ENX), Y(ENY + 62), text);
+            ui.pill(c, 22 + shx, ENY - 32, 236, "☀", String.valueOf(Math.round(shownEnergy)), 0xFFFFB300, energyPulse);
+            ui.label(c, "能量", 140, ENY + 66, 24, Color.WHITE, 0, Paint.Align.CENTER);
             // 卡片
             for (int i = 0, n = cardCount(); i < n; i++) drawCardSlot(c, i);
             // 右边：第几关 + 小虫进度 + 宝宝模式
-            String ls = "第 " + (level + 1) + " 关";
-            float lw = pwV("第 8 关", 40);
-            pill(c, X(1080 + lw / 2), Y(60), ls, 40 * s, Color.WHITE, 1, lw * s);
-            if (baby) {
-                String bs = "👶 宝宝模式";
-                float bw = pwV(bs, 34);
-                pill(c, X(1570 - bw / 2), Y(60), bs, 34 * s, Color.rgb(255, 205, 210), 1, bw * s);
-            }
+            ui.pill(c, 1060, 28, 220, "🌱", "第 " + (level + 1) + " 关", 0xFF7CB342, 0);
+            if (baby) ui.pill(c, 1300, 28, 270, "👶", "宝宝模式", 0xFF7E8CE0, 0);
             float bx = 1080, bw = 470, by = 128, bh = 22;
             paint.setColor(Color.argb(90, 0, 0, 0));
             rect.set(X(bx), Y(by), X(bx + bw), Y(by + bh));
@@ -831,11 +792,9 @@ public class GardenActivity extends Activity {
             path.reset(); path.moveTo(X(fx + 2), Y(by - 26)); path.lineTo(X(fx + 30), Y(by - 18)); path.lineTo(X(fx + 2), Y(by - 10)); path.close();
             c.drawPath(path, paint);
             // 小虫头像跟着进度走
-            c.save();
-            c.translate(X(bx + bw * Math.max(0.04f, shownProg)), Y(by + bh / 2 + 6));
-            c.scale(s * 0.36f, s * 0.36f);
-            drawSlime(c, Color.rgb(129, 199, 132), Color.rgb(102, 187, 106), 0, false);
-            c.restore();
+            progBug.face = -1;
+            progBug.pose = Toon.WALK;
+            progBug.draw(c, X(bx + bw * Math.max(0.04f, shownProg)), Y(by + bh + 14), 56 * s);
         }
 
         private void drawCardSlot(Canvas c, int i) {
@@ -844,12 +803,8 @@ public class GardenActivity extends Activity {
             float shx = cardShake[i] > 0 ? (float) Math.sin(cardShake[i] * 30) * 10 * cardShake[i] : 0;
             float x0 = 270 + i * 124 + shx, y0 = 30 - 14 * lift, cw = 112, ch = 140;
             boolean ok = kind == SHOVEL || (energy >= COST[kind] && cdLeft[kind] <= 0);
-            paint.setColor(Color.argb(60, 0, 0, 0));
-            rect.set(X(x0 + 4), Y(y0 + 8), X(x0 + cw + 4), Y(y0 + ch + 8));
-            c.drawRoundRect(rect, 16 * s, 16 * s, paint);
-            paint.setColor(kind == SHOVEL ? Color.rgb(215, 204, 200) : Color.rgb(255, 248, 225));
+            ui.panel(c, x0, y0, x0 + cw, y0 + ch, 16, kind == SHOVEL ? Color.rgb(215, 204, 200) : Color.rgb(255, 248, 225));
             rect.set(X(x0), Y(y0), X(x0 + cw), Y(y0 + ch));
-            c.drawRoundRect(rect, 16 * s, 16 * s, paint);
             c.save();
             c.clipRect(rect);
             c.translate(X(x0 + cw / 2), Y(y0 + 62));
@@ -926,12 +881,8 @@ public class GardenActivity extends Activity {
             if (t < 0.5f) x = W + 500 - (W / 2 + 500) * easeOutBack(t / 0.5f);
             else if (t < 2.4f) x = W / 2;
             else x = W / 2 - (W / 2 + 600) * easeInCubic((t - 2.4f) / 0.6f);
-            paint.setColor(Color.argb(190, 183, 28, 28));
-            rect.set(X(x - 420), Y(440), X(x + 420), Y(560));
-            c.drawRoundRect(rect, 60 * s, 60 * s, paint);
-            text.setTextSize(64 * s);
-            text.setColor(Color.WHITE);
-            c.drawText("一大波小虫来啦！", X(x), Y(522), text);
+            ui.panel(c, x - 420, 440, x + 420, 560, 60, 0xFFE53935);
+            ui.label(c, "一大波小虫来啦！", x, 522, 64, Color.WHITE, 0xFF8E1B1B, Paint.Align.CENTER);
         }
 
         private void drawDrop(Canvas c, Drop d) {
@@ -941,6 +892,8 @@ public class GardenActivity extends Activity {
             float x = X(d.x), y = Y(d.y), r = 26 * s * k;
             paint.setColor(Color.argb(90, 255, 241, 118));
             c.drawCircle(x, y, r * (1.5f + 0.1f * (float) Math.sin(time * 9)), paint);
+            paint.setColor(Toon.OUTLINE);
+            c.drawCircle(x, y, r + 3 * s * k, paint);
             paint.setColor(Color.rgb(255, 179, 0));
             c.drawCircle(x, y, r, paint);
             paint.setColor(Color.rgb(255, 213, 79));
@@ -965,6 +918,8 @@ public class GardenActivity extends Activity {
                 c.drawText("❄", x, y + 12 * s * k, text);
                 c.restore();
             } else {
+                paint.setColor(Toon.OUTLINE);
+                c.drawCircle(x, y, 18 * s * k, paint);
                 paint.setColor(Color.rgb(85, 139, 47));
                 c.drawCircle(x, y, 15 * s * k, paint);
                 paint.setColor(Color.rgb(156, 204, 101));
@@ -983,7 +938,11 @@ public class GardenActivity extends Activity {
             paint.setColor(Color.argb(60, 0, 0, 0));
             rect.set(-44, 30, 44, 46);
             c.drawOval(rect, paint);
+            paint.setColor(Toon.OUTLINE);   // 头顶小叶子的描边
+            rect.set(-10, -62, 26, -34);
+            c.drawOval(rect, paint);
             c.rotate(ang);
+            c.drawCircle(0, 0, 44, paint);
             paint.setColor(Color.rgb(161, 136, 127));
             c.drawCircle(0, 0, 40, paint);
             paint.setColor(Color.rgb(215, 204, 200));
@@ -995,6 +954,8 @@ public class GardenActivity extends Activity {
             c.drawCircle(0, 0, 8, paint);
             paint.setStyle(Paint.Style.FILL);
             c.rotate(-ang);
+            paint.setColor(Color.argb(70, 255, 255, 255));
+            c.drawCircle(-14, -16, 8, paint);
             paint.setColor(Color.rgb(104, 159, 56));   // 头顶的小叶子
             rect.set(-6, -58, 22, -38);
             c.drawOval(rect, paint);
@@ -1018,22 +979,36 @@ public class GardenActivity extends Activity {
 
         /** 植物：原点在格子中间，大约占 ±60 的范围。p 为 null 时画成卡片上的样子。 */
         private void drawPlant(Canvas c, int kind, Plant p, float seed) {
+            // 统一画风：先把整棵植物用深色描边笔画粗一圈，再正常填色
+            ol = true;
+            paint.setStyle(Paint.Style.FILL_AND_STROKE);
+            paint.setStrokeWidth(8);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            plantBody(c, kind, p, seed);
+            ol = false;
+            paint.setStyle(Paint.Style.FILL);
+            plantBody(c, kind, p, seed);
+        }
+
+        private void col(int color) { paint.setColor(ol ? Toon.OUTLINE : color); }
+
+        private void plantBody(Canvas c, int kind, Plant p, float seed) {
             float sway = (float) Math.sin(time * 2.2f + seed * 0.01f) * 3;
             float shot = p == null ? 0 : p.shot;
             switch (kind) {
                 case BERRY: {
                     c.save();
                     c.rotate(sway, 0, 45);
-                    paint.setColor(Color.rgb(85, 139, 47));
+                    col(Color.rgb(85, 139, 47));
                     c.drawCircle(-26, 14, 30, paint);
                     c.drawCircle(26, 14, 30, paint);
-                    paint.setColor(Color.rgb(104, 159, 56));
+                    col(Color.rgb(104, 159, 56));
                     c.drawCircle(0, -10, 36, paint);
                     c.drawCircle(-22, 22, 24, paint);
                     c.drawCircle(22, 22, 24, paint);
                     boolean ready = p != null && p.t < 1.5f;
                     float br = 9 + (ready ? 3 * (float) Math.abs(Math.sin(time * 8)) : 0) + shot * 4;
-                    paint.setColor(ready ? Color.rgb(255, 202, 40) : Color.rgb(255, 167, 38));
+                    col(ready ? Color.rgb(255, 202, 40) : Color.rgb(255, 167, 38));
                     c.drawCircle(-30, -6, br, paint);
                     c.drawCircle(30, -4, br, paint);
                     c.drawCircle(-12, -36, br, paint);
@@ -1047,10 +1022,10 @@ public class GardenActivity extends Activity {
                 case POPPER:
                 case ICE: {
                     boolean ice = kind == ICE;
-                    paint.setColor(Color.rgb(85, 139, 47));
+                    col(Color.rgb(85, 139, 47));
                     rect.set(-6, -10, 6, 46);
                     c.drawRect(rect, paint);
-                    paint.setColor(Color.rgb(124, 179, 66));
+                    col(Color.rgb(124, 179, 66));
                     rect.set(-38, 26, -2, 44); c.drawOval(rect, paint);
                     rect.set(2, 26, 38, 44); c.drawOval(rect, paint);
                     c.save();
@@ -1059,37 +1034,37 @@ public class GardenActivity extends Activity {
                     float hk = 1 + 0.12f * shot;
                     c.scale(hk, 2 - hk, 0, -22);
                     if (ice) {
-                        paint.setColor(Color.rgb(179, 229, 252));
+                        col(Color.rgb(179, 229, 252));
                         for (int i = 0; i < 6; i++) {
                             double a = i * Math.PI / 3 + time * 0.6;
                             c.drawCircle((float) Math.cos(a) * 28, -24 + (float) Math.sin(a) * 28, 17, paint);
                         }
-                        paint.setColor(Color.rgb(129, 212, 250));
+                        col(Color.rgb(129, 212, 250));
                         rect.set(18, -34, 54, -12);
                         c.drawRoundRect(rect, 10, 10, paint);
-                        paint.setColor(Color.rgb(1, 87, 155));
+                        col(Color.rgb(1, 87, 155));
                         c.drawCircle(52, -23, 6, paint);
-                        paint.setColor(Color.WHITE);
+                        col(Color.WHITE);
                         c.drawCircle(0, -24, 24, paint);
                     } else {
-                        paint.setColor(Color.rgb(124, 179, 66));
+                        col(Color.rgb(124, 179, 66));
                         rect.set(14, -38, 62, -8);
                         c.drawRoundRect(rect, 14, 14, paint);
-                        paint.setColor(Color.rgb(156, 204, 101));
+                        col(Color.rgb(156, 204, 101));
                         c.drawCircle(0, -24, 32, paint);
-                        paint.setColor(Color.rgb(51, 105, 30));
+                        col(Color.rgb(51, 105, 30));
                         c.drawCircle(60, -23, 9, paint);
-                        paint.setColor(Color.rgb(104, 159, 56));   // 头顶小叶
+                        col(Color.rgb(104, 159, 56));   // 头顶小叶
                         rect.set(-30, -66, -4, -48);
                         c.drawOval(rect, paint);
                     }
-                    paint.setColor(Color.WHITE);
+                    col(Color.WHITE);
                     c.drawCircle(2, -32, 10, paint);
-                    paint.setColor(Color.rgb(33, 33, 33));
+                    col(Color.rgb(33, 33, 33));
                     c.drawCircle(5, -32, 6, paint);
-                    paint.setColor(Color.WHITE);
+                    col(Color.WHITE);
                     c.drawCircle(7, -34, 2, paint);
-                    paint.setColor(Color.argb(140, 255, 138, 128));
+                    col(Color.argb(140, 255, 138, 128));
                     c.drawCircle(-14, -16, 6, paint);
                     c.restore();
                     break;
@@ -1098,24 +1073,24 @@ public class GardenActivity extends Activity {
                     float f = p == null ? 1 : p.hp / p.max;
                     c.save();
                     c.rotate(sway * 0.4f, 0, 45);
-                    paint.setColor(Color.rgb(46, 125, 50));
+                    col(Color.rgb(46, 125, 50));
                     for (int i = 0; i < 7; i++) {
                         double a = Math.PI + i * Math.PI / 6;
                         if (f < 0.35f && i % 2 == 1) continue;   // 被啃得少了几片
                         c.drawCircle((float) Math.cos(a) * 44, 6 + (float) Math.sin(a) * 44, 22, paint);
                     }
-                    paint.setColor(Color.rgb(67, 160, 71));
+                    col(Color.rgb(67, 160, 71));
                     rect.set(-56, -36, 56, 50);
                     c.drawRoundRect(rect, 44, 44, paint);
-                    paint.setColor(Color.rgb(102, 187, 106));
+                    col(Color.rgb(102, 187, 106));
                     c.drawCircle(-24, -14, 10, paint);
                     if (f > 0.6f) { drawEyes(c, 0, 0, 9, false); smile(c, 0, 18, 12); }
                     else {   // 担心的表情
                         drawEyes(c, 0, 2, 8, false);
-                        paint.setColor(Color.rgb(33, 33, 33));
+                        col(Color.rgb(33, 33, 33));
                         rect.set(-8, 18, 8, 30);
                         c.drawOval(rect, paint);
-                        paint.setColor(Color.rgb(129, 212, 250));
+                        col(Color.rgb(129, 212, 250));
                         c.drawCircle(30, -6, 5, paint);
                     }
                     c.restore();
@@ -1126,21 +1101,21 @@ public class GardenActivity extends Activity {
                     float k = 1 + 0.3f * easeInCubic(Math.min(1, fuse)) + (fuse > 0 ? 0.04f * (float) Math.sin(time * 40) : 0);
                     c.save();
                     c.scale(k, k, 0, 10);
-                    paint.setColor(Color.rgb(85, 139, 47));
+                    col(Color.rgb(85, 139, 47));
                     rect.set(-4, -48, 4, -26);
                     c.drawRect(rect, paint);
-                    paint.setColor(Color.rgb(124, 179, 66));
+                    col(Color.rgb(124, 179, 66));
                     rect.set(2, -52, 32, -36);
                     c.drawOval(rect, paint);
-                    paint.setColor(fuse > 0 && (int) (time * 12) % 2 == 0 ? Color.rgb(255, 82, 82) : Color.rgb(198, 40, 40));
+                    col(fuse > 0 && (int) (time * 12) % 2 == 0 ? Color.rgb(255, 82, 82) : Color.rgb(198, 40, 40));
                     c.drawCircle(0, 6, 38, paint);
-                    paint.setColor(Color.argb(150, 255, 255, 255));
+                    col(Color.argb(150, 255, 255, 255));
                     c.drawCircle(-14, -10, 9, paint);
                     drawEyes(c, 0, 2, 7, false);
-                    paint.setColor(Color.rgb(33, 33, 33));
+                    col(Color.rgb(33, 33, 33));
                     rect.set(-7, 16, 7, 26);
                     c.drawOval(rect, paint);
-                    if (fuse > 0) {
+                    if (fuse > 0 && !ol) {
                         text.setTextSize(30);
                         text.setColor(Color.rgb(255, 241, 118));
                         c.drawText("✦", 0, -50, text);
@@ -1157,162 +1132,62 @@ public class GardenActivity extends Activity {
         private void drawShovel(Canvas c) {
             c.save();
             c.rotate(-30);
-            paint.setColor(Color.rgb(141, 110, 99));
+            col(Color.rgb(141, 110, 99));
             rect.set(-7, -60, 7, 10);
             c.drawRoundRect(rect, 6, 6, paint);
             rect.set(-18, -70, 18, -56);
             c.drawRoundRect(rect, 7, 7, paint);
-            paint.setColor(Color.rgb(176, 190, 197));
+            col(Color.rgb(176, 190, 197));
             path.reset();
             path.moveTo(-24, 8); path.lineTo(24, 8); path.lineTo(18, 44); path.quadTo(0, 66, -18, 44); path.close();
             c.drawPath(path, paint);
-            paint.setColor(Color.rgb(236, 239, 241));
+            col(Color.rgb(236, 239, 241));
             rect.set(-14, 14, -6, 40);
             c.drawRoundRect(rect, 4, 4, paint);
             c.restore();
         }
 
         private void drawBug(Canvas c, Bug b) {
-            float y = rowY(b.row) + 6;
             float k = 1, rot = 0;
             if (b.die >= 0) { float t = Math.min(1, b.die / 0.4f); k = 1 - easeInCubic(t); rot = t * 300; }
+            Critter cr = b.k;
+            cr.pose = b.die >= 0 ? Toon.HURT : b.eating ? Toon.IDLE : b.kind == HOPPER ? Toon.RUN : Toon.WALK;
+            cr.walkSpeed = b.slow > 0 ? 0.5f : 1f;
+            float size = (b.kind == BIG ? 150 : b.kind == SHELL ? 112 : 100) * s;
             c.save();
-            c.translate(X(b.x), Y(y));
-            c.scale(s * k, s * k);
-            c.rotate(rot);
-            if (b.eating) c.rotate((float) Math.sin(b.phase * 14) * 6, 0, 40);
-            paint.setColor(Color.argb(50, 0, 0, 0));
-            rect.set(-44, 38, 44, 52);
-            c.drawOval(rect, paint);
-            switch (b.kind) {
-                case SLIME: drawSlime(c, Color.rgb(129, 199, 132), Color.rgb(102, 187, 106), b.phase, b.eating); break;
-                case BIG:
-                    c.scale(1.45f, 1.45f, 0, 44);
-                    drawSlime(c, Color.rgb(244, 143, 177), Color.rgb(236, 64, 122), b.phase, b.eating);
-                    paint.setColor(Color.rgb(255, 213, 79));   // 小花帽
-                    for (int i = 0; i < 5; i++) {
-                        double a = i * Math.PI * 2 / 5;
-                        c.drawCircle(10 + (float) Math.cos(a) * 9, -22 + (float) Math.sin(a) * 9, 6, paint);
-                    }
-                    paint.setColor(Color.rgb(255, 112, 67));
-                    c.drawCircle(10, -22, 5, paint);
-                    break;
-                case HOPPER: drawHopper(c, b.phase); break;
-                case SHELL: drawShell(c, b.phase, b.eating); break;
-            }
-            if (b.flash > 0) {
-                paint.setColor(Color.argb((int) (160 * b.flash / 0.12f), 255, 255, 255));
-                c.drawCircle(0, 10, 40, paint);
+            c.translate(X(b.x), Y(rowY(b.row) + 50));
+            c.scale(k, k);
+            c.rotate(rot, 0, -size * 0.35f);
+            if (b.eating) c.rotate((float) Math.sin(b.phase * 14) * 6, 0, -size * 0.1f);
+            else if (b.kind == HOPPER && b.die < 0) c.translate(0, -(float) Math.abs(Math.sin(b.phase * 5)) * 18 * s);
+            cr.draw(c, 0, 0, size);
+            if (b.kind == BIG) {   // 小花帽
+                float hy = -size * 0.74f;
+                paint.setColor(Toon.OUTLINE);
+                for (int i = 0; i < 5; i++) {
+                    double a = i * Math.PI * 2 / 5;
+                    c.drawCircle((float) Math.cos(a) * 13 * s, hy + (float) Math.sin(a) * 13 * s, 11 * s, paint);
+                }
+                paint.setColor(Color.rgb(255, 213, 79));
+                for (int i = 0; i < 5; i++) {
+                    double a = i * Math.PI * 2 / 5;
+                    c.drawCircle((float) Math.cos(a) * 13 * s, hy + (float) Math.sin(a) * 13 * s, 8 * s, paint);
+                }
+                paint.setColor(Color.rgb(255, 112, 67));
+                c.drawCircle(0, hy, 7 * s, paint);
             }
             if (b.slow > 0) {
                 paint.setColor(Color.argb(70, 129, 212, 250));
-                c.drawCircle(0, 10, 42, paint);
-                text.setTextSize(26);
+                c.drawCircle(0, -size * 0.36f, size * 0.46f, paint);
+                text.setTextSize(28 * s);
                 text.setColor(Color.rgb(225, 245, 254));
-                c.drawText("❄", 26, -30, text);
+                c.drawText("❄", size * 0.3f, -size * 0.7f, text);
             }
             c.restore();
-        }
-
-        /** 果冻史莱姆：原点在身体中间，脚底在 y=44。面朝左。 */
-        private void drawSlime(Canvas c, int body, int dark, float phase, boolean eating) {
-            float q = (float) Math.sin(phase * 6) * 0.07f;
-            c.save();
-            c.scale(1 + q, 1 - q, 0, 44);
-            paint.setColor(dark);
-            rect.set(-42, -20, 42, 46);
-            c.drawRoundRect(rect, 40, 34, paint);
-            paint.setColor(body);
-            rect.set(-38, -24, 38, 40);
-            c.drawRoundRect(rect, 38, 32, paint);
-            paint.setColor(Color.argb(150, 255, 255, 255));
-            rect.set(-26, -16, -10, 0);
-            c.drawOval(rect, paint);
-            paint.setColor(Color.WHITE);
-            c.drawCircle(-16, 6, 9, paint);
-            c.drawCircle(6, 6, 9, paint);
-            paint.setColor(Color.rgb(33, 33, 33));
-            c.drawCircle(-19, 7, 5, paint);
-            c.drawCircle(3, 7, 5, paint);
-            paint.setColor(Color.rgb(56, 142, 60));
-            if (eating && Math.sin(phase * 14) > 0) {
-                rect.set(-18, 18, -2, 30);
-                paint.setColor(Color.rgb(33, 33, 33));
-                c.drawOval(rect, paint);
-            } else {
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(3);
-                paint.setColor(Color.rgb(33, 33, 33));
-                rect.set(-18, 14, -4, 24);
-                c.drawArc(rect, 20, 140, false, paint);
-                paint.setStyle(Paint.Style.FILL);
-            }
-            c.restore();
-        }
-
-        /** 蹦蹦虫：一跳一跳的绿色小虫。 */
-        private void drawHopper(Canvas c, float phase) {
-            float hop = -(float) Math.abs(Math.sin(phase * 5)) * 18;
-            c.translate(0, hop);
-            paint.setColor(Color.rgb(104, 159, 56));   // 后腿
-            paint.setStrokeWidth(6);
-            float leg = (float) Math.sin(phase * 10) * 6;
-            c.drawLine(18, 10, 34, 34 + leg, paint);
-            c.drawLine(34, 34 + leg, 22, 44, paint);
-            c.drawLine(-4, 18, -10, 44, paint);
-            paint.setColor(Color.rgb(174, 213, 129));
-            rect.set(-30, -6, 40, 28);
-            c.drawOval(rect, paint);
-            paint.setColor(Color.rgb(156, 204, 101));
-            rect.set(-4, -12, 44, 14);
-            c.drawOval(rect, paint);
-            paint.setColor(Color.rgb(197, 225, 165));
-            c.drawCircle(-30, 2, 20, paint);
-            paint.setColor(Color.rgb(85, 139, 47));   // 触角
-            paint.setStrokeWidth(3);
-            c.drawLine(-34, -14, -48, -38, paint);
-            c.drawLine(-26, -16, -30, -40, paint);
-            paint.setColor(Color.rgb(255, 202, 40));
-            c.drawCircle(-48, -38, 5, paint);
-            c.drawCircle(-30, -40, 5, paint);
-            paint.setColor(Color.WHITE);
-            c.drawCircle(-36, -2, 10, paint);
-            paint.setColor(Color.rgb(33, 33, 33));
-            c.drawCircle(-39, -1, 6, paint);
-            paint.setColor(Color.WHITE);
-            c.drawCircle(-41, -3, 2, paint);
-            paint.setColor(Color.argb(150, 255, 138, 128));
-            c.drawCircle(-24, 10, 5, paint);
-        }
-
-        /** 硬壳虫：蓝色带黄点的圆壳，走得慢、很耐打。 */
-        private void drawShell(Canvas c, float phase, boolean eating) {
-            float step = (float) Math.sin(phase * 8) * 5;
-            paint.setColor(Color.rgb(55, 71, 79));
-            paint.setStrokeWidth(5);
-            for (int i = -1; i <= 1; i++) c.drawLine(i * 18, 30, i * 18 + (i % 2 == 0 ? step : -step), 46, paint);
-            paint.setColor(Color.rgb(69, 90, 100));
-            c.drawCircle(-38, 18, 17, paint);
-            paint.setColor(Color.rgb(30, 136, 229));
-            rect.set(-34, -26, 42, 50);
-            c.drawArc(rect, 180, 180, true, paint);
-            rect.set(-34, 8, 42, 34);
-            c.drawRoundRect(rect, 12, 12, paint);
-            paint.setColor(Color.rgb(100, 181, 246));
-            rect.set(-24, -18, 0, -4);
-            c.drawOval(rect, paint);
-            paint.setColor(Color.rgb(255, 213, 79));
-            c.drawCircle(14, -4, 7, paint);
-            c.drawCircle(-6, 16, 6, paint);
-            c.drawCircle(26, 18, 6, paint);
-            paint.setColor(Color.WHITE);
-            c.drawCircle(-44, 14, 6, paint);
-            paint.setColor(Color.rgb(33, 33, 33));
-            c.drawCircle(-46, 15, 3.5f, paint);
-            if (eating && Math.sin(phase * 14) > 0) c.drawCircle(-50, 26, 4, paint);
         }
 
         private void drawEyes(Canvas c, float cx, float cy, float r, boolean closed) {
+            if (ol) return;
             for (int sd = -1; sd <= 1; sd += 2) {
                 float ex = cx + sd * r * 1.6f;
                 if (closed) {
@@ -1330,6 +1205,7 @@ public class GardenActivity extends Activity {
         }
 
         private void smile(Canvas c, float cx, float cy, float r) {
+            if (ol) return;
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(3);
             paint.setColor(Color.rgb(33, 33, 33));
@@ -1338,91 +1214,41 @@ public class GardenActivity extends Activity {
             paint.setStyle(Paint.Style.FILL);
         }
 
-        // ------------------------------------------------------------ HUD 和卡片
-
-        /** cx, cy, size, pwFixed 都是屏幕坐标。固定宽度时文字靠左，数字变化不挪动。 */
-        private void pill(Canvas c, float cx, float cy, String str, float size, int fg, float k, float pwFixed) {
-            text.setTextSize(size);
-            float pw = pwFixed > 0 ? pwFixed : text.measureText(str) + size * 1.4f, ph = size * 1.7f;
-            c.save();
-            c.scale(k, k, cx, cy);
-            paint.setColor(Color.argb(90, 0, 0, 0));
-            rect.set(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2);
-            c.drawRoundRect(rect, ph / 2, ph / 2, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);
-            c.drawText(str, cx - pw / 2 + size * 0.7f, cy + size * 0.36f, text);
-            text.setTextAlign(Paint.Align.CENTER);
-            c.restore();
-        }
-
-        /** 按虚拟坐标量胶囊宽度。 */
-        private float pwV(String str, float size) { text.setTextSize(size); return text.measureText(str) + size * 1.4f; }
+        // ------------------------------------------------------------ 卡片
 
         private void drawCard(Canvas c, int w, int h) {
             float t = Math.max(0, cardT);
-            paint.setColor(Color.argb((int) (110 * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = w * 0.56f, ch = h * 0.58f, cx = w / 2f, cy = h * 0.55f, rad = h * 0.04f;
-            c.save();
-            c.translate(0, (1 - e) * h * 0.12f);
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, cx, cy);
-            paint.setColor(Color.argb(240, 38, 50, 30));
-            rect.set(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
-            c.drawRoundRect(rect, rad, rad, paint);
-            float y = cy - ch / 2;
-            String title, sub, l1, l2 = null, hint;
-            int tc = Color.rgb(178, 255, 89);
+            String title, sub, l1, l2 = null, btn;
+            int tc = 0xFF558B2F, accent = 0xFF7CB342;
             int starsShow = -1;
             if (state == TITLE) {
                 title = "花园保卫战"; sub = "◀  第 " + (levelSel + 1) + " 关  ▶";
                 starsShow = stars[levelSel];
                 l1 = "种下小植物，挡住搞怪小虫！";
                 l2 = "方向键移动 · OK 种下 · 最上面按 ▲ 换卡片";
-                hint = "按 OK 键开始";
+                btn = "OK 开始";
             } else if (state == PAUSE) {
-                title = "暂停"; tc = Color.rgb(255, 213, 79); sub = "第 " + (level + 1) + " 关";
-                l1 = "◀ 重新开始这一关　　再按 返回 退出"; hint = "按 OK 键继续";
+                title = "暂停"; tc = 0xFFFF8F00; accent = 0xFFFFB300; sub = "第 " + (level + 1) + " 关";
+                l1 = "◀ 重新开始这一关　　再按 返回 退出"; btn = "OK 继续";
             } else if (state == WIN) {
-                title = lastLevelDone ? "全部过关！" : "过关啦！"; tc = Color.WHITE; sub = "";
+                title = lastLevelDone ? "全部过关！" : "过关啦！"; tc = 0xFFFF7043; accent = 0xFFFF8A65; sub = "";
                 starsShow = winStars;
                 l1 = lastLevelDone ? "你是最棒的花园小卫士！" : (level + 1 < LEVELS && LV_CARDS[level + 1] > LV_CARDS[level] ? "下一关有新植物：" + PNAME[LV_CARDS[level + 1] - 1] + "！" : "小虫都变成星星啦");
                 l2 = "◀ 再玩一次这关";
-                hint = lastLevelDone ? "按 OK 再玩一次" : "按 OK 去下一关";
+                btn = lastLevelDone ? "OK 再玩一次" : "OK 去下一关";
             } else {
-                title = "差一点点！"; tc = Color.WHITE; sub = "有只小虫溜进家啦";
-                l1 = "多种几棵莓果丛，能量会更多哦"; hint = "真棒！按 OK 再来一次吧";
+                title = "差一点点！"; tc = 0xFF5C6BC0; accent = 0xFF7986CB; sub = "有只小虫溜进家啦";
+                l1 = "多种几棵莓果丛，能量会更多哦"; l2 = "真棒！再来一次吧"; btn = "OK 再来一次";
             }
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setColor(tc);
-            text.setTextSize(h * 0.085f);
-            c.drawText(title, cx, y + ch * 0.18f, text);
-            if (starsShow >= 0) {
-                text.setTextSize(h * 0.065f);
-                for (int i = 0; i < 3; i++) {
-                    float sk = 1;
-                    if (state == WIN) sk = easeOutBack(Math.max(0, Math.min(1, (cardT - 0.3f * i) * 3 + 0.0f)));
-                    c.save();
-                    float sx = cx + (i - 1) * h * 0.08f, sy = y + ch * (state == WIN ? 0.35f : 0.47f);
-                    c.scale(sk, sk, sx, sy - h * 0.02f);
-                    text.setColor(i < starsShow ? Color.rgb(255, 213, 79) : Color.argb(80, 255, 255, 255));
-                    c.drawText("★", sx, sy, text);
-                    c.restore();
-                }
-            }
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(h * 0.05f);
-            if (sub.length() > 0) c.drawText(sub, cx, y + ch * 0.34f, text);
-            text.setTextSize(h * 0.03f);
-            text.setColor(Color.argb(220, 255, 255, 255));
-            c.drawText(l1, cx, y + ch * 0.57f, text);
-            if (l2 != null) c.drawText(l2, cx, y + ch * 0.65f, text);
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), cx, y + ch * 0.75f, text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(h * 0.045f);
-            c.drawText(hint, cx, y + ch * 0.9f, text);
-            c.restore();
+            ui.beginCard(c, t, 940, 620, accent);
+            ui.title(c, title, 800, 262, 78, tc);
+            if (sub.length() > 0) ui.center(c, sub, 800, 335, 44, 0xFF6D5A63);
+            if (starsShow >= 0) ui.stars(c, 800, state == WIN ? 360 : 410, starsShow, 3, state == WIN ? t : 9);
+            ui.center(c, l1, 800, 500, 32, 0xFF6D5A63);
+            if (l2 != null) ui.center(c, l2, 800, 548, 28, 0xFF8D7B83);
+            ui.hints(c, 612, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+            ui.button(c, 800, 690, 340, 80, btn, accent, 1);
+            ui.endCard(c);
         }
     }
 }

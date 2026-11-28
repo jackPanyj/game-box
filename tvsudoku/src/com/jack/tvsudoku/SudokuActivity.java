@@ -102,7 +102,6 @@ public class SudokuActivity extends Activity {
         private static final float SX = 990, SW = 470;
 
         static final class Bit { float x, y, vx, vy, rot, vr, life, max, size; int color; }
-        static final class Pop { float x, y, age, life, size; String s; int color; }
 
         private final boolean baby = KidCare.baby();
         private final String modeKey = baby ? "_baby" : "";
@@ -113,7 +112,10 @@ public class SudokuActivity extends Activity {
         private final Paint emoji = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF(), rect2 = new RectF();
         private final ArrayList<Bit> bits = new ArrayList<>(), bitPool = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
+        private final Ui ui = new Ui();
+        private final Toon kid = new Toon();          // 卡片上的吉祥物
+        private final Critter pet = Critter.dog();
+        private final float[] menuF = new float[4];   // 暂停菜单按钮的聚焦缓动
         private Sfx sfx = new Sfx();
         private Music music = new Music();
         private boolean soundOn, musicOn, hidden, frameScheduled, newRecord;
@@ -134,7 +136,7 @@ public class SudokuActivity extends Activity {
         private int pSel;
         private float pickT, psx, psy, psw, psh;
         // 缓动：选框位置、卡片、庆祝
-        private float kx = -1, ky, kw, kh, wiggle = 9, cardT, celebT, winT, time, chipX = -1, menuX = -1;
+        private float kx = -1, ky, kw, kh, wiggle = 9, cardT, celebT, time, chipX = -1;
         private long lastMoveAt;
         private Shader bg;
         private int bgH = -1;
@@ -150,6 +152,9 @@ public class SudokuActivity extends Activity {
             text.setFontFeatureSettings("tnum");   // 等宽数字，计时变化时不晃
             text.setTextAlign(Paint.Align.CENTER);
             emoji.setTextAlign(Paint.Align.CENTER);
+            kid.hat = Toon.HAT_BEANIE; kid.hatColor = 0xFFFFCA28; kid.shirt = 0xFF7E57C2; kid.pants = 0xFF455A64;
+            kid.rebuild();
+            pet.face = -1;
             setFocusable(true);
             newPuzzle();
         }
@@ -179,7 +184,7 @@ public class SudokuActivity extends Activity {
             cur = (n / 2) * n + n / 2; side = -1;
             hints = 0; playTime = 0; picking = false; pickT = 0; pencil = false;
             kx = -1; chipX = -1;
-            bits.clear(); pops.clear();
+            bits.clear(); ui.fx.clear();
         }
 
         private boolean editable(int i) { return !given[i] && !hinted[i]; }
@@ -324,7 +329,7 @@ public class SudokuActivity extends Activity {
 
         void onLeave() {
             hidden = true;
-            if (state == PLAY) { state = PAUSE; cardT = 0; menuSel = 0; menuX = -1; }
+            if (state == PLAY) { state = PAUSE; cardT = 0; menuSel = 0; }
             if (music != null) music.pause();
         }
 
@@ -335,7 +340,7 @@ public class SudokuActivity extends Activity {
         boolean back() {
             if (state == PLAY) {
                 if (picking) { closePicker(); return false; }
-                state = PAUSE; cardT = 0; menuSel = 0; menuX = -1;
+                state = PAUSE; cardT = 0; menuSel = 0;
                 if (music != null) music.pause();
                 sound(Sfx.CLICK);
                 return false;
@@ -401,7 +406,7 @@ public class SudokuActivity extends Activity {
                 if (state == TITLE) {
                     int np = preset + dx;
                     if (np < 0 || np >= presetCount()) sound(Sfx.BUMP);
-                    else { preset = np; newPuzzle(); sound(Sfx.CLICK); }   // 背后的棋盘跟着换成预览
+                    else { preset = np; newPuzzle(); sound(Sfx.CLICK); kid.poke(); pet.poke(); }   // 背后的棋盘跟着换成预览
                 } else if (state == PAUSE) {
                     menuSel = (menuSel + dx + 4) % 4; sound(Sfx.CLICK);
                 }
@@ -420,7 +425,7 @@ public class SudokuActivity extends Activity {
                     else { state = TITLE; cardT = 0; chipX = -1; sound(Sfx.CLICK); }
                     break;
                 case WIN:
-                    if (cardT > 0.3f) startGame(true);
+                    if (cardT > 0.12f) startGame(true);
                     break;
             }
         }
@@ -521,9 +526,13 @@ public class SudokuActivity extends Activity {
 
         private void update(float dt) {
             time += dt;
-            cardT = Math.min(1, cardT + dt / 0.38f);
+            cardT = Math.min(30, cardT + dt);   // 卡片出现后的秒数（Ui.beginCard 做缓动）
             wiggle += dt;
-            for (int i = pops.size() - 1; i >= 0; i--) { Pop p = pops.get(i); p.age += dt; if (p.age >= p.life) pops.remove(i); }
+            ui.fx.update(dt);
+            for (int i = 0; i < 4; i++) menuF[i] = Ui.approach(menuF[i], i == menuSel ? 1 : 0, 14, dt);
+            kid.pose = state == WIN ? (lastStars >= 2 ? Toon.HAPPY : Toon.THINK) : state == PAUSE ? Toon.SIT : Toon.WAVE;
+            pet.pose = state == WIN ? Toon.HAPPY : state == PAUSE ? Toon.SLEEP : Toon.IDLE;
+            kid.update(dt); pet.update(dt);
             for (int i = bits.size() - 1; i >= 0; i--) {
                 Bit b = bits.get(i);
                 b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 500 * dt; b.vx *= 1 - dt * 0.8f; b.rot += b.vr * dt;
@@ -538,10 +547,9 @@ public class SudokuActivity extends Activity {
             for (int i = 0; i < n; i++) { flashRow[i] += dt; flashCol[i] += dt; flashBox[i] += dt; }
             pickT = picking ? Math.min(1, pickT + dt / 0.26f) : Math.max(0, pickT - dt / 0.16f);
             if (state == PLAY) playTime += dt;
-            winT += dt;
             if (state == CELEBRATE) {
                 celebT += dt;
-                if (celebT > 2.0f) { state = WIN; cardT = 0; winT = 0; }
+                if (celebT > 2.0f) { state = WIN; cardT = 0; kid.land(1); pet.land(1); }
             }
             // 选框缓动滑到目标位置
             float tx, ty, tw, th;
@@ -554,27 +562,14 @@ public class SudokuActivity extends Activity {
 
         private Bit bit() { return bitPool.isEmpty() ? new Bit() : bitPool.remove(bitPool.size() - 1); }
 
-        private void sparks(float x, float y, int cnt, int color) {
-            for (int i = 0; i < cnt && bits.size() < 220; i++) {
-                Bit b = bit();
-                double a = random.nextFloat() * Math.PI * 2;
-                float sp = 150 + random.nextFloat() * 260;
-                b.x = x; b.y = y; b.vx = (float) Math.cos(a) * sp; b.vy = (float) Math.sin(a) * sp - 120;
-                b.rot = 0; b.vr = 300; b.size = 8 + random.nextFloat() * 5;
-                b.max = b.life = 0.5f + random.nextFloat() * 0.3f; b.color = color;
-                bits.add(b);
-            }
-        }
+        private void sparks(float x, float y, int cnt, int color) { ui.fx.burst(x, y, color, cnt); }
 
-        private void pop(float x, float y, String s, int color, float size) {
-            Pop p = new Pop(); p.x = x; p.y = y; p.s = s; p.color = color; p.size = size; p.life = 1.1f; pops.add(p);
-        }
+        private void pop(float x, float y, String str, int color, float size) { ui.fx.text(x, y, str, color, size); }
 
         // ------------------------------------------------------------ 缓动
 
         private static float easeOutCubic(float t) { float u = 1 - t; return 1 - u * u * u; }
         private static float easeInCubic(float t) { return t * t * t; }
-        private static float easeInOutCubic(float t) { return t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2; }
         private static float easeOutBack(float t) { float c1 = 1.70158f, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; }
         private static float clamp01(float t) { return t < 0 ? 0 : t > 1 ? 1 : t; }
 
@@ -589,10 +584,15 @@ public class SudokuActivity extends Activity {
         private float sideY(int i) { return 330 + i * 130; }
 
         @Override
-        protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
             s = Math.min(w / W, h / H);
             ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            ui.frame(s, ox, oy, w, h);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
             if (bgH != h) {
                 bg = new LinearGradient(0, 0, 0, h, new int[]{Color.rgb(38, 50, 92), Color.rgb(62, 72, 128), Color.rgb(96, 88, 150)},
                         null, Shader.TileMode.CLAMP);
@@ -622,21 +622,9 @@ public class SudokuActivity extends Activity {
                 c.drawRoundRect(rect, 3 * s, 3 * s, paint);
                 c.restore();
             }
-            for (Pop p : pops) {   // 飘字：弹出 → 减速上浮 → 淡出
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float y = p.y - 60 * easeOutCubic(t);
-                int a = (int) (255 * (t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f));
-                text.setTextSize(p.size * s);
-                c.save();
-                c.scale(k, k, X(p.x), Y(y));
-                text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
-                text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
-                c.restore();
-            }
+            ui.fx.draw(c);
             drawHud(c);
-            if (state == TITLE || state == PAUSE || state == WIN) drawCard(c, w, h);
+            if (state == TITLE || state == PAUSE || state == WIN) drawCard(c);
         }
 
         private void drawBoard(Canvas c) {
@@ -645,6 +633,10 @@ public class SudokuActivity extends Activity {
             paint.setColor(Color.argb(70, 0, 0, 0));
             rect.set(X(GX - 14), Y(GY - 6), X(GX + GS + 14), Y(GY + GS + 22));
             c.drawRoundRect(rect, 26 * s, 26 * s, paint);
+            float o = 4 * s;   // 深色描边
+            paint.setColor(Toon.OUTLINE);
+            rect.set(X(GX - 14) - o, Y(GY - 14) - o, X(GX + GS + 14) + o, Y(GY + GS + 14) + o);
+            c.drawRoundRect(rect, 26 * s + o, 26 * s + o, paint);
             paint.setColor(Color.rgb(255, 250, 240));
             rect.set(X(GX - 14), Y(GY - 14), X(GX + GS + 14), Y(GY + GS + 14));
             c.drawRoundRect(rect, 26 * s, 26 * s, paint);
@@ -783,13 +775,11 @@ public class SudokuActivity extends Activity {
             for (int i = 0; i < sc; i++) {
                 float y = sideY(i);
                 boolean on = i == 1 && pencil;
-                paint.setColor(on ? Color.rgb(255, 213, 79) : Color.argb(55, 255, 255, 255));
-                rect.set(X(SX), Y(y), X(SX + SW), Y(y + 104));
-                c.drawRoundRect(rect, 52 * s, 52 * s, paint);
-                text.setTextSize(40 * s);
-                text.setColor(on ? Color.rgb(50, 40, 80) : Color.WHITE);
+                int col = on ? 0xFFFFB300 : i == 0 ? 0xFF26A69A : 0xFF7986CB;
+                ui.panel(c, SX, y, SX + SW, y + 104, 52, col);
                 String label = i == 0 ? "💡 提示一下" : pencil ? "✏️ 铅笔：开" : "✏️ 铅笔：关";
-                c.drawText(label, X(SX + SW / 2), Y(y + 66), text);
+                ui.label(c, label, SX + SW / 2, y + 66, 40, Color.WHITE, Toon.dark(col, 0.6f), Paint.Align.CENTER);
+                text.setTextAlign(Paint.Align.CENTER);
             }
             text.setTextSize(26 * s);
             text.setColor(Color.argb(170, 255, 255, 255));
@@ -841,6 +831,10 @@ public class SudokuActivity extends Activity {
             paint.setColor(Color.argb(alpha * 80 / 255, 0, 0, 0));
             rect.set(X(px + 6), Y(py + 12), X(px + pw + 6), Y(py + ph + 12));
             c.drawRoundRect(rect, 30 * s, 30 * s, paint);
+            float po = 4 * s;
+            paint.setColor((Toon.OUTLINE & 0x00FFFFFF) | (alpha << 24));
+            rect.set(X(px) - po, Y(py) - po, X(px + pw) + po, Y(py + ph) + po);
+            c.drawRoundRect(rect, 30 * s + po, 30 * s + po, paint);
             paint.setColor(Color.argb(alpha * 248 / 255, 52, 44, 92));
             rect.set(X(px), Y(py), X(px + pw), Y(py + ph));
             c.drawRoundRect(rect, 30 * s, 30 * s, paint);
@@ -884,19 +878,11 @@ public class SudokuActivity extends Activity {
             c.restore();
         }
 
-        private void pill(Canvas c, float lx, float cy, String str, float size, int fg, float pw) {
-            text.setTextSize(size * s);
-            float ph = size * 1.7f;
-            paint.setColor(Color.argb(80, 0, 0, 0));
-            rect.set(X(lx), Y(cy - ph / 2), X(lx + pw), Y(cy + ph / 2));
-            c.drawRoundRect(rect, ph / 2 * s, ph / 2 * s, paint);
-            text.setColor(fg);
-            text.setTextAlign(Paint.Align.LEFT);   // 固定宽度 + 靠左：数字变了也不左右晃
-            c.drawText(str, X(lx + size * 0.7f), Y(cy + size * 0.36f), text);
-            text.setTextAlign(Paint.Align.CENTER);
+        /** 胶囊宽度按最长的样子算（固定宽度，数字变化时不晃）。 */
+        private float pillW(String longest, boolean icon) {
+            ui.text.setTextSize(36 * s);
+            return ui.text.measureText(longest) / s + (icon ? 68 : 22) + 30;
         }
-
-        private float pw(String str, float size) { text.setTextSize(size * s); return text.measureText(str) / s + size * 1.4f; }
 
         private static String mmss(float sec) {
             int t = (int) sec, m = Math.min(99, t / 60), ss = t % 60;
@@ -904,47 +890,32 @@ public class SudokuActivity extends Activity {
         }
 
         private void drawHud(Canvas c) {
-            float size = 32, cy = 54, x = 150;
-            String a = P_NAME[preset];
-            float wa = pw("9×9 小动物", size);
-            pill(c, x, cy, a, size, Color.rgb(255, 213, 79), wa);
+            float y = 22, x = 150;
+            float wa = pillW("9×9 小动物", true), wt = pillW("88:88", true), wh = pillW("88", true);
+            ui.pill(c, x, y, wa, "🧩", P_NAME[preset], 0xFF5C6BC0, 0);
             x += wa + 16;
-            String t = "⏱ " + mmss(state == WIN || state == CELEBRATE ? finalTime : playTime);
-            float wt = pw("⏱ 88:88", size);
-            pill(c, x, cy, t, size, Color.WHITE, wt);
+            ui.pill(c, x, y, wt, "⏱", mmss(state == WIN || state == CELEBRATE ? finalTime : playTime), 0xFF26A69A, 0);
             x += wt + 16;
-            String hs = "💡 " + hints;
-            float wh = pw("💡 88", size);
-            pill(c, x, cy, hs, size, Color.rgb(255, 241, 118), wh);
+            ui.pill(c, x, y, wh, "💡", String.valueOf(hints), 0xFFFFA726, 0);
             if (baby) {
-                String bs = "👶 宝宝模式";
-                float wb = pw(bs, size);
-                pill(c, W - 120 - wb, cy, bs, size, Color.rgb(255, 205, 210), wb);
+                float wb = pillW("宝宝模式", true);
+                ui.pill(c, W - 120 - wb, y, wb, "👶", "宝宝模式", 0xFFEC407A, 0);
             }
         }
 
-        private void drawCard(Canvas c, int w, int h) {
-            float t = cardT;
-            paint.setColor(Color.argb((int) ((state == WIN ? 90 : 140) * Math.min(1, t * 1.5f)), 0, 0, 0));
-            c.drawRect(0, 0, w, h, paint);
-            float e = easeOutBack(t);
-            float cw = 1000, ch = 540, cx = W / 2, cy = 470;
-            c.save();
-            c.translate(0, (1 - e) * 110 * s);   // 从下面带一点回弹地升上来
-            c.scale(0.6f + 0.4f * e, 0.6f + 0.4f * e, X(cx), Y(cy));
-            paint.setColor(Color.argb(240, 40, 36, 76));
-            rect.set(X(cx - cw / 2), Y(cy - ch / 2), X(cx + cw / 2), Y(cy + ch / 2));
-            c.drawRoundRect(rect, 36 * s, 36 * s, paint);
-            float top = cy - ch / 2;
+        private void drawCard(Canvas c) {
+            float cx = W / 2, ch = 580, top = H / 2 - ch / 2, bottom = top + ch;
+            int accent = state == WIN ? 0xFF66BB6A : state == PAUSE ? 0xFF7E8CE0 : 0xFF5C6BC0;
+            ui.beginCard(c, cardT, 1000, ch, accent);
+            kid.draw(c, X(400), Y(bottom - 30), 180 * s);
+            pet.draw(c, X(1200), Y(bottom - 30), 140 * s);
             String title, hint;
             switch (state) {
                 case TITLE: title = baby ? "图案数独" : "数独"; hint = "◀ ▶ 选题目　按 OK 开始"; break;
                 case PAUSE: title = "休息一下"; hint = "◀ ▶ 选择　OK 确定　再按 返回 退出"; break;
                 default: title = "全部填对啦！🎉"; hint = "按 OK 再来一题　返回 换题目"; break;
             }
-            text.setColor(Color.rgb(255, 213, 79));
-            text.setTextSize(72 * s);
-            c.drawText(title, X(cx), Y(top + 105), text);
+            ui.title(c, title, cx, top + 110, 72, accent);
 
             if (state == TITLE) {
                 int cnt = presetCount();
@@ -952,20 +923,19 @@ public class SudokuActivity extends Activity {
                 float x0 = cx - total / 2, cy0 = top + 150;
                 float tx = x0 + preset * (chipW + gap);
                 if (chipX < 0) chipX = tx;
-                chipX += (tx - chipX) * 0.25f;   // 白色选框缓动滑过去
-                paint.setColor(Color.WHITE);
-                rect.set(X(chipX - 6), Y(cy0 - 6), X(chipX + chipW + 6), Y(cy0 + 136));
-                c.drawRoundRect(rect, 24 * s, 24 * s, paint);
+                chipX += (tx - chipX) * 0.25f;   // 选中的色块缓动滑过去
+                for (int i = 0; i < cnt; i++) {
+                    float lx = x0 + i * (chipW + gap);
+                    paint.setColor(0xFFF3ECE8);
+                    rect.set(X(lx), Y(cy0), X(lx + chipW), Y(cy0 + 130));
+                    c.drawRoundRect(rect, 20 * s, 20 * s, paint);
+                }
+                ui.panel(c, chipX - 4, cy0 - 4, chipX + chipW + 4, cy0 + 134, 24, accent);
                 for (int i = 0; i < cnt; i++) {
                     float lx = x0 + i * (chipW + gap);
                     boolean sel = i == preset;
-                    if (!sel) {
-                        paint.setColor(Color.argb(60, 255, 255, 255));
-                        rect.set(X(lx), Y(cy0), X(lx + chipW), Y(cy0 + 130));
-                        c.drawRoundRect(rect, 20 * s, 20 * s, paint);
-                    }
                     text.setTextSize(34 * s);
-                    text.setColor(sel ? Color.rgb(40, 36, 76) : Color.WHITE);
+                    text.setColor(sel ? Color.WHITE : Ui.INK);
                     c.drawText(P_TOP[i], X(lx + chipW / 2), Y(cy0 + 50), text);
                     if (i < 2) {
                         emoji.setTextSize(40 * s);
@@ -977,59 +947,24 @@ public class SudokuActivity extends Activity {
                 }
                 String k = preset + modeKey;
                 int bt = prefs.getInt("time" + k, 0), bs = prefs.getInt("stars" + k, 0);
-                text.setTextSize(32 * s);
-                text.setColor(Color.argb(230, 255, 255, 255));
-                c.drawText(bt > 0 ? "最快 " + mmss(bt) + "　" + starStr(bs) : "「" + P_NAME[preset] + "」还没玩过，试试吧！", X(cx), Y(top + 340), text);
+                ui.center(c, bt > 0 ? "最快 " + mmss(bt) + "　" + starStr(bs) : "「" + P_NAME[preset] + "」还没玩过，试试吧！", cx, top + 340, 32, 0xFF6D5A63);
             } else if (state == PAUSE) {
                 String[] items = {"继续", "从头再来", "换一题", "换题目"};
-                float iw = 200, ih = 80, gap = 16, total = 4 * iw + 3 * gap, x0 = cx - total / 2, y0 = top + 170;
-                float tx = x0 + menuSel * (iw + gap);
-                if (menuX < 0) menuX = tx;
-                menuX += (tx - menuX) * 0.25f;   // 黄色高亮缓动滑过去
-                for (int i = 0; i < 4; i++) {
-                    paint.setColor(Color.argb(60, 255, 255, 255));
-                    rect.set(X(x0 + i * (iw + gap)), Y(y0), X(x0 + i * (iw + gap) + iw), Y(y0 + ih));
-                    c.drawRoundRect(rect, ih / 2 * s, ih / 2 * s, paint);
-                }
-                paint.setColor(Color.rgb(255, 213, 79));
-                rect.set(X(menuX), Y(y0), X(menuX + iw), Y(y0 + ih));
-                c.drawRoundRect(rect, ih / 2 * s, ih / 2 * s, paint);
-                for (int i = 0; i < 4; i++) {
-                    text.setTextSize(34 * s);
-                    text.setColor(i == menuSel ? Color.rgb(40, 36, 76) : Color.WHITE);
-                    c.drawText(items[i], X(x0 + i * (iw + gap) + iw / 2), Y(y0 + 52), text);
-                }
-                text.setTextSize(30 * s);
-                text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText(P_NAME[preset] + "　已用 " + mmss(playTime), X(cx), Y(top + 330), text);
+                float iw = 200, ih = 80, gap = 20, total = 4 * iw + 3 * gap, x0 = cx - total / 2;
+                for (int i = 0; i < 4; i++)
+                    ui.button(c, x0 + i * (iw + gap) + iw / 2, top + 220, iw, ih, items[i], i == 0 ? 0xFF4CAF50 : 0xFF42A5F5, menuF[i]);
+                ui.center(c, P_NAME[preset] + "　已用 " + mmss(playTime), cx, top + 340, 30, 0xFF6D5A63);
             } else {
-                for (int i = 0; i < 3; i++) {   // 星星一颗一颗弹出来
-                    float sp = (winT - 0.3f - i * 0.2f) / 0.35f;
-                    if (sp <= 0) continue;
-                    float sk = easeOutBack(Math.min(1, sp));
-                    float sx = cx + (i - 1) * 90, sy = top + 210;
-                    c.save();
-                    c.scale(sk, sk, X(sx), Y(sy - 24));
-                    emoji.setTextSize(66 * s);
-                    c.drawText(i < lastStars ? "⭐" : "☆", X(sx), Y(sy), emoji);
-                    c.restore();
-                }
-                text.setColor(Color.argb(235, 255, 255, 255));
-                text.setTextSize(36 * s);
-                c.drawText("用时 " + mmss(finalTime) + "　提示 " + hints + " 次" + (newRecord ? "　新纪录！" : ""), X(cx), Y(top + 300), text);
-                if (lastStars < 3) {
-                    text.setTextSize(28 * s);
-                    text.setColor(Color.argb(170, 255, 255, 255));
-                    c.drawText(baby ? "提示少用一点，就能拿三颗星" : "不用提示，就能拿三颗星", X(cx), Y(top + 350), text);
-                }
+                ui.stars(c, cx, top + 205, lastStars, 3, cardT);
+                ui.center(c, "用时 " + mmss(finalTime) + "　提示 " + hints + " 次" + (newRecord ? "　新纪录！" : ""), cx, top + 305, 36,
+                        newRecord ? 0xFFFF5722 : Ui.INK);
+                if (lastStars < 3)
+                    ui.center(c, baby ? "提示少用一点，就能拿三颗星" : "不用提示，就能拿三颗星", cx, top + 352, 28, 0xFF8D7B84);
             }
-            text.setTextSize(28 * s);
-            text.setColor(Color.argb(200, 255, 255, 255));
-            c.drawText("▲ 音乐：" + (musicOn ? "开" : "关") + "　　▼ 音效：" + (soundOn ? "开" : "关"), X(cx), Y(top + 420), text);
-            text.setColor(Color.WHITE);
-            text.setTextSize(38 * s);
-            c.drawText(hint, X(cx), Y(top + 495), text);
-            c.restore();
+            ui.hints(c, top + 425, "▲ 音乐：" + (musicOn ? "开" : "关"), "▼ 音效：" + (soundOn ? "开" : "关"));
+            ui.label(c, hint, cx, top + 510, 38, 0xFF43A047, Color.WHITE, Paint.Align.CENTER);
+            text.setTextAlign(Paint.Align.CENTER);
+            ui.endCard(c);
         }
 
         private static String starStr(int k) {
