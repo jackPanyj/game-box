@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：绿底上一笔画成的彩色三角形 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#43A047" android:pathData="M20,0h56q20,0 20,20v56q0,20 -20,20h-56q-20,0 -20,-20v-56q0,-20 20,-20z" />
+    <path android:strokeColor="#EF5350" android:strokeWidth="8" android:strokeLineCap="round" android:pathData="M48,18L78,72" />
+    <path android:strokeColor="#FFCA28" android:strokeWidth="8" android:strokeLineCap="round" android:pathData="M78,72L18,72" />
+    <path android:strokeColor="#42A5F5" android:strokeWidth="8" android:strokeLineCap="round" android:pathData="M18,72L48,18" />
+    <path android:fillColor="#FFFFFF" android:pathData="M48,18m-7,0a7,7 0 1,0 14,0a7,7 0 1,0 -14,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M78,72m-7,0a7,7 0 1,0 14,0a7,7 0 1,0 -14,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M18,72m-7,0a7,7 0 1,0 14,0a7,7 0 1,0 -14,0z" />
+</vector>

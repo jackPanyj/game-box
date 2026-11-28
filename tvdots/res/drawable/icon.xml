@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：橙底白纸上连好的三个点 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#FB8C00" android:pathData="M20,0h56q20,0 20,20v56q0,20 -20,20h-56q-20,0 -20,-20v-56q0,-20 20,-20z" />
+    <path android:fillColor="#FFFDF8" android:pathData="M22,12h52q10,0 10,10v52q0,10 -10,10h-52q-10,0 -10,-10v-52q0,-10 10,-10z" />
+    <path android:strokeColor="#E65100" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M26,66L48,28L70,66" />
+    <path android:strokeColor="#E65100" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M70,66L44,66" />
+    <path android:fillColor="#5D4037" android:pathData="M26,66m-5,0a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" />
+    <path android:fillColor="#5D4037" android:pathData="M48,28m-5,0a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" />
+    <path android:fillColor="#5D4037" android:pathData="M70,66m-5,0a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" />
+</vector>
