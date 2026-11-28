@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：一根绳子和中间的红绸带 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#7CB342" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#90CAF9" android:pathData="M0,0h96v40h-96z" />
+    <path android:fillColor="#8D6E3C" android:pathData="M4,44h88v8h-88z" />
+    <path android:fillColor="#CDAA6E" android:pathData="M4,46h88v2h-88z" />
+    <path android:fillColor="#E53935" android:pathData="M42,46h12l8,34l-14,-9l-14,9z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M18,56h3v36h-3zM75,56h3v36h-3z" />
+</vector>

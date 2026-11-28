@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：红跑道上的金牌 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#4FC3F7" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#D36248" android:pathData="M0,64h96v32h-96z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M0,70h96v2h-96zM0,84h96v2h-96z" />
+    <path android:fillColor="#EF5350" android:pathData="M30,8h12l10,34h-12z" />
+    <path android:fillColor="#42A5F5" android:pathData="M66,8h-12l-10,34h12z" />
+    <path android:fillColor="#FFC107" android:pathData="M48,56m-18,0a18,18 0 1,0 36,0a18,18 0 1,0 -36,0z" />
+    <path android:fillColor="#FFE082" android:pathData="M48,56m-12,0a12,12 0 1,0 24,0a12,12 0 1,0 -24,0z" />
+    <path android:fillColor="#FFA000" android:pathData="M48,47l2.6,6.2l6.6,0.5l-5,4.3l1.6,6.5l-5.8,-3.5l-5.8,3.5l1.6,-6.5l-5,-4.3l6.6,-0.5z" />
+</vector>

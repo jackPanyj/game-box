@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：绿台面上的 8 号球 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#2EA062" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#0C0A0A" android:pathData="M8,8m-12,0a12,12 0 1,0 24,0a12,12 0 1,0 -24,0zM88,88m-12,0a12,12 0 1,0 24,0a12,12 0 1,0 -24,0z" />
+    <path android:fillColor="#212121" android:pathData="M48,48m-28,0a28,28 0 1,0 56,0a28,28 0 1,0 -56,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M48,48m-13,0a13,13 0 1,0 26,0a13,13 0 1,0 -26,0z" />
+    <path android:fillColor="#212121" android:pathData="M48,43m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0zM48,53m-5,0a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M48,43m-1.8,0a1.8,1.8 0 1,0 3.6,0a1.8,1.8 0 1,0 -3.6,0zM48,53m-2.6,0a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.5" android:pathData="M36,32m-5,0a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" />
+</vector>
