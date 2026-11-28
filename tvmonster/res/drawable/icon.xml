@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：头顶小嫩芽的绿色团子 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#B2EBF2" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#9CCC65" android:pathData="M0,72h96v24h-96z" />
+    <path android:fillColor="#9CCC65" android:pathData="M16,58a32,28 0 1,0 64,0a32,28 0 1,0 -64,0z" />
+    <path android:fillColor="#F1F8E9" android:pathData="M32,70a16,12 0 1,0 32,0a16,12 0 1,0 -32,0z" />
+    <path android:fillColor="#558B2F" android:pathData="M46,16h4v16h-4z" />
+    <path android:fillColor="#8BC34A" android:pathData="M48,22c-5,-10 -18,-10 -21,-3c6,5 15,6 21,3zM48,22c5,-10 18,-10 21,-3c-6,5 -15,6 -21,3z" />
+    <path android:fillColor="#263238" android:pathData="M30,50a6,6 0 1,0 12,0a6,6 0 1,0 -12,0zM54,50a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M36,47a2,2 0 1,0 4,0a2,2 0 1,0 -4,0zM60,47a2,2 0 1,0 4,0a2,2 0 1,0 -4,0z" />
+    <path android:strokeColor="#263238" android:strokeWidth="2.5" android:strokeLineCap="round" android:pathData="M43,60q5,5 10,0" />
+</vector>
