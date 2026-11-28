@@ -87,24 +87,51 @@ public class HubActivity extends Activity {
 
     static class HubView extends View implements Choreographer.FrameCallback {
         private static final float W = 1600, H = 900;
-        private static final String[] ROW_NAMES = {"🏃  动作", "🧩  益智", "🎨  画画和音乐"};
-        private final Game[][] rows = {
+        // 分类（一行一类）；没装的游戏不显示
+        private static final String[] ROW_NAMES = {"🏃  跑跳冒险", "🎯  射击对战", "🧩  消除益智", "🧠  动脑解谜", "♟  棋牌", "🎣  休闲", "🎨  画画和音乐"};
+        private final Game[][] ALL = {
                 {
                         new Game("com.jack.tvdino", ".DinoActivity", "小恐龙快跑", "跳过仙人掌和石头，空中还能二段跳"),
-                        new Game("com.jack.tvmole", ".MoleActivity", "打地鼠", "60 秒敲地鼠，金地鼠加时间，别敲小兔子"),
+                        new Game("com.jack.tvhop", ".HopActivity", "跳跳冒险", "跑跑跳跳闯关，踩小怪、吃金币、找旗子"),
+                        new Game("com.jack.tvflap", ".FlapActivity", "扑扑小鸟", "按 OK 扑扇翅膀，从缝里飞过去"),
+                        new Game("com.jack.tvcloud", ".CloudActivity", "跳跳云", "踩着云朵往上跳，看能跳多高"),
+                        new Game("com.jack.tvcross", ".CrossActivity", "小鸭过马路", "躲开小汽车，踩着木头过河回家"),
+                        new Game("com.jack.tvmaze", ".MazeActivity", "迷宫吃豆豆", "在迷宫里吃豆豆，别被小怪抓到"),
                         new Game("com.jack.tvcatch", ".CatchActivity", "接水果", "左右移动篮子接水果，躲开炸弹"),
-                        new Game("com.jack.tvsnake", ".SnakeActivity", "贪吃蛇", "吃得越多越长，别撞到自己"),
-                        new Game("com.jack.tvbreakout", ".BreakoutActivity", "打砖块", "用挡板把球弹回去，打碎所有砖块"),
+                        new Game("com.jack.tvstack", ".StackActivity", "叠叠高", "看准时机放下方块，越叠越高"),
+                },
+                {
                         new Game("com.jack.tvshooter", ".ShooterActivity", "星空战机", "驾驶战机打敌机，还有大首领"),
+                        new Game("com.jack.tvinvade", ".InvadeActivity", "外星小怪", "左右移动小炮，打掉一排排外星小怪"),
+                        new Game("com.jack.tvrock", ".RockActivity", "陨石大作战", "开着小飞船打碎陨石"),
                         new Game("com.jack.tvtank", ".TankActivity", "小坦克保卫战", "保护基地，可以两个人一起玩"),
+                        new Game("com.jack.tvbomb", ".BombActivity", "炸弹小子", "放炸弹炸开箱子，找到出口"),
+                        new Game("com.jack.tvgarden", ".GardenActivity", "花园保卫战", "种下小卫士，挡住一波波小虫子"),
+                        new Game("com.jack.tvmole", ".MoleActivity", "打地鼠", "60 秒敲地鼠，金地鼠加时间，别敲小兔子"),
                 },
                 {
                         new Game("com.jack.tvmatch", ".MatchActivity", "消消乐", "交换相邻的水果，三个连成一线就消掉"),
-                        new Game("com.jack.tvmemory", ".MemoryActivity", "记忆翻牌", "翻开卡片，找出一样的两张"),
-                        new Game("com.jack.tvboxes", ".BoxesActivity", "推箱子", "把箱子推到圆点上，可以随时撤销"),
+                        new Game("com.jack.tvbubble", ".BubbleActivity", "泡泡射击", "瞄准发射泡泡，三个一样的颜色就会破"),
+                        new Game("com.jack.tvchain", ".ChainActivity", "珠子连连", "把珠子打进滚动的队伍里，凑三个就消掉"),
+                        new Game("com.jack.tvpop", ".PopActivity", "消灭方块", "点一下连在一起的同色方块，消掉它们"),
                         new Game("com.jack.tv2048", ".Game2048Activity", "2048", "一样的数字合在一起，凑出 2048"),
                         new Game("com.jack.tvblocks", ".BlocksActivity", "落方块", "拼满一行就消掉"),
+                        new Game("com.jack.tvsnake", ".SnakeActivity", "贪吃蛇", "吃得越多越长，别撞到自己"),
+                        new Game("com.jack.tvbreakout", ".BreakoutActivity", "打砖块", "用挡板把球弹回去，打碎所有砖块"),
+                },
+                {
+                        new Game("com.jack.tvmemory", ".MemoryActivity", "记忆翻牌", "翻开卡片，找出一样的两张"),
+                        new Game("com.jack.tvboxes", ".BoxesActivity", "推箱子", "把箱子推到圆点上，可以随时撤销"),
                         new Game("com.jack.tvmines", ".MinesActivity", "扫雷", "看数字找出所有地雷"),
+                },
+                {
+                        new Game("com.jack.tvsolitaire", ".SolitaireActivity", "纸牌接龙", "把牌按花色从 A 排到 K"),
+                        new Game("com.jack.tvgomoku", ".GomokuActivity", "五子棋", "五颗连成一线就赢，可以和电脑下"),
+                        new Game("com.jack.tvreversi", ".ReversiActivity", "黑白棋", "夹住对方的棋子就能翻过来"),
+                },
+                {
+                        new Game("com.jack.tvminer", ".MinerActivity", "挖宝矿工", "看准时机放下钩子，抓金子和宝石"),
+                        new Game("com.jack.tvfish", ".FishActivity", "快乐钓鱼", "划船钓鱼，收集各种各样的鱼"),
                 },
                 {
                         new Game("com.jack.tvcolor", ".ColorActivity", "涂色本", "8 张画随便涂，涂过的会自动保存"),
@@ -112,6 +139,10 @@ public class HubActivity extends Activity {
                         new Game("com.jack.tvpiano", ".PianoActivity", "小小钢琴", "自由弹，或者跟着亮起来的琴键学儿歌"),
                 },
         };
+        private Game[][] rows = ALL;
+        private String[] rowNames = ROW_NAMES;
+        private float[] sx = new float[ROW_NAMES.length];   // 每一行的横向滚动
+        private float sy;                                    // 整页的纵向滚动
 
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -141,17 +172,13 @@ public class HubActivity extends Activity {
             restIdx = Math.max(0, Math.min(REST_MIN.length - 1, prefs.getInt("rest", 2)));
             col = Math.min(rows[row].length - 1, prefs.getInt("col", 0));
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            int most = 0;
-            for (Game[] r : rows) most = Math.max(most, r.length);
-            CW = Math.min(216, (1500 - (most - 1) * GAP) / most);
-            CH = CW * 0.5625f;
             setFocusable(true);
             loadBanners();
         }
 
         private void loadBanners() {
             PackageManager pm = getContext().getPackageManager();
-            for (Game[] r : rows)
+            for (Game[] r : ALL)
                 for (Game g : r) {
                     try {
                         pm.getApplicationInfo(g.pkg, 0);
@@ -163,6 +190,24 @@ public class HubActivity extends Activity {
                         g.banner = null;
                     }
                 }
+            filterInstalled();
+        }
+
+        /** 只留下装了的游戏；某一类一个都没装就整行不显示。 */
+        private void filterInstalled() {
+            java.util.ArrayList<Game[]> keep = new java.util.ArrayList<>();
+            java.util.ArrayList<String> names = new java.util.ArrayList<>();
+            for (int r = 0; r < ROW_NAMES.length; r++) {
+                java.util.ArrayList<Game> gs = new java.util.ArrayList<>();
+                for (Game g : ALL[r]) if (g.installed) gs.add(g);
+                if (!gs.isEmpty()) { keep.add(gs.toArray(new Game[0])); names.add(ROW_NAMES[r]); }
+            }
+            if (keep.isEmpty()) { keep.add(ALL[0]); names.add(ROW_NAMES[0]); }
+            rows = keep.toArray(new Game[0][]);
+            rowNames = names.toArray(new String[0]);
+            sx = new float[rows.length];
+            row = Math.min(row, rows.length - 1);
+            col = Math.min(col, rows[row].length - 1);
         }
 
         void onReturn() {
@@ -188,11 +233,11 @@ public class HubActivity extends Activity {
                     if (col < rows[row].length - 1) { col++; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
                     break;
                 case KeyEvent.KEYCODE_DPAD_UP:
-                    if (row > 0) { row--; col = Math.min(col, rows[row].length - 1); sound(Sfx.ROW); }
+                    if (row > 0) { col = nearestCol(row - 1); row--; sound(Sfx.ROW); }
                     else { topSel = 0; sound(Sfx.ROW); }   // 第一行再往上：到顶部的家长开关
                     break;
                 case KeyEvent.KEYCODE_DPAD_DOWN:
-                    if (row < rows.length - 1) { row++; col = Math.min(col, rows[row].length - 1); sound(Sfx.ROW); } else sound(Sfx.BUMP);
+                    if (row < rows.length - 1) { col = nearestCol(row + 1); row++; sound(Sfx.ROW); } else sound(Sfx.BUMP);
                     break;
                 case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
                 case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_SPACE:
@@ -207,6 +252,18 @@ public class HubActivity extends Activity {
             prefs.edit().putInt("row", row).putInt("col", col).apply();
             kick();
             return true;
+        }
+
+        /** 换行时，挑新的一行里在屏幕上离当前卡片最近的那张。 */
+        private int nearestCol(int nr) {
+            float x = cardX(row, col);
+            int best = 0;
+            float bd = Float.MAX_VALUE;
+            for (int c = 0; c < rows[nr].length; c++) {
+                float d = Math.abs(cardX(nr, c) - x);
+                if (d < bd) { bd = d; best = c; }
+            }
+            return best;
         }
 
         /** 顶部开关：◀ ▶ 切换，OK 改设置，▼ 回到卡片。 */
@@ -281,11 +338,17 @@ public class HubActivity extends Activity {
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.05f, (nanos - lastFrame) / 1e9f);
             lastFrame = nanos;
             time += dt;
-            int idx = 0;
+            // 选中的那行横向滚动，让选中的卡片尽量在中间；整页纵向滚动，让选中的行在可视区里（都是缓出）
+            float rowW = rows[row].length * (CW + GAP) - GAP, view = W - 2 * LEFT;
+            float tx = Math.max(0, Math.min(Math.max(0, rowW - view), col * (CW + GAP) + CW / 2 - view / 2));
+            sx[row] += (tx - sx[row]) * Math.min(1, dt * 9);
+            float total = rows.length * ROWH, viewH = BOTTOM - TOP;
+            float ty = Math.max(0, Math.min(Math.max(0, total - viewH), row * ROWH + ROWH / 2 - viewH / 2));
+            sy += (ty - sy) * Math.min(1, dt * 9);
             for (int r = 0; r < rows.length; r++)
-                for (int c = 0; c < rows[r].length; c++, idx++) {
+                for (int c = 0; c < rows[r].length; c++) {
                     Game g = rows[r][c];
-                    g.appear = Math.max(0, Math.min(1, (time - 0.05f * idx) / 0.5f));   // 一张接一张弹出来
+                    g.appear = Math.max(0, Math.min(1, (time - 0.06f * (r * 2 + Math.min(c, 7))) / 0.5f));   // 一张接一张弹出来
                     float target = r == row && c == col && topSel < 0 ? 1.12f : 1f;
                     g.k += (target - g.k) * Math.min(1, dt * 12);                     // 放大缩小都是缓出
                 }
@@ -306,10 +369,9 @@ public class HubActivity extends Activity {
         private float X(float x) { return ox + x * s; }
         private float Y(float y) { return oy + y * s; }
 
-        private static final float GAP = 26;
-        private float CW = 216, CH = 122;   // 按最长那一行的个数自动缩小，保证一行放得下
-        private float cardX(int r, int c) { int n = rows[r].length; return (W - (n * CW + (n - 1) * GAP)) / 2 + c * (CW + GAP); }
-        private float cardY(int r) { return 172 + r * 238; }
+        private static final float GAP = 28, CW = 232, CH = 130, ROWH = 252, LEFT = 70, TOP = 138, BOTTOM = 830;
+        private float cardX(int r, int c) { return LEFT + c * (CW + GAP) - sx[r]; }
+        private float cardY(int r) { return TOP + 46 + r * ROWH - sy; }
 
         @Override
         protected void onDraw(Canvas c) {
@@ -351,11 +413,19 @@ public class HubActivity extends Activity {
             hx += (targetX - hx) * 0.22f;
             hy += (targetY - hy) * 0.22f;
 
+            c.save();
+            c.clipRect(0, Y(TOP), getWidth(), Y(BOTTOM));   // 卡片区域：上下滚动时不压到标题和底部介绍
             for (int r = 0; r < rows.length; r++) {
+                if (cardY(r) > BOTTOM + 40 || cardY(r) + CH < TOP - 60) continue;
                 text.setTextAlign(Paint.Align.LEFT);
                 text.setTextSize(34 * s);
                 text.setColor(Color.argb((int) ((r == row ? 255 : 150) * head), 255, 255, 255));
-                c.drawText(ROW_NAMES[r], X(cardX(r, 0)), Y(cardY(r) - 30), text);
+                c.drawText(rowNames[r] + "  " + rows[r].length, X(LEFT), Y(cardY(r) - 30), text);
+                float rowW = rows[r].length * (CW + GAP) - GAP;   // 两边还有没露出来的卡片：画个小箭头
+                text.setTextSize(40 * s);
+                text.setColor(Color.argb((int) (150 + 80 * Math.sin(time * 4)), 255, 255, 255));
+                if (sx[r] > 4) c.drawText("‹", X(22), Y(cardY(r) + CH / 2 + 14), text);
+                if (rowW - sx[r] > W - 2 * LEFT + 4) c.drawText("›", X(W - 48), Y(cardY(r) + CH / 2 + 14), text);
             }
             // 选框（在卡片后面发光）
             float glow = 0.6f + 0.4f * (float) Math.sin(time * 3);
@@ -365,14 +435,21 @@ public class HubActivity extends Activity {
             rect.set(X(hx - CW / 2 * sk - 12), Y(hy - CH / 2 * sk - 12), X(hx + CW / 2 * sk + 12), Y(hy + CH / 2 * sk + 12));
             if (time > 0.3f && topSel < 0) c.drawRoundRect(rect, 24 * s, 24 * s, paint);
 
-            for (int r = 0; r < rows.length; r++)
-                for (int col2 = 0; col2 < rows[r].length; col2++) drawCard(c, r, col2);
+            for (int r = 0; r < rows.length; r++) {
+                if (cardY(r) > BOTTOM + 40 || cardY(r) + CH < TOP - 60) continue;
+                for (int col2 = 0; col2 < rows[r].length; col2++) {
+                    float x = cardX(r, col2);
+                    if (x > W + 20 || x + CW < -20) continue;   // 屏幕外的不画
+                    drawCard(c, r, col2);
+                }
+            }
+            c.restore();
 
             // 底部：选中游戏的介绍
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(36 * s);
             text.setColor(Color.argb((int) (230 * head), 255, 255, 255));
-            c.drawText(sel.installed ? sel.desc : "这个游戏还没装", X(W / 2), Y(872), text);
+            c.drawText(sel.installed ? sel.desc : "这个游戏还没装", X(W / 2), Y(882), text);
 
             if (pressT >= 0) {   // 打开游戏：屏幕渐暗
                 float t = Math.min(1, pressT / 0.32f);

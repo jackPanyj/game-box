@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：蓝天白云里飞的红色小飞机、跟在后面的两个黄色小帮手、前面冒星星的小机器鸟 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#4FC3F7" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#B3E5FC" android:pathData="M0,110h320v70h-320z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M20,60a16,16 0 0,1 30,-6a14,14 0 0,1 26,8h-56zM210,40a14,14 0 0,1 26,-6a12,12 0 0,1 24,6h-50zM230,150a18,18 0 0,1 34,-6a16,16 0 0,1 30,10h-64z" />
+    <path android:fillColor="#9CCC65" android:pathData="M0,160q40,-26 80,0t80,0t80,0t80,0v20h-320z" />
+    <path android:fillColor="#C62828" android:pathData="M96,82l-22,-26h14l26,26z" />
+    <path android:fillColor="#EF5350" android:pathData="M80,80h70a14,14 0 0,1 0,28h-70a14,14 0 0,1 0,-28z" />
+    <path android:fillColor="#C62828" android:pathData="M100,98h36l-8,22h-16z" />
+    <path android:fillColor="#B3E5FC" android:pathData="M116,88a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z" />
+    <path android:fillColor="#FFCC80" android:pathData="M120,90a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+    <path android:fillColor="#424242" android:pathData="M164,76h5v36h-5z" />
+    <path android:fillColor="#FFCA28" android:pathData="M40,66a11,11 0 1,0 22,0a11,11 0 1,0 -22,0zM40,124a11,11 0 1,0 22,0a11,11 0 1,0 -22,0z" />
+    <path android:fillColor="#4DD0E1" android:pathData="M176,92a6,6 0 1,0 12,0a6,6 0 1,0 -12,0zM200,92a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+    <path android:fillColor="#90A4AE" android:pathData="M250,96a22,22 0 1,0 44,0a22,22 0 1,0 -44,0z" />
+    <path android:fillColor="#FF9800" android:pathData="M250,92l-14,6l14,6z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M258,88a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+    <path android:fillColor="#FFEB3B" android:pathData="M228,58l4,9l10,1l-8,6l3,10l-9,-5l-9,5l3,-10l-8,-6l10,-1zM296,60l3,6l7,1l-5,4l2,7l-7,-4l-6,4l2,-7l-5,-4l7,-1z" />
+</vector>

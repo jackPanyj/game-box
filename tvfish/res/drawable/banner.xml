@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：湖面上的小木船和钓鱼的小朋友，鱼线垂进水里，几条彩色小鱼游来游去 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#B3E5FC" android:pathData="M0,0h320v62h-320z" />
+    <path android:fillColor="#FFF59D" android:pathData="M280,24m-14,0a14,14 0 1,0 28,0a14,14 0 1,0 -28,0" />
+    <path android:fillColor="#4FC3F7" android:pathData="M0,60h320v40h-320z" />
+    <path android:fillColor="#0288D1" android:pathData="M0,100h320v80h-320z" />
+    <path android:fillColor="#FFE082" android:pathData="M0,166q80,-10 160,0t160,0v14h-320z" />
+    <path android:fillColor="#8D6E63" android:pathData="M60,54h80l-10,14h-60z" />
+    <path android:fillColor="#FFCC80" android:pathData="M100,36m-9,0a9,9 0 1,0 18,0a9,9 0 1,0 -18,0" />
+    <path android:fillColor="#FFD54F" android:pathData="M86,32h28l-6,-6h-16z" />
+    <path android:fillColor="#E57373" android:pathData="M93,44h14v10h-14z" />
+    <path android:strokeColor="#5D4037" android:strokeWidth="2" android:pathData="M106,46L150,22" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="1" android:pathData="M150,22L150,120" />
+    <path android:fillColor="#F44336" android:pathData="M150,72m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" />
+    <path android:fillColor="#FF9800" android:pathData="M170,120a14,9 0 1,0 28,0a14,9 0 1,0 -28,0zM196,120l10,-8v16z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M176,118m-2,0a2,2 0 1,0 4,0a2,2 0 1,0 -4,0" />
+    <path android:fillColor="#F06292" android:pathData="M230,150a12,8 0 1,0 24,0a12,8 0 1,0 -24,0zM230,150l-9,-7v14z" />
+    <path android:fillColor="#FFEB3B" android:pathData="M40,130a16,10 0 1,0 32,0a16,10 0 1,0 -32,0zM40,130l-10,-8v16z" />
+    <path android:fillColor="#43A047" android:pathData="M290,180q-6,-30 4,-56q-2,30 6,56z" />
+    <path android:fillColor="#E1F5FE" android:pathData="M120,100m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0M210,88m-2,0a2,2 0 1,0 4,0a2,2 0 1,0 -4,0" />
+</vector>

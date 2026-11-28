@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：地面上的小矿工和绞盘，绳子吊着爪子伸进地下，地下有金块、宝石和石头 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#81D4FA" android:pathData="M0,0h320v44h-320z" />
+    <path android:fillColor="#8D6E63" android:pathData="M0,44h320v136h-320z" />
+    <path android:fillColor="#795548" android:pathData="M0,100h320v80h-320z" />
+    <path android:fillColor="#6D4C41" android:pathData="M0,146h320v34h-320z" />
+    <path android:fillColor="#7CB342" android:pathData="M0,40h320v8h-320z" />
+    <path android:fillColor="#A1887F" android:pathData="M128,26h30v14h-30z" />
+    <path android:fillColor="#5D4037" android:pathData="M143,33m-9,0a9,9 0 1,0 18,0a9,9 0 1,0 -18,0" />
+    <path android:fillColor="#FFCC80" android:pathData="M176,20m-9,0a9,9 0 1,0 18,0a9,9 0 1,0 -18,0" />
+    <path android:fillColor="#FFC107" android:pathData="M166,18a10,9 0 0,1 20,0z" />
+    <path android:fillColor="#FFF59D" android:pathData="M174,10h4v5h-4z" />
+    <path android:fillColor="#FF7043" android:pathData="M168,28h16v12h-16z" />
+    <path android:strokeColor="#3E2723" android:strokeWidth="2" android:pathData="M143,40L120,104" />
+    <path android:strokeColor="#B0BEC5" android:strokeWidth="4" android:fillColor="#00000000" android:pathData="M110,106q10,14 20,0" />
+    <path android:fillColor="#FFCA28" android:pathData="M40,120l14,-10l18,4l6,16l-12,12l-20,-2z" />
+    <path android:fillColor="#FFE082" android:pathData="M48,118l8,-4l4,6z" />
+    <path android:fillColor="#FFCA28" android:pathData="M220,90l10,-6l12,4l2,12l-12,6l-10,-4z" />
+    <path android:fillColor="#FFCA28" android:pathData="M250,140l20,-14l26,6l8,22l-18,14l-30,-4z" />
+    <path android:fillColor="#FFE082" android:pathData="M262,136l10,-6l6,8z" />
+    <path android:fillColor="#4DD0E1" android:pathData="M170,130l10,-10l10,10l-10,14z" />
+    <path android:fillColor="#E0F7FA" android:pathData="M176,124l4,-4l3,3l-4,4z" />
+    <path android:fillColor="#90A4AE" android:pathData="M90,150l14,-12l22,2l8,16l-16,10l-24,-4z" />
+    <path android:fillColor="#90A4AE" android:pathData="M10,70l10,-8l14,2l4,10l-12,6l-12,-2z" />
+</vector>

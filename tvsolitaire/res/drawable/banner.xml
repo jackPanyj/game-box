@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：绿色牌桌上扇形摊开的三张牌（蓝色牌背、红心 A、黑桃 K 的皇冠），全部自己画 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#2E7D32" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#388E3C" android:pathData="M160,90m-150,0a150,80 0 1,0 300,0a150,80 0 1,0 -300,0" />
+    <group android:rotation="-18" android:pivotX="160" android:pivotY="160">
+        <path android:fillColor="#1A237E" android:pathData="M95,40h70a8,8 0 0,1 8,8v94a8,8 0 0,1 -8,8h-70a8,8 0 0,1 -8,-8v-94a8,8 0 0,1 8,-8z" />
+        <path android:fillColor="#3949AB" android:pathData="M97,46h66v98h-66z" />
+        <path android:fillColor="#7986CB" android:pathData="M130,58l14,14l-14,14l-14,-14zM130,96l14,14l-14,14l-14,-14z" />
+    </group>
+    <group android:rotation="16" android:pivotX="160" android:pivotY="160">
+        <path android:fillColor="#FFFFFF" android:strokeColor="#BDBDBD" android:strokeWidth="1" android:pathData="M165,38h70a8,8 0 0,1 8,8v94a8,8 0 0,1 -8,8h-70a8,8 0 0,1 -8,-8v-94a8,8 0 0,1 8,-8z" />
+        <path android:fillColor="#212121" android:pathData="M176,96l10,-26l14,16l14,-16l10,26zM176,100h48v10h-48z" />
+        <path android:fillColor="#FFC107" android:pathData="M186,68a4,4 0 1,0 0.1,0zM214,68a4,4 0 1,0 0.1,0zM200,84a4,4 0 1,0 0.1,0z" />
+        <path android:fillColor="#212121" android:pathData="M168,44h10v14h-10z" />
+    </group>
+    <path android:fillColor="#FFFFFF" android:strokeColor="#BDBDBD" android:strokeWidth="1" android:pathData="M128,34h66a8,8 0 0,1 8,8v100a8,8 0 0,1 -8,8h-66a8,8 0 0,1 -8,-8v-100a8,8 0 0,1 8,-8z" />
+    <path android:fillColor="#E53935" android:pathData="M161,118l-26,-26a14,14 0 0,1 26,-16a14,14 0 0,1 26,16z" />
+    <path android:fillColor="#E53935" android:pathData="M130,62l6,-18h4l6,18h-5l-1.5,-5h-4l-1.5,5zM136.5,53h3l-1.5,-5z" />
+    <path android:fillColor="#FFF59D" android:pathData="M40,40l4,10l10,4l-10,4l-4,10l-4,-10l-10,-4l10,-4zM280,120l3,8l8,3l-8,3l-3,8l-3,-8l-8,-3l8,-3z" />
+</vector>

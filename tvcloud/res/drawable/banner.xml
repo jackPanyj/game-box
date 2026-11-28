@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：黄昏到星空的天色、一层层往上的云朵、黄色星仔在中间弹起来 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#7E57C2" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#F8BBD0" android:pathData="M0,90h320v90h-320z" />
+    <path android:fillColor="#FFAB91" android:pathData="M0,130h320v50h-320z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M20,22a2,2 0 1,0 4,0a2,2 0 1,0 -4,0zM70,40a2,2 0 1,0 4,0a2,2 0 1,0 -4,0zM270,18a2,2 0 1,0 4,0a2,2 0 1,0 -4,0zM230,50a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M30,160h90a12,12 0 0,0 -12,-14a16,16 0 0,0 -30,-6a14,14 0 0,0 -36,6a12,12 0 0,0 -12,14z" />
+    <path android:fillColor="#E1F5FE" android:pathData="M190,120h90a12,12 0 0,0 -12,-14a16,16 0 0,0 -30,-6a14,14 0 0,0 -36,6a12,12 0 0,0 -12,14z" />
+    <path android:fillColor="#FFF9C4" android:pathData="M60,70h80a11,11 0 0,0 -11,-12a14,14 0 0,0 -27,-5a12,12 0 0,0 -31,5a11,11 0 0,0 -11,12z" />
+    <path android:fillColor="#FFCA28" android:strokeColor="#FFCA28" android:strokeWidth="6" android:strokeLineJoin="round"
+        android:pathData="M200,32l9,19l21,2l-16,14l5,21l-19,-11l-19,11l5,-21l-16,-14l21,-2z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M188,58a5,6 0 1,0 10,0a5,6 0 1,0 -10,0zM202,58a5,6 0 1,0 10,0a5,6 0 1,0 -10,0z" />
+    <path android:fillColor="#3E2723" android:pathData="M191,59a3,3 0 1,0 6,0a3,3 0 1,0 -6,0zM205,59a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z" />
+    <path android:fillColor="#3E2723" android:pathData="M195,68q5,5 10,0l1,1q-6,7 -12,0z" />
+</vector>

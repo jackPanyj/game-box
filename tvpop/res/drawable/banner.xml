@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：桃粉色背景上一面彩色方块墙，几块正在弹起来破掉 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#FFE0B2" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#F48FB1" android:pathData="M0,120h320v60h-320z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.5" android:pathData="M86,46h148a10,10 0 0,1 10,10v110h-168v-110a10,10 0 0,1 10,-10z" />
+    <path android:fillColor="#EF5350" android:pathData="M84,130h28v28h-28z" />
+    <path android:fillColor="#EF5350" android:pathData="M112,130h28v28h-28z" />
+    <path android:fillColor="#42A5F5" android:pathData="M140,130h28v28h-28z" />
+    <path android:fillColor="#66BB6A" android:pathData="M168,130h28v28h-28z" />
+    <path android:fillColor="#66BB6A" android:pathData="M196,130h28v28h-28z" />
+    <path android:fillColor="#FFC107" android:pathData="M84,102h28v28h-28z" />
+    <path android:fillColor="#AB47BC" android:pathData="M112,102h28v28h-28z" />
+    <path android:fillColor="#42A5F5" android:pathData="M140,102h28v28h-28z" />
+    <path android:fillColor="#42A5F5" android:pathData="M168,102h28v28h-28z" />
+    <path android:fillColor="#EF5350" android:pathData="M196,102h28v28h-28z" />
+    <path android:fillColor="#FFC107" android:pathData="M84,74h28v28h-28z" />
+    <path android:fillColor="#66BB6A" android:pathData="M140,74h28v28h-28z" />
+    <path android:fillColor="#AB47BC" android:pathData="M196,74h28v28h-28z" />
+    <path android:fillColor="#FFC107" android:pathData="M120,40l14,-14l14,14l-14,14z" />
+    <path android:fillColor="#FFC107" android:pathData="M176,30l12,-12l12,12l-12,12z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M160,20l3,7l7,1l-5,5l1,7l-6,-3l-6,3l1,-7l-5,-5l7,-1z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.8" android:pathData="M226,52l2,5l5,1l-4,3l1,5l-4,-2l-4,2l1,-5l-4,-3l5,-1z" />
+</vector>

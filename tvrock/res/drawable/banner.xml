@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：深蓝太空，带圆环的星球，红白小飞船朝两块带小脸的陨石发射 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#0D1B3E" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#311B52" android:pathData="M0,120h320v60h-320z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M30,20a2,2 0 1,0 4,0a2,2 0 1,0 -4,0zM120,30a2,2 0 1,0 4,0a2,2 0 1,0 -4,0zM200,14a2,2 0 1,0 4,0a2,2 0 1,0 -4,0zM290,40a2,2 0 1,0 4,0a2,2 0 1,0 -4,0zM160,160a2,2 0 1,0 4,0a2,2 0 1,0 -4,0zM260,150a2,2 0 1,0 4,0a2,2 0 1,0 -4,0z" />
+    <path android:fillColor="#4DB6AC" android:pathData="M10,150a34,34 0 1,0 68,0a34,34 0 1,0 -68,0z" />
+    <path android:fillColor="#FFE0B2" android:pathData="M0,146h88v6h-88z" />
+    <path android:fillColor="#6D4C41" android:pathData="M204,56l22,-14l26,4l14,22l-6,26l-24,12l-26,-6l-12,-22z" />
+    <path android:fillColor="#A1887F" android:pathData="M200,52l22,-14l26,4l14,22l-6,26l-24,12l-26,-6l-12,-22z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M214,66a6,6 0 1,0 12,0a6,6 0 1,0 -12,0zM236,66a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+    <path android:fillColor="#212121" android:pathData="M216,67a4,4 0 1,0 8,0a4,4 0 1,0 -8,0zM238,67a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
+    <path android:fillColor="#BCAAA4" android:pathData="M262,118l12,-8l14,3l7,12l-4,14l-13,6l-13,-4l-6,-12z" />
+    <path android:fillColor="#212121" android:pathData="M268,124a3,3 0 1,0 6,0a3,3 0 1,0 -6,0zM280,124a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z" />
+    <path android:fillColor="#FFF176" android:pathData="M150,80a4,4 0 1,0 8,0a4,4 0 1,0 -8,0zM174,70a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
+    <path android:fillColor="#FF8A65" android:pathData="M104,132l8,-6l6,24z" />
+    <path android:fillColor="#EF5350" android:pathData="M108,110l-14,10l10,2zM128,102l8,14l-10,-2z" />
+    <path android:fillColor="#ECEFF1" android:pathData="M136,86q-2,18 -16,34l-16,-10q8,-22 32,-24z" />
+    <path android:fillColor="#EF5350" android:pathData="M136,86l-4,10l-8,-4z" />
+    <path android:fillColor="#29B6F6" android:pathData="M117,104a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" />
+</vector>
