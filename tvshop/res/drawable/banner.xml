@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：小超市收银台，条纹遮阳棚、收银机、苹果和硬币 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#FFF8E1" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#EF5350" android:pathData="M0,0h40v34h-40z M80,0h40v34h-40z M160,0h40v34h-40z M240,0h40v34h-40z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M40,0h40v34h-40z M120,0h40v34h-40z M200,0h40v34h-40z M280,0h40v34h-40z" />
+    <path android:fillColor="#EF5350" android:pathData="M0,34q20,14 40,0q20,14 40,0q20,14 40,0q20,14 40,0q20,14 40,0q20,14 40,0q20,14 40,0q20,14 40,0z" />
+    <path android:fillColor="#8D6E63" android:pathData="M0,120h320v60h-320z" />
+    <path android:fillColor="#A1887F" android:pathData="M0,112h320v12h-320z" />
+    <path android:fillColor="#42A5F5" android:pathData="M190,112v-44h90v44z" />
+    <path android:fillColor="#263238" android:pathData="M200,78h70v18h-70z" />
+    <path android:fillColor="#76FF03" android:pathData="M232,82h8v10h-8z M244,82h8v10h-8z" />
+    <path android:fillColor="#1E88E5" android:pathData="M210,68l10,-20h30l10,20z" />
+    <path android:fillColor="#E53935" android:pathData="M60,96a18,18 0 1,0 36,0a18,18 0 1,0 -36,0z" />
+    <path android:fillColor="#43A047" android:pathData="M78,78q6,-12 14,-10q-4,10 -14,10z" />
+    <path android:fillColor="#FFCA28" android:pathData="M110,106a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z M134,108a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z" />
+    <path android:fillColor="#FFE082" android:pathData="M116,106a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z M140,108a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
+    <path android:fillColor="#81C784" android:pathData="M20,140h60v26h-60z" />
+</vector>
