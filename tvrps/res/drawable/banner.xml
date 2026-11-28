@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：紫粉色舞台，左边蓝色小圆伙伴出拳头，右边橙色小伙伴出布，中间黄色闪光 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#5E35B1" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#EC407A" android:pathData="M0,90h320v90h-320z" />
+    <path android:fillColor="#FFCC80" android:pathData="M0,132h320v48h-320z" />
+    <path android:fillColor="#FFD54F" android:pathData="M0,0h40l-20,18z M40,0h40l-20,18z M80,0h40l-20,18z M120,0h40l-20,18z M160,0h40l-20,18z M200,0h40l-20,18z M240,0h40l-20,18z M280,0h40l-20,18z" />
+    <path android:fillColor="#FFEB3B" android:pathData="M160,52l9,24l25,-4l-18,18l14,22l-24,-8l-8,24l-6,-24l-24,6l16,-20l-16,-20l24,6z" />
+    <path android:fillColor="#64B5F6" android:pathData="M18,120a40,40 0 1,0 80,0a40,40 0 1,0 -80,0z" />
+    <path android:fillColor="#212121" android:pathData="M56,108a5,5 0 1,0 0.1,0zM78,108a5,5 0 1,0 0.1,0z" />
+    <path android:fillColor="#C62828" android:pathData="M58,124h20a10,10 0 0,1 -20,0z" />
+    <path android:fillColor="#FFCA28" android:pathData="M98,84h34a10,10 0 0,1 10,10v22a10,10 0 0,1 -10,10h-34a10,10 0 0,1 -10,-10v-22a10,10 0 0,1 10,-10z" />
+    <path android:fillColor="#FFA000" android:pathData="M106,92h2v26h-2zM116,92h2v26h-2zM126,92h2v26h-2z" />
+    <path android:fillColor="#FFB74D" android:pathData="M222,120a40,40 0 1,0 80,0a40,40 0 1,0 -80,0z" />
+    <path android:fillColor="#212121" android:pathData="M242,108a5,5 0 1,0 0.1,0zM264,108a5,5 0 1,0 0.1,0z" />
+    <path android:fillColor="#C62828" android:pathData="M243,124h20a10,10 0 0,1 -20,0z" />
+    <path android:fillColor="#FFCA28" android:pathData="M184,92h40v36h-40z M186,62h7v32h-7z M196,56h7v38h-7z M206,58h7v36h-7z M216,64h7v30h-7z M174,96l12,-6v24l-12,-4z" />
+</vector>
