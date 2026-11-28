@@ -25,6 +25,7 @@ import java.util.Random;
 
 /**
  * 小恐龙快跑：OK（或 ▲）跳，空中再按一次二段跳，▼ 快速落地。跳过仙人掌和石头，吃水果加分，3 条命。
+ * 宝宝模式（KidCare.baby()）：跑得慢、只有小仙人掌和石头、间隔更宽、5 条命、受伤后无敌更久、水果更多，最高分单独记。
  * 返回 / B / Start 暂停，暂停时再按返回退出。
  */
 public class DinoActivity extends Activity {
@@ -33,6 +34,7 @@ public class DinoActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        KidCare.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game = new GameView(this);
         setContentView(game);
@@ -41,12 +43,14 @@ public class DinoActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        KidCare.pause();
         game.onLeave();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        KidCare.resume(this);
         game.onReturn();
     }
 
@@ -111,7 +115,13 @@ public class DinoActivity extends Activity {
         private Music music = new Music();
         private boolean soundOn, musicOn;
 
-        private int state = TITLE, lives = 3, eaten, best, speedTier;
+        // 宝宝模式：这几个数在构造时按模式定好，普通模式和原来完全一样
+        private final boolean baby = KidCare.baby();
+        private final float startSpeed = baby ? 340 : START_SPEED, maxSpeed = baby ? 600 : MAX_SPEED;
+        private final int maxLives = baby ? 5 : 3;
+        private final String bestKey = baby ? "best_baby" : "best";
+
+        private int state = TITLE, lives = maxLives, eaten, best, speedTier;
         private boolean newRecord, hidden, frameScheduled;
         private long lastFrame;
         // 小恐龙
@@ -119,7 +129,7 @@ public class DinoActivity extends Activity {
         private boolean onGround = true;
         private int jumps;
         // 世界
-        private float speed = START_SPEED, dist, runTime, nextOb, bonus;
+        private float speed = startSpeed, dist, runTime, nextOb, bonus;
         // 动画计时
         private float shake, flash, cardT, bannerT = 9, scorePulse, heartPulse, shownScore;
         private float skyKey = -1;
@@ -128,7 +138,7 @@ public class DinoActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("dino", Context.MODE_PRIVATE);
-            best = prefs.getInt("best", 0);
+            best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
@@ -150,7 +160,7 @@ public class DinoActivity extends Activity {
 
         private void newGame() {
             obs.clear(); fruits.clear(); flies.clear(); pops.clear();
-            lives = 3; eaten = 0; bonus = 0; dist = 0; runTime = 0; speed = START_SPEED; speedTier = 0;
+            lives = maxLives; eaten = 0; bonus = 0; dist = 0; runTime = 0; speed = startSpeed; speedTier = 0;
             dy = GROUND; vy = 0; onGround = true; jumps = 0; invuln = 0; flipT = 9; fallT = 0;
             nextOb = 700; shownScore = 0; newRecord = false; bannerT = 9;
             state = PLAY;
@@ -164,7 +174,7 @@ public class DinoActivity extends Activity {
             fallT = 0;
             cardT = -0.7f;   // 先看小恐龙摔倒，再弹出结算
             int sc = score();
-            if (sc > best) { best = sc; newRecord = true; prefs.edit().putInt("best", best).apply(); }
+            if (sc > best) { best = sc; newRecord = true; prefs.edit().putInt(bestKey, best).apply(); }
             if (music != null) music.pause();
             sound(Sfx.OVER);
         }
@@ -310,10 +320,10 @@ public class DinoActivity extends Activity {
             if (state != PLAY) return;
 
             runTime += dt;
-            speed = Math.min(MAX_SPEED, START_SPEED + runTime * 9);
-            int tier = (int) ((speed - START_SPEED) / 120);
+            speed = Math.min(maxSpeed, startSpeed + runTime * (baby ? 4 : 9));   // 宝宝模式加速更慢
+            int tier = (int) ((speed - startSpeed) / 120);
             if (tier > speedTier) { speedTier = tier; bannerT = 0; sound(Sfx.SPEED); }
-            if (music != null && musicOn) music.setSpeed(1 + (speed - START_SPEED) / 2400f);
+            if (music != null && musicOn) music.setSpeed(1 + (speed - startSpeed) / 2400f);
             float move = speed * dt;
             dist += move;
 
@@ -334,8 +344,9 @@ public class DinoActivity extends Activity {
             if (invuln > 0) invuln -= dt;
             float l = DINO_X - 36, r = DINO_X + 44, t = dy - 108, b = dy - 6;
             if (invuln <= 0) {
+                float pad = baby ? 18 : 10;   // 宝宝模式碰撞框再小一圈，擦边不算撞
                 for (Ob o : obs) {
-                    float ol = o.x + 10, or = o.x + o.w - 10, ot = GROUND - o.h + 10;
+                    float ol = o.x + pad, or = o.x + o.w - pad, ot = GROUND - o.h + pad;
                     if (r > ol && l < or && b > ot) { hit(); break; }
                 }
             }
@@ -357,7 +368,7 @@ public class DinoActivity extends Activity {
         private void spawn() {
             Ob o = new Ob();
             float r = random.nextFloat();
-            boolean hard = speed > 680;
+            boolean hard = speed > 680 && !baby;   // 宝宝模式没有大仙人掌和双仙人掌
             if (r < 0.34f) o.kind = CACTUS;
             else if (r < 0.58f) o.kind = ROCK;
             else if (r < 0.8f) o.kind = hard ? BIG : CACTUS;
@@ -370,11 +381,13 @@ public class DinoActivity extends Activity {
             }
             o.x = W + 60;
             obs.add(o);
-            float gap = speed * (0.9f + random.nextFloat() * 0.9f) + 260;
+            float gap = baby ? speed * (1.5f + random.nextFloat() * 0.9f) + 420   // 宝宝模式间隔宽得多
+                    : speed * (0.9f + random.nextFloat() * 0.9f) + 260;
             nextOb = gap;
             // 水果：一半概率在障碍物上方摆一道弧线（跳过去顺便吃到），偶尔在半空放一颗星星（要二段跳）
             float cx = o.x + o.w / 2;
             float fr = random.nextFloat();
+            if (baby) fr *= 0.85f;   // 宝宝模式几乎每段都有水果
             if (fr < 0.5f) {
                 String face = FRUITS[random.nextInt(FRUITS.length)];
                 for (int i = -1; i <= 1; i++) addFruit(cx + i * 95, GROUND - o.h - 80 - (i == 0 ? 45 : 0), face, false);
@@ -392,7 +405,7 @@ public class DinoActivity extends Activity {
 
         private void hit() {
             lives--;
-            heartPulse = 1; invuln = 1.6f; shake = 0.4f; flash = 1;
+            heartPulse = 1; invuln = baby ? 2.6f : 1.6f; shake = 0.4f; flash = 1;
             sqV += 3;
             pop(DINO_X, dy - 150, "-1 ❤", Color.rgb(255, 82, 82));
             sound(Sfx.HIT);
@@ -734,9 +747,14 @@ public class DinoActivity extends Activity {
             pill(c, left + wa + size * 0.6f + wb / 2, cy, b, size, Color.rgb(255, 213, 79), 1, wb);
             pill(c, left + wa + wb + size * 1.2f + wf / 2, cy, f, size, Color.WHITE, 1, wf);
             StringBuilder hs = new StringBuilder();
-            for (int i = 0; i < 3; i++) hs.append(i < lives ? "❤" : "🤍");
+            for (int i = 0; i < maxLives; i++) hs.append(i < lives ? "❤" : "🤍");
             String hstr = hs.toString();
             pill(c, right - pw(hstr, size) / 2, cy, hstr, size, Color.rgb(239, 83, 80), 1 + 0.22f * (float) Math.sin(heartPulse * Math.PI), 0);
+            if (baby) {   // 宝宝模式标记：第二行靠左，固定宽度
+                String bs = "👶 宝宝模式";
+                float wbb = pw(bs, size);
+                pill(c, left + wbb / 2, cy + size * 2.1f, bs, size, Color.rgb(255, 205, 210), 1, wbb);
+            }
         }
 
         private void drawCard(Canvas c, int w, int h) {
@@ -761,8 +779,8 @@ public class DinoActivity extends Activity {
                 title = "暂停"; tc = Color.rgb(255, 213, 79); sub = "得分 " + score();
                 l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续";
             } else {
-                title = "哎呀，撞晕了"; tc = Color.WHITE; sub = score() + " 分" + (newRecord ? " · 新纪录！" : "");
-                l1 = "跑了 " + (int) (dist / 100) + " 米 · 吃到 " + eaten + " 个水果"; hint = "按 OK 键再跑一次";
+                title = "差一点点！"; tc = Color.WHITE; sub = score() + " 分" + (newRecord ? " · 新纪录！" : "");
+                l1 = "跑了 " + (int) (dist / 100) + " 米 · 吃到 " + eaten + " 个水果"; hint = "真棒！按 OK 再跑一次";
             }
             text.setColor(tc);
             text.setTextSize(h * 0.09f);

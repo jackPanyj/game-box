@@ -25,6 +25,7 @@ import java.util.Random;
  * 左右键移动挡板（按住持续移动），OK 键发球 / 暂停 / 继续；菜单里 ◀▶ 无作用，▲ 开关音乐，▼ 开关音效。
  * 为小朋友调简单：挡板宽、球慢、5 条命；4 个关卡循环，每轮球速略快。
  * 道具：长（挡板变长）、多（多两个球）、慢（球变慢）、命（加一条命）。
+ * 宝宝模式（KidCare.baby()）：球更慢、挡板更宽、8 条命，底部还有一张会发光的“护网”，每关能兜住 3 次掉下去的球。
  */
 public class BreakoutActivity extends Activity {
     private GameView game;
@@ -32,6 +33,7 @@ public class BreakoutActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        KidCare.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game = new GameView(this);
         setContentView(game);
@@ -40,7 +42,14 @@ public class BreakoutActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        KidCare.pause();
         game.pauseIfPlaying();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        KidCare.resume(this);
     }
 
     @Override
@@ -95,6 +104,10 @@ public class BreakoutActivity extends Activity {
         private static final float PADDLE_Y = 830, PADDLE_H = 24, PADDLE_W = 250, PADDLE_W_LONG = 380;
         private static final float PADDLE_SPEED = 1150, BALL_R = 13;
         private static final int LIVES = 5;
+        // 宝宝模式：挡板更宽、命更多、底部护网每关兜 3 次
+        private static final float BABY_PADDLE_W = 340, BABY_PADDLE_W_LONG = 470;
+        private static final int BABY_LIVES = 8, NET_USES = 3;
+        private static final float NET_Y = 874;
 
         private static final int TITLE = 0, SERVE = 1, PLAY = 2, PAUSED = 3, CLEAR = 4, OVER = 5;
 
@@ -137,6 +150,8 @@ public class BreakoutActivity extends Activity {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
+        private final boolean baby = KidCare.baby();
+        private final String bestKey = baby ? "best_baby" : "best";   // 宝宝模式单独记最高分
 
         private Sfx sfx = new Sfx();
         private Music music = new Music();
@@ -168,11 +183,18 @@ public class BreakoutActivity extends Activity {
         private float hintT = 9;                   // 发球提示淡入
         private float heartC = LIVES, lostT = 9, gainT = 9;   // 红心：位置平滑、丢一颗缩小淡出、加一颗弹出
         private float wideK, slowK;                // 道具计时胶囊弹出 / 收起
+        // 宝宝模式护网：剩余次数、出现进度（0→1）、被球撞到后的时间（波动 + 闪亮）
+        private int netUses;
+        private float netHitX = W / 2;
+        private float netK, netHitT = 9, netUseT = 9;
+        private Shader netShader;
+        private float netShaderS = -1;
 
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("breakout", Context.MODE_PRIVATE);
-            best = prefs.getInt("best", 0);
+            best = prefs.getInt(bestKey, 0);
+            shownPW = basePW();
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
@@ -187,11 +209,11 @@ public class BreakoutActivity extends Activity {
 
         private void newGame() {
             level = 0;
-            lives = LIVES;
+            lives = startLives();
             score = 0;
             shownScore = 0;
             newRecord = false;
-            heartC = LIVES; lostT = 9; gainT = 9;
+            heartC = lives; lostT = 9; gainT = 9;
             pops.clear();
             loadLevel();
         }
@@ -207,6 +229,8 @@ public class BreakoutActivity extends Activity {
             bits.clear();
             deads.clear();
             wideTime = slowTime = 0;
+            netUses = baby ? NET_USES : 0;   // 每关重新补满护网
+            netUseT = 9;
             introT = 0;   // 砖块从上方依次落下
             serve();
         }
@@ -233,9 +257,16 @@ public class BreakoutActivity extends Activity {
 
         /** 基础球速：每过一轮四关快 12%，每打掉一块砖略微加快，最多快到 1.5 倍。 */
         private float baseSpeed() {
+            if (baby) {   // 宝宝模式：慢很多，每轮只快 6%，上限也低
+                float s = 360f * (1f + 0.06f * (level / LEVELS.length));
+                return Math.min(s, 460f);
+            }
             float s = 520f * (1f + 0.12f * (level / LEVELS.length));
             return Math.min(s, 780f);
         }
+
+        private int startLives() { return baby ? BABY_LIVES : LIVES; }
+        private float basePW() { return baby ? BABY_PADDLE_W : PADDLE_W; }
 
         private void launch() {
             Ball b = balls.get(0);
@@ -287,7 +318,7 @@ public class BreakoutActivity extends Activity {
                 if (score > best) {
                     best = score;
                     newRecord = true;
-                    prefs.edit().putInt("best", best).apply();
+                    prefs.edit().putInt(bestKey, best).apply();
                 }
                 sound(Sfx.OVER);
             } else {
@@ -419,7 +450,10 @@ public class BreakoutActivity extends Activity {
             Choreographer.getInstance().postFrameCallback(this);
         }
 
-        private float paddleW() { return wideTime > 0 ? PADDLE_W_LONG : PADDLE_W; }
+        private float paddleW() {
+            if (baby) return wideTime > 0 ? BABY_PADDLE_W_LONG : BABY_PADDLE_W;
+            return wideTime > 0 ? PADDLE_W_LONG : PADDLE_W;
+        }
 
         /** 纯视觉的动画计时，任何状态下都继续走（用真实 dt）。 */
         private void animate(float dt) {
@@ -460,6 +494,10 @@ public class BreakoutActivity extends Activity {
             shownPW += (paddleW() - shownPW) * Math.min(1, dt * 12);
             wideK = approach(wideK, wideTime > 0 ? 1 : 0, dt / 0.3f);
             slowK = approach(slowK, slowTime > 0 ? 1 : 0, dt / 0.3f);
+            // 护网：有次数时 0.5 秒展开，用完后 0.45 秒收起
+            netK = approach(netK, netUses > 0 && state != TITLE && state != OVER ? 1 : 0, dt / (netUses > 0 ? 0.5f : 0.45f));
+            netHitT += dt;
+            netUseT += dt;
         }
 
         private static float approach(float v, float target, float step) {
@@ -530,6 +568,17 @@ public class BreakoutActivity extends Activity {
             if (b.x < BALL_R) { b.x = BALL_R; b.vx = Math.abs(b.vx); bounced(b, 0); sound(Sfx.WALL); }
             if (b.x > W - BALL_R) { b.x = W - BALL_R; b.vx = -Math.abs(b.vx); bounced(b, 0); sound(Sfx.WALL); }
             if (b.y < TOP + BALL_R) { b.y = TOP + BALL_R; b.vy = Math.abs(b.vy); bounced(b, 90); sound(Sfx.WALL); }
+            // 宝宝模式护网：球掉到底部时弹回去（每关 NET_USES 次）
+            if (netUses > 0 && b.vy > 0 && b.y + BALL_R >= NET_Y) {
+                b.y = NET_Y - BALL_R;
+                b.vy = -Math.max(Math.abs(b.vy), baseSpeed() * 0.7f);
+                bounced(b, 90);
+                netUses--;
+                netHitT = 0; netUseT = 0; netHitX = b.x;
+                pop(b.x, NET_Y - 80, netUses > 0 ? "护网接住啦！" : "护网用完啦", Color.rgb(128, 222, 234));
+                sound(Sfx.PADDLE);
+                return false;
+            }
             if (b.y > H + BALL_R * 2) return true;
 
             // 挡板：按击中位置决定反弹角度（中间直上，边缘最多 60°）
@@ -602,7 +651,7 @@ public class BreakoutActivity extends Activity {
             // 球速随打掉的砖块慢慢加快
             for (Ball b : balls) {
                 float sp = (float) Math.hypot(b.vx, b.vy);
-                float target = Math.min(sp * 1.008f, baseSpeed() * 1.5f);
+                float target = Math.min(sp * 1.008f, baseSpeed() * (baby ? 1.25f : 1.5f));
                 if (sp > 0) { b.vx *= target / sp; b.vy *= target / sp; }
             }
             if (random.nextFloat() < 0.16f) {           // 掉道具
@@ -696,6 +745,7 @@ public class BreakoutActivity extends Activity {
             drawDeads(c);
             drawPowers(c);
             drawBits(c);
+            drawNet(c);
             drawPaddle(c);
             drawBalls(c);
             drawPops(c);
@@ -798,6 +848,57 @@ public class BreakoutActivity extends Activity {
                 paint.setColor((p.color & 0x00FFFFFF) | (a << 24));
                 rect.set(X(p.x - 6), Y(p.y - 6), X(p.x + 6), Y(p.y + 6));
                 c.drawRect(rect, paint);
+            }
+        }
+
+        /** 宝宝模式护网：从中间向两边展开（easeOutBack），被撞时波动 + 发亮，右端显示剩余次数。 */
+        private void drawNet(Canvas c) {
+            if (netK <= 0.01f) return;
+            float open = netUses > 0 ? easeOutBack(netK) : easeOutCubic(netK);   // 出现带回弹，收起平滑
+            float half = (W / 2 - 40) * open;
+            float l = W / 2 - half, r = W / 2 + half;
+            float hit = netHitT < 0.6f ? 1 - netHitT / 0.6f : 0;
+            float glowA = (0.55f + 0.15f * (float) Math.sin(netHitT * 4) + 0.3f * hit) * clamp01(netK * 1.5f);
+            // 外发光
+            paint.setColor(Color.argb((int) (70 * clamp01(glowA)), 128, 222, 234));
+            rect.set(X(l), Y(NET_Y - 12), X(r), Y(NET_Y + 12));
+            c.drawRoundRect(rect, 12 * sx, 12 * sx, paint);
+            // 网线：一条弯曲的折线，被撞处往下凹再弹回（衰减正弦）
+            if (netShader == null || netShaderS != sx) {
+                netShader = new LinearGradient(X(40), 0, X(W - 40), 0,
+                        new int[]{Color.rgb(128, 222, 234), Color.rgb(179, 157, 219), Color.rgb(128, 222, 234)},
+                        null, Shader.TileMode.CLAMP);
+                netShaderS = sx;
+            }
+            paint.setColor(Color.WHITE);
+            paint.setShader(netShader);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth((5 + 3 * hit) * sx);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setAlpha((int) (255 * clamp01(netK * 1.5f)));
+            float wob = netHitT < 0.6f ? (float) Math.sin(netHitT * 28) * (1 - netHitT / 0.6f) * (1 - netHitT / 0.6f) * 14 : 0;
+            float px = l, py = NET_Y;
+            for (int i = 1; i <= 24; i++) {
+                float x = l + (r - l) * i / 24f;
+                float d = Math.abs(x - netHitX) / 260f;   // 离撞击点越远凹得越少
+                float y = NET_Y + wob * Math.max(0, 1 - d * d) + (float) Math.sin(x * 0.03f + netHitT * 3) * 2;
+                c.drawLine(X(px), Y(py), X(x), Y(y), paint);
+                px = x; py = y;
+            }
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setStrokeCap(Paint.Cap.BUTT);
+            paint.setAlpha(255);
+            // 剩余次数：网中间一排小圆点，刚用掉的那颗缩小淡出
+            int shown = netUses + (netUseT < 0.4f ? 1 : 0);
+            for (int i = 0; i < shown; i++) {
+                float k = open, a = clamp01(netK * 1.5f);
+                if (i == netUses && netUseT < 0.4f) { float p = netUseT / 0.4f; k *= 1 - easeInCubic(p); a *= 1 - p; }
+                float dx = W / 2 + (i - (shown - 1) / 2f) * 34;
+                paint.setColor(withAlpha(Color.WHITE, a));
+                c.drawCircle(X(dx), Y(NET_Y), 9 * sx * k, paint);
+                paint.setColor(withAlpha(Color.rgb(128, 222, 234), a));
+                c.drawCircle(X(dx), Y(NET_Y), 6 * sx * k, paint);
             }
         }
 
@@ -904,6 +1005,11 @@ public class BreakoutActivity extends Activity {
             pill(c, X(20) + scw / 2, cy, sc, size, Color.argb(40, 255, 255, 255), Color.WHITE,
                     1 + 0.08f * (float) Math.sin(scorePulse * Math.PI), scw);
             pill(c, X(W - 20) - bew / 2, cy, be, size, Color.argb(40, 255, 255, 255), Color.rgb(255, 213, 79), 1, bew);
+            if (baby) {   // 宝宝模式小胶囊：固定宽度，放在最高分左边
+                float bs = size * 0.7f, bbw = pillW("👶 宝宝模式", bs);
+                pill(c, X(W - 20) - bew - 16 * sx - bbw / 2, cy, "👶 宝宝模式", bs,
+                        Color.argb(200, 236, 64, 122), Color.WHITE, 1, bbw);
+            }
             text.setTextSize(size * 0.85f);
             text.setTextAlign(Paint.Align.CENTER);
             text.setColor(Color.argb(190, 255, 255, 255));
@@ -989,7 +1095,7 @@ public class BreakoutActivity extends Activity {
             int titleColor;
             if (state == TITLE) { title = "打砖块"; titleColor = Color.rgb(178, 255, 89); hint = "按 OK 键开始"; }
             else if (state == CLEAR) { title = "过关啦！"; titleColor = Color.rgb(178, 255, 89); big = "+100 分"; hint = "按 OK 键进入第 " + (level + 2) + " 关"; }
-            else { title = "游戏结束"; titleColor = Color.WHITE; big = score + " 分"; hint = "按 OK 键再来一局"; }
+            else { title = "差一点点！"; titleColor = Color.rgb(255, 213, 79); big = score + " 分"; hint = "真棒，按 OK 再来一次吧！"; }
 
             text.setColor(titleColor);
             text.setTextSize(h * (state == TITLE ? 0.10f : 0.07f));

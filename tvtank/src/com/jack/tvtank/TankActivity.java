@@ -28,6 +28,8 @@ import java.util.Random;
  * 小坦克保卫战：电视遥控器 / 手柄版坦克游戏（原创地图、画面和音乐）。
  * 方向键移动，OK / A / X 开炮（按住连发）；返回 / B / Start 暂停，暂停时再按返回退出。
  * 双人模式：遥控器（或键盘）控制 1 号黄坦克，手柄控制 2 号绿坦克。
+ * 吃星星炮弹升级时坦克外形也跟着升级：1 星炮管更长更粗，2 星加侧装甲 + 大炮塔，3 星双炮管 + 发光描边。
+ * 宝宝模式（KidCare.baby()）：敌人更少更慢、开炮更少，8 条命，水晶能挨 3 下（挨打后自动围上钢墙），出生护盾更久。
  */
 public class TankActivity extends Activity {
     private GameView game;
@@ -35,6 +37,7 @@ public class TankActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        KidCare.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game = new GameView(this);
         setContentView(game);
@@ -43,7 +46,14 @@ public class TankActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        KidCare.pause();
         game.onLeave();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        KidCare.resume(this);
     }
 
     private static boolean fromPad(KeyEvent e) {
@@ -106,6 +116,9 @@ public class TankActivity extends Activity {
         private static final int[][] BASE_WALL = {{9, 10}, {10, 10}, {11, 10}, {9, 11}, {11, 11}};
         private static final int[][] SPAWNS = {{0, 0}, {10, 0}, {20, 0}};
         private static final float[][] P_START = {{7.5f, 11.5f}, {13.5f, 11.5f}};
+        private static final int BASE_C = 10, BASE_R = 11;      // 水晶所在格（每张地图都一样）
+        private static final int BABY_LIVES = 8, BABY_BASE_HP = 3;
+        private static final float UPG_TIME = 0.55f, DOWN_TIME = 0.6f;   // 外形升级 / 降级动画时长
         private static final int BRICK_COLOR = Color.rgb(192, 112, 58), STEEL_COLOR = Color.rgb(176, 190, 197), CRYSTAL = Color.rgb(77, 208, 225);
 
         private static final String[] MAP_NAMES = {"砖墙迷宫", "钢铁河道", "草丛埋伏", "钢铁堡垒"};
@@ -166,6 +179,8 @@ public class TankActivity extends Activity {
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final Path path = new Path();
+        private final boolean baby = KidCare.baby();
+        private final String bestKey = baby ? "best_baby" : "best";   // 宝宝模式单独记最高分
 
         private Sfx sfx = new Sfx();
         private Music music = new Music();
@@ -180,6 +195,13 @@ public class TankActivity extends Activity {
         private int toSpawn, spawnedCount, spawnIdx;
         private float spawnTimer, freezeT, shovelT, clearT, baseDeadT;
         private boolean baseAlive = true;
+        private int baseHp = 1;                    // 宝宝模式水晶能挨好几下
+        private float baseHitT = 9;                // 水晶挨打后的时间（抖动 + 少一颗心的动画）
+
+        // 玩家坦克外形等级（跟着 star[] 走，按玩家记，坦克被打掉重生后也接得上）
+        private final float[] lookFrom = new float[2], lookTo = new float[2], lookT = {1, 1};
+        private final boolean[] lookUp = new boolean[2], lookPendingDown = new boolean[2];
+        private final float[] upgT = {9, 9};       // 刚升级后的时间：白闪、缩放弹出、星星圈
 
         // 动画计时
         private float cardT, shownScore, scorePulse, shake, flash, bannerT = 9, menuPulse;
@@ -195,7 +217,7 @@ public class TankActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("tank", Context.MODE_PRIVATE);
-            best = prefs.getInt("best", 0);
+            best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             twoPlayer = prefs.getBoolean("two", false);
@@ -220,8 +242,12 @@ public class TankActivity extends Activity {
 
         private void newGame() {
             level = 1; score = 0; newRecord = false;
-            lives[0] = 5; lives[1] = twoPlayer ? 5 : 0;
+            int startLives = baby ? BABY_LIVES : 5;
+            lives[0] = startLives; lives[1] = twoPlayer ? startLives : 0;
             star[0] = star[1] = 0;
+            for (int p = 0; p < 2; p++) {   // 外形直接回到 0 级，不播动画
+                lookFrom[p] = lookTo[p] = 0; lookT[p] = 1; lookPendingDown[p] = false; upgT[p] = 9;
+            }
             shownScore = 0; pulsedScore = 0;
             startLevel();
             for (int p = 0; p < 2; p++) pulsedLife[p] = lives[p] * 10 + star[p];
@@ -234,8 +260,9 @@ public class TankActivity extends Activity {
             tanks.clear(); bullets.clear(); items.clear(); bits.clear();
             pops.clear(); rings.clear(); shards.clear();
             baseAlive = true; baseDeadT = 0;
+            baseHp = baby ? BABY_BASE_HP : 1; baseHitT = 9;
             freezeT = 0; shovelT = 0; clearT = 0;
-            toSpawn = Math.min(30, 10 + level * 2);
+            toSpawn = baby ? Math.min(16, 6 + level) : Math.min(30, 10 + level * 2);   // 宝宝模式敌人少一半
             spawnedCount = 0; spawnIdx = 0; spawnTimer = 1.0f;
             for (int p = 0; p < 2; p++) {
                 respawnT[p] = 0;
@@ -251,7 +278,7 @@ public class TankActivity extends Activity {
             Tank t = new Tank();
             t.player = true; t.who = p;
             t.x = P_START[p][0]; t.y = P_START[p][1]; t.dir = 0;
-            t.hp = 1; t.speed = 2.7f; t.shieldT = 3; t.spawnT = 0.6f;
+            t.hp = 1; t.speed = 2.7f; t.shieldT = baby ? 6 : 3; t.spawnT = 0.6f;   // 宝宝模式出生护盾 6 秒
             t.spawnMax = t.spawnT; t.angFrom = 0;
             tanks.add(t);
         }
@@ -261,7 +288,10 @@ public class TankActivity extends Activity {
             return null;
         }
 
-        private int maxOnField() { return Math.min(6, 4 + (level - 1) / 2); }
+        private int maxOnField() {
+            if (baby) return Math.min(3, 2 + (level - 1) / 3);   // 宝宝模式场上最多 2~3 辆
+            return Math.min(6, 4 + (level - 1) / 2);
+        }
 
         private void spawnEnemy() {
             int enemiesOnField = 0;
@@ -274,14 +304,16 @@ public class TankActivity extends Activity {
                 Tank t = new Tank();
                 t.player = false;
                 float r = random.nextFloat();
-                float armored = Math.min(0.35f, 0.08f + level * 0.04f), fast = 0.22f;
+                float armored = baby ? Math.min(0.12f, 0.04f + level * 0.02f) : Math.min(0.35f, 0.08f + level * 0.04f);
+                float fast = baby ? 0.12f : 0.22f;
                 t.type = r < armored ? 2 : r < armored + fast ? 1 : 0;
-                t.hp = t.type == 2 ? 3 : 1;
+                t.hp = t.type == 2 ? (baby ? 2 : 3) : 1;
                 t.speed = t.type == 1 ? 2.6f : t.type == 2 ? 1.2f : 1.5f;
+                if (baby) t.speed *= 0.65f;   // 宝宝模式敌人慢吞吞
                 t.x = sx; t.y = sy; t.dir = 2;
                 t.spawnT = 0.9f;
                 t.spawnMax = t.spawnT; t.angFrom = 180;
-                t.fireCd = 1.2f + random.nextFloat();
+                t.fireCd = (1.2f + random.nextFloat()) * (baby ? 2 : 1);
                 spawnedCount++;
                 t.carrier = spawnedCount % 4 == 0;
                 tanks.add(t);
@@ -296,7 +328,7 @@ public class TankActivity extends Activity {
             state = OVER;
             cardT = baseAlive ? -0.3f : 0;   // 坦克全没了时先看一眼爆炸，再弹结算
             if (music != null) music.pause();
-            if (score > best) { best = score; newRecord = true; prefs.edit().putInt("best", best).apply(); }
+            if (score > best) { best = score; newRecord = true; prefs.edit().putInt(bestKey, best).apply(); }
             sound(Sfx.OVER);
         }
 
@@ -521,7 +553,10 @@ public class TankActivity extends Activity {
             scorePulse = Math.max(0, scorePulse - dt * 4);
             shownScore += (score - shownScore) * Math.min(1, dt * 10);
             if (Math.abs(score - shownScore) < 0.5f) shownScore = score;
+            baseHitT += dt;
             for (int p = 0; p < 2; p++) {
+                lookT[p] = Math.min(1, lookT[p] + dt / (lookUp[p] ? UPG_TIME : DOWN_TIME));
+                upgT[p] += dt;
                 int v = lives[p] * 10 + star[p];
                 if (v != pulsedLife[p]) { pulsedLife[p] = v; lifePulse[p] = 1; }
                 lifePulse[p] = Math.max(0, lifePulse[p] - dt * 4);
@@ -534,7 +569,7 @@ public class TankActivity extends Activity {
             // 刷敌人
             if (toSpawn > 0) {
                 spawnTimer -= dt;
-                if (spawnTimer <= 0) { spawnTimer = Math.max(1.2f, 2.6f - level * 0.1f); spawnEnemy(); }
+                if (spawnTimer <= 0) { spawnTimer = Math.max(1.2f, 2.6f - level * 0.1f) * (baby ? 1.6f : 1); spawnEnemy(); }
             }
             // 玩家复活
             for (int p = 0; p < 2; p++) {
@@ -564,6 +599,11 @@ public class TankActivity extends Activity {
                     continue;
                 }
                 t.appear = Math.min(1, t.appear + dt / 0.3f);
+                if (t.player && lookPendingDown[t.who]) {   // 丢命后星级降了：重生出来再缩回低一级的样子
+                    lookPendingDown[t.who] = false;
+                    lookFrom[t.who] = lookTo[t.who]; lookTo[t.who] = star[t.who];
+                    lookT[t.who] = 0; lookUp[t.who] = false;
+                }
                 if (t.fireCd > 0) t.fireCd -= dt;
                 if (t.player) updatePlayer(t, dt);
                 else if (freezeT <= 0) updateEnemy(t, dt);
@@ -638,7 +678,7 @@ public class TankActivity extends Activity {
             setMoving(t, moved, dt);
             if (t.fireCd <= 0) {
                 fire(t);
-                t.fireCd = Math.max(0.9f, 2.2f - level * 0.08f) * (0.7f + random.nextFloat() * 0.8f);
+                t.fireCd = Math.max(0.9f, 2.2f - level * 0.08f) * (0.7f + random.nextFloat() * 0.8f) * (baby ? 2.2f : 1);
             }
         }
 
@@ -651,7 +691,7 @@ public class TankActivity extends Activity {
         private int chooseDir(Tank t) {
             float r = random.nextFloat();
             int d;
-            if (r < 0.35f) d = toward(t, 10.5f, 11.5f);              // 冲水晶
+            if (r < (baby ? 0.2f : 0.35f)) d = toward(t, 10.5f, 11.5f);   // 冲水晶（宝宝模式少冲一点）
             else if (r < 0.55f) {                                     // 追最近的玩家
                 Tank best = null; float bd = 1e9f;
                 for (Tank o : tanks) if (o.player) { float dd = Math.abs(o.x - t.x) + Math.abs(o.y - t.y); if (dd < bd) { bd = dd; best = o; } }
@@ -671,7 +711,7 @@ public class TankActivity extends Activity {
             b.x = t.x + DXY[t.dir][0] * 0.5f; b.y = t.y + DXY[t.dir][1] * 0.5f;
             b.mine = t.player; b.who = t.who;
             b.power = t.player ? star[t.who] : 0;
-            b.speed = t.player ? (star[t.who] >= 1 ? 11f : 8.5f) : Math.min(7f, 4.8f + level * 0.25f);
+            b.speed = t.player ? (star[t.who] >= 1 ? 11f : 8.5f) : Math.min(7f, 4.8f + level * 0.25f) * (baby ? 0.7f : 1);
             bullets.add(b);
             t.recoil = 1;   // 炮管往回一缩
             ring(t.x + DXY[t.dir][0] * 0.62f, t.y + DXY[t.dir][1] * 0.62f, 0.05f, 0.26f, 0.12f, 0, Color.rgb(255, 241, 118), true);   // 炮口火光
@@ -746,7 +786,18 @@ public class TankActivity extends Activity {
                 return true;
             }
             if (t == BASE) {
-                if (!b.mine && baseAlive) {        // 只有敌人的炮弹会打坏水晶
+                if (!b.mine && baseAlive && baseHp > 1) {   // 宝宝模式：水晶还有心，掉一颗，自动围上钢墙
+                    baseHp--;
+                    baseHitT = 0;
+                    burst(c + 0.5f, r + 0.5f, 16, CRYSTAL, 0.08f);
+                    ring(c + 0.5f, r + 0.5f, 0.3f, 1.8f, 0.45f, 0.1f, CRYSTAL, false);
+                    pop(c + 0.5f, r - 0.6f, "小心水晶！", CRYSTAL);
+                    shake = Math.max(shake, 0.35f); flash = 0.5f; flashColor = Color.rgb(255, 167, 38);
+                    shovelT = Math.max(shovelT, 10); setBaseWall(STEEL);
+                    sound(Sfx.BOOM);
+                } else if (!b.mine && baseAlive) {        // 只有敌人的炮弹会打坏水晶
+                    baseHp = 0;
+                    baseHitT = 0;
                     baseAlive = false;
                     baseDeadT = 1.6f;
                     burst(c + 0.5f, r + 0.5f, 40, CRYSTAL, 0.12f);
@@ -802,8 +853,10 @@ public class TankActivity extends Activity {
             shake = Math.max(shake, 0.35f);
             sound(Sfx.HURT);
             lives[p]--;
+            int old = star[p];
             star[p] = Math.max(0, star[p] - 1);
-            if (lives[p] > 0) respawnT[p] = 1.6f;
+            if (star[p] < old) lookPendingDown[p] = true;   // 重生后再播缩回去的动画
+            if (lives[p] > 0) respawnT[p] = baby ? 1.0f : 1.6f;
         }
 
         private void dropItem() {
@@ -835,7 +888,12 @@ public class TankActivity extends Activity {
             sound(Sfx.POWER);
             score += 500;
             switch (type) {
-                case 0: star[t.who] = Math.min(3, star[t.who] + 1); break;
+                case 0: {
+                    int old = star[t.who];
+                    star[t.who] = Math.min(3, star[t.who] + 1);
+                    if (star[t.who] > old) upgradeLook(t, old);
+                    break;
+                }
                 case 1: t.shieldT = 10; t.shieldAge = 0; break;
                 case 2: freezeT = 8; break;
                 case 3: shovelT = 15; setBaseWall(STEEL); break;
@@ -852,6 +910,27 @@ public class TankActivity extends Activity {
                     shake = Math.max(shake, 0.4f); flash = 0.6f; flashColor = Color.WHITE;
                     sound(Sfx.BOMB);
             }
+        }
+
+        /** 吃到星星：外形从 old 级变到 star 级（easeOutBack 弹出），白闪 + 星星圈 + “升级！”飘字。 */
+        private void upgradeLook(Tank t, int old) {
+            int p = t.who;
+            lookPendingDown[p] = false;
+            lookFrom[p] = old; lookTo[p] = star[p]; lookT[p] = 0; lookUp[p] = true;
+            upgT[p] = 0;
+            int col = p == 0 ? Color.rgb(255, 213, 79) : Color.rgb(165, 214, 167);
+            ring(t.x, t.y, 0.2f, 1.1f, 0.3f, 0, Color.WHITE, true);
+            ring(t.x, t.y, 0.4f, 1.9f, 0.55f, 0.09f, col, false);
+            burst(t.x, t.y, 18, Color.rgb(255, 241, 118), 0.07f);
+            pop(t.x, t.y - 1.0f, "升级！", col);
+        }
+
+        /** 第 i 个外形部件的显示程度：已有的 1，新长出来的跟着缓动（升级 easeOutBack 带回弹，降级 easeInOutCubic 缩回）。 */
+        private float part(int p, int i) {
+            float a = Math.max(0, Math.min(1, lookFrom[p] - i)), b = Math.max(0, Math.min(1, lookTo[p] - i));
+            if (a == b) return a;
+            float e = lookUp[p] ? easeOutBack(lookT[p]) : easeInOutCubic(lookT[p]);
+            return Math.max(0, a + (b - a) * e);
         }
 
         private void burst(float x, float y, int n, int color, float size) {
@@ -990,6 +1069,7 @@ public class TankActivity extends Activity {
             }
             for (int r = 0; r < ROWS; r++)
                 for (int col = 0; col < COLS; col++) if (tile[r][col] == GRASS) drawTile(c, col, r, now, true);
+            if (baby) drawBaseHp(c);
             for (Bit b : bits) {   // 火花：边飞边缩小、淡出
                 float f = Math.max(0, b.life / b.max);
                 paint.setColor(alpha(b.color, f));
@@ -1024,6 +1104,28 @@ public class TankActivity extends Activity {
             }
             drawHud(c, w, h, top);
             if (state != PLAY && cardT > 0) drawCard(c, w, h);
+        }
+
+        /** 宝宝模式：水晶上方一排小菱形表示还能挨几下，掉的那颗鼓一下后缩小淡出。 */
+        private void drawBaseHp(Canvas c) {
+            int n = baseHp + (baseHitT < 0.45f ? 1 : 0);
+            float cy = Y(BASE_R) - T * 0.18f;
+            for (int i = 0; i < n && i < BABY_BASE_HP; i++) {
+                float k = 1, a = 1;
+                if (i == baseHp && baseHitT < 0.45f) {
+                    float q = baseHitT / 0.45f;
+                    k = (1 + 0.4f * (float) Math.sin(Math.min(1, q / 0.3f) * Math.PI)) * (1 - easeInCubic(q));
+                    a = 1 - q;
+                }
+                if (k <= 0.01f) continue;
+                float cx = X(BASE_C + 0.5f) + (i - (BABY_BASE_HP - 1) / 2f) * T * 0.3f, r = T * 0.11f * k;
+                paint.setColor(alpha(Color.BLACK, 0.45f * a));
+                c.drawCircle(cx, cy, r * 1.5f, paint);
+                path.reset();
+                path.moveTo(cx, cy - r * 1.2f); path.lineTo(cx + r, cy); path.lineTo(cx, cy + r * 1.2f); path.lineTo(cx - r, cy); path.close();
+                paint.setColor(alpha(CRYSTAL, a));
+                c.drawPath(path, paint);
+            }
         }
 
         private void drawRings(Canvas c) {
@@ -1147,6 +1249,11 @@ public class TankActivity extends Activity {
                     break;
                 case BASE: {
                     float cx = (l + rr) / 2, cy = (tp + b) / 2;
+                    if (baseAlive && baseHitT < 0.5f) {   // 挨打：左右抖一下，幅度衰减
+                        float q = baseHitT / 0.5f;
+                        float dx = (float) Math.sin(baseHitT * 60) * T * 0.08f * (1 - q) * (1 - q);
+                        cx += dx; l += dx; rr += dx;
+                    }
                     if (baseAlive) {
                         float glow = 0.5f + 0.5f * (float) Math.sin(now / 250.0);
                         paint.setColor(Color.argb((int) (60 + 60 * glow), 77, 208, 225));
@@ -1215,9 +1322,25 @@ public class TankActivity extends Activity {
                 body = mix(body, Color.rgb(255, 82, 82), p);
             }
             if (t.flash > 0) body = mix(body, Color.WHITE, Math.min(1, t.flash / 0.15f));   // 受击白光慢慢褪掉
+            // 玩家外形等级：w1 炮管加长加粗，w2 侧装甲 + 大炮塔，w3 双炮管 + 发光描边
+            float w1 = 0, w2 = 0, w3 = 0, upK = 1, downK = 1;
+            int accent = 0;
+            if (t.player) {
+                int p = t.who;
+                w1 = part(p, 0); w2 = part(p, 1); w3 = part(p, 2);
+                accent = p == 0 ? Color.rgb(255, 112, 67) : Color.rgb(77, 208, 225);
+                float u = upgT[p] / UPG_TIME;
+                if (u < 1) {
+                    // 升级：先缩一点再 easeOutBack 弹大回来，同时整车闪白慢慢褪掉
+                    upK = 0.7f + 0.3f * easeOutBack(u);
+                    float wf = 1 - easeOutCubic(Math.min(1, u / 0.6f));
+                    body = mix(body, Color.WHITE, wf); light = mix(light, Color.WHITE, wf); dark = mix(dark, Color.WHITE, wf * 0.7f);
+                }
+                if (!lookUp[p] && lookT[p] < 1) downK = 1 - 0.12f * (float) Math.sin(lookT[p] * Math.PI);   // 降级：瘪一下再恢复
+            }
 
             float gx = X(t.x + t.vox), gy = Y(t.y + t.voy);
-            float pop = easeOutBack(t.appear);                      // 刚出生时弹出来
+            float pop = easeOutBack(t.appear) * upK * downK;        // 刚出生时弹出来
             float sq = Math.max(-0.25f, Math.min(0.25f, t.sq));     // 起步拉长 / 刹车压扁
             c.save();
             c.translate(gx, gy);
@@ -1226,6 +1349,16 @@ public class TankActivity extends Activity {
             float h = TS * T / 2;
             float rc = t.recoil * t.recoil;                          // 后坐：炮管缩回、车身往后一坐
             c.translate(0, rc * T * 0.04f);
+            if (w3 > 0.01f) {   // 3 星：外圈发光描边，一呼一吸
+                float br = 0.6f + 0.4f * (float) Math.sin(now / 180.0);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(T * 0.07f);
+                paint.setColor(alpha(t.who == 0 ? Color.rgb(255, 241, 118) : Color.rgb(178, 255, 89), 0.5f * br * Math.min(1, w3)));
+                float g = h * (1.06f + 0.08f * Math.min(1, w3));
+                rect.set(-g, -g, g, g);
+                c.drawRoundRect(rect, T * 0.16f, T * 0.16f, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
             // 履带
             paint.setColor(dark);
             rect.set(-h, -h, -h * 0.55f, h); c.drawRoundRect(rect, T * 0.06f, T * 0.06f, paint);
@@ -1236,15 +1369,69 @@ public class TankActivity extends Activity {
                 c.drawRect(-h, yy, -h * 0.55f, yy + T * 0.05f, paint);
                 c.drawRect(h * 0.55f, yy, h, yy + T * 0.05f, paint);
             }
+            if (w2 > 0.01f) {   // 2 星：履带外侧加装甲板（从中间撑开出来）
+                paint.setColor(mix(body, dark, 0.35f));
+                float pk = w2;
+                for (int sd = -1; sd <= 1; sd += 2) {
+                    float pcx = sd * h * 0.8f;
+                    c.save();
+                    c.scale(pk, pk, pcx, h * 0.05f);
+                    rect.set(pcx - h * 0.3f, -h * 0.55f, pcx + h * 0.3f, h * 0.65f);
+                    c.drawRoundRect(rect, T * 0.07f, T * 0.07f, paint);
+                    paint.setColor(light);
+                    c.drawCircle(pcx, -h * 0.35f, T * 0.035f, paint);
+                    c.drawCircle(pcx, h * 0.45f, T * 0.035f, paint);
+                    paint.setColor(mix(body, dark, 0.35f));
+                    c.restore();
+                }
+            }
             // 车身
             paint.setColor(body);
             rect.set(-h * 0.6f, -h * 0.75f, h * 0.6f, h * 0.85f); c.drawRoundRect(rect, T * 0.08f, T * 0.08f, paint);
-            // 炮塔和炮管
+            if (w3 > 0.01f) {   // 3 星：车身上一道彩色条纹
+                paint.setColor(alpha(accent, Math.min(1, w3)));
+                rect.set(-h * 0.6f * Math.min(1, w3), h * 0.5f, h * 0.6f * Math.min(1, w3), h * 0.66f);
+                c.drawRect(rect, paint);
+            }
+            // 炮塔和炮管（等级越高炮塔越大、炮管越长越粗，3 星分成两根）
             paint.setColor(light);
-            c.drawCircle(0, h * 0.1f, h * 0.38f, paint);
+            c.drawCircle(0, h * 0.1f, h * (0.38f + 0.1f * w2), paint);
             paint.setColor(dark);
-            rect.set(-T * 0.055f, -h * 1.15f + rc * T * 0.12f, T * 0.055f, h * 0.05f); c.drawRect(rect, paint);
+            float bw = T * (0.055f + 0.022f * w1), btop = -h * (1.15f + 0.22f * w1) + rc * T * 0.12f;
+            float split = T * 0.085f * w3;
+            if (split < 0.5f) {
+                rect.set(-bw, btop, bw, h * 0.05f); c.drawRect(rect, paint);
+            } else {
+                float bw2 = bw * (1 - 0.2f * Math.min(1, w3));
+                rect.set(-split - bw2, btop, -split + bw2, h * 0.05f); c.drawRect(rect, paint);
+                rect.set(split - bw2, btop, split + bw2, h * 0.05f); c.drawRect(rect, paint);
+            }
+            if (w1 > 0.01f) {   // 炮口加一圈亮色的箍
+                paint.setColor(alpha(light, Math.min(1, w1)));
+                float mw = (split < 0.5f ? bw : split + bw) + T * 0.02f;
+                rect.set(-mw, btop, mw, btop + T * 0.06f); c.drawRect(rect, paint);
+            }
+            if (w2 > 0.01f) {   // 炮塔中间的小舱盖
+                paint.setColor(alpha(dark, Math.min(1, w2)));
+                c.drawCircle(0, h * 0.12f, h * 0.14f * Math.min(1, w2), paint);
+            }
             c.restore();
+
+            if (t.player && upgT[t.who] < 0.8f) {   // 升级：一圈小星星向外散开、旋转、淡出
+                float u = upgT[t.who] / 0.8f, e = easeOutCubic(u);
+                float rad = T * (0.35f + 0.75f * e), sz = T * 0.11f * (1 - 0.6f * u);
+                paint.setColor(alpha(Color.rgb(255, 241, 118), 1 - u));
+                for (int kk = 0; kk < 8; kk++) {
+                    double ang = kk * Math.PI / 4 + u * 1.2;
+                    float sxp = gx + (float) Math.cos(ang) * rad, syp = gy + (float) Math.sin(ang) * rad;
+                    path.reset();
+                    path.moveTo(sxp, syp - sz); path.lineTo(sxp + sz * 0.3f, syp - sz * 0.3f);
+                    path.lineTo(sxp + sz, syp); path.lineTo(sxp + sz * 0.3f, syp + sz * 0.3f);
+                    path.lineTo(sxp, syp + sz); path.lineTo(sxp - sz * 0.3f, syp + sz * 0.3f);
+                    path.lineTo(sxp - sz, syp); path.lineTo(sxp - sz * 0.3f, syp - sz * 0.3f); path.close();
+                    c.drawPath(path, paint);
+                }
+            }
 
             if (t.shieldT > 0) {   // 护盾：easeOutBack 弹开，快结束时淡出
                 float k = easeOutBack(Math.min(1, t.shieldAge / 0.35f));
@@ -1286,12 +1473,24 @@ public class TankActivity extends Activity {
 
         private void drawHud(Canvas c, int w, int h, float top) {
             float size = top * 0.32f, cy = top * 0.5f;
-            String lv = "第 " + level + " 关 · " + MAP_NAMES[(level - 1) % MAP_NAMES.length];
+            // 宝宝模式顶栏多一个胶囊，关卡胶囊就省掉地图名（横幅里有）
+            String lv = baby ? "第 " + level + " 关" : "第 " + level + " 关 · " + MAP_NAMES[(level - 1) % MAP_NAMES.length];
             int remaining = toSpawn;
             for (Tank t : tanks) if (!t.player) remaining++;
             String en = "敌人 " + remaining;
             String sa = "得分 " + Math.round(shownScore), sb = "最高 " + best;
             float x = fx;
+            if (baby) {   // 👶 宝宝模式小胶囊：固定宽度、粉色底
+                float bs = size * 0.8f, bbw = pillW("👶 宝宝模式", bs), ph = size * 1.7f;
+                paint.setColor(Color.argb(200, 236, 64, 122));
+                rect.set(x, cy - ph / 2, x + bbw, cy + ph / 2);
+                c.drawRoundRect(rect, ph / 2, ph / 2, paint);
+                text.setTextAlign(Paint.Align.CENTER);
+                text.setTextSize(bs);
+                text.setColor(Color.WHITE);
+                c.drawText("👶 宝宝模式", x + bbw / 2, cy + bs * 0.36f, text);
+                x += bbw + size * 0.6f;
+            }
             float wv = pillW(lv, size);
             pill(c, x + wv / 2, cy, lv, size, Color.WHITE, 1, 0); x += wv + size * 0.6f;
             // 下面几个胶囊宽度按最多位数固定（数字等宽），数字变化时整排不会左右晃
@@ -1346,11 +1545,11 @@ public class TankActivity extends Activity {
                     title = "过关啦！"; tc = Color.rgb(178, 255, 89); sub = "+1000 分 · 得分 " + score;
                     l1 = "下一关：" + MAP_NAMES[level % MAP_NAMES.length]; hint = "按 OK 键进入第 " + (level + 1) + " 关"; break;
                 default:
-                    title = baseAlive ? "坦克都没了" : "水晶被打碎了"; tc = Color.WHITE;
-                    sub = score + " 分 · 打到第 " + level + " 关";
+                    title = baseAlive ? "差一点点！" : "哎呀，水晶碎啦"; tc = Color.rgb(255, 213, 79);
+                    sub = score + " 分 · 第 " + level + " 关";
                     l1 = newRecord ? "新纪录！" : null;
                     l2 = "◀ ▶ 选择：" + (twoPlayer ? "【双人】" : "【单人】");
-                    hint = "按 OK 键再来一局"; break;
+                    hint = "真棒，按 OK 再来一次吧！"; break;
             }
             text.setColor(tc);
             text.setTextSize(h * (state == TITLE ? 0.09f : 0.075f));

@@ -27,6 +27,7 @@ import java.util.Random;
 /**
  * 星空战机：电视遥控器 / 手柄版竖版射击（原创）。
  * 自动开火；方向键移动（手柄摇杆可 360° 平滑移动）；OK / A 扔炸弹；返回 / B / Start 暂停，暂停时再按返回退出。
+ * 宝宝模式（KidCare.baby()）：敌人和子弹更慢、开火更少，7 条命，开局带护盾和双发，被打后无敌更久。
  */
 public class ShooterActivity extends Activity {
     private GameView game;
@@ -34,6 +35,7 @@ public class ShooterActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        KidCare.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game = new GameView(this);
         setContentView(game);
@@ -42,7 +44,14 @@ public class ShooterActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        KidCare.pause();
         game.onLeave();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        KidCare.resume(this);
     }
 
     @Override
@@ -83,6 +92,9 @@ public class ShooterActivity extends Activity {
         private static final int START_LIVES = 5, START_BOMBS = 2;
         private static final float BOSS_ENTER = 3.2f;        // Boss 缓缓降下来的时长
         private static final float BOSS_DIE = 0.9f;          // Boss 被打爆后缩小消失的时长
+        // 宝宝模式参数：速度倍率、开火间隔倍率、命数等
+        private static final float BABY_ENEMY_SPEED = 0.6f, BABY_BULLET_SPEED = 0.6f, BABY_FIRE_GAP = 2f, BABY_SPAWN_GAP = 1.35f;
+        private static final int BABY_LIVES = 7, BABY_BOMBS = 3;
 
         static final class Shot { float x, y, vx, vy, r; }
         static final class Enemy {
@@ -114,6 +126,8 @@ public class ShooterActivity extends Activity {
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final Path path = new Path();
+        private final boolean baby = KidCare.baby();
+        private final String bestKey = baby ? "best_baby" : "best";   // 宝宝模式单独记最高分
 
         private Sfx sfx = new Sfx();
         private Music music = new Music();
@@ -148,7 +162,7 @@ public class ShooterActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("shooter", Context.MODE_PRIVATE);
-            best = prefs.getInt("best", 0);
+            best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
@@ -162,7 +176,10 @@ public class ShooterActivity extends Activity {
         // ------------------------------------------------------------ 流程
 
         private void newGame() {
-            level = 1; score = 0; lives = START_LIVES; bombs = START_BOMBS; power = 1;
+            level = 1; score = 0;
+            lives = baby ? BABY_LIVES : START_LIVES;
+            bombs = baby ? BABY_BOMBS : START_BOMBS;
+            power = baby ? 2 : 1;          // 宝宝模式一开始就是双发
             newRecord = false; shield = false;
             shownScore = 0;
             pops.clear(); rings.clear();
@@ -175,7 +192,8 @@ public class ShooterActivity extends Activity {
         private void startLevel() {
             shots.clear(); enemyShots.clear(); enemies.clear(); items.clear();
             px = W / 2; py = H - 220; vx = vy = 0;
-            levelT = 0; spawnT = 1.5f; invuln = 1.5f; fireT = 0;
+            levelT = 0; spawnT = 1.5f; invuln = baby ? 2.5f : 1.5f; fireT = 0;
+            if (baby && !shield) { shield = true; shieldT = 0; }   // 宝宝模式每关开局都送一个护盾
             bossState = 0;
             bannerT = 0;   // “第 N 关”横幅
             state = PLAY;
@@ -188,7 +206,7 @@ public class ShooterActivity extends Activity {
             cardT = -0.4f;   // 先看飞机爆炸，再弹出结算
             shake = Math.max(shake, 0.5f);
             if (music != null) music.pause();
-            if (score > best) { best = score; newRecord = true; prefs.edit().putInt("best", best).apply(); }
+            if (score > best) { best = score; newRecord = true; prefs.edit().putInt(bestKey, best).apply(); }
             sound(Sfx.OVER);
         }
 
@@ -401,7 +419,7 @@ public class ShooterActivity extends Activity {
                 Shot s = it.next();
                 s.x += s.vx * dt; s.y += s.vy * dt;
                 if (s.y > H + 40 || s.y < -60 || s.x < -40 || s.x > W + 40) { it.remove(); continue; }
-                if (invuln <= 0 && dist2(s.x, s.y, px, py) < (s.r + PLAYER_HIT_R) * (s.r + PLAYER_HIT_R)) {
+                if (invuln <= 0 && dist2(s.x, s.y, px, py) < (s.r + hitR()) * (s.r + hitR())) {
                     it.remove();
                     playerHit();
                 }
@@ -456,7 +474,12 @@ public class ShooterActivity extends Activity {
             enemyShots.add(s);
         }
 
-        private float bulletSpeed() { return 230 + level * 15; }
+        private float bulletSpeed() { return (230 + level * 15) * (baby ? BABY_BULLET_SPEED : 1); }
+
+        /** 敌人开火间隔：宝宝模式拉长一倍，子弹少很多。 */
+        private float fireGap(float t) { return baby ? t * BABY_FIRE_GAP : t; }
+
+        private float hitR() { return baby ? 9 : PLAYER_HIT_R; }   // 宝宝模式判定再小一点，更容易躲开
 
         private void aimShot(float x, float y, float spreadDeg) {
             double a = Math.atan2(px - x, py - y) + Math.toRadians(spreadDeg);
@@ -469,7 +492,8 @@ public class ShooterActivity extends Activity {
                 if (levelT < LEVEL_LEN) {
                     spawnT -= dt;
                     if (spawnT <= 0) {
-                        spawnT = Math.max(1.3f, 2.8f - level * 0.2f) * (0.8f + random.nextFloat() * 0.4f);
+                        spawnT = Math.max(1.3f, 2.8f - level * 0.2f) * (0.8f + random.nextFloat() * 0.4f)
+                                * (baby ? BABY_SPAWN_GAP : 1);
                         spawnWave();
                     }
                 } else if (enemies.isEmpty()) {
@@ -480,7 +504,7 @@ public class ShooterActivity extends Activity {
                 warnT -= dt;
                 if (warnT <= 0) {
                     bossState = 2;
-                    bossMaxHp = bossHp = 140 + (level - 1) * 70;
+                    bossMaxHp = bossHp = baby ? 90 + (level - 1) * 35 : 140 + (level - 1) * 70;
                     bossX = W / 2; bossY = -160; bossT = 0; bossAttackT = 2.5f; bossPattern = 0;
                     bossEnterT = 0; bossSwayT = 0; bossBarT = 0; bossDieT = 0; bossKb = 0;
                     bossHpShown = bossHpTrail = bossMaxHp;
@@ -495,6 +519,7 @@ public class ShooterActivity extends Activity {
             e.maxHp = e.hp = hp[type] + (type >= 2 ? (level - 1) * 2 : (level - 1) / 2);
             e.hpShown = e.maxHp;
             e.vy = type == 0 ? 250 + level * 15 : type == 1 ? 170 : type == 2 ? 95 : 60;
+            if (baby) e.vy *= BABY_ENEMY_SPEED;
             e.fireT = 1.0f + random.nextFloat() * 1.2f;
             // 入场弧线：从外侧斜着滑进自己的航线（扭扭飞本身就在摆，不用）
             if (type != 1) {
@@ -543,14 +568,15 @@ public class ShooterActivity extends Activity {
                 if (e.type >= 2) {
                     e.fireT -= dt;
                     if (e.fireT <= 0 && e.y > 40 && e.y < H * 0.7f) {
-                        if (e.type == 2) { aimShot(e.x, e.y + 30, 0); e.fireT = 1.9f; }
+                        if (e.type == 2) { aimShot(e.x, e.y + 30, 0); e.fireT = fireGap(1.9f); }
+                        else if (baby) { aimShot(e.x, e.y + 50, 0); e.fireT = fireGap(2.3f); }   // 宝宝模式大家伙只打一发
                         else { for (int k = -1; k <= 1; k++) aimShot(e.x, e.y + 50, k * 18); e.fireT = 2.3f; }
                     }
                 }
                 if (e.hp <= 0) { killEnemy(e); it.remove(); continue; }
                 if (e.y > H + 100) { it.remove(); continue; }
                 // 撞到玩家
-                float rr = ENEMY_R[e.type] * 0.7f + PLAYER_HIT_R;
+                float rr = ENEMY_R[e.type] * 0.7f + hitR();
                 if (invuln <= 0 && dist2(e.x, e.y, px, py) < rr * rr) {
                     e.hp -= 3;
                     playerHit();
@@ -614,7 +640,7 @@ public class ShooterActivity extends Activity {
             if (invuln > 0) return;
             if (shield) {
                 shield = false;
-                invuln = 1.2f;
+                invuln = baby ? 2.2f : 1.2f;
                 burst(px, py, 14, Color.rgb(79, 195, 247), 5);
                 ring(px, py, 62, 140, 0.4f, 8, Color.rgb(129, 212, 250), false, 0);   // 护盾碎开
                 shake = Math.max(shake, 0.2f);
@@ -622,8 +648,8 @@ public class ShooterActivity extends Activity {
                 return;
             }
             lives--;
-            power = Math.max(1, power - 1);
-            invuln = 2.2f;
+            power = Math.max(baby ? 2 : 1, power - 1);   // 宝宝模式火力不掉到单发
+            invuln = baby ? 3.6f : 2.2f;
             burst(px, py, 30, Color.rgb(79, 195, 247), 7);
             ring(px, py, 20, 70, 0.25f, 0, Color.WHITE, true, 0);
             ring(px, py, 30, 170, 0.5f, 10, Color.rgb(79, 195, 247), false, 0);
@@ -656,8 +682,8 @@ public class ShooterActivity extends Activity {
             if (bossAttackT <= 0 && bossY >= 280) {
                 float sp = bulletSpeed();
                 switch (bossPattern % 3) {
-                    case 0:   // 扇形
-                        for (int k = -3; k <= 3; k++) {
+                    case 0:   // 扇形（宝宝模式只有 5 发）
+                        for (int k = baby ? -2 : -3; k <= (baby ? 2 : 3); k++) {
                             double a = Math.toRadians(k * 11);
                             enemyShot(bossX, bossY + 80, (float) (Math.sin(a) * sp), (float) (Math.cos(a) * sp), 12);
                         }
@@ -666,14 +692,14 @@ public class ShooterActivity extends Activity {
                         for (int k = -1; k <= 1; k++) aimShot(bossX + k * 70, bossY + 70, 0);
                         break;
                     default:  // 一圈
-                        int n = 12 + level * 2;
+                        int n = baby ? 8 + level : 12 + level * 2;
                         for (int k = 0; k < n; k++) {
                             double a = 2 * Math.PI * k / n + bossT;
                             enemyShot(bossX, bossY, (float) (Math.sin(a) * sp * 0.8f), (float) (Math.cos(a) * sp * 0.8f), 11);
                         }
                 }
                 bossPattern++;
-                bossAttackT = Math.max(1.1f, 2.0f - level * 0.1f);
+                bossAttackT = fireGap(Math.max(1.1f, 2.0f - level * 0.1f));
             }
 
             // 子弹打 Boss（机身椭圆近似）
@@ -1120,8 +1146,19 @@ public class ShooterActivity extends Activity {
             pill(c, lx, h * 0.38f, "最高", String.valueOf(best), size, Color.rgb(255, 213, 79), 1);
             pill(c, lx, h * 0.56f, "关卡", String.valueOf(level), size, Color.rgb(178, 255, 89), pk(4));
             StringBuilder hearts = new StringBuilder();
-            for (int i = 0; i < lives; i++) hearts.append('♥');
+            if (lives > 5) hearts.append("♥ × ").append(lives);   // 命多了用数字，胶囊放得下
+            else for (int i = 0; i < lives; i++) hearts.append('♥');
             pill(c, rx, h * 0.20f, "生命", lives > 0 ? hearts.toString() : "-", size * 0.8f, Color.rgb(239, 83, 80), pk(1));
+            if (baby) {   // 宝宝模式小胶囊：固定宽度，和侧栏胶囊同样的圆角半透明底
+                float bs = size * 0.6f, bw = size * 6.4f, bh = bs * 1.8f, by = h * 0.075f;
+                paint.setColor(Color.argb(200, 236, 64, 122));
+                rect.set(lx - bw / 2, by - bh / 2, lx + bw / 2, by + bh / 2);
+                c.drawRoundRect(rect, bh / 2, bh / 2, paint);
+                text.setTextAlign(Paint.Align.CENTER);
+                text.setTextSize(bs);
+                text.setColor(Color.WHITE);
+                c.drawText("👶 宝宝模式", lx, by + bs * 0.36f, text);
+            }
             pill(c, rx, h * 0.38f, "炸弹（OK）", String.valueOf(bombs), size, Color.rgb(239, 83, 80), pk(2));
             String[] pw = {"", "单发", "双发", "三向", "散射"};
             pill(c, rx, h * 0.56f, "火力" + (shield ? " · 护盾" : ""), pw[Math.max(1, Math.min(4, power))], size, Color.rgb(255, 202, 40), pk(3));
@@ -1162,8 +1199,8 @@ public class ShooterActivity extends Activity {
                     title = "打败大魔王！"; tc = Color.rgb(178, 255, 89); sub = "得分 " + score;
                     l1 = "下一关敌人会更多哦"; hint = "按 OK 键进入第 " + (level + 1) + " 关"; break;
                 default:
-                    title = "游戏结束"; tc = Color.WHITE; sub = score + " 分 · 打到第 " + level + " 关";
-                    l1 = newRecord ? "新纪录！" : null; hint = "按 OK 键再来一局"; break;
+                    title = "差一点点！"; tc = Color.rgb(255, 213, 79); sub = score + " 分 · 第 " + level + " 关";
+                    l1 = newRecord ? "新纪录！" : null; hint = "真棒，按 OK 再来一次吧！"; break;
             }
             text.setColor(tc);
             text.setTextSize(h * (state == TITLE ? 0.10f : 0.075f));

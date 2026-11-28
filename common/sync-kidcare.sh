@@ -1,0 +1,11 @@
+#!/bin/sh
+# 把 KidCare 模板复制到每个游戏（游戏盒子 tvgames 除外）
+cd "$(dirname "$0")/.."
+for d in tv*/; do
+  d=${d%/}
+  [ "$d" = tvgames ] && continue
+  pkg="com.jack.$d"
+  dir="$d/src/com/jack/$d"
+  [ -d "$dir" ] || continue
+  sed "s/__PKG__/$pkg/" common/KidCare.java.tmpl > "$dir/KidCare.java"
+done

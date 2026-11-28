@@ -34,6 +34,7 @@ public class MinesActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        KidCare.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game = new GameView(this);
         setContentView(game);
@@ -42,12 +43,14 @@ public class MinesActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        KidCare.pause();
         game.onLeave();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        KidCare.resume(this);
         game.onReturn();
     }
 
@@ -568,8 +571,8 @@ public class MinesActivity extends Activity {
                     title = "全部找出来啦！"; sub = (endAt - startAt) / 1000 + " 秒" + (newBest ? " · 新纪录！" : "");
                     l1 = "◀ ▶ 换难度"; hint = "按 OK 键再来一局"; break;
                 default:
-                    title = "踩到雷了 💥"; tc = Color.rgb(255, 138, 128); sub = "已经翻开 " + opened + " 格";
-                    l1 = "◀ ▶ 换难度"; hint = "按 OK 键再来一局"; break;
+                    title = "哎呀，碰到地雷啦"; tc = Color.rgb(255, 183, 77); sub = "翻开了 " + opened + " 格，真棒！";
+                    l1 = "◀ ▶ 换难度"; hint = "按 OK 再来一次吧！"; break;
             }
             text.setColor(tc);
             text.setTextSize(h * 0.085f);

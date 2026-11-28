@@ -27,6 +27,7 @@ import java.util.Random;
  * 打地鼠：方向键移动锤子，OK 敲。60 秒里尽量多得分。
  * 普通地鼠 +10，金地鼠 +50 还加 3 秒，戴头盔的要敲两下，小兔子别敲（-20）。连续敲中有连击加成。
  * 返回 / B / Start 暂停，暂停时再按返回退出。
+ * 宝宝模式（KidCare.baby()）：90 秒、地鼠露头更久、没有头盔地鼠、小兔子少且敲到不扣分，最高分单独记。
  */
 public class MoleActivity extends Activity {
     private GameView game;
@@ -34,6 +35,7 @@ public class MoleActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        KidCare.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game = new GameView(this);
         setContentView(game);
@@ -42,12 +44,14 @@ public class MoleActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        KidCare.pause();
         game.onLeave();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        KidCare.resume(this);
         game.onReturn();
     }
 
@@ -108,8 +112,13 @@ public class MoleActivity extends Activity {
         private boolean soundOn, musicOn, hidden, frameScheduled, newRecord;
         private long lastFrame;
 
+        // 宝宝模式：90 秒、地鼠露头更久、没有头盔地鼠、小兔子少（敲到只提醒不扣分）、变快得慢，最高分单独记
+        private final boolean baby = KidCare.baby();
+        private final float gameTime = baby ? 90 : GAME_TIME;
+        private final String bestKey = baby ? "best_baby" : "best";
+
         private int state = TITLE, score, best, combo, bestCombo, hits, swings, cur = 4, lastTick;
-        private float timeLeft = GAME_TIME, elapsed, spawnT, time;
+        private float timeLeft = gameTime, elapsed, spawnT, time;
         private float hx = HX[1], hy = HY[1], swingT = 9;
         private float shake, cardT, scorePulse, timePulse, comboPulse, shownScore;
         private Shader sky, grass;
@@ -118,7 +127,7 @@ public class MoleActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("mole", Context.MODE_PRIVATE);
-            best = prefs.getInt("best", 0);
+            best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
@@ -134,7 +143,7 @@ public class MoleActivity extends Activity {
             for (Hole o : holes) { o.kind = NONE; o.phase = IDLE; o.t = 0; }
             helmets.clear(); bits.clear(); pops.clear();
             score = 0; combo = 0; bestCombo = 0; hits = 0; swings = 0; shownScore = 0;
-            timeLeft = GAME_TIME; elapsed = 0; spawnT = 0.6f; lastTick = 11; newRecord = false;
+            timeLeft = gameTime; elapsed = 0; spawnT = 0.6f; lastTick = 11; newRecord = false;
             state = PLAY;
             sound(Sfx.START);
             if (musicOn && music != null) { music.restart(); music.setSpeed(1f); }
@@ -144,7 +153,7 @@ public class MoleActivity extends Activity {
             state = OVER;
             cardT = -0.3f;
             for (Hole o : holes) if (o.phase == RISE || o.phase == UP) { o.phase = FALL; o.t = 0; }
-            if (score > best) { best = score; newRecord = true; prefs.edit().putInt("best", best).apply(); }
+            if (score > best) { best = score; newRecord = true; prefs.edit().putInt(bestKey, best).apply(); }
             if (music != null) music.pause();
             sound(Sfx.OVER);
         }
@@ -240,6 +249,12 @@ public class MoleActivity extends Activity {
                 return;
             }
             float topY = y - 135 * k;
+            if (o.kind == BUNNY && baby) {   // 宝宝模式：敲到小兔子只轻轻提醒，不扣分、不断连击
+                o.phase = HIT; o.t = 0;
+                pop(x, topY - 60, "是小兔子哦 🐰", Color.rgb(248, 187, 208), 44);
+                sound(Sfx.BUNNY);
+                return;
+            }
             if (o.kind == BUNNY) {
                 o.phase = HIT; o.t = 0;
                 score = Math.max(0, score - 20); combo = 0;
@@ -368,6 +383,14 @@ public class MoleActivity extends Activity {
             spawnT -= dt;
             int active = 0;
             for (Hole o : holes) if (o.phase != IDLE) active++;
+            if (baby) {   // 宝宝模式：最多同时 2 只，间隔长、露头久，变快得很慢
+                int maxActive = Math.min(2, 1 + (int) (elapsed / 30));
+                if (spawnT <= 0 && active < maxActive) {
+                    spawnT = Math.max(0.75f, 1.2f - elapsed * 0.004f) * (0.7f + random.nextFloat() * 0.6f);
+                    spawn(Math.max(1.4f, 2.2f - elapsed * 0.006f));
+                }
+                return;
+            }
             int maxActive = Math.min(3, 1 + (int) (elapsed / 16));
             if (spawnT <= 0 && active < maxActive) {
                 spawnT = Math.max(0.4f, 0.95f - elapsed * 0.01f) * (0.7f + random.nextFloat() * 0.6f);
@@ -385,7 +408,9 @@ public class MoleActivity extends Activity {
                 if (pick-- > 0) continue;
                 float r = random.nextFloat();
                 boolean title = state == TITLE;
-                if (r < 0.08f) o.kind = GOLD;
+                if (baby) {   // 宝宝模式：没有头盔地鼠，小兔子只有 6%
+                    o.kind = r < 0.1f ? GOLD : r < 0.16f && (title || elapsed > 4) ? BUNNY : MOLE;
+                } else if (r < 0.08f) o.kind = GOLD;
                 else if (r < 0.22f && (title || elapsed > 8)) o.kind = HELMET;
                 else if (r < 0.34f && (title || elapsed > 4)) o.kind = BUNNY;
                 else o.kind = MOLE;
@@ -586,7 +611,7 @@ public class MoleActivity extends Activity {
             c.translate(X(x), Y(top));
             c.scale(s * k, s * k);
             boolean dizzy = o.phase == HIT;
-            if (o.kind == BUNNY) drawBunny(c, dizzy);
+            if (o.kind == BUNNY) drawBunny(c, dizzy && !baby);   // 宝宝模式里被敲到的小兔子不哭
             else drawMole(c, o.kind == GOLD, dizzy);
             if (o.kind == HELMET && o.helmet) drawHelmet(c, 0, 6);
             if (dizzy && o.kind != BUNNY) {   // 头上转圈的小星星
@@ -795,11 +820,16 @@ public class MoleActivity extends Activity {
             float wt = Math.max(pw("⏱ 88 秒", size), pw(ts, size));
             pill(c, right - wt / 2, cy, ts, size, hurry ? Color.rgb(255, 138, 128) : Color.WHITE, 1 + 0.2f * (float) Math.sin(timePulse * Math.PI), wt);
             float bw = w * 0.94f, bh = h * 0.012f, by = h * 0.115f;
+            if (baby) {   // 宝宝模式标记：进度条下面靠左，固定宽度
+                String bs = "👶 宝宝模式";
+                float wbb = pw(bs, size);
+                pill(c, left + wbb / 2, by + bh + size * 1.25f, bs, size, Color.rgb(255, 205, 210), 1, wbb);
+            }
             paint.setColor(Color.argb(70, 0, 0, 0));
             rect.set(w * 0.03f, by, w * 0.03f + bw, by + bh);
             c.drawRoundRect(rect, bh / 2, bh / 2, paint);
             paint.setColor(hurry ? Color.rgb(255, 82, 82) : Color.rgb(255, 213, 79));
-            rect.set(w * 0.03f, by, w * 0.03f + bw * Math.max(0, Math.min(1, timeLeft / GAME_TIME)), by + bh);
+            rect.set(w * 0.03f, by, w * 0.03f + bw * Math.max(0, Math.min(1, timeLeft / gameTime)), by + bh);
             c.drawRoundRect(rect, bh / 2, bh / 2, paint);
         }
 
@@ -819,15 +849,15 @@ public class MoleActivity extends Activity {
             String title, sub, l1, l2 = null, hint;
             int tc = Color.rgb(178, 255, 89);
             if (state == TITLE) {
-                title = "打地鼠"; sub = "60 秒，敲得越多分越高";
-                l1 = "地鼠 +10 · 金地鼠 +50 还加 3 秒 · 戴头盔的要敲两下";
+                title = "打地鼠"; sub = (int) gameTime + " 秒，敲得越多分越高";
+                l1 = baby ? "地鼠 +10 · 金地鼠 +50 还加 3 秒" : "地鼠 +10 · 金地鼠 +50 还加 3 秒 · 戴头盔的要敲两下";
                 l2 = "小兔子是好朋友，别敲它！　方向键移动锤子，OK 敲";
                 hint = "按 OK 键开始";
             } else if (state == PAUSE) {
                 title = "暂停"; tc = Color.rgb(255, 213, 79); sub = "得分 " + score + " · 还剩 " + (int) Math.ceil(timeLeft) + " 秒";
                 l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续";
             } else {
-                title = "时间到！"; tc = Color.WHITE; sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
+                title = "时间到，真棒！"; tc = Color.WHITE; sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
                 int acc = swings == 0 ? 0 : Math.round(hits * 100f / swings);
                 l1 = "敲中 " + hits + " 下 · 命中率 " + acc + "% · 最多连击 " + bestCombo;
                 hint = "按 OK 键再玩一次";

@@ -33,6 +33,8 @@ import java.util.Random;
  * 游戏中：方向键转弯，确认键暂停 / 继续；返回键退出。
  * 为小朋友放宽：场地边缘可以穿过去；咬到自己（障碍模式下还有撞到石墙）才结束。
  * 障碍模式：开局有四道石墙，每吃 5 个果子再多一块石头（不会刷在蛇头前方）。
+ * 宝宝模式（KidCare.baby()）：走得慢；咬到自己 / 撞到石头不会结束，只是晕一下、掉几节尾巴，
+ * 晕完自动拐开继续玩；障碍模式石墙更短、每 10 个果子才加一块石头。最高分单独记。
  */
 public class SnakeActivity extends Activity {
     private GameView game;
@@ -40,6 +42,7 @@ public class SnakeActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        KidCare.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game = new GameView(this);
         setContentView(game);
@@ -48,12 +51,14 @@ public class SnakeActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        KidCare.pause();
         game.onLeave();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        KidCare.resume(this);
         game.onReturn();
     }
 
@@ -112,6 +117,14 @@ public class SnakeActivity extends Activity {
         static final class Pop { float x, y, age, life; String s; int color; }        // 飘字（格子坐标，age < 0 表示还没出现）
         static final class Spark { float x, y, vx, vy, age, life, r; int color; }   // 吃到苹果时的小火花
         static final class Ring { float x, y, age, life; int color; }               // 扩散的光圈
+        static final class Lost { float x, y, age; }                                 // 宝宝模式撞到后掉下来的尾巴（age < 0 表示还没开始）
+
+        // 宝宝模式
+        private static final long DIZZY_MS = 1100;                                   // 撞到后晕多久
+        private final boolean baby = KidCare.baby();
+        private boolean dizzy;                                                       // 正在晕：下一步不走，先看能不能拐开
+        private float dizzyAge = 9;
+        private final ArrayList<Lost> lost = new ArrayList<>();
 
         private final LinkedList<int[]> snake = new LinkedList<>();
         private final ArrayDeque<Integer> pendingDirs = new ArrayDeque<>();
@@ -169,15 +182,15 @@ public class SnakeActivity extends Activity {
                 if (state != RUNNING) return;
                 step();
                 invalidate();
-                if (state == RUNNING) handler.postDelayed(this, stepDelay());
+                if (state == RUNNING) handler.postDelayed(this, stepDur);   // step() 里已经算好（正常 = stepDelay()，晕的时候更长）
             }
         };
 
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("snake", Context.MODE_PRIVATE);
-            best[CLASSIC] = prefs.getInt("best", 0);
-            best[OBSTACLE] = prefs.getInt("best_obstacle", 0);
+            best[CLASSIC] = prefs.getInt(bestKey(CLASSIC), 0);
+            best[OBSTACLE] = prefs.getInt(bestKey(OBSTACLE), 0);
             mode = CLASSIC;   // 每次打开都从经典模式开始
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
@@ -223,16 +236,28 @@ public class SnakeActivity extends Activity {
             gulps.clear(); pops.clear(); sparks.clear();
             eatenAge = 9; headKick = -1; sq = sqV = 0;
             visAngle = 0;
+            dizzy = false; dizzyAge = 9; lost.clear();
+        }
+
+        /** 宝宝模式的最高分单独存，不覆盖普通模式的纪录。 */
+        private String bestKey(int m) {
+            return (m == OBSTACLE ? "best_obstacle" : "best") + (baby ? "_baby" : "");
         }
 
         /** 障碍模式开局：上下两道横墙 + 左右两道竖墙，中间和四角留出通道。 */
         private void buildArena() {
+            if (baby) {   // 宝宝模式：石墙短一半
+                for (int x = 12; x <= 19; x++) { wall[x][4] = true; wall[x][12] = true; }
+                for (int y = 7; y <= 9; y++) { wall[4][y] = true; wall[27][y] = true; }
+                return;
+            }
             for (int x = 9; x <= 22; x++) { wall[x][4] = true; wall[x][12] = true; }
             for (int y = 6; y <= 10; y++) { wall[4][y] = true; wall[27][y] = true; }
         }
 
         /** 越吃越快：从每步 200ms 降到最快 90ms；障碍模式稍慢一点，给小朋友反应时间。 */
         private long stepDelay() {
+            if (baby) return Math.max(170, (mode == OBSTACLE ? 320 : 300) - score * 4);   // 宝宝模式：慢很多，最快也只到 170ms
             int base = mode == OBSTACLE ? 220 : 200;
             return Math.max(90, base - score * 6);
         }
@@ -278,19 +303,30 @@ public class SnakeActivity extends Activity {
         private void step() {
             int[][] old = toPts;
             if (!pendingDirs.isEmpty()) dir = pendingDirs.poll();
+            else if (dizzy) unblock();                          // 晕完了小朋友没拐弯：自动拐到能走的方向
+            dizzy = false;
             int[] head = snake.getFirst();
             int nx = (head[0] + DIRS[dir][0] + COLS) % COLS;   // 边缘可以穿过去
             int ny = (head[1] + DIRS[dir][1] + ROWS) % ROWS;
-            if (wall[nx][ny]) { gameOver(); return; }
+            if (wall[nx][ny]) { if (baby) bump(); else gameOver(); return; }
             boolean eat = nx == foodX && ny == foodY;
-            if (!eat) snake.removeLast();                       // 先移走尾巴，追着尾巴走不算咬到
-            if (onSnake(nx, ny)) { gameOver(); return; }
+            int[] tail = eat ? null : snake.removeLast();       // 先移走尾巴，追着尾巴走不算咬到
+            if (onSnake(nx, ny)) {
+                if (baby) { if (tail != null) snake.addLast(tail); bump(); }
+                else gameOver();
+                return;
+            }
             snake.addFirst(new int[]{nx, ny});
             if (eat) {
                 score++;
+                if (baby && score > best[mode]) {   // 宝宝模式不会结束，边吃边存纪录
+                    if (!newRecord) { newRecord = true; bestPulse = 1; }
+                    best[mode] = score;
+                    prefs.edit().putInt(bestKey(mode), score).apply();
+                }
                 sound(Sfx.EAT);
                 if (music != null) music.setSpeed(1f + Math.min(score, 30) * 0.01f);   // 越吃音乐越快
-                if (mode == OBSTACLE && score % 5 == 0) addRandomRock();
+                if (mode == OBSTACLE && score % (baby ? 10 : 5) == 0) addRandomRock();
                 placeFood();
             }
 
@@ -333,12 +369,55 @@ public class SnakeActivity extends Activity {
             rings.add(r);
         }
 
+        /** 宝宝模式撞到了：原地晕一下，尾巴掉几节（最少留 3 节），不结束。 */
+        private void bump() {
+            dizzy = true;
+            dizzyAge = 0;
+            pendingDirs.clear();                                // 晕的时候按的方向才算数
+            int drop = Math.min(3, snake.size() - 3);
+            for (int i = 0; i < drop; i++) {
+                int[] p = snake.removeLast();
+                Lost l = new Lost();
+                l.x = p[0]; l.y = p[1]; l.age = -i * 0.08f;     // 从尾巴尖开始一节节弹掉
+                lost.add(l);
+            }
+            toPts = snake.toArray(new int[0][]);
+            fromPts = toPts;                                    // 原地不动
+            stepAt = SystemClock.uptimeMillis();
+            stepDur = DIZZY_MS;
+            shake = 0.2f;
+            sqV += 6;                                           // 蛇头压扁一下
+            int[] h = snake.getFirst();
+            Pop p = new Pop();
+            p.x = h[0] + 0.5f; p.y = h[1] - 0.1f; p.age = 0; p.life = 1.0f; p.s = "晕乎乎~"; p.color = ACCENT;
+            pops.add(p);
+            sound(Sfx.ROCK);
+        }
+
+        /** 晕完后如果前面还是石头或身体，换一个能走的方向（优先左右拐）。 */
+        private void unblock() {
+            if (free(dir)) return;
+            int a = (dir + 1) % 4, b = (dir + 3) % 4;
+            if (random.nextBoolean()) { int t = a; a = b; b = t; }
+            if (free(a)) dir = a;
+            else if (free(b)) dir = b;
+        }
+
+        private boolean free(int d) {
+            int[] head = snake.getFirst();
+            int nx = (head[0] + DIRS[d][0] + COLS) % COLS, ny = (head[1] + DIRS[d][1] + ROWS) % ROWS;
+            if (wall[nx][ny]) return false;
+            int[] last = snake.getLast();
+            for (int[] p : snake) if (p != last && p[0] == nx && p[1] == ny) return false;   // 尾巴尖会让开
+            return true;
+        }
+
         private void gameOver() {
             state = OVER;
             if (score > best[mode]) {
                 best[mode] = score;
                 newRecord = true;
-                prefs.edit().putInt(mode == OBSTACLE ? "best_obstacle" : "best", score).apply();
+                prefs.edit().putInt(bestKey(mode), score).apply();
             }
             if (music != null) music.pause();
             sound(newRecord ? Sfx.RECORD : Sfx.OVER);
@@ -532,6 +611,8 @@ public class SnakeActivity extends Activity {
                     if (s.age >= s.life) it.remove();
                 }
                 for (Iterator<Ring> it = rings.iterator(); it.hasNext(); ) { Ring r = it.next(); r.age += dt; if (r.age >= r.life) it.remove(); }
+                for (Iterator<Lost> it = lost.iterator(); it.hasNext(); ) { Lost l = it.next(); l.age += dt; if (l.age >= 0.55f) it.remove(); }
+                if (dizzyAge < 9) dizzyAge += dt;
                 int n = toPts.length;
                 for (Iterator<float[]> it = gulps.iterator(); it.hasNext(); ) {
                     float[] g = it.next();
@@ -698,6 +779,7 @@ public class SnakeActivity extends Activity {
             if (foodT > 0) drawApple(c, ox + (foodX + 0.5f) * cell, oy + (foodY + 0.5f) * cell, cell, now, easeOutBack(foodT));
             drawRings(c, ox, oy, cell);
 
+            drawLost(c, ox, oy, cell);
             c.save();
             c.clipRect(ox - cell * 0.15f, oy - cell * 0.15f, ox + bw + cell * 0.15f, oy + bh + cell * 0.15f);
             drawSnake(c, ox, oy, cell);
@@ -782,6 +864,19 @@ public class SnakeActivity extends Activity {
                 c.drawCircle(ox + r.x * cell, oy + r.y * cell, cell * (0.3f + 0.75f * easeOutCubic(t)), paint);
             }
             paint.setStyle(Paint.Style.FILL);
+        }
+
+        /** 掉下来的尾巴：先鼓一下（easeOutBack），再缩小淡出（easeInCubic），同时往下掉一点。 */
+        private void drawLost(Canvas c, float ox, float oy, float cell) {
+            for (Lost l : lost) {
+                if (l.age < 0) continue;
+                float k, a = 1;
+                if (l.age < 0.18f) k = 1 + 0.3f * easeOutBack(l.age / 0.18f);
+                else { float t = clamp01((l.age - 0.18f) / 0.37f); k = 1.3f * (1 - easeInCubic(t)); a = 1 - easeInCubic(t); }
+                float drop = 0.35f * easeInCubic(clamp01(l.age / 0.55f));
+                paint.setColor(withAlpha(TAIL, a));
+                c.drawCircle(ox + (l.x + 0.5f) * cell, oy + (l.y + 0.5f + drop) * cell, cell * 0.3f * k, paint);
+            }
         }
 
         private void drawSparks(Canvas c, float ox, float oy, float cell) {
@@ -869,7 +964,8 @@ public class SnakeActivity extends Activity {
         private void drawHead(Canvas c, float hx, float hy, float cell, float s, float a) {
             c.save();
             c.translate(hx, hy);
-            c.rotate(visAngle);                              // 本地 +x 就是前进方向
+            float dz = dizzyLevel();
+            c.rotate(visAngle + dz * 14 * (float) Math.sin(dizzyAge * 18));   // 本地 +x 就是前进方向；晕的时候左右晃
             c.scale(s * (1 - 0.5f * sq), s * (1 + sq));      // 吃到东西：横向鼓起、纵向压扁
             paint.setColor(withAlpha(HEAD, a));
             c.drawCircle(0, 0, cell * 0.46f, paint);
@@ -884,6 +980,12 @@ public class SnakeActivity extends Activity {
                     c.drawLine(ex - d, ey - d, ex + d, ey + d, paint);
                     c.drawLine(ex - d, ey + d, ex + d, ey - d, paint);
                     paint.setStyle(Paint.Style.FILL);
+                } else if (dz > 0.05f) {   // 晕乎乎：眼珠绕圈转
+                    paint.setColor(withAlpha(Color.WHITE, a));
+                    c.drawCircle(ex, ey, cell * 0.13f, paint);
+                    double ang = dizzyAge * 14 * side;
+                    paint.setColor(withAlpha(Color.rgb(33, 33, 33), a));
+                    c.drawCircle(ex + (float) Math.cos(ang) * cell * 0.05f, ey + (float) Math.sin(ang) * cell * 0.05f, cell * 0.06f, paint);
                 } else {
                     paint.setColor(withAlpha(Color.WHITE, a));
                     c.drawCircle(ex, ey, cell * 0.13f, paint);
@@ -892,6 +994,25 @@ public class SnakeActivity extends Activity {
                 }
             }
             c.restore();
+            if (dz > 0.01f) {   // 头上转圈的小星星，弹出来再收回去
+                text.setTextAlign(Paint.Align.CENTER);
+                text.setTextSize(cell * 0.5f * dz);
+                text.setColor(withAlpha(ACCENT, a * Math.min(1, dz * 1.5f)));
+                for (int i = 0; i < 3; i++) {
+                    double ang = dizzyAge * 6 + i * Math.PI * 2 / 3;
+                    float px = hx + (float) Math.cos(ang) * cell * 0.6f, py = hy - cell * 0.55f + (float) Math.sin(ang) * cell * 0.18f;
+                    c.drawText("★", px, py + cell * 0.17f * dz, text);
+                }
+            }
+        }
+
+        /** 晕的程度 0→1：开头 easeOutBack 弹出来，最后 0.3 秒 easeInCubic 收回去。 */
+        private float dizzyLevel() {
+            float d = DIZZY_MS / 1000f;
+            if (dizzyAge >= d) return 0;
+            if (dizzyAge < 0.25f) return Math.max(0, easeOutBack(dizzyAge / 0.25f));
+            if (dizzyAge > d - 0.3f) return 1 - easeInCubic((dizzyAge - (d - 0.3f)) / 0.3f);
+            return 1;
         }
 
         private float pw(String s, float size) {
@@ -933,6 +1054,11 @@ public class SnakeActivity extends Activity {
             int fill = Color.argb(40, 255, 255, 255);
             pill(c, ox + wa / 2, cy, sc, size, fill, Color.WHITE, 1 + 0.08f * (float) Math.sin(scorePulse * Math.PI), wa);
             pill(c, ox + bw - wb / 2, cy, be, size, fill, ACCENT, 1 + 0.08f * (float) Math.sin(bestPulse * Math.PI), wb);
+            if (baby) {   // 宝宝模式标记：紧跟在得分后面，固定宽度
+                String bs = "👶 宝宝模式";
+                float wbb = pw(bs, size);
+                pill(c, ox + wa + size * 0.6f + wbb / 2, cy, bs, size, fill, Color.rgb(255, 205, 210), 1, wbb);
+            }
             // 模式名：切换时弹一下
             float k = 0.7f + 0.3f * easeOutBack(modeT);
             text.setTextSize(size * 0.9f);
@@ -985,7 +1111,7 @@ public class SnakeActivity extends Activity {
                 } else {
                     text.setColor(Color.WHITE);
                     text.setTextSize(h * 0.06f);
-                    c.drawText("游戏结束", cx, y + ch * 0.17f, text);
+                    c.drawText("差一点点！", cx, y + ch * 0.17f, text);
                     text.setColor(ACCENT);
                     text.setTextSize(h * 0.09f);
                     c.drawText(overScore + " 分", cx, y + ch * 0.34f, text);
@@ -1030,11 +1156,11 @@ public class SnakeActivity extends Activity {
 
                 text.setColor(Color.WHITE);
                 text.setTextSize(h * 0.042f);
-                c.drawText(kind == READY ? "按 OK 键开始" : "按 OK 键再来一局", cx, y + ch * 0.80f, text);
+                c.drawText(kind == READY ? "按 OK 键开始" : "按 OK 键再玩一次吧", cx, y + ch * 0.80f, text);
                 text.setColor(TEXT_DIM);
                 text.setTextSize(h * 0.028f);
-                c.drawText(mode == OBSTACLE ? "别撞石头！每吃 5 个苹果会多一块石头"
-                                : "方向键转弯 · 撞到边会从另一边出来 · 别咬到自己",
+                c.drawText(mode == OBSTACLE ? (baby ? "小心石头！每吃 10 个苹果会多一块石头" : "别撞石头！每吃 5 个苹果会多一块石头")
+                                : baby ? "方向键转弯 · 撞到边会从另一边出来" : "方向键转弯 · 撞到边会从另一边出来 · 别咬到自己",
                         cx, y + ch * 0.91f, text);
             }
             c.restoreToCount(save);

@@ -14,6 +14,7 @@ import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.Choreographer;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -119,6 +120,11 @@ public class HubActivity extends Activity {
         private final android.graphics.Path clip = new android.graphics.Path();
         private Sfx sfx = new Sfx();
         private int row, col;
+        // 家长设置：宝宝模式、休息提醒（关 / 15 / 20 / 30 分钟）。topSel：-1 在卡片上，0/1 在顶部两个开关上
+        private static final int[] REST_MIN = {0, 15, 20, 30};
+        private boolean baby;
+        private int restIdx, topSel = -1;
+        private float topK0 = 1, topK1 = 1, topPop0, topPop1;
         private float hx, hy, hw = -1;     // 选框位置（缓动跟随）
         private float time, pressT = -1;   // pressT >= 0：正在“按下去”准备打开游戏
         boolean hidden;
@@ -131,6 +137,8 @@ public class HubActivity extends Activity {
             super(context);
             prefs = context.getSharedPreferences("hub", Context.MODE_PRIVATE);
             row = Math.min(rows.length - 1, prefs.getInt("row", 0));
+            baby = prefs.getBoolean("baby", false);
+            restIdx = Math.max(0, Math.min(REST_MIN.length - 1, prefs.getInt("rest", 2)));
             col = Math.min(rows[row].length - 1, prefs.getInt("col", 0));
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             int most = 0;
@@ -171,6 +179,7 @@ public class HubActivity extends Activity {
 
         boolean key(int k, int repeat) {
             if (pressT >= 0) return true;
+            if (topSel >= 0) return topKey(k, repeat);
             switch (k) {
                 case KeyEvent.KEYCODE_DPAD_LEFT:
                     if (col > 0) { col--; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
@@ -179,7 +188,8 @@ public class HubActivity extends Activity {
                     if (col < rows[row].length - 1) { col++; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
                     break;
                 case KeyEvent.KEYCODE_DPAD_UP:
-                    if (row > 0) { row--; col = Math.min(col, rows[row].length - 1); sound(Sfx.ROW); } else sound(Sfx.BUMP);
+                    if (row > 0) { row--; col = Math.min(col, rows[row].length - 1); sound(Sfx.ROW); }
+                    else { topSel = 0; sound(Sfx.ROW); }   // 第一行再往上：到顶部的家长开关
                     break;
                 case KeyEvent.KEYCODE_DPAD_DOWN:
                     if (row < rows.length - 1) { row++; col = Math.min(col, rows[row].length - 1); sound(Sfx.ROW); } else sound(Sfx.BUMP);
@@ -199,11 +209,46 @@ public class HubActivity extends Activity {
             return true;
         }
 
+        /** 顶部开关：◀ ▶ 切换，OK 改设置，▼ 回到卡片。 */
+        private boolean topKey(int k, int repeat) {
+            switch (k) {
+                case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    topSel = 1 - topSel; sound(Sfx.MOVE); break;
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    topSel = -1; sound(Sfx.ROW); break;
+                case KeyEvent.KEYCODE_DPAD_UP:
+                    sound(Sfx.BUMP); break;
+                case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_SPACE:
+                    if (repeat > 0) return true;
+                    if (topSel == 0) { baby = !baby; topPop0 = 1; prefs.edit().putBoolean("baby", baby).apply(); }
+                    else { restIdx = (restIdx + 1) % REST_MIN.length; topPop1 = 1; prefs.edit().putInt("rest", restIdx).apply(); }
+                    sound(Sfx.OPEN);
+                    break;
+                default:
+                    return false;
+            }
+            kick();
+            return true;
+        }
+
         private void launch(Game g) {
             try {
                 Intent i = new Intent(Intent.ACTION_MAIN);
                 i.setClassName(g.pkg, g.pkg + g.cls);
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                // 每次都重新启动游戏，保证宝宝模式、休息提醒这些设置生效
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                i.putExtra("kid_baby", baby);
+                long lim = REST_MIN[restIdx] * 60000L;
+                if (lim > 0) {
+                    // 连续玩的计时：距离上次从盒子开游戏超过 30 分钟，就当重新开始玩
+                    long now = SystemClock.elapsedRealtime();
+                    long start = prefs.getLong("sess", 0), last = prefs.getLong("last", 0);
+                    if (start <= 0 || start > now || now - last > 30 * 60000L) start = now;
+                    prefs.edit().putLong("sess", start).putLong("last", now).apply();
+                    i.putExtra("kid_rest_at", start + lim);
+                    i.putExtra("kid_rest_ms", lim);
+                }
                 getContext().startActivity(i);
             } catch (Exception e) {
                 pressT = -1;
@@ -241,7 +286,7 @@ public class HubActivity extends Activity {
                 for (int c = 0; c < rows[r].length; c++, idx++) {
                     Game g = rows[r][c];
                     g.appear = Math.max(0, Math.min(1, (time - 0.05f * idx) / 0.5f));   // 一张接一张弹出来
-                    float target = r == row && c == col ? 1.12f : 1f;
+                    float target = r == row && c == col && topSel < 0 ? 1.12f : 1f;
                     g.k += (target - g.k) * Math.min(1, dt * 12);                     // 放大缩小都是缓出
                 }
             if (pressT >= 0) {
@@ -297,6 +342,7 @@ public class HubActivity extends Activity {
             text.setTextSize(28 * s);
             text.setColor(Color.argb((int) (170 * head), 255, 255, 255));
             c.drawText("方向键选择 · OK 开始 · 返回 回到桌面", X(300), Y(90 - 30 * (1 - head)), text);
+            drawTop(c, head);
 
             // 选框目标位置；hx/hy 缓动跟随
             targetX = cardX(row, col) + CW / 2;
@@ -317,7 +363,7 @@ public class HubActivity extends Activity {
             float sk = sel.k;
             paint.setColor(Color.argb((int) (90 + 60 * glow), 255, 213, 79));
             rect.set(X(hx - CW / 2 * sk - 12), Y(hy - CH / 2 * sk - 12), X(hx + CW / 2 * sk + 12), Y(hy + CH / 2 * sk + 12));
-            if (time > 0.3f) c.drawRoundRect(rect, 24 * s, 24 * s, paint);
+            if (time > 0.3f && topSel < 0) c.drawRoundRect(rect, 24 * s, 24 * s, paint);
 
             for (int r = 0; r < rows.length; r++)
                 for (int col2 = 0; col2 < rows[r].length; col2++) drawCard(c, r, col2);
@@ -333,6 +379,43 @@ public class HubActivity extends Activity {
                 paint.setColor(Color.argb((int) (255 * t * t), 10, 10, 30));
                 c.drawRect(0, 0, w, h, paint);
             }
+        }
+
+        /** 顶部右边的两个家长开关，选中时放大、发光；改设置时弹一下。 */
+        private void drawTop(Canvas c, float head) {
+            topK0 += ((topSel == 0 ? 1.1f : 1f) - topK0) * 0.2f;
+            topK1 += ((topSel == 1 ? 1.1f : 1f) - topK1) * 0.2f;
+            topPop0 = Math.max(0, topPop0 - 0.06f); topPop1 = Math.max(0, topPop1 - 0.06f);
+            String a = "👶 宝宝模式：" + (baby ? "开" : "关");
+            String b = "⏰ 休息提醒：" + (REST_MIN[restIdx] == 0 ? "关" : REST_MIN[restIdx] + " 分钟");
+            text.setTextAlign(Paint.Align.CENTER);
+            text.setTextSize(26 * s);
+            float wa = Math.max(text.measureText("👶 宝宝模式：开"), text.measureText(a)) / s + 40;
+            float wb = Math.max(text.measureText("⏰ 休息提醒：30 分钟"), text.measureText(b)) / s + 40;
+            float y = 78 - 30 * (1 - head), xb = 1555 - wb / 2, xa = xb - wb / 2 - 20 - wa / 2;
+            pillTop(c, xa, y, wa, a, topSel == 0, baby, topK0 * (1 + 0.15f * (float) Math.sin(topPop0 * Math.PI)), head);
+            pillTop(c, xb, y, wb, b, topSel == 1, restIdx > 0, topK1 * (1 + 0.15f * (float) Math.sin(topPop1 * Math.PI)), head);
+            if (topSel >= 0) {
+                text.setTextSize(22 * s);
+                text.setColor(Color.argb((int) (190 * head), 255, 255, 255));
+                c.drawText("家长设置 · OK 切换 · ▼ 回去选游戏", X(1555 - (wa + wb + 20) / 2), Y(y + 52), text);
+            }
+        }
+
+        private void pillTop(Canvas c, float cx, float cy, float w, String str, boolean focus, boolean on, float k, float head) {
+            c.save();
+            c.scale(k, k, X(cx), Y(cy));
+            if (focus) {
+                paint.setColor(Color.argb((int) ((140 + 60 * Math.sin(time * 3)) * head), 255, 213, 79));
+                rect.set(X(cx - w / 2 - 8), Y(cy - 30), X(cx + w / 2 + 8), Y(cy + 30));
+                c.drawRoundRect(rect, 30 * s, 30 * s, paint);
+            }
+            paint.setColor(on ? Color.argb((int) (230 * head), 102, 187, 106) : Color.argb((int) (70 * head), 255, 255, 255));
+            rect.set(X(cx - w / 2), Y(cy - 24), X(cx + w / 2), Y(cy + 24));
+            c.drawRoundRect(rect, 24 * s, 24 * s, paint);
+            text.setColor(Color.argb((int) (255 * head), 255, 255, 255));
+            c.drawText(str, X(cx), Y(cy + 9), text);
+            c.restore();
         }
 
         private void drawCard(Canvas c, int r, int ci) {

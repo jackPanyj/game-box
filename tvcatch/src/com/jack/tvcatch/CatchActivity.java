@@ -26,6 +26,7 @@ import java.util.Random;
 /**
  * 接水果：左右移动篮子接住水果，躲开炸弹。漏接不扣分，只有接到炸弹才掉命。
  * 左右键 / 手柄摇杆移动；OK 开始；返回 / B / Start 暂停，暂停时再按返回退出。
+ * 宝宝模式（KidCare.baby()）：掉得慢、炸弹很少、爱心多、7 条命，最高分单独记。
  */
 public class CatchActivity extends Activity {
     private GameView game;
@@ -33,6 +34,7 @@ public class CatchActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        KidCare.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game = new GameView(this);
         setContentView(game);
@@ -41,7 +43,14 @@ public class CatchActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        KidCare.pause();
         game.onLeave();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        KidCare.resume(this);
     }
 
     @Override
@@ -111,6 +120,11 @@ public class CatchActivity extends Activity {
         private Music music = new Music();
         private boolean soundOn, musicOn;
 
+        // 宝宝模式：掉得慢、炸弹很少、爱心多、命多，最高分单独记
+        private final boolean baby = KidCare.baby();
+        private final int startLives = baby ? 7 : 5;
+        private final String bestKey = baby ? "best_baby" : "best";
+
         private int state = TITLE;
         private int score, best, lives, level, combo, bestCombo, caught;
         private boolean newRecord;
@@ -127,20 +141,20 @@ public class CatchActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("catch", Context.MODE_PRIVATE);
-            best = prefs.getInt("best", 0);
+            best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             text.setFontFeatureSettings("tnum");   // 等宽数字：1 和 8 一样宽
             emoji.setTextAlign(Paint.Align.CENTER);
             setFocusable(true);
-            lives = 5; level = 1;   // 开始画面顶部也显示正常的数值
+            lives = startLives; level = 1;   // 开始画面顶部也显示正常的数值
         }
 
         // ------------------------------------------------------------ 流程
 
         private void newGame() {
-            score = 0; lives = 5; level = 1; combo = 0; bestCombo = 0; caught = 0; newRecord = false;
+            score = 0; lives = startLives; level = 1; combo = 0; bestCombo = 0; caught = 0; newRecord = false;
             drops.clear(); floats.clear(); bits.clear(); sinks.clear(); lands.clear();
             bx = W / 2; bv = 0; spawnT = 0.8f; shownScore = 0; catchT = 9; levelT = 9; flash = 0;
             state = PLAY;
@@ -153,7 +167,8 @@ public class CatchActivity extends Activity {
             state = OVER;
             cardT = 0;
             if (music != null) music.pause();
-            if (score > best) { best = score; newRecord = true; prefs.edit().putInt("best", best).apply(); }
+            // best 在接水果时已经实时跟着涨了，所以要和存档里的旧纪录比
+            if (score > prefs.getInt(bestKey, 0)) { best = score; newRecord = true; prefs.edit().putInt(bestKey, best).apply(); }
             sound(Sfx.OVER);
         }
 
@@ -252,17 +267,18 @@ public class CatchActivity extends Activity {
             else lastFrame = 0;
         }
 
-        private float spawnInterval() { return Math.max(0.33f, 0.9f - (level - 1) * 0.07f); }
-        private float fallSpeed() { return 230 + (level - 1) * 38; }
+        private float spawnInterval() { return baby ? Math.max(0.7f, 1.15f - (level - 1) * 0.04f) : Math.max(0.33f, 0.9f - (level - 1) * 0.07f); }
+        private float fallSpeed() { return baby ? Math.min(300, 150 + (level - 1) * 15) : 230 + (level - 1) * 38; }
 
         private void spawn() {
             Drop d = new Drop();
             float r = random.nextFloat();
-            float bombP = Math.min(0.26f, 0.10f + level * 0.015f);
+            float bombP = baby ? 0.04f : Math.min(0.26f, 0.10f + level * 0.015f);
+            float heartP = baby ? 0.06f : 0.02f;   // 宝宝模式爱心多三倍
             if (r < bombP) { d.kind = BOMB; d.face = "💣"; }
             else if (r < bombP + 0.04f) { d.kind = STAR; d.face = "⭐"; }
-            else if (r < bombP + 0.06f) { d.kind = HEART; d.face = "❤️"; }
-            else if (r < bombP + 0.14f) { d.kind = MELON; d.face = "🍉"; }
+            else if (r < bombP + 0.04f + heartP) { d.kind = HEART; d.face = "❤️"; }
+            else if (r < bombP + 0.12f + heartP) { d.kind = MELON; d.face = "🍉"; }
             else { d.kind = FRUIT; d.face = FRUITS[random.nextInt(FRUITS.length)]; }
             d.x = 80 + random.nextFloat() * (W - 160);
             d.y = -60;
@@ -557,6 +573,11 @@ public class CatchActivity extends Activity {
             c.scale(kh, kh, hx, cy);
             pill(c, hx, cy, hs, size, Color.rgb(239, 83, 80));
             c.restore();
+            if (baby) {   // 宝宝模式标记：第二行靠左，固定宽度
+                String bs = "👶 宝宝模式";
+                float wbb = pw(bs, size);
+                pill(c, left + wbb / 2, cy + size * 2.1f, bs, size, Color.rgb(255, 205, 210), wbb);
+            }
         }
 
         private void drawCard(Canvas c, int w, int h) {
@@ -580,8 +601,8 @@ public class CatchActivity extends Activity {
             } else if (state == PAUSE) {
                 title = "暂停"; tc = Color.rgb(255, 213, 79); l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续";
             } else {
-                title = "游戏结束"; tc = Color.WHITE; sub = score + " 分";
-                l1 = "接住 " + caught + " 个 · 最多连击 " + bestCombo + (newRecord ? " · 新纪录！" : ""); hint = "按 OK 键再来一局";
+                title = "真棒！"; tc = Color.WHITE; sub = score + " 分";
+                l1 = "接住 " + caught + " 个 · 最多连击 " + bestCombo + (newRecord ? " · 新纪录！" : ""); hint = "按 OK 键再玩一次吧";
             }
             text.setColor(tc);
             text.setTextSize(h * 0.1f);

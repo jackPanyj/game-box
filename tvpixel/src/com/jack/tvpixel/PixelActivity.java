@@ -34,6 +34,7 @@ public class PixelActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        KidCare.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game = new GameView(this);
         setContentView(game);
@@ -42,12 +43,14 @@ public class PixelActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        KidCare.pause();
         game.onLeave();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        KidCare.resume(this);
         game.onReturn();
     }
 

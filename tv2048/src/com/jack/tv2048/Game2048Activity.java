@@ -33,6 +33,7 @@ public class Game2048Activity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        KidCare.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game = new GameView(this);
         setContentView(game);
@@ -41,7 +42,14 @@ public class Game2048Activity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        KidCare.pause();
         game.onLeave();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        KidCare.resume(this);
     }
 
     @Override
@@ -779,8 +787,8 @@ public class Game2048Activity extends Activity {
                     title = "拼出 2048 啦！"; sub = "得分 " + cardScore;
                     l1 = "太厉害了！还能挑战 4096 哦"; hint = "按 OK 键继续玩"; break;
                 default:
-                    title = "没有路可走了"; titleColor = Color.WHITE; sub = "得分 " + cardScore;
-                    l1 = cardCanUndo ? "◀ 撤销一步，再想想办法" : null; hint = "按 OK 键再来一局"; break;
+                    title = "差一点点！"; titleColor = Color.rgb(255, 213, 79); sub = "得分 " + cardScore;
+                    l1 = cardCanUndo ? "◀ 撤销一步，再想想办法" : null; hint = "真棒，按 OK 再来一次吧！"; break;
             }
             // 标题：卡片落定后再轻轻弹一下（拼出 2048 时更明显）
             float tk = 1;

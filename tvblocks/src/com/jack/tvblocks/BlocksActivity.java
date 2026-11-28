@@ -33,6 +33,7 @@ public class BlocksActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        KidCare.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game = new GameView(this);
         setContentView(game);
@@ -41,7 +42,14 @@ public class BlocksActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        KidCare.pause();
         game.onLeave();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        KidCare.resume(this);
     }
 
     @Override
@@ -823,7 +831,7 @@ public class BlocksActivity extends Activity {
                 title = "暂停"; titleColor = Color.rgb(255, 213, 79); hint = "按 OK 键继续";
                 l1 = "◀ 重新开始一局　　再按 返回 退出";
             } else {
-                title = "游戏结束"; titleColor = Color.WHITE; sub = score + " 分 · 消了 " + lines + " 行"; hint = "按 OK 键再来一局";
+                title = "差一点点！"; titleColor = Color.rgb(255, 213, 79); sub = score + " 分 · 消了 " + lines + " 行"; hint = "真棒，按 OK 再来一次吧！";
             }
             text.setColor(titleColor);
             text.setTextSize(h * (state == TITLE ? 0.10f : 0.075f));
