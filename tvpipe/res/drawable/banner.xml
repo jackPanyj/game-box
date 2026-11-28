@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：浅蓝天空和草地，左边蓝色水箱，中间一串弯弯的灰色水管里流着水，右边花盆里开着粉色小花 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#B2EBF2" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#8BC34A" android:pathData="M0,140q80,-14 160,0t160,0v40h-320z" />
+    <path android:fillColor="#8D6E63" android:pathData="M60,36h196a10,10 0 0,1 10,10v96a10,10 0 0,1 -10,10h-196a10,10 0 0,1 -10,-10v-96a10,10 0 0,1 10,-10z" />
+    <path android:fillColor="#EFDEBA" android:pathData="M58,44h44v44h-44zM106,44h44v44h-44zM154,44h44v44h-44zM202,44h44v44h-44zM58,92h44v44h-44zM106,92h44v44h-44zM154,92h44v44h-44zM202,92h44v44h-44z" />
+    <!-- 水管：外壳 -->
+    <path android:strokeColor="#546E7A" android:strokeWidth="16" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M30,114H80V66H128V114H176V66H224V114H290" />
+    <!-- 水管里的水 -->
+    <path android:strokeColor="#29A0F6" android:strokeWidth="8" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M30,114H80V66H128V114H176V66H224V114H290" />
+    <!-- 水箱 -->
+    <path android:fillColor="#0288D1" android:pathData="M8,80h40a8,8 0 0,1 8,8v40a8,8 0 0,1 -8,8h-40a8,8 0 0,1 -8,-8v-40a8,8 0 0,1 8,-8z" />
+    <path android:fillColor="#81D4FA" android:pathData="M12,100h36v28h-36z" />
+    <path android:fillColor="#EF5350" android:pathData="M14,70h28v8h-28z" />
+    <!-- 花盆和小花 -->
+    <path android:fillColor="#D87048" android:pathData="M282,112h34l-5,30h-24z" />
+    <path android:fillColor="#43A047" android:pathData="M297,112h4v-44h-4z" />
+    <path android:fillColor="#66BB6A" android:pathData="M301,92q12,-8 16,0q-8,6 -16,0z" />
+    <path android:fillColor="#FF80AB" android:pathData="M299,46a9,9 0 1,0 0.1,0zM287,56a9,9 0 1,0 0.1,0zM311,56a9,9 0 1,0 0.1,0zM291,70a9,9 0 1,0 0.1,0zM307,70a9,9 0 1,0 0.1,0z" />
+    <path android:fillColor="#FFD54F" android:pathData="M299,54a8,8 0 1,0 0.1,0z" />
+</vector>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：粉色天空、桌上三根糖果棒，左边叠着一摞彩色甜甜圈，一个甜甜圈正飞向右边有星星的棒子 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#F8BBD0" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FFCCBC" android:pathData="M0,0h320v60h-320z" />
+    <path android:fillColor="#BC8262" android:pathData="M10,154h300v26h-300z" />
+    <path android:fillColor="#F8BBD0" android:pathData="M28,146h84v12h-84z" />
+    <path android:fillColor="#B2EBF2" android:pathData="M118,146h84v12h-84z" />
+    <path android:fillColor="#FFE082" android:pathData="M208,146h84v12h-84z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M66,64h8v84h-8zM156,64h8v84h-8zM246,64h8v84h-8z" />
+    <path android:fillColor="#EF5350" android:pathData="M66,80l8,-6v6l-8,6zM66,100l8,-6v6l-8,6zM66,120l8,-6v6l-8,6zM156,80l8,-6v6l-8,6zM156,100l8,-6v6l-8,6zM156,120l8,-6v6l-8,6zM246,80l8,-6v6l-8,6zM246,100l8,-6v6l-8,6zM246,120l8,-6v6l-8,6z" />
+    <path android:fillColor="#CD8C4B" android:pathData="M32,132h76a7,7 0 0,1 0,14h-76a7,7 0 0,1 0,-14z" />
+    <path android:fillColor="#A5D6A7" android:pathData="M32,132h76a7,6 0 0,1 0,9h-76a7,6 0 0,1 0,-9z" />
+    <path android:fillColor="#CD8C4B" android:pathData="M40,117h60a7,7 0 0,1 0,14h-60a7,7 0 0,1 0,-14z" />
+    <path android:fillColor="#B39DDB" android:pathData="M40,117h60a7,6 0 0,1 0,9h-60a7,6 0 0,1 0,-9z" />
+    <path android:fillColor="#CD8C4B" android:pathData="M48,102h44a7,7 0 0,1 0,14h-44a7,7 0 0,1 0,-14z" />
+    <path android:fillColor="#FFF176" android:pathData="M48,102h44a7,6 0 0,1 0,9h-44a7,6 0 0,1 0,-9z" />
+    <path android:fillColor="#CD8C4B" android:pathData="M190,40h40a7,7 0 0,1 0,14h-40a7,7 0 0,1 0,-14z" />
+    <path android:fillColor="#F48FB1" android:pathData="M190,40h40a7,6 0 0,1 0,9h-40a7,6 0 0,1 0,-9z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M198,43h5v2h-5zM212,44h5v2h-5zM222,42h4v2h-4z" />
+    <path android:fillColor="#00000000" android:strokeColor="#AAFFFFFF" android:strokeWidth="2" android:pathData="M120,70q40,-50 64,-24" />
+    <path android:fillColor="#FFC107" android:pathData="M280,124l4,8l8,1l-6,5l2,8l-8,-4l-8,4l2,-8l-6,-5l8,-1z" />
+</vector>

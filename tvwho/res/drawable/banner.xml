@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：一排三座彩色小房子，窗户里是小动物的脸，上面一张“问号”线索卡 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#B3E5FC" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#9CCC65" android:pathData="M0,158h320v22h-320z" />
+    <path android:fillColor="#FFCDD2" android:pathData="M30,100h70v58h-70z" />
+    <path android:fillColor="#E53935" android:pathData="M22,104l43,-38l43,38z" />
+    <path android:fillColor="#FFF59D" android:pathData="M125,100h70v58h-70z" />
+    <path android:fillColor="#FDD835" android:pathData="M117,104l43,-38l43,38z" />
+    <path android:fillColor="#BBDEFB" android:pathData="M220,100h70v58h-70z" />
+    <path android:fillColor="#1E88E5" android:pathData="M212,104l43,-38l43,38z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M65,112a16,16 0 1,0 0.1,0z M160,112a16,16 0 1,0 0.1,0z M255,112a16,16 0 1,0 0.1,0z" />
+    <path android:fillColor="#FFB74D" android:pathData="M65,116a11,10 0 1,0 0.1,0z M54,112l3,-10l6,7z M76,112l-3,-10l-6,7z" />
+    <path android:fillColor="#8D6E63" android:pathData="M160,116a11,10 0 1,0 0.1,0z M148,110a4,7 0 1,0 0.1,0z M172,110a4,7 0 1,0 0.1,0z" />
+    <path android:fillColor="#ECEFF1" android:pathData="M255,117a10,9 0 1,0 0.1,0z M250,96h4v12h-4z M257,96h4v12h-4z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M110,10h100a12,12 0 0,1 12,12v26a12,12 0 0,1 -12,12h-100a12,12 0 0,1 -12,-12v-26a12,12 0 0,1 12,-12z" />
+    <path android:fillColor="#FFB74D" android:pathData="M132,35a12,12 0 1,0 0.1,0z" />
+    <path android:strokeColor="#78909C" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M150,35h18M162,29l6,6l-6,6" />
+    <path android:fillColor="#E53935" android:pathData="M178,38l14,-14l14,14z" />
+    <path android:fillColor="#FFCDD2" android:pathData="M182,38h20v12h-20z" />
+</vector>

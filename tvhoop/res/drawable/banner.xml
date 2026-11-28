@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：蓝天下的橙色球场、白色篮板和红色篮筐、一颗划着弧线飞向篮筐的篮球 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#64B5F6" android:pathData="M0,0h320v140h-320z" />
+    <path android:fillColor="#90CAF9" android:pathData="M10,90h40v50h-40zM60,70h36v70h-36zM104,96h30v44h-30z" />
+    <path android:fillColor="#66BB6A" android:pathData="M0,132a16,16 0 0,1 32,0a16,16 0 0,1 32,0a16,16 0 0,1 32,0a16,16 0 0,1 32,0a16,16 0 0,1 32,0a16,16 0 0,1 32,0a16,16 0 0,1 32,0a16,16 0 0,1 32,0a16,16 0 0,1 32,0a16,16 0 0,1 32,0v8h-320z" />
+    <path android:fillColor="#FFB74D" android:pathData="M0,140h320v40h-320z" />
+    <path android:fillColor="#546E7A" android:pathData="M268,60h8v86h-8zM250,142h44v8h-44z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M210,24h64v58h-64z" />
+    <path android:strokeColor="#EF6C00" android:strokeWidth="3" android:pathData="M214,28h56v50h-56zM230,48h22v22h-22z" />
+    <path android:strokeColor="#FF5722" android:strokeWidth="4" android:pathData="M220,80h42" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.5" android:pathData="M222,82l6,22M230,82l3,22M238,82l0,22M246,82l-3,22M254,82l-6,22M260,82l-6,22M226,92h32" />
+    <path android:strokeColor="#CCFFFFFF" android:strokeWidth="2" android:pathData="M60,120q70,-110 150,-50" />
+    <path android:fillColor="#F57C00" android:pathData="M176,62a16,16 0 1,0 32,0a16,16 0 1,0 -32,0z" />
+    <path android:strokeColor="#3E2723" android:strokeWidth="1.5" android:pathData="M176,62h32M192,46v32M182,49q6,13 0,26M202,49q-6,13 0,26" />
+    <path android:fillColor="#FFEB3B" android:pathData="M290,20a14,14 0 1,0 28,0a14,14 0 1,0 -28,0z" />
+</vector>

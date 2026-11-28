@@ -475,8 +475,8 @@ final class Xiangqi {
             }
             return best;
         }
-        long ms = level == NORMAL ? 900 : 2200;
-        int maxDepth = level == NORMAL ? 4 : 7;
+        long ms = level == NORMAL ? 900 : 1800;
+        int maxDepth = level == NORMAL ? 4 : 6;
         long start = System.nanoTime();
         deadline = start + ms * 1_000_000L;
         for (int[] k : killers) { k[0] = 0; k[1] = 0; }

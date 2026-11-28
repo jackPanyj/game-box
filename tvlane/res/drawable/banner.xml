@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：天空、往远处收窄的三道路面、跑步的小朋友（红帽子）、金币 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#90CAF9" android:pathData="M0,0h320v66h-320z" />
+    <path android:fillColor="#FFEE58" android:pathData="M250,30a16,16 0 1,0 32,0a16,16 0 1,0 -32,0z" />
+    <path android:fillColor="#9CCC65" android:pathData="M0,62h320v118h-320z" />
+    <path android:fillColor="#81C784" android:pathData="M0,64q40,-22 80,-6t80,-4t80,2t80,-8v12h-320z" />
+    <path android:fillColor="#EF5350" android:pathData="M146,62h28l92,118h-212z" />
+    <path android:fillColor="#A1887F" android:pathData="M149,62h22l84,118h-190z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M156,62h2l-26,118h-6zM162,62h2l30,118h-6z" />
+    <path android:fillColor="#FFA000" android:pathData="M198,104a9,9 0 1,0 18,0a9,9 0 1,0 -18,0z" />
+    <path android:fillColor="#FFD54F" android:pathData="M201,104a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+    <path android:fillColor="#FFA000" android:pathData="M190,84a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+    <path android:fillColor="#37474F" android:pathData="M148,150h9v24h-9zM163,146h9v22h-9z" />
+    <path android:fillColor="#1E88E5" android:pathData="M144,118h32a6,6 0 0,1 6,6v26h-44v-26a6,6 0 0,1 6,-6z" />
+    <path android:fillColor="#FFC107" android:pathData="M150,122h20a4,4 0 0,1 4,4v18h-28v-18a4,4 0 0,1 4,-4z" />
+    <path android:fillColor="#5D4037" android:pathData="M146,106a14,14 0 1,0 28,0a14,14 0 1,0 -28,0z" />
+    <path android:fillColor="#E53935" android:pathData="M146,104a14,13 0 0,1 28,0z" />
+</vector>

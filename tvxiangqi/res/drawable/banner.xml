@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：木头棋盘、河界，一颗红“帅”和一颗黑“将”的圆形棋子（字用简单笔画画出来） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#5D4037" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#F0CE8C" android:pathData="M16,10h288v160h-288z" />
+    <path android:fillColor="#00000000" android:strokeColor="#8D5A2B" android:strokeWidth="1.5"
+        android:pathData="M30,20h260v140h-260zM30,48h260M30,76h260M30,104h260M30,132h260M62.5,20v56M95,20v56M127.5,20v56M160,20v56M192.5,20v56M225,20v56M257.5,20v56M62.5,104v56M95,104v56M127.5,104v56M160,104v56M192.5,104v56M225,104v56M257.5,104v56M127.5,20l65,56M192.5,20l-65,56" />
+    <path android:fillColor="#40000000" android:pathData="M96,98m-36,0a36,36 0 1,0 72,0a36,36 0 1,0 -72,0M228,82m-36,0a36,36 0 1,0 72,0a36,36 0 1,0 -72,0" />
+    <path android:fillColor="#CDA05F" android:pathData="M92,92m-36,0a36,36 0 1,0 72,0a36,36 0 1,0 -72,0M224,76m-36,0a36,36 0 1,0 72,0a36,36 0 1,0 -72,0" />
+    <path android:fillColor="#FCECC8" android:pathData="M92,90m-32,0a32,32 0 1,0 64,0a32,32 0 1,0 -64,0M224,74m-32,0a32,32 0 1,0 64,0a32,32 0 1,0 -64,0" />
+    <path android:fillColor="#00000000" android:strokeColor="#C62828" android:strokeWidth="2.5" android:pathData="M92,90m-26,0a26,26 0 1,0 52,0a26,26 0 1,0 -52,0" />
+    <path android:fillColor="#00000000" android:strokeColor="#263238" android:strokeWidth="2.5" android:pathData="M224,74m-26,0a26,26 0 1,0 52,0a26,26 0 1,0 -52,0" />
+    <path android:fillColor="#00000000" android:strokeColor="#C62828" android:strokeWidth="4" android:strokeLineCap="round"
+        android:pathData="M78,80h28M78,92h28M92,72v36M80,104h24" />
+    <path android:fillColor="#00000000" android:strokeColor="#263238" android:strokeWidth="4" android:strokeLineCap="round"
+        android:pathData="M210,64h28M210,76h28M224,56v34M214,88l20,0M218,60l-6,8M230,60l6,8" />
+</vector>

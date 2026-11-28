@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：青绿色背景上一块木头托盘，里面 3×3 的彩色数字方块，右下角空着一格，一块正往空格里滑 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#266870" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#408C80" android:pathData="M0,130q80,-24 160,0t160,0v50h-320z" />
+    <path android:fillColor="#4E342E" android:pathData="M86,8h148a12,12 0 0,1 12,12v140a12,12 0 0,1 -12,12h-148a12,12 0 0,1 -12,-12v-140a12,12 0 0,1 12,-12z" />
+    <path android:fillColor="#372420" android:pathData="M86,16h148a6,6 0 0,1 6,6v136a6,6 0 0,1 -6,6h-148a6,6 0 0,1 -6,-6v-136a6,6 0 0,1 6,-6z" />
+    <!-- 第一行：珊瑚色 -->
+    <path android:fillColor="#FF8A80" android:pathData="M86,20h40a5,5 0 0,1 5,5v38a5,5 0 0,1 -5,5h-40a5,5 0 0,1 -5,-5v-38a5,5 0 0,1 5,-5zM139,20h40a5,5 0 0,1 5,5v38a5,5 0 0,1 -5,5h-40a5,5 0 0,1 -5,-5v-38a5,5 0 0,1 5,-5zM192,20h40a5,5 0 0,1 5,5v38a5,5 0 0,1 -5,5h-40a5,5 0 0,1 -5,-5v-38a5,5 0 0,1 5,-5z" />
+    <!-- 第二行：橙色 -->
+    <path android:fillColor="#FFB74D" android:pathData="M86,70h40a5,5 0 0,1 5,5v38a5,5 0 0,1 -5,5h-40a5,5 0 0,1 -5,-5v-38a5,5 0 0,1 5,-5zM139,70h40a5,5 0 0,1 5,5v38a5,5 0 0,1 -5,5h-40a5,5 0 0,1 -5,-5v-38a5,5 0 0,1 5,-5zM192,70h40a5,5 0 0,1 5,5v38a5,5 0 0,1 -5,5h-40a5,5 0 0,1 -5,-5v-38a5,5 0 0,1 5,-5z" />
+    <!-- 第三行：黄色，最后一块正在往右滑 -->
+    <path android:fillColor="#FFEE58" android:pathData="M86,120h40a5,5 0 0,1 5,5v38a5,5 0 0,1 -5,5h-40a5,5 0 0,1 -5,-5v-38a5,5 0 0,1 5,-5zM156,120h40a5,5 0 0,1 5,5v38a5,5 0 0,1 -5,5h-40a5,5 0 0,1 -5,-5v-38a5,5 0 0,1 5,-5z" />
+    <path android:fillColor="#99FFFFFF" android:pathData="M138,134h10v4h-10zM132,144h16v4h-16z" />
+    <!-- 方块上的点数（1~8 用小圆点表示） -->
+    <path android:fillColor="#3E2723" android:pathData="M102,44a4,4 0 1,0 8,0a4,4 0 1,0 -8,0zM150,44a4,4 0 1,0 8,0a4,4 0 1,0 -8,0zM160,44a4,4 0 1,0 8,0a4,4 0 1,0 -8,0zM200,44a4,4 0 1,0 8,0a4,4 0 1,0 -8,0zM210,44a4,4 0 1,0 8,0a4,4 0 1,0 -8,0zM205,34a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
+    <!-- 右边的小箭头 -->
+    <path android:fillColor="#FFE082" android:pathData="M262,80l26,14l-26,14z" />
+    <path android:fillColor="#FFE082" android:pathData="M250,90h14v8h-14z" />
+</vector>

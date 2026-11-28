@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：紫色夜空上的六角星棋盘，红蓝绿三色玻璃珠，一颗红珠正在跳（虚线弧） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#3F2A8C" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FFE0B2" android:pathData="M160,8L232,132H88z" />
+    <path android:fillColor="#FFE0B2" android:pathData="M160,172L88,48H232z" />
+    <path android:fillColor="#80F44336" android:pathData="M160,172L142,141H178z" />
+    <path android:fillColor="#802196F3" android:pathData="M160,8L142,39H178z" />
+    <path android:fillColor="#C7A07A" android:pathData="M130,70m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0M150,70m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0M170,70m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0M190,70m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0M140,88m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0M160,88m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0M180,88m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0M130,106m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0M150,106m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0M170,106m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0M190,106m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0" />
+    <path android:fillColor="#2196F3" android:pathData="M160,30m-9,0a9,9 0 1,0 18,0a9,9 0 1,0 -18,0M150,48m-9,0a9,9 0 1,0 18,0a9,9 0 1,0 -18,0M170,48m-9,0a9,9 0 1,0 18,0a9,9 0 1,0 -18,0" />
+    <path android:fillColor="#4CAF50" android:pathData="M110,124m-9,0a9,9 0 1,0 18,0a9,9 0 1,0 -18,0M100,58m-9,0a9,9 0 1,0 18,0a9,9 0 1,0 -18,0" />
+    <path android:fillColor="#F44336" android:pathData="M160,150m-9,0a9,9 0 1,0 18,0a9,9 0 1,0 -18,0M150,132m-9,0a9,9 0 1,0 18,0a9,9 0 1,0 -18,0M210,92m-11,0a11,11 0 1,0 22,0a11,11 0 1,0 -22,0" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round"
+        android:pathData="M172,132Q192,96 204,98" />
+    <path android:fillColor="#B3FFFFFF" android:pathData="M206,88m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0M156,26m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0M156,146m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0" />
+    <path android:fillColor="#FFF59D" android:pathData="M40,30l3,7l7,1l-5,5l1,7l-6,-3l-6,3l1,-7l-5,-5l7,-1zM270,140l3,7l7,1l-5,5l1,7l-6,-3l-6,3l1,-7l-5,-5l7,-1z" />
+</vector>

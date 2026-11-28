@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：两张并排的小图，右边那张的苹果换了颜色，上面一个放大镜 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#FFE0B2" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M14,28h138v124h-138z M168,28h138v124h-138z" />
+    <path android:fillColor="#B3E5FC" android:pathData="M20,34h126v70h-126z M174,34h126v70h-126z" />
+    <path android:fillColor="#8BC34A" android:pathData="M20,104h126v42h-126z M174,104h126v42h-126z" />
+    <path android:fillColor="#FDD835" android:pathData="M120,56a14,14 0 1,0 0.1,0z M274,56a14,14 0 1,0 0.1,0z" />
+    <path android:fillColor="#795548" android:pathData="M44,96h8v26h-8z M198,96h8v26h-8z" />
+    <path android:fillColor="#43A047" android:pathData="M48,70a22,22 0 1,0 0.1,0z M202,70a22,22 0 1,0 0.1,0z" />
+    <path android:fillColor="#E53935" android:pathData="M96,120a13,13 0 1,0 0.1,0z" />
+    <path android:fillColor="#1E88E5" android:pathData="M250,120a13,13 0 1,0 0.1,0z" />
+    <path android:strokeColor="#FFD600" android:strokeWidth="5" android:fillColor="#00000000" android:pathData="M250,100a20,20 0 1,0 0.1,0z" />
+    <path android:strokeColor="#FF7043" android:strokeWidth="7" android:fillColor="#33FFFFFF" android:pathData="M232,26a26,26 0 1,0 0.1,0z" />
+    <path android:strokeColor="#795548" android:strokeWidth="10" android:strokeLineCap="round" android:pathData="M250,70l22,22" />
+</vector>

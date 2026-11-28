@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：深紫背景上的蓝色弹珠台、三个星星弹跳柱、黄色挡板和一颗银色弹珠 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#281A54" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FF8F00" android:pathData="M96,180v-120a64,50 0 0,1 128,0v120z" />
+    <path android:fillColor="#1E6EAA" android:pathData="M104,180v-118a56,44 0 0,1 112,0v118z" />
+    <path android:fillColor="#FF7043" android:pathData="M128,62a11,11 0 1,0 22,0a11,11 0 1,0 -22,0z" />
+    <path android:fillColor="#AB47BC" android:pathData="M170,62a11,11 0 1,0 22,0a11,11 0 1,0 -22,0z" />
+    <path android:fillColor="#26A69A" android:pathData="M149,90a11,11 0 1,0 22,0a11,11 0 1,0 -22,0z" />
+    <path android:fillColor="#FFECB3" android:pathData="M133,62a6,6 0 1,0 12,0a6,6 0 1,0 -12,0zM175,62a6,6 0 1,0 12,0a6,6 0 1,0 -12,0zM154,90a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+    <path android:fillColor="#FFEE58" android:pathData="M126,150l26,12l-2,5l-27,-9z" />
+    <path android:fillColor="#FFEE58" android:pathData="M194,150l-26,12l2,5l27,-9z" />
+    <path android:fillColor="#EC407A" android:pathData="M112,120l0,22l16,10z" />
+    <path android:fillColor="#EC407A" android:pathData="M208,120l0,22l-16,10z" />
+    <path android:fillColor="#CFD8DC" android:pathData="M152,124a8,8 0 1,0 16,0a8,8 0 1,0 -16,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M154,121a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z" />
+    <path android:fillColor="#FFD54F" android:pathData="M30,40l4,10l11,1l-8,7l3,11l-10,-6l-10,6l3,-11l-8,-7l11,-1z" />
+    <path android:fillColor="#FFD54F" android:pathData="M282,96l3,7l8,1l-6,5l2,8l-7,-4l-7,4l2,-8l-6,-5l8,-1z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M60,130a3,3 0 1,0 6,0a3,3 0 1,0 -6,0zM258,40a3,3 0 1,0 6,0a3,3 0 1,0 -6,0zM40,100a2,2 0 1,0 4,0a2,2 0 1,0 -4,0z" />
+</vector>

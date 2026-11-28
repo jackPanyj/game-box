@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：紫色背景上一块 4×4 数独板，格子里是苹果、香蕉、葡萄、草莓的小图形，旁边一支铅笔 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#3E4880" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#5E5896" android:pathData="M0,120q80,-30 160,0t160,0v60h-320z" />
+    <path android:fillColor="#33000000" android:pathData="M88,22h144a10,10 0 0,1 10,10v136h-164v-136a10,10 0 0,1 10,-10z" />
+    <path android:fillColor="#FFFAF0" android:pathData="M90,14h140a10,10 0 0,1 10,10v140a10,10 0 0,1 -10,10h-140a10,10 0 0,1 -10,-10v-140a10,10 0 0,1 10,-10z" />
+    <path android:fillColor="#F0F4FF" android:pathData="M160,14h70a10,10 0 0,1 10,10v70h-80zM80,94h80v80h-70a10,10 0 0,1 -10,-10z" />
+    <path android:fillColor="#B0A8BE" android:pathData="M119,14h2v160h-2zM199,14h2v160h-2zM80,53h160v2h-160zM80,133h160v2h-160z" />
+    <path android:fillColor="#544A78" android:pathData="M158,14h4v160h-4zM80,92h160v4h-160z" />
+    <!-- 苹果 -->
+    <path android:fillColor="#E53935" android:pathData="M100,37a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z" />
+    <path android:fillColor="#43A047" android:pathData="M110,27q6,-6 10,-2q-4,6 -10,2z" />
+    <path android:fillColor="#E53935" android:pathData="M180,117a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z" />
+    <!-- 香蕉 -->
+    <path android:fillColor="#FDD835" android:pathData="M128,28q4,22 24,20q-4,10 -18,4q-12,-8 -6,-24z" />
+    <path android:fillColor="#FDD835" android:pathData="M88,148q4,22 24,20q-4,10 -18,4q-12,-8 -6,-24z" />
+    <!-- 葡萄 -->
+    <path android:fillColor="#8E24AA" android:pathData="M214,104a5,5 0 1,0 10,0a5,5 0 1,0 -10,0zM222,104a5,5 0 1,0 10,0a5,5 0 1,0 -10,0zM218,112a5,5 0 1,0 10,0a5,5 0 1,0 -10,0zM226,112a5,5 0 1,0 10,0a5,5 0 1,0 -10,0zM222,120a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" />
+    <path android:fillColor="#8E24AA" android:pathData="M174,62a5,5 0 1,0 10,0a5,5 0 1,0 -10,0zM182,62a5,5 0 1,0 10,0a5,5 0 1,0 -10,0zM178,70a5,5 0 1,0 10,0a5,5 0 1,0 -10,0zM186,70a5,5 0 1,0 10,0a5,5 0 1,0 -10,0zM182,78a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" />
+    <!-- 草莓 -->
+    <path android:fillColor="#EC407A" android:pathData="M130,150q0,-10 10,-10t10,10q0,8 -10,16q-10,-8 -10,-16z" />
+    <path android:fillColor="#43A047" android:pathData="M133,141h14l-7,-6z" />
+    <path android:fillColor="#EC407A" android:pathData="M210,30q0,-10 10,-10t10,10q0,8 -10,16q-10,-8 -10,-16z" />
+    <path android:fillColor="#43A047" android:pathData="M213,21h14l-7,-6z" />
+    <!-- 选框 -->
+    <path android:fillColor="#FF9100" android:pathData="M120,94h40v40h-40zM125,99v30h30v-30z" android:fillType="evenOdd" />
+    <!-- 铅笔 -->
+    <path android:fillColor="#FFB300" android:pathData="M262,130l30,-70l12,5l-30,70z" />
+    <path android:fillColor="#FFE0B2" android:pathData="M262,130l12,5l-12,12z" />
+    <path android:fillColor="#F48FB1" android:pathData="M292,60l4,-9l12,5l-4,9z" />
+</vector>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：深蓝画布上六瓣对称的发光花纹，右下角一支画笔 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#1A1F3D" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#2C1640" android:pathData="M0,120q80,-30 160,0t160,0v60h-320z" />
+    <path android:fillColor="#3340C4FF" android:pathData="M160,90m-62,0a62,62 0 1,0 124,0a62,62 0 1,0 -124,0z" />
+    <path android:strokeColor="#40C4FF" android:strokeWidth="7" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M160,90q-14,-30 0,-58q14,28 0,58zM160,90q-14,30 0,58q14,-28 0,-58z" />
+    <path android:strokeColor="#E040FB" android:strokeWidth="7" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M160,90q-33,-3 -50,-29q31,1 50,29zM160,90q33,3 50,29q-31,-1 -50,-29z" />
+    <path android:strokeColor="#FFEB3B" android:strokeWidth="7" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M160,90q-19,27 -50,29q16,-27 50,-29zM160,90q19,-27 50,-29q-16,27 -50,-29z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M160,90m-9,0a9,9 0 1,0 18,0a9,9 0 1,0 -18,0z" />
+    <path android:fillColor="#FFF59D" android:pathData="M60,40l4,10l10,4l-10,4l-4,10l-4,-10l-10,-4l10,-4z" />
+    <path android:fillColor="#FFF59D" android:pathData="M260,40l4,10l10,4l-10,4l-4,10l-4,-10l-10,-4l10,-4z" />
+    <path android:fillColor="#FF80AB" android:pathData="M60,130l3,7l7,3l-7,3l-3,7l-3,-7l-7,-3l7,-3z" />
+    <path android:fillColor="#FF80AB" android:pathData="M260,130l3,7l7,3l-7,3l-3,7l-3,-7l-7,-3l7,-3z" />
+    <path android:fillColor="#7E57C2" android:pathData="M300,104l-44,44l-8,-8l44,-44z" />
+    <path android:fillColor="#B0BEC5" android:pathData="M256,148l-8,-8l-6,6l8,8z" />
+    <path android:fillColor="#1DE9B6" android:pathData="M242,146l8,8q-10,12 -20,10q-2,-10 12,-18z" />
+</vector>
