@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 电视横幅 16:9：深青底 + 三排彩色砖块 + 小球 + 挡板 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#203A43" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#2C5364" android:pathData="M0,120h320v60h-320z" />
+    <path android:fillColor="#EF5350" android:pathData="M30,24h50v16h-50zM90,24h50v16h-50zM150,24h50v16h-50zM210,24h50v16h-50z" />
+    <path android:fillColor="#FFA726" android:pathData="M60,48h50v16h-50zM120,48h50v16h-50zM240,48h50v16h-50z" />
+    <path android:fillColor="#66BB6A" android:pathData="M30,72h50v16h-50zM150,72h50v16h-50zM210,72h50v16h-50z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M188,108a9,9 0 1,0 0.1,0z" />
+    <path android:fillColor="#B2FF59" android:pathData="M140,150h80a7,7 0 0 1 0,14h-80a7,7 0 0 1 0,-14z" />
+</vector>

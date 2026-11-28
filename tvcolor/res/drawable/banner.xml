@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：一张涂了一半的画纸、几支蜡笔 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#FFF3E0" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#424242" android:strokeWidth="3" android:pathData="M40,22h170v136h-170z" />
+    <path android:fillColor="#FFEB3B" android:strokeColor="#424242" android:strokeWidth="3" android:pathData="M180,50m-20,0a20,20 0 1,0 40,0a20,20 0 1,0 -40,0" />
+    <path android:fillColor="#EF5350" android:strokeColor="#424242" android:strokeWidth="3" android:pathData="M70,95L125,55L180,95z" />
+    <path android:fillColor="#4FC3F7" android:strokeColor="#424242" android:strokeWidth="3" android:pathData="M80,95h90v50h-90z" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#424242" android:strokeWidth="3" android:pathData="M115,110h22v35h-22z" />
+    <path android:fillColor="#E53935" android:pathData="M232,40h14v90h-14z" />
+    <path android:fillColor="#E53935" android:pathData="M232,40l7,-14l7,14z" />
+    <path android:fillColor="#43A047" android:pathData="M256,50h14v90h-14z" />
+    <path android:fillColor="#43A047" android:pathData="M256,50l7,-14l7,14z" />
+    <path android:fillColor="#1E88E5" android:pathData="M280,60h14v90h-14z" />
+    <path android:fillColor="#1E88E5" android:pathData="M280,60l7,-14l7,14z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M232,70h14v10h-14zM256,80h14v10h-14zM280,90h14v10h-14z" />
+</vector>

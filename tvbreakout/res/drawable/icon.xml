@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 方形图标：彩色砖块 + 小球 + 挡板 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp"
+    android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#203A43" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#EF5350" android:pathData="M12,14h20v9h-20zM38,14h20v9h-20zM64,14h20v9h-20z" />
+    <path android:fillColor="#FFA726" android:pathData="M12,28h20v9h-20zM64,28h20v9h-20z" />
+    <path android:fillColor="#66BB6A" android:pathData="M38,28h20v9h-20z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M54,56a6,6 0 1,0 0.1,0z" />
+    <path android:fillColor="#B2FF59" android:pathData="M30,76h36a5,5 0 0 1 0,10h-36a5,5 0 0 1 0,-10z" />
+</vector>

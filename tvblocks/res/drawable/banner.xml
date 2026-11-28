@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 电视横幅 16:9：深青底 + 几块下落中的彩色方块 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#203A43" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#2C5364" android:pathData="M0,120h320v60h-320z" />
+    <!-- 底部堆好的方块 -->
+    <path android:fillColor="#4DB6AC" android:pathData="M60,140h18v18h-18zM80,140h18v18h-18zM100,140h18v18h-18z" />
+    <path android:fillColor="#FFB74D" android:pathData="M120,140h18v18h-18zM140,140h18v18h-18zM140,120h18v18h-18z" />
+    <path android:fillColor="#9575CD" android:pathData="M160,140h18v18h-18zM180,140h18v18h-18zM180,120h18v18h-18zM200,140h18v18h-18z" />
+    <path android:fillColor="#F06292" android:pathData="M220,140h18v18h-18zM240,140h18v18h-18zM240,120h18v18h-18zM260,120h18v18h-18z" />
+    <!-- 正在下落的 T 形 -->
+    <path android:fillColor="#AED581" android:pathData="M130,40h18v18h-18zM150,40h18v18h-18zM170,40h18v18h-18zM150,60h18v18h-18z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.25" android:pathData="M130,100h18v18h-18zM150,100h18v18h-18zM170,100h18v18h-18z" />
+</vector>
