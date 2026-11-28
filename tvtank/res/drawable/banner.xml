@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 电视横幅 16:9：砖墙 + 黄色小坦克 + 青色水晶 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#203A43" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#2C5364" android:pathData="M0,120h320v60h-320z" />
+    <!-- 砖墙 -->
+    <path android:fillColor="#C0703A" android:pathData="M20,30h40v20h-40zM20,52h40v20h-40zM260,30h40v20h-40zM260,52h40v20h-40z" />
+    <path android:fillColor="#90A4AE" android:pathData="M140,22h40v20h-40z" />
+    <!-- 水晶 -->
+    <path android:fillColor="#4DD0E1" android:pathData="M160,118 l16,18 l-16,26 l-16,-26z" />
+    <path android:fillColor="#E0F7FA" android:pathData="M160,124 l6,10 l-6,8 l-6,-8z" />
+    <!-- 坦克 -->
+    <path android:fillColor="#5D4037" android:pathData="M86,80h12v52h-12zM132,80h12v52h-12z" />
+    <path android:fillColor="#FFCA28" android:pathData="M96,86h38v40h-38z" />
+    <path android:fillColor="#FFE082" android:pathData="M115,106m-11,0a11,11 0 1,0 22,0a11,11 0 1,0 -22,0" />
+    <path android:fillColor="#FFB300" android:pathData="M112,60h6v40h-6z" />
+</vector>

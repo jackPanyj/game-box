@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 电视横幅 16:9：深青底 + 四个彩色方块组成 2048 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#203A43" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#2C5364" android:pathData="M0,120h320v60h-320z" />
+    <!-- 四个圆角方块 -->
+    <path android:fillColor="#ECEFF1" android:pathData="M30,52h52a8,8 0 0 1 8,8v52a8,8 0 0 1 -8,8h-52a8,8 0 0 1 -8,-8v-52a8,8 0 0 1 8,-8z" />
+    <path android:fillColor="#FFB74D" android:pathData="M100,52h52a8,8 0 0 1 8,8v52a8,8 0 0 1 -8,8h-52a8,8 0 0 1 -8,-8v-52a8,8 0 0 1 8,-8z" />
+    <path android:fillColor="#F06292" android:pathData="M170,52h52a8,8 0 0 1 8,8v52a8,8 0 0 1 -8,8h-52a8,8 0 0 1 -8,-8v-52a8,8 0 0 1 8,-8z" />
+    <path android:fillColor="#B388FF" android:pathData="M240,52h52a8,8 0 0 1 8,8v52a8,8 0 0 1 -8,8h-52a8,8 0 0 1 -8,-8v-52a8,8 0 0 1 8,-8z" />
+    <!-- 数字 2 0 4 8，用粗线条画 -->
+    <path android:strokeColor="#37474F" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"
+        android:pathData="M42,72 q14,-10 26,0 q6,8 -4,18 l-22,16 h28" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="7" android:fillColor="#00000000"
+        android:pathData="M126,66 a12,20 0 1,0 0.1,0z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"
+        android:pathData="M204,66 l-18,28 h30 M206,78 v28" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="7" android:fillColor="#00000000"
+        android:pathData="M266,66 a11,10 0 1,0 0.1,0z M266,86 a13,11 0 1,0 0.1,0z" />
+</vector>

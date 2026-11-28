@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 方形图标：2×2 彩色方块 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp"
+    android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#203A43" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#ECEFF1" android:pathData="M14,14h30v30h-30z" />
+    <path android:fillColor="#FFB74D" android:pathData="M52,14h30v30h-30z" />
+    <path android:fillColor="#F06292" android:pathData="M14,52h30v30h-30z" />
+    <path android:fillColor="#B388FF" android:pathData="M52,52h30v30h-30z" />
+</vector>

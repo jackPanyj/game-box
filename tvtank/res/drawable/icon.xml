@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 方形图标：黄色小坦克 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp"
+    android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#203A43" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#5D4037" android:pathData="M20,30h12v50h-12zM64,30h12v50h-12z" />
+    <path android:fillColor="#FFCA28" android:pathData="M30,36h36v38h-36z" />
+    <path android:fillColor="#FFE082" android:pathData="M48,56m-11,0a11,11 0 1,0 22,0a11,11 0 1,0 -22,0" />
+    <path android:fillColor="#FFB300" android:pathData="M45,12h6v40h-6z" />
+</vector>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 电视横幅 16:9：深青底 + 渐变绿蛇（带眼睛）+ 红苹果 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#203A43" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#2C5364" android:pathData="M0,120h320v60h-320z" />
+    <!-- 蛇身：粗圆角折线 -->
+    <path android:strokeColor="#2E7D32" android:strokeWidth="26" android:strokeLineCap="round"
+        android:strokeLineJoin="round" android:fillColor="#00000000"
+        android:pathData="M48,128 L120,128 L120,70" />
+    <path android:strokeColor="#7CB342" android:strokeWidth="26" android:strokeLineCap="round"
+        android:strokeLineJoin="round" android:fillColor="#00000000"
+        android:pathData="M120,70 L190,70" />
+    <!-- 蛇头 -->
+    <path android:fillColor="#B2FF59" android:pathData="M190,54a16,16 0 1,0 0.1,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M195,58a5,5 0 1,0 0.1,0zM195,72a5,5 0 1,0 0.1,0z" />
+    <path android:fillColor="#212121" android:pathData="M197,60.5a2.5,2.5 0 1,0 0.1,0zM197,74.5a2.5,2.5 0 1,0 0.1,0z" />
+    <!-- 苹果 -->
+    <path android:fillColor="#E53935" android:pathData="M262,58a18,18 0 1,0 0.1,0z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.7" android:pathData="M254,66a4,4 0 1,0 0.1,0z" />
+    <path android:fillColor="#6D4C41" android:pathData="M260.5,48h3v12h-3z" />
+    <path android:fillColor="#7CB342" android:pathData="M264,52 q10,-12 18,-4 q-8,10 -18,4z" />
+</vector>

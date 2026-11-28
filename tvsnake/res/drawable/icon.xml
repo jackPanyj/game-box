@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 方形图标：深青底 + 绿蛇 + 红苹果 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp"
+    android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#203A43" android:pathData="M0,0h96v96h-96z" />
+    <path android:strokeColor="#7CB342" android:strokeWidth="14" android:strokeLineCap="round"
+        android:strokeLineJoin="round" android:fillColor="#00000000"
+        android:pathData="M20,72 L52,72 L52,36 L62,36" />
+    <path android:fillColor="#B2FF59" android:pathData="M64,27a9,9 0 1,0 0.1,0z" />
+    <path android:fillColor="#212121" android:pathData="M67,31a2,2 0 1,0 0.1,0zM67,38a2,2 0 1,0 0.1,0z" />
+    <path android:fillColor="#E53935" android:pathData="M76,56a8,8 0 1,0 0.1,0z" />
+</vector>
