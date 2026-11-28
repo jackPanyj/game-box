@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：画纸上画了一半的小猫（一半实线、一半虚线），旁边一支铅笔和步骤圆点 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#FFF8E1" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#E8F5E9" android:pathData="M0,140h320v40h-320z" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#D7CCC8" android:strokeWidth="2" android:pathData="M30,18h160v148h-160z" />
+    <path android:fillColor="#00000000" android:strokeColor="#37302F" android:strokeWidth="4" android:strokeLineCap="round"
+        android:pathData="M110,112m-46,0a46,46 0 1,0 92,0a46,46 0 1,0 -92,0" />
+    <path android:fillColor="#00000000" android:strokeColor="#37302F" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M72,86L75,46L100,68M120,68L145,46L148,86" />
+    <path android:fillColor="#37302F" android:pathData="M93,106m-6,0a6,6 0 1,0 12,0a6,6 0 1,0 -12,0M127,106m-6,0a6,6 0 1,0 12,0a6,6 0 1,0 -12,0" />
+    <path android:fillColor="#00000000" android:strokeColor="#FF8F00" android:strokeWidth="4" android:strokeLineCap="round"
+        android:pathData="M104,122l12,0M100,130l6,6M120,130l-6,6M74,124l-12,-2M146,124l12,-2" />
+    <path android:fillColor="#4285F4" android:pathData="M214,140l70,-70l14,14l-70,70z" />
+    <path android:fillColor="#FFE0B2" android:pathData="M214,140l14,14l-20,6z" />
+    <path android:fillColor="#F48FB1" android:pathData="M284,70l8,-8l14,14l-8,8z" />
+    <path android:fillColor="#66BB6A" android:pathData="M222,40m-8,0a8,8 0 1,0 16,0a8,8 0 1,0 -16,0" />
+    <path android:fillColor="#66BB6A" android:pathData="M250,40m-8,0a8,8 0 1,0 16,0a8,8 0 1,0 -16,0" />
+    <path android:fillColor="#FF8F00" android:pathData="M280,40m-11,0a11,11 0 1,0 22,0a11,11 0 1,0 -22,0" />
+    <path android:fillColor="#D1C4E9" android:pathData="M306,40m-7,0a7,7 0 1,0 14,0a7,7 0 1,0 -14,0" />
+</vector>

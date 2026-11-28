@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横幅：一叠翻动的小本子，上面一个弹起来的球留下的虚影，下面一条小胶片 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#E3F2FD" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#90A4AE" android:strokeWidth="2" android:pathData="M46,24h170v116h-170z" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#90A4AE" android:strokeWidth="2" android:pathData="M40,30h170v116h-170z" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#78909C" android:strokeWidth="2" android:pathData="M34,36h170v116h-170z" />
+    <path android:fillColor="#00000000" android:strokeColor="#90A4AE" android:strokeWidth="3" android:pathData="M48,134h146" />
+    <path android:fillColor="#FFCDD2" android:pathData="M70,60m-11,0a11,11 0 1,0 22,0a11,11 0 1,0 -22,0" />
+    <path android:fillColor="#EF9A9A" android:pathData="M100,90m-13,0a13,13 0 1,0 26,0a13,13 0 1,0 -26,0" />
+    <path android:fillColor="#EF5350" android:pathData="M128,124m-18,-8a18,10 0 1,0 36,0a18,10 0 1,0 -36,0" />
+    <path android:fillColor="#FFCA28" android:pathData="M248,60l8,22l-16,0z M232,74l32,0l-24,14z" />
+    <path android:fillColor="#37474F" android:pathData="M228,110h80v52h-80z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M236,118h18v14h-18zM260,118h18v14h-18zM284,118h18v14h-18zM236,140h18v14h-18zM260,140h18v14h-18zM284,140h18v14h-18z" />
+    <path android:fillColor="#7E57C2" android:pathData="M250,24l0,40l30,-20z" />
+</vector>
