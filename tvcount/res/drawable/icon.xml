@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：五颗彩色小球 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#FFF3E0" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#EF5350" android:pathData="M14.0,34.0a12.0,12.0 0 1,0 24.0,0a12.0,12.0 0 1,0 -24.0,0z" />
+    <path android:fillColor="#FFA726" android:pathData="M42.0,34.0a12.0,12.0 0 1,0 24.0,0a12.0,12.0 0 1,0 -24.0,0z" />
+    <path android:fillColor="#66BB6A" android:pathData="M14.0,64.0a12.0,12.0 0 1,0 24.0,0a12.0,12.0 0 1,0 -24.0,0z" />
+    <path android:fillColor="#42A5F5" android:pathData="M42.0,64.0a12.0,12.0 0 1,0 24.0,0a12.0,12.0 0 1,0 -24.0,0z" />
+    <path android:fillColor="#FFEE58" android:pathData="M68.0,64.0a10.0,10.0 0 1,0 20.0,0a10.0,10.0 0 1,0 -20.0,0z" />
+</vector>

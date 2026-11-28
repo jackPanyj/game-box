@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：加号泡泡和等号泡泡 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#283593" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M0.8,9.0a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0zM2.6,62.0a1.4,1.4 0 1,0 2.8,0a1.4,1.4 0 1,0 -2.8,0zM3.6,47.8a1.4,1.4 0 1,0 2.8,0a1.4,1.4 0 1,0 -2.8,0zM3.8,33.6a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0zM5.6,19.4a1.4,1.4 0 1,0 2.8,0a1.4,1.4 0 1,0 -2.8,0zM6.6,5.2a1.4,1.4 0 1,0 2.8,0a1.4,1.4 0 1,0 -2.8,0zM6.8,58.2a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0zM8.6,44.0a1.4,1.4 0 1,0 2.8,0a1.4,1.4 0 1,0 -2.8,0zM9.6,29.8a1.4,1.4 0 1,0 2.8,0a1.4,1.4 0 1,0 -2.8,0zM9.8,15.6a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0z" />
+    <path android:fillColor="#FF7043" android:pathData="M10.0,54.0a20.0,20.0 0 1,0 40.0,0a20.0,20.0 0 1,0 -40.0,0z" />
+    <path android:fillColor="#66BB6A" android:pathData="M46.0,54.0a20.0,20.0 0 1,0 40.0,0a20.0,20.0 0 1,0 -40.0,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M27.500000,43.000000h5.000000v8.500000h8.500000v5.000000h-8.500000v8.500000h-5.000000v-8.500000h-8.500000v-5.000000z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M57,47h18v5h-18zM57,56h18v5h-18z" />
+    <path android:fillColor="#FFF176" android:pathData="M69.0,16.0a9.0,9.0 0 1,0 18.0,0a9.0,9.0 0 1,0 -18.0,0z" />
+</vector>

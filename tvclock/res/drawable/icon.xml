@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：闹钟 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#81D4FA" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#FF8A65" android:pathData="M10.0,50.0a38.0,38.0 0 1,0 76.0,0a38.0,38.0 0 1,0 -76.0,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M16.0,50.0a32.0,32.0 0 1,0 64.0,0a32.0,32.0 0 1,0 -64.0,0z" />
+    <path android:fillColor="#5D4037" android:pathData="M49.5,25.0L49.5,20.0L46.5,20.0L46.5,25.0zM61.8,29.1L64.3,24.8L61.7,23.3L59.2,27.6zM70.4,38.8L74.7,36.3L73.2,33.7L68.9,36.2zM73.0,51.5L78.0,51.5L78.0,48.5L73.0,48.5zM68.9,63.8L73.2,66.3L74.7,63.7L70.4,61.2zM59.2,72.4L61.7,76.7L64.3,75.2L61.8,70.9zM46.5,75.0L46.5,80.0L49.5,80.0L49.5,75.0zM34.2,70.9L31.7,75.2L34.3,76.7L36.8,72.4zM25.6,61.2L21.3,63.7L22.8,66.3L27.1,63.8zM23.0,48.5L18.0,48.5L18.0,51.5L23.0,51.5zM27.1,36.2L22.8,33.7L21.3,36.3L25.6,38.8zM36.8,27.6L34.3,23.3L31.7,24.8L34.2,29.1z" />
+    <path android:fillColor="#3949AB" android:pathData="M48.0,53.0L64.0,53.0L64.0,47.0L48.0,47.0z" />
+    <path android:fillColor="#E53935" android:pathData="M50.0,50.0L50.0,26.0L46.0,26.0L46.0,50.0z" />
+    <path android:fillColor="#FFB300" android:pathData="M44.0,50.0a4.0,4.0 0 1,0 8.0,0a4.0,4.0 0 1,0 -8.0,0z" />
+</vector>
