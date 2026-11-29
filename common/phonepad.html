@@ -6,89 +6,147 @@
 <title>手机手柄</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
-html,body{--h:1vh;--w:1vw;margin:0;height:100%;background:#15182f;color:#fff;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
-#pad{position:fixed;left:0;top:0;width:100vw;height:100vh;background:linear-gradient(#262b52,#1a1d3a)}
+html,body{--h:1vh;--w:1vw;margin:0;height:100%;background:#0f1226;color:#fff;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
+#pad{position:fixed;left:0;top:0;width:100vw;height:100vh;background:radial-gradient(ellipse at 50% 0%,#343b78 0%,#1d2148 55%,#12152f 100%);overflow:hidden}
 @media (orientation:portrait){#pad{width:100vh;height:100vw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg);--h:1vw;--w:1vh}}
-#st{position:absolute;top:calc(2.5*var(--h));left:50%;transform:translateX(-50%);font-size:max(13px,calc(3.2*var(--h)));opacity:.9;white-space:nowrap}
-#st::before{content:"● ";color:#ff8a65}
-#st.ok::before{color:#6ee07a}
-#g{margin-left:12px;opacity:.7}
+/* 手柄外壳：左右两个握把 + 中间面板 */
+.shell{position:absolute;border-radius:50%;background:radial-gradient(circle at 40% 30%,#4a52a0 0%,#353c80 45%,#262b62 100%);box-shadow:0 calc(2.4*var(--h)) calc(5*var(--h)) rgba(0,0,0,.55),inset 0 calc(1*var(--h)) calc(1.6*var(--h)) rgba(255,255,255,.18),inset 0 calc(-1.4*var(--h)) calc(2.4*var(--h)) rgba(0,0,0,.35)}
+#gl{left:calc(-4*var(--w));top:calc(14*var(--h));width:calc(46*var(--w));height:calc(96*var(--h))}
+#gr{right:calc(-4*var(--w));top:calc(14*var(--h));width:calc(46*var(--w));height:calc(96*var(--h))}
+#plate{position:absolute;left:calc(38*var(--w));right:calc(38*var(--w));top:calc(40*var(--h));height:calc(30*var(--h));border-radius:calc(8*var(--h));background:linear-gradient(#2e3470,#232858);box-shadow:inset 0 calc(.6*var(--h)) calc(1*var(--h)) rgba(255,255,255,.12),inset 0 calc(-.8*var(--h)) calc(1.6*var(--h)) rgba(0,0,0,.4)}
+/* 状态灯 */
+#st{position:absolute;top:calc(3*var(--h));left:50%;transform:translateX(-50%);font-size:max(13px,calc(3.2*var(--h)));white-space:nowrap;padding:calc(1*var(--h)) calc(3*var(--h));border-radius:calc(5*var(--h));background:rgba(0,0,0,.28);box-shadow:inset 0 calc(.3*var(--h)) calc(.6*var(--h)) rgba(0,0,0,.5),0 calc(.2*var(--h)) 0 rgba(255,255,255,.08);display:flex;align-items:center;gap:calc(1.4*var(--h))}
+#st i{width:calc(2.2*var(--h));height:calc(2.2*var(--h));border-radius:50%;background:#ff8a65;box-shadow:0 0 calc(1.6*var(--h)) #ff8a65;animation:blink 1s infinite}
+#st.ok i{background:#6ee07a;box-shadow:0 0 calc(1.8*var(--h)) #6ee07a;animation:glow 2.4s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+@keyframes glow{50%{box-shadow:0 0 calc(3.4*var(--h)) #6ee07a}}
+#g{opacity:.7}
+/* 通用的立体按键：渐变面 + 底部厚度 + 投影；按下时下沉、厚度变薄，松开带一点回弹 */
+.k{position:absolute;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;line-height:1;
+  --c1:#6e78e8;--c2:#4a53c4;--c3:#2f3690;--edge:#1f2468;
+  background:radial-gradient(circle at 35% 26%,var(--c1) 0%,var(--c2) 48%,var(--c3) 100%);
+  box-shadow:0 calc(1.3*var(--h)) 0 var(--edge),0 calc(2.2*var(--h)) calc(2.6*var(--h)) rgba(0,0,0,.5),inset 0 calc(.5*var(--h)) calc(.8*var(--h)) rgba(255,255,255,.4),inset 0 calc(-.7*var(--h)) calc(1.2*var(--h)) rgba(0,0,0,.28);
+  text-shadow:0 calc(-.15*var(--h)) 0 rgba(0,0,0,.35),0 calc(.2*var(--h)) calc(.4*var(--h)) rgba(0,0,0,.3);
+  transition:transform .22s cubic-bezier(.3,1.7,.5,1),box-shadow .22s cubic-bezier(.3,1.7,.5,1),filter .2s;overflow:visible}
+.k.on{transform:translateY(calc(1.1*var(--h))) scale(.96);filter:brightness(1.18) saturate(1.1);
+  box-shadow:0 calc(.2*var(--h)) 0 var(--edge),0 calc(.6*var(--h)) calc(1*var(--h)) rgba(0,0,0,.45),inset 0 calc(.9*var(--h)) calc(1.4*var(--h)) rgba(0,0,0,.28),inset 0 calc(-.3*var(--h)) calc(.6*var(--h)) rgba(255,255,255,.15);
+  transition:transform .05s ease-out,box-shadow .05s ease-out,filter .05s}
+/* 按下时的水波和外圈光环 */
+.rip{position:absolute;left:50%;top:50%;width:100%;height:100%;margin:-50% 0 0 -50%;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 70%);animation:rip .45s ease-out forwards}
+@keyframes rip{from{transform:scale(.2);opacity:1}to{transform:scale(1.6);opacity:0}}
+.ring{position:absolute;inset:calc(-1*var(--h));border-radius:inherit;pointer-events:none;border:calc(.6*var(--h)) solid var(--c1);animation:ring .5s ease-out forwards}
+@keyframes ring{from{transform:scale(.9);opacity:.9}to{transform:scale(1.35);opacity:0}}
+/* 按键底座（凹槽） */
+.well{position:absolute;border-radius:50%;background:radial-gradient(circle at 50% 60%,#14183a 0%,#1d2250 70%,#262c64 100%);box-shadow:inset 0 calc(.8*var(--h)) calc(1.4*var(--h)) rgba(0,0,0,.6),0 calc(.3*var(--h)) 0 rgba(255,255,255,.08)}
 /* 肩键 */
-.sh{position:absolute;top:0;width:calc(24*var(--w));height:calc(15*var(--h));background:#3a4080;border-radius:0 0 calc(3*var(--h)) calc(3*var(--h));display:flex;align-items:center;justify-content:center;font-size:max(14px,calc(4*var(--h)));font-weight:700;box-shadow:0 calc(.8*var(--h)) 0 #262a58;color:#c9cdf5}
-#l1{left:calc(5*var(--w))}
-#r1{right:calc(5*var(--w))}
-.sh.on{background:#6670e8;transform:translateY(calc(.6*var(--h)))}
-/* 十字键 */
-#dp{position:absolute;left:calc(7*var(--w));top:50%;margin-top:calc(-17*var(--h));width:calc(34*var(--h));height:calc(34*var(--h))}
-#dp i{position:absolute;background:#3a4080;box-shadow:0 calc(.7*var(--h)) 0 #262a58}
-#dp .h{left:0;top:34%;width:100%;height:32%;border-radius:calc(2*var(--h))}
-#dp .v{left:34%;top:0;width:32%;height:100%;border-radius:calc(2*var(--h))}
-#dp .ctr{left:34%;top:34%;width:32%;height:32%;background:#2d3268;box-shadow:none;border-radius:50%}
-#dp b{position:absolute;font-size:max(14px,calc(4.2*var(--h)));color:#c9cdf5;font-weight:400;pointer-events:none}
-#dp b.u{left:50%;top:7%;transform:translateX(-50%)}
-#dp b.d{left:50%;bottom:7%;transform:translateX(-50%)}
-#dp b.l{left:7%;top:50%;transform:translateY(-50%)}
-#dp b.r{right:7%;top:50%;transform:translateY(-50%)}
-#dp u{position:absolute;background:#6670e8;opacity:0;text-decoration:none;pointer-events:none;border-radius:calc(2*var(--h))}
-#dp u.on{opacity:.9}
-#dp u.U{left:34%;top:0;width:32%;height:36%}
-#dp u.D{left:34%;bottom:0;width:32%;height:36%}
-#dp u.L{left:0;top:34%;width:36%;height:32%}
-#dp u.R{right:0;top:34%;width:36%;height:32%}
+.sh{top:calc(-3*var(--h));width:calc(22*var(--w));height:calc(15*var(--h));border-radius:0 0 calc(5*var(--h)) calc(5*var(--h));padding-top:calc(3*var(--h));font-size:max(14px,calc(4.2*var(--h)));--c1:#5d66c9;--c2:#454db0;--c3:#323882;--edge:#1c2058}
+#l1{left:calc(6*var(--w))}
+#r1{right:calc(6*var(--w))}
+/* 十字键：整块会朝按下的方向翘起来 */
+#dpw{position:absolute;left:calc(8*var(--w));top:50%;margin-top:calc(-19*var(--h));width:calc(38*var(--h));height:calc(38*var(--h))}
+#dpw .well{inset:0}
+#dp{position:absolute;inset:calc(2.5*var(--h));transform-style:preserve-3d;transition:transform .25s cubic-bezier(.3,1.7,.5,1)}
+#dp.t{transition:transform .06s ease-out}
+#dp .h,#dp .v{position:absolute;border-radius:calc(2.2*var(--h))}
+#dp .h{left:0;top:33%;width:100%;height:34%}
+#dp .v{left:33%;top:0;width:34%;height:100%}
+#dp .h,#dp .v{background:linear-gradient(160deg,#6a74e2 0%,#4a53c4 50%,#343b98 100%);box-shadow:0 calc(1.3*var(--h)) 0 #1f2468,0 calc(2.2*var(--h)) calc(2.6*var(--h)) rgba(0,0,0,.5),inset 0 calc(.5*var(--h)) calc(.8*var(--h)) rgba(255,255,255,.35)}
+#dp .v{box-shadow:0 calc(1.3*var(--h)) 0 #1f2468,inset 0 calc(.5*var(--h)) calc(.8*var(--h)) rgba(255,255,255,.35)}
+#dp .ctr{position:absolute;left:39%;top:39%;width:22%;height:22%;border-radius:50%;background:radial-gradient(circle at 50% 40%,#3a419e,#2a3080);box-shadow:inset 0 calc(.5*var(--h)) calc(.9*var(--h)) rgba(0,0,0,.45)}
+#dp b{position:absolute;font-size:max(14px,calc(4.4*var(--h)));color:#dfe3ff;font-weight:400;pointer-events:none;text-shadow:0 calc(-.15*var(--h)) 0 rgba(0,0,0,.4);transition:transform .15s,color .15s}
+#dp b.U{left:50%;top:6%;transform:translateX(-50%)}
+#dp b.D{left:50%;bottom:6%;transform:translateX(-50%)}
+#dp b.L{left:6%;top:50%;transform:translateY(-50%)}
+#dp b.R{right:6%;top:50%;transform:translateY(-50%)}
+#dp b.on{color:#fff;text-shadow:0 0 calc(1.6*var(--h)) #fff}
+#dp u{position:absolute;opacity:0;text-decoration:none;pointer-events:none;border-radius:calc(2*var(--h));background:radial-gradient(circle,rgba(255,255,255,.45),rgba(255,255,255,0) 75%);transition:opacity .2s}
+#dp u.on{opacity:1;transition:opacity .04s}
+#dp u.U{left:33%;top:0;width:34%;height:36%}
+#dp u.D{left:33%;bottom:0;width:34%;height:36%}
+#dp u.L{left:0;top:33%;width:36%;height:34%}
+#dp u.R{right:0;top:33%;width:36%;height:34%}
 /* ABXY */
-#fb{position:absolute;right:calc(6*var(--w));top:50%;margin-top:calc(-19*var(--h));width:calc(38*var(--h));height:calc(38*var(--h))}
-.f{position:absolute;width:calc(13*var(--h));height:calc(13*var(--h));border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:max(18px,calc(5.2*var(--h)));font-weight:800;line-height:1;box-shadow:0 calc(.8*var(--h)) 0 rgba(0,0,0,.35)}
-.f small{font-size:max(9px,calc(2.1*var(--h)));font-weight:600;margin-top:calc(.4*var(--h));opacity:.9}
-.f.on{transform:translateY(calc(.7*var(--h)));box-shadow:0 calc(.1*var(--h)) 0 rgba(0,0,0,.35);filter:brightness(1.35)}
-#bY{left:50%;top:0;margin-left:calc(-6.5*var(--h));background:#e2b53c}
-#bX{left:0;top:50%;margin-top:calc(-6.5*var(--h));background:#3d86e0}
-#bB{right:0;top:50%;margin-top:calc(-6.5*var(--h));background:#d9534f}
-#bA{left:50%;bottom:0;margin-left:calc(-6.5*var(--h));background:#3fb56a}
+#fb{position:absolute;right:calc(7*var(--w));top:50%;margin-top:calc(-21*var(--h));width:calc(42*var(--h));height:calc(42*var(--h))}
+.fw{position:absolute;width:calc(16*var(--h));height:calc(16*var(--h))}
+.fw .well{inset:0}
+.f{inset:calc(1.4*var(--h));border-radius:50%;flex-direction:column;font-size:max(18px,calc(5.6*var(--h)))}
+.f small{font-size:max(9px,calc(2.1*var(--h)));font-weight:700;margin-top:calc(.5*var(--h));opacity:.92}
+#wY{left:50%;top:0;margin-left:calc(-8*var(--h))}
+#wX{left:0;top:50%;margin-top:calc(-8*var(--h))}
+#wB{right:0;top:50%;margin-top:calc(-8*var(--h))}
+#wA{left:50%;bottom:0;margin-left:calc(-8*var(--h))}
+#bY{--c1:#ffe08a;--c2:#efbf3f;--c3:#c08f1e;--edge:#8a6410}
+#bX{--c1:#8cc4ff;--c2:#3f8de3;--c3:#2a62b0;--edge:#1b437e}
+#bB{--c1:#ff9c93;--c2:#e2574f;--c3:#b23a34;--edge:#7e2420}
+#bA{--c1:#92eaa8;--c2:#3fb86a;--c3:#2a8a4c;--edge:#1b6235}
 /* 选择 / 开始 */
-.mid{position:absolute;bottom:calc(9*var(--h));width:calc(15*var(--w));height:calc(7.5*var(--h));border-radius:calc(4*var(--h));background:#3a4080;display:flex;align-items:center;justify-content:center;font-size:max(12px,calc(3*var(--h)));color:#c9cdf5;box-shadow:0 calc(.6*var(--h)) 0 #262a58}
-#sE{left:calc(50% - calc(17*var(--w)))}
+.mid{bottom:calc(12*var(--h));width:calc(12*var(--w));height:calc(7*var(--h));border-radius:calc(4*var(--h));font-size:max(12px,calc(2.9*var(--h)));font-weight:700;--c1:#5a62c2;--c2:#434aa6;--c3:#30367e;--edge:#1c2058}
+#sE{left:calc(50% - calc(14*var(--w)))}
 #sS{left:calc(50% + calc(2*var(--w)))}
-.mid.on{background:#6670e8;transform:translateY(calc(.5*var(--h)))}
-#hint{position:absolute;bottom:calc(2.4*var(--h));left:0;right:0;text-align:center;font-size:max(10px,calc(2.2*var(--h)));opacity:.4}
+#plate svg{position:absolute;left:50%;top:50%;width:60%;transform:translate(-50%,-50%);opacity:.9;filter:drop-shadow(0 calc(.6*var(--h)) calc(.8*var(--h)) rgba(0,0,0,.4))}
+#hint{position:absolute;bottom:calc(3*var(--h));left:0;right:0;text-align:center;font-size:max(10px,calc(2.2*var(--h)));opacity:.4}
 </style>
 <div id="pad">
-  <div id="st">连接中…<span id="g"></span></div>
-  <div class="sh" id="l1" data-k="1">L1</div>
-  <div class="sh" id="r1" data-k="2">R1</div>
-  <div id="dp">
-    <i class="h"></i><i class="v"></i><i class="ctr"></i>
-    <u class="U"></u><u class="D"></u><u class="L"></u><u class="R"></u>
-    <b class="u">▲</b><b class="d">▼</b><b class="l">◀</b><b class="r">▶</b>
+  <div class="shell" id="gl"></div>
+  <div class="shell" id="gr"></div>
+  <div id="plate"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M14 10h36a12 12 0 0 1 11 16l-3 7a6 6 0 0 1-10 1l-3-4H19l-3 4a6 6 0 0 1-10-1l-3-7a12 12 0 0 1 11-16z" fill="#FFC247" stroke="#4A2F2B" stroke-width="2.4" stroke-linejoin="round"/><circle cx="27" cy="20" r="2.2" fill="#4A2F2B"/><circle cx="37" cy="20" r="2.2" fill="#4A2F2B"/><path d="M28.5 25q3.5 3.5 7 0" fill="none" stroke="#4A2F2B" stroke-width="2" stroke-linecap="round"/></svg></div>
+  <div id="st"><i></i><span id="sl">连接中…</span><span id="g"></span></div>
+  <div class="k sh" id="l1" data-k="1">L1</div>
+  <div class="k sh" id="r1" data-k="2">R1</div>
+  <div id="dpw">
+    <div class="well"></div>
+    <div id="dp">
+      <div class="h"></div><div class="v"></div><div class="ctr"></div>
+      <u class="U"></u><u class="D"></u><u class="L"></u><u class="R"></u>
+      <b class="U">▲</b><b class="D">▼</b><b class="L">◀</b><b class="R">▶</b>
+    </div>
   </div>
   <div id="fb">
-    <div class="f" id="bY" data-k="Y">Y</div>
-    <div class="f" id="bX" data-k="X">X</div>
-    <div class="f" id="bB" data-k="B">B<small>返回</small></div>
-    <div class="f" id="bA" data-k="A">A<small>确定</small></div>
+    <div class="fw" id="wY"><div class="well"></div><div class="k f" id="bY" data-k="Y">Y</div></div>
+    <div class="fw" id="wX"><div class="well"></div><div class="k f" id="bX" data-k="X">X</div></div>
+    <div class="fw" id="wB"><div class="well"></div><div class="k f" id="bB" data-k="B">B<small>返回</small></div></div>
+    <div class="fw" id="wA"><div class="well"></div><div class="k f" id="bA" data-k="A">A<small>确定</small></div></div>
   </div>
-  <div class="mid" id="sE" data-k="E">选择</div>
-  <div class="mid" id="sS" data-k="S">开始</div>
+  <div class="k mid" id="sE" data-k="E">选择</div>
+  <div class="k mid" id="sS" data-k="S">开始</div>
   <div id="hint">手机横着拿，像手柄一样用</div>
 </div>
 <script>
-var ws, st = document.getElementById('st'), g = document.getElementById('g');
+var ws, st = document.getElementById('st'), sl = document.getElementById('sl'), g = document.getElementById('g');
 function conn() {
   ws = new WebSocket('ws://' + location.host + '/ws');
-  ws.onopen = function () { st.className = 'ok'; st.firstChild.nodeValue = '已连接'; };
+  ws.onopen = function () { st.className = 'ok'; sl.textContent = '已连接'; };
   ws.onmessage = function (e) { if (e.data.indexOf('hello:') === 0) g.textContent = e.data.substr(6); };
-  ws.onclose = function () { st.className = ''; st.firstChild.nodeValue = '连接中…'; g.textContent = ''; setTimeout(conn, 800); };
+  ws.onclose = function () { st.className = ''; sl.textContent = '连接中…'; g.textContent = ''; setTimeout(conn, 800); };
   ws.onerror = function () { try { ws.close(); } catch (x) {} };
 }
 conn();
 setInterval(function () { if (ws && ws.readyState === 1) ws.send('p'); }, 4000);
 function send(s) { if (ws && ws.readyState === 1) ws.send(s); }
-function buzz() { if (navigator.vibrate) navigator.vibrate(10); }
+
+// 手感：震动（安卓）+ 很轻的“咔哒”声
+var ac = null;
+function tick(f) {
+  try {
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    var o = ac.createOscillator(), gn = ac.createGain(), t = ac.currentTime;
+    o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.5, t + 0.05);
+    gn.gain.setValueAtTime(0.07, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    o.connect(gn); gn.connect(ac.destination); o.start(t); o.stop(t + 0.07);
+  } catch (x) {}
+}
+function buzz(ms) { if (navigator.vibrate) navigator.vibrate(ms || 12); }
+function fx(el) {
+  var r = document.createElement('span'); r.className = 'rip'; el.appendChild(r);
+  var g2 = document.createElement('span'); g2.className = 'ring'; el.appendChild(g2);
+  setTimeout(function () { r.remove(); g2.remove(); }, 520);
+}
 
 // 普通按键（ABXY、肩键、选择、开始）：多指可以同时按
-var held = {};
+var held = {}, PITCH = { A: 660, B: 520, X: 590, Y: 740, '1': 440, '2': 470, E: 400, S: 420 };
 function bindBtn(b) {
   var k = b.getAttribute('data-k');
-  function dn(e) { e.preventDefault(); if (held[k]) return; held[k] = 1; b.classList.add('on'); send('d' + k); buzz(); }
+  function dn(e) { e.preventDefault(); if (held[k]) return; held[k] = 1; b.classList.add('on'); fx(b); send('d' + k); buzz(14); tick(PITCH[k] || 500); }
   function up(e) { e.preventDefault(); if (!held[k]) return; held[k] = 0; b.classList.remove('on'); send('u' + k); }
   b.addEventListener('pointerdown', dn);
   b.addEventListener('pointerup', up);
@@ -97,17 +155,25 @@ function bindBtn(b) {
 }
 Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), bindBtn);
 
-// 十字键：一整块触摸区，手指滑到哪个方向就是哪个方向，斜着按是两个键
-var dp = document.getElementById('dp'), dirs = { U: 0, D: 0, L: 0, R: 0 }, dpId = -1;
+// 十字键：一整块触摸区，手指滑到哪个方向就是哪个方向，斜着按是两个键；整块朝按下的方向翘起来
+var dp = document.getElementById('dp'), dpw = document.getElementById('dpw'), dirs = { U: 0, D: 0, L: 0, R: 0 }, dpId = -1;
+function tilt() {
+  var rx = (dirs.U ? 12 : 0) - (dirs.D ? 12 : 0), ry = (dirs.R ? 12 : 0) - (dirs.L ? 12 : 0);
+  var on = rx || ry;
+  dp.className = on ? 't' : '';
+  dp.style.transform = 'perspective(' + (dpw.offsetWidth * 2.2) + 'px) rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)' + (on ? ' translateY(' + (dpw.offsetHeight * 0.012) + 'px)' : '');
+}
 function setDirs(n) {
+  var changed = false;
   for (var k in dirs) {
-    if (n[k] && !dirs[k]) { send('d' + k); buzz(); dp.querySelector('u.' + k).classList.add('on'); }
-    if (!n[k] && dirs[k]) { send('u' + k); dp.querySelector('u.' + k).classList.remove('on'); }
+    if (n[k] && !dirs[k]) { send('d' + k); buzz(10); tick(560); dp.querySelector('u.' + k).classList.add('on'); dp.querySelector('b.' + k).classList.add('on'); changed = true; }
+    if (!n[k] && dirs[k]) { send('u' + k); dp.querySelector('u.' + k).classList.remove('on'); dp.querySelector('b.' + k).classList.remove('on'); changed = true; }
     dirs[k] = n[k] ? 1 : 0;
   }
+  if (changed) tilt();
 }
 function dpMove(e) {
-  var r = dp.getBoundingClientRect(), cx, cy;
+  var r = dpw.getBoundingClientRect(), cx, cy;
   // 竖屏时整个页面转了 90 度，要把触摸点换回手柄自己的坐标
   var portrait = window.innerHeight > window.innerWidth;
   var px = e.clientX, py = e.clientY;
@@ -124,11 +190,11 @@ function dpMove(e) {
   }
   setDirs(n);
 }
-dp.addEventListener('pointerdown', function (e) { e.preventDefault(); if (dpId >= 0) return; dpId = e.pointerId; try { dp.setPointerCapture(dpId); } catch (x) {} dpMove(e); });
-dp.addEventListener('pointermove', function (e) { if (e.pointerId === dpId) { e.preventDefault(); dpMove(e); } });
+dpw.addEventListener('pointerdown', function (e) { e.preventDefault(); if (dpId >= 0) return; dpId = e.pointerId; try { dpw.setPointerCapture(dpId); } catch (x) {} dpMove(e); });
+dpw.addEventListener('pointermove', function (e) { if (e.pointerId === dpId) { e.preventDefault(); dpMove(e); } });
 function dpEnd(e) { if (e.pointerId === dpId) { dpId = -1; setDirs({ U: 0, D: 0, L: 0, R: 0 }); } }
-dp.addEventListener('pointerup', dpEnd);
-dp.addEventListener('pointercancel', dpEnd);
+dpw.addEventListener('pointerup', dpEnd);
+dpw.addEventListener('pointercancel', dpEnd);
 
 function releaseAll() {
   setDirs({ U: 0, D: 0, L: 0, R: 0 });
