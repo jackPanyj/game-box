@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>软糖绘本角色设计</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#FBF6EC}
+:root{--bg:#FBF6EC;--ink:#3A2420;--mute:#7A6258;--card:#FFFFFF;--line:#EBDDC8;--accent:#D8493B}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1E1917;--ink:#F6EBDD;--mute:#BDAA9C;--card:#2A2321;--line:#43372F;--accent:#FF8A7A}body{background:#1E1917}}
+:root[data-theme="dark"]{--bg:#1E1917;--ink:#F6EBDD;--mute:#BDAA9C;--card:#2A2321;--line:#43372F;--accent:#FF8A7A}
+@@CSS@@
+.pg{background:var(--bg);color:var(--ink);font-family:"PingFang SC","Noto Sans SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;padding:56px 40px 96px;box-sizing:border-box;line-height:1.6}
+.in{max-width:1360px;margin:0 auto}
+.pg h1{font-size:46px;line-height:1.15;margin:0 0 10px;letter-spacing:.5px}
+.pg h2{font-size:30px;margin:72px 0 6px}
+.pg h2 small{font-size:15px;font-weight:400;color:var(--mute);margin-left:12px}
+.pg h3{font-size:19px;margin:0 0 4px}
+.pg p{margin:0 0 10px}
+.lead{font-size:18px;color:var(--mute);max-width:860px}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 24px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:20px;margin-top:20px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;margin-top:20px}
+.card ul{margin:6px 0 0;padding-left:20px}.card li{margin:3px 0}
+.card .k{display:inline-block;background:var(--accent);color:#fff;border-radius:99px;font-size:12px;padding:1px 10px;margin-right:6px}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-top:8px}
+.sw{border-radius:12px;padding:10px 10px 8px;font-size:13px;display:flex;flex-direction:column;border:1px solid rgba(0,0,0,.08)}
+.sw b{font-weight:700}.sw i{font-style:normal;font-family:ui-monospace,Menlo,monospace;font-size:12px;opacity:.9}
+.stage{background:#FFF8EC;border:1px solid #EBDDC8;border-radius:20px;padding:14px 12px 10px;color:#3A2420}
+.kc{margin-top:18px}
+.kgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 26px;padding:10px 70px 10px}
+.kcl{margin:0;text-align:center}.kcl figcaption{font-size:14px;color:#7A6258;font-weight:600;margin-top:-4px}
+.kinfo{align-self:center;padding:14px 18px;background:#fff;border:1px solid #EBDDC8;border-radius:16px;font-size:14px;color:#7A6258}.kinfo h3{color:#3A2420;font-size:22px;margin-bottom:8px}.kinfo p{margin:0 0 6px}.kinfo b{color:#3A2420}.kinfo .kb{margin-top:10px;color:#3A2420}.kinfo code{font-size:11.5px;color:#7A6258}
+.kh p{color:var(--mute);margin:0 0 8px;font-size:14px}.kh p b{color:var(--ink)}
+.lab{display:grid;text-align:center;font-size:13px;color:#7A6258;font-weight:600}
+.l7{grid-template-columns:repeat(7,1fr)}
+.ah{margin-top:16px}
+.alab{display:grid;grid-template-columns:200px repeat(5,1fr);font-size:13px;color:#7A6258;font-weight:600;text-align:center;padding-bottom:4px}
+.ar{display:grid;grid-template-columns:200px minmax(0,1fr);align-items:center;border-top:1px dashed #E5D5BC}
+.an{display:flex;flex-direction:column;gap:2px;padding:0 10px;font-size:13px}
+.an b{font-size:18px}.an span{color:#B25A2B;font-weight:600}.an em{font-style:normal;color:#7A6258;font-size:12px;line-height:1.45}
+.eg{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.ec{text-align:center;font-size:13px;font-weight:600;color:#7A6258}.ec span{display:block;margin-top:-2px}
+.erow{margin-top:14px}.erow h3{margin-bottom:6px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+.tbl th,.tbl td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+.tbl th{color:var(--mute);font-weight:600;white-space:nowrap}
+.cons{background:#fff;border-radius:20px;padding:18px;border:1px solid #EBDDC8;color:#3A2420}
+.cons ol{margin:8px 0 0;padding-left:22px;font-size:13.5px;line-height:1.55}.cons li{margin:3px 0}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.92em;background:rgba(127,127,127,.15);padding:0 5px;border-radius:5px}
+@media (max-width:760px){.kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.pg{padding:32px 16px 64px}.hero{grid-template-columns:1fr}.pg h1{font-size:32px}.ar,.alab{grid-template-columns:110px repeat(5,1fr)}.ar{grid-template-columns:1fr}.alab{display:none}.eg{grid-template-columns:repeat(4,1fr)}}
+</style>
+</helmet>
+<div class="pg">
+@@DEFS@@
+<div class="in">
+
+<div class="hero">
+<div>
+<p style="font-size:14px;letter-spacing:3px;color:var(--accent);font-weight:700">GUMDROP STORYBOOK · 软糖绘本</p>
+<h1>儿童电视游戏<br>全新角色设计</h1>
+<p class="lead">面向 4～8 岁小朋友、在 1600×900 画布上 150～300 像素高的角色。一整套 6 位小朋友、8 只小动物、2 个小团子，同一套线条、比例、配色和光影规则；全部只用圆、椭圆、圆角矩形、贝塞尔路径和渐变画出，可直接在 Android Canvas 里实现。</p>
+<p class="lead" style="font-size:15px">页面里每个角色都用同一份零件、换一组调色板画出——和代码里「一套绘制函数 + 一组调色参数」的做法完全对应。</p>
+</div>
+<div class="stage" style="padding:8px 8px 4px">@@SCENE@@</div>
+</div>
+
+<h2>1　风格板<small>先定方向，再画角色</small></h2>
+<p class="lead">关键词：<b>暖棕描边、软糖般的圆润形体、一层柔和的体积阴影、大而亮的眼睛、短而粗壮的小四肢</b>。像一本温暖的低幼绘本，而不是模板化的卡通贴纸。</p>
+<div class="grid2">
+<div class="card"><h3><span class="k">线条</span>描边：暖棕，外粗内细</h3>
+<ul><li>颜色一律 <code>#4A2F2B</code> 暖棕，不用纯黑；眼睛是实心 <code>#3A2420</code>。</li>
+<li>外轮廓 <b>3.4</b>（约占角色高度的 1.55%，220px 高 ≈ 3.4px），内部细节线 <b>2.3</b>，胡须、褶线 <b>1.7</b>；背景物体不用棕色描边，换成各自的深一档颜色，让主角跳出来。</li>
+<li>线头线角全部 <code>Cap.ROUND / Join.ROUND</code>，轮廓永远闭合、不留缺口。</li>
+<li>粗细变化来自「外轮廓粗 → 内线细 → 眼睛实心块」三档对比；另有一种<b>白色高光线</b>（白色 70%，2.4 宽）画在鞋面、衣褶上；头发高光改用<b>比发色亮一档的同色系短弧</b>（3.2 宽，长约 12），贴着头型，不再是灰白长条，代替死板的色块高光。</li></ul></div>
+<div class="card"><h3><span class="k">上色</span>平涂 + 体积阴影 + 高光线</h3>
+@@SPHERE@@
+<ul><li>先平涂底色，再在同一个形状上叠一层<b>径向渐变</b>：圆心偏左上 (0.32, 0.26)，半径 0.88，<code>#5A2E1A</code> 暖棕，透明度 0 → 0.17（从 52% 位置起渐入），皮肤保持干净通透，不发灰发紫。这一层对任何颜色都通用，不必为每个颜色算暗色。</li>
+<li>背侧的手脚整体压暗到 82% 亮度；脚下椭圆影 <code>#2C4A1E</code> 透明度 22%；腮红 <code>#FF7F96</code> 透明度 50%。</li></ul></div>
+<div class="card"><h3><span class="k">比例</span>小朋友约 2.4 头身，四肢短而粗</h3>
+@@PROP@@
+<ul><li>头（含发）放大 15%：约 97 高，全高约 228 → <b>约 2.35 头身</b>（电视上 150～300 像素高时，脸和表情一眼看清）。</li>
+<li>腿缩短约 15%（胯到脚踝 57～72，因人而异），腿粗 <b>17</b>、手臂粗 <b>12</b>；圆手套 <b>r8.5</b>，豆形鞋放大到 31×18.5。脚底基线始终 y241。</li>
+<li>6 个人的躯干按 <code>sx × sy</code> 缩放、腿长/四肢粗细各不相同：阿宝肩宽结实，乐乐高瘦，小雪矮圆，朵朵小巧——剪影就能分辨。</li>
+<li>小动物约 1.1 头身：头（rx40 ry33）略大于身体（rx33 ry36），身体是梨形，四肢短而圆。</li></ul></div>
+<div class="card"><h3><span class="k">五官</span>眼睛会说话，表情靠眉毛和嘴</h3>
+<div style="display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:16px;align-items:center"><div class="stage" style="padding:4px">@@FACEBIG@@</div>
+<ul style="margin:0"><li>眼睛：竖椭圆 rx5 ry6.6，实心墨色，<b>双高光</b>（左上大 r2.1，右下小 r1）；兴奋/难过时放大到 rx6.2×ry7.6、高光 r2.8。</li>
+<li>眉毛：<code>2.7</code> 宽的短弧线，不同表情只改弧度和角度。</li>
+<li>嘴很小（宽 12），张嘴时填 <code>#7A2E3A</code> 加粉色舌头。</li>
+<li>耳朵：正面两个肤色椭圆；侧面是<b>实心肉色耳朵</b>，只描后缘 + 一道内耳线，放在头的后半部、发际线下方并被头发压住一角，不会被看成第二只眼睛。</li></ul></div></div>
+</div>
+<div class="grid3">
+<div class="card"><h3><span class="k">配色</span>主色盘（饱和度偏高的糖果色，低明度的暖棕做底）</h3><div class="pal">@@PALMAIN@@</div></div>
+<div class="card"><h3><span class="k">配色</span>皮肤色盘（6 档，覆盖不同肤色，暖调）</h3><div class="pal">@@PALSKIN@@</div><h3 style="margin-top:14px"><span class="k">配色</span>头发色盘</h3><div class="pal">@@PALHAIR@@</div></div>
+<div class="card"><h3><span class="k">配色</span>动物底色</h3><div class="pal">@@PALAN@@</div><p style="margin-top:10px;font-size:13.5px;color:var(--mute)">每只动物另有：次色（斑纹/深色部位）、肚皮色（比主色亮 40%）、内耳色（粉）、鼻色、爪色；变量名 <code>c / c2 / belly / ear / nose / paw</code>。</p></div>
+</div>
+<div class="grid2">
+<div class="card"><h3><span class="k">光影</span>光源在左上，阴影在右下</h3>
+<ul><li>所有形体的暗部落在右下、亮部落在左上（径向渐变偏心实现）；发丝、鞋面的高光线也都画在左上。</li>
+<li>脚下一个扁椭圆接地影；起跳/奔跑时影子变窄变淡，作为「离地」的信号。</li>
+<li>面部不做额外投影，保证表情干净。</li></ul></div>
+<div class="card"><h3>相比旧版的改进</h3>
+<table class="tbl"><tr><th>问题</th><th>新做法</th></tr>
+<tr><td>竹竿腿、小圆点手</td><td>约 2.35 头身；头放大 15%，腿短 15% 并加粗到 17，手臂 12，圆手套 r8.5，鞋放大</td></tr>
+<tr><td>香肠身体和手臂</td><td>有肩有胯的梯形躯干；手臂/腿是定粗的圆头线条；手是圆手套，鞋是豆形鞋</td></tr>
+<tr><td>头盔发型、双马尾像棍子</td><td>每个人的头发是分层的叶片/团块：刺猬尖、双团子、高马尾（弯曲飘出）、卷发云、波波头，另有帽子</td></tr>
+<tr><td>表情单调</td><td>8 种表情 × 正面/侧面，眉毛 + 嘴 + 眼睛大小联动</td></tr>
+<tr><td>侧脸耳朵像第二只眼睛</td><td>实心肉色耳朵 + 内耳线，后移到发际线下、被头发压住</td></tr>
+<tr><td>姿势僵硬、6 人难过一个样</td><td>站姿有重心和外八；走路前后手都露出、反向摆；跑/跳一前一后；挥手手掌张开举到头侧；开心双臂 V 字；难过 6 种各不相同</td></tr>
+<tr><td>阴影发紫发灰</td><td>体积阴影改暖棕 #5A2E1A，透明度 0.30 → 0.17</td></tr>
+<tr><td>模板感、区别不够</td><td>每人有独立发型 + 服装结构 + 小配饰（眼镜、雀斑、围巾、背带），体型（宽/窄、高/矮）和肤色也不同</td></tr></table></div>
+</div>
+
+<h2>2　小朋友主角<small>6 位 × 7 个姿势：正面站立、侧面走、侧面跑、侧面起跳、开心、难过（每人不同）、挥手</small></h2>
+@@KIDS@@
+
+<h2>3　小动物与小团子<small>8 只动物 + 2 个团子 × 5 个姿势</small></h2>
+<p class="lead">侧面是绘本式四足侧视图：身体一个豆形，四条腿分近远两组（远侧压暗），走路用对角步，奔跑用「腾空伸展」。兔子单独一套：大后腿根 + 长后脚、竖起的长耳朵、跳着走；小鸡侧面头和身子分开；青蛙侧面是蹬腿起跳。</p>
+@@ANIMALS@@
+
+<h2>4　表情表<small>8 种表情 × 正面脸 / 侧面脸</small></h2>
+<p class="lead">表情是程序里一个 <code>Face</code> 枚举：由眉毛弧度、眼睛类型（实心 / 放大 / 闭眼弧 / 半睁 / 惊恐圆）、嘴型和少量符号（泪滴、汗滴、闪光、Z、问号、创可贴）组合而成。下面用小米和朵朵两种脸型/肤色/发型演示。</p>
+<div class="stage erow"><h3>小米 · 正面</h3>@@E1F@@<h3 style="margin-top:12px">小米 · 侧面</h3>@@E1S@@</div>
+<div class="stage erow"><h3>朵朵 · 正面</h3>@@E2F@@<h3 style="margin-top:12px">朵朵 · 侧面</h3>@@E2S@@</div>
+
+<h2>5　在场景里<small>1600×900 画布，主角约 220 像素高</small></h2>
+<div class="stage" style="padding:8px">@@SCENE@@</div>
+<p style="color:var(--mute);margin-top:10px">背景（天空、云、丘陵、树）不用棕色描边，只用同色系平涂，角色因此一眼跳出来。后排角色缩到 0.7～0.82 倍，制造景深。</p>
+
+<h2>6　构造图<small>给程序员：每个角色由哪些基本形状拼成（坐标在 200×250 的角色单元里，脚底基线 y=241）</small></h2>
+<div class="grid3">
+<div class="cons"><h3>小朋友 · 正面（小米）</h3>@@CONK@@
+<ol><li>头发体积：比头大一圈的圆角形，分层（后发 / 头 / 前发）</li>
+<li>头：椭圆 rx39 ry34，整体放大 1.15 倍，以下巴为基点放在颈部上方；耳朵椭圆 rx7 ry9</li>
+<li>躯干：梯形路径 <code>M78 98 Q100 92 122 98 L128 150 Q100 158 72 150Z</code>，再按每个人的 <code>sx × sy</code> 缩放、胯点对齐</li>
+<li>手臂：线宽 12（外轮廓 19）的二次曲线，肘部外撑、离开身体</li>
+<li>手：圆手套 r8.5，带左上小高光；挥手/开心时换成张开的手掌</li>
+<li>腿：线宽 17（外轮廓 24），胯 → 踝；一条腿直、一条腿略弯，制造重心</li>
+<li>鞋：豆形 31×18.5，双脚外八约 9°</li>
+<li>红点 = 关节（肩 / 胯 / 颈 / 踝），坐标都由同一组参数算出</li></ol></div>
+<div class="cons"><h3>小朋友 · 侧面跑（小米）</h3>@@CONS@@
+<ol><li>头：侧面头路径（鼻凸、下巴）+ 后移的实心耳朵；放大 1.15，跟着颈点走并前倾 8°</li>
+<li>躯干：侧面躯干路径，<b>绕胯前倾 14°</b>，衣服/围巾随它一起转</li>
+<li>近侧手臂：肩 → 肘 → 拳，向前上方冲</li>
+<li>远侧手臂：向后甩，整体压暗 82%，画在身体后面</li>
+<li>近侧腿：膝盖向下、小腿向后踢起，鞋底朝后</li>
+<li>远侧腿：向前迈出准备落地（压暗）——手和腿一前一后反向。起跳同一套零件：整体上移 26、影子缩窄并正对身体下方</li></ol></div>
+<div class="cons"><h3>小动物 · 侧面（以橘橘为例）</h3>@@CONA@@
+<ol><li>尾巴：线宽 12 的曲线（猫卷、狗上翘、狐狸为填充路径、兔为绒球）</li>
+<li>身体：豆形路径（约 100×70），中心 (100,124)，底部叠一条奶油色月牙肚皮</li>
+<li>头：椭圆 (158,92) rx33 ry29，位于身体前上方，与身体重叠约 20%</li>
+<li>耳朵：猫＝两个圆角三角（近耳亮、远耳压暗并略露出）</li>
+<li>近前腿：线宽 14 的圆头线条（外轮廓 21），髋 (128,150) → 爪 (144,184)</li>
+<li>近后腿：髋 (72,150) → 爪 (60,184)；远侧两条腿压暗 82%，用对角步</li>
+<li>口鼻：奶油色椭圆，鼻子小椭圆，胡须 2 条</li>
+<li>爪：椭圆 rx10 ry6.4。奔跑时整个身体+头+尾巴绕 (100,128) 旋转 -5° 并上移 12，四肢伸展</li></ol></div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":13900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

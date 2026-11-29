@@ -147,6 +147,7 @@ final class PhonePad {
         final Socket sock;
         OutputStream out;
         final Set<Integer> held = new HashSet<Integer>();
+        int player;   // 1～4：1P 当遥控器，2P 及以后当手柄（游戏里的 2P）
 
         Conn(Socket s) { sock = s; }
 
@@ -175,8 +176,9 @@ final class PhonePad {
                     write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                             + "Sec-WebSocket-Accept: " + acc + "\r\n\r\n").getBytes("US-ASCII"));
                     ws = true;
-                    CONNS.add(this);
+                    synchronized (CONNS) { player = freeSlot(); CONNS.add(this); }
                     joined();
+                    sendText("you:" + player);
                     sendText("hello:" + label());
                     frames(in);
                 } else if (path.equals("/") || path.startsWith("/?") || path.startsWith("/index")) {
@@ -249,8 +251,9 @@ final class PhonePad {
 
         private void message(String m) {
             if (m.length() != 2) return;
-            final int code = keyOf(m.charAt(1));
-            if (code == 0) return;
+            int c0 = keyOf(m.charAt(1));
+            if (c0 == 0) return;
+            final int code = player * 1000 + c0;
             if (m.charAt(0) == 'd') {
                 synchronized (held) { held.add(code); }
                 H.post(new Runnable() { @Override public void run() { press(code); } });
@@ -331,13 +334,39 @@ final class PhonePad {
         for (int i = REPS.size() - 1; i >= 0; i--) release(REPS.keyAt(i));
     }
 
-    private static void fire(int action, int code, int repeat) {
+    /** key = 玩家 × 1000 + 键码。1P 按遥控器的键发；2P 及以后按手柄发（来源是 GAMEPAD，A/B 换成手柄的 A/B 键），游戏里会当成 2P。 */
+    private static void fire(int action, int key, int repeat) {
         Activity a = cur;
         if (a == null) return;
+        int player = key / 1000, code = key % 1000;
+        int source = InputDevice.SOURCE_KEYBOARD;
+        if (player >= 2) {
+            source = InputDevice.SOURCE_GAMEPAD;
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER) code = KeyEvent.KEYCODE_BUTTON_A;
+            else if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_B;
+        }
         long now = SystemClock.uptimeMillis();
-        KeyEvent e = new KeyEvent(now, now, action, code, repeat);
-        e.setSource(InputDevice.SOURCE_KEYBOARD);
+        KeyEvent e = new KeyEvent(now, now, action, code, repeat, 0, player >= 2 ? 100 + player : -1, 0, 0, source);
         a.dispatchKeyEvent(e);
+    }
+
+    /** 最小的空闲编号（1～4）；都占满了就当 2P。调用时要持有 CONNS 的锁。 */
+    private static int freeSlot() {
+        for (int n = 1; n <= 4; n++) {
+            boolean used = false;
+            for (Conn c : CONNS) if (c.player == n) used = true;
+            if (!used) return n;
+        }
+        return 2;
+    }
+
+    /** 已连接的手机各是几号，例如 [1, 2]。 */
+    static int[] players() {
+        synchronized (CONNS) {
+            int[] r = new int[CONNS.size()];
+            for (int i = 0; i < r.length; i++) r[i] = CONNS.get(i).player;
+            return r;
+        }
     }
 
     private static void joined() {

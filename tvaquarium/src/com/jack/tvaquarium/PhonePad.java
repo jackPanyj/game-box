@@ -59,6 +59,10 @@ final class PhonePad {
             + "@keyframes blink{50%{opacity:.25}}\n"
             + "@keyframes glow{50%{box-shadow:0 0 calc(3.4*var(--h)) #6ee07a}}\n"
             + "#g{opacity:.7}\n"
+            + "#me{display:none;min-width:calc(6*var(--h));padding:calc(.5*var(--h)) calc(1.4*var(--h));border-radius:calc(3*var(--h));font-size:max(13px,calc(3.4*var(--h)));font-weight:900;text-align:center;background:var(--pc,#5BB8EA);box-shadow:0 calc(.4*var(--h)) 0 rgba(0,0,0,.35),inset 0 calc(.3*var(--h)) calc(.5*var(--h)) rgba(255,255,255,.4);text-shadow:0 1px 0 rgba(0,0,0,.3)}\n"
+            + "#me.on{display:block;animation:pop .5s cubic-bezier(.3,1.8,.5,1)}\n"
+            + "@keyframes pop{from{transform:scale(.3)}}\n"
+            + "#pad::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 calc(.9*var(--h)) var(--pc,transparent);opacity:.55;border-radius:calc(2*var(--h))}\n"
             + "/* 通用的立体按键：渐变面 + 底部厚度 + 投影；按下时下沉、厚度变薄，松开带一点回弹 */\n"
             + ".k{position:absolute;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;line-height:1;\n"
             + "--c1:#6e78e8;--c2:#4a53c4;--c3:#2f3690;--edge:#1f2468;\n"
@@ -128,7 +132,7 @@ final class PhonePad {
             + "<div class=\"shell\" id=\"gl\"></div>\n"
             + "<div class=\"shell\" id=\"gr\"></div>\n"
             + "<div id=\"plate\"><svg viewBox=\"0 0 64 40\" aria-hidden=\"true\"><path d=\"M14 10h36a12 12 0 0 1 11 16l-3 7a6 6 0 0 1-10 1l-3-4H19l-3 4a6 6 0 0 1-10-1l-3-7a12 12 0 0 1 11-16z\" fill=\"#FFC247\" stroke=\"#4A2F2B\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/><circle cx=\"27\" cy=\"20\" r=\"2.2\" fill=\"#4A2F2B\"/><circle cx=\"37\" cy=\"20\" r=\"2.2\" fill=\"#4A2F2B\"/><path d=\"M28.5 25q3.5 3.5 7 0\" fill=\"none\" stroke=\"#4A2F2B\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg></div>\n"
-            + "<div id=\"st\"><i></i><span id=\"sl\">连接中…</span><span id=\"g\"></span></div>\n"
+            + "<div id=\"st\"><b id=\"me\">?P</b><i></i><span id=\"sl\">连接中…</span><span id=\"g\"></span></div>\n"
             + "<div class=\"k sh\" id=\"l1\" data-k=\"1\">L1</div>\n"
             + "<div class=\"k sh\" id=\"r1\" data-k=\"2\">R1</div>\n"
             + "<div id=\"dpw\">\n"
@@ -154,12 +158,23 @@ final class PhonePad {
             + "function conn() {\n"
             + "ws = new WebSocket('ws://' + location.host + '/ws');\n"
             + "ws.onopen = function () { st.className = 'ok'; sl.textContent = '已连接'; };\n"
-            + "ws.onmessage = function (e) { if (e.data.indexOf('hello:') === 0) g.textContent = e.data.substr(6); };\n"
-            + "ws.onclose = function () { st.className = ''; sl.textContent = '连接中…'; g.textContent = ''; setTimeout(conn, 800); };\n"
+            + "ws.onmessage = function (e) {\n"
+            + "if (e.data.indexOf('hello:') === 0) g.textContent = e.data.substr(6);\n"
+            + "else if (e.data.indexOf('you:') === 0) setMe(+e.data.substr(4));\n"
+            + "};\n"
+            + "ws.onclose = function () { st.className = ''; sl.textContent = '连接中…'; g.textContent = ''; document.getElementById('me').className = ''; setTimeout(conn, 800); };\n"
             + "ws.onerror = function () { try { ws.close(); } catch (x) {} };\n"
             + "}\n"
             + "conn();\n"
             + "setInterval(function () { if (ws && ws.readyState === 1) ws.send('p'); }, 4000);\n"
+            + "// 几号玩家：1P 蓝、2P 红、3P 绿、4P 黄（页面边框和角标用这个颜色）\n"
+            + "var PC = ['#5BB8EA', '#5BB8EA', '#EF5B4D', '#3FB56A', '#E2B53C'];\n"
+            + "function setMe(n) {\n"
+            + "var me = document.getElementById('me');\n"
+            + "me.textContent = n + 'P'; me.className = ''; void me.offsetWidth; me.className = 'on';\n"
+            + "document.getElementById('pad').style.setProperty('--pc', PC[n] || PC[1]);\n"
+            + "buzz(30); tick(880);\n"
+            + "}\n"
             + "function send(s) { if (ws && ws.readyState === 1) ws.send(s); }\n"
             + "// 手感：震动（安卓）+ 很轻的“咔哒”声\n"
             + "var ac = null;\n"
@@ -358,6 +373,7 @@ final class PhonePad {
         final Socket sock;
         OutputStream out;
         final Set<Integer> held = new HashSet<Integer>();
+        int player;   // 1～4：1P 当遥控器，2P 及以后当手柄（游戏里的 2P）
 
         Conn(Socket s) { sock = s; }
 
@@ -386,8 +402,9 @@ final class PhonePad {
                     write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                             + "Sec-WebSocket-Accept: " + acc + "\r\n\r\n").getBytes("US-ASCII"));
                     ws = true;
-                    CONNS.add(this);
+                    synchronized (CONNS) { player = freeSlot(); CONNS.add(this); }
                     joined();
+                    sendText("you:" + player);
                     sendText("hello:" + label());
                     frames(in);
                 } else if (path.equals("/") || path.startsWith("/?") || path.startsWith("/index")) {
@@ -460,8 +477,9 @@ final class PhonePad {
 
         private void message(String m) {
             if (m.length() != 2) return;
-            final int code = keyOf(m.charAt(1));
-            if (code == 0) return;
+            int c0 = keyOf(m.charAt(1));
+            if (c0 == 0) return;
+            final int code = player * 1000 + c0;
             if (m.charAt(0) == 'd') {
                 synchronized (held) { held.add(code); }
                 H.post(new Runnable() { @Override public void run() { press(code); } });
@@ -542,13 +560,39 @@ final class PhonePad {
         for (int i = REPS.size() - 1; i >= 0; i--) release(REPS.keyAt(i));
     }
 
-    private static void fire(int action, int code, int repeat) {
+    /** key = 玩家 × 1000 + 键码。1P 按遥控器的键发；2P 及以后按手柄发（来源是 GAMEPAD，A/B 换成手柄的 A/B 键），游戏里会当成 2P。 */
+    private static void fire(int action, int key, int repeat) {
         Activity a = cur;
         if (a == null) return;
+        int player = key / 1000, code = key % 1000;
+        int source = InputDevice.SOURCE_KEYBOARD;
+        if (player >= 2) {
+            source = InputDevice.SOURCE_GAMEPAD;
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER) code = KeyEvent.KEYCODE_BUTTON_A;
+            else if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_B;
+        }
         long now = SystemClock.uptimeMillis();
-        KeyEvent e = new KeyEvent(now, now, action, code, repeat);
-        e.setSource(InputDevice.SOURCE_KEYBOARD);
+        KeyEvent e = new KeyEvent(now, now, action, code, repeat, 0, player >= 2 ? 100 + player : -1, 0, 0, source);
         a.dispatchKeyEvent(e);
+    }
+
+    /** 最小的空闲编号（1～4）；都占满了就当 2P。调用时要持有 CONNS 的锁。 */
+    private static int freeSlot() {
+        for (int n = 1; n <= 4; n++) {
+            boolean used = false;
+            for (Conn c : CONNS) if (c.player == n) used = true;
+            if (!used) return n;
+        }
+        return 2;
+    }
+
+    /** 已连接的手机各是几号，例如 [1, 2]。 */
+    static int[] players() {
+        synchronized (CONNS) {
+            int[] r = new int[CONNS.size()];
+            for (int i = 0; i < r.length; i++) r[i] = CONNS.get(i).player;
+            return r;
+        }
     }
 
     private static void joined() {

@@ -85,6 +85,7 @@
 - 接入：`sh common/sync-kit.sh tv<id>`，会在游戏源码目录生成 `Toon.java`、`Critter.java`、`Ui.java`。不要手改这三个文件；要改就改 `common/*.java.tmpl`，再跑 `sh common/sync-kit.sh` 同步到所有游戏。
 - **小人用 `Toon`**：正面 Q 版小人。
   - 外观字段：`skin hair shirt pants shoes hatColor hairStyle hat skirt shorts`，改完调 `rebuild()`。
+  - 画风是「软糖绘本」（`docs/kit/design-src/角色设定集.html`）。可选新外观（默认关）：发型 `HAIR_CURLY` 卷发、`HAIR_PONY` 高马尾、`HAIR_BUNS` 双团子头；`glasses` 眼镜、`freckles` 雀斑、`scarf` + `scarfColor` 围巾、`tieColor` 发圈颜色、`tights` 裙子下的打底裤颜色。
   - 动作 `pose`：`IDLE WALK RUN JUMP FALL HAPPY SAD HURT WAVE SIT THINK SLEEP`。朝向 `face`（1 / -1）。
   - 拿东西：`holding = true; aim = 角度; hand = new Toon.Hand(){...}`，在手的坐标系里画，+x 是手臂伸出去的方向。
   - 每帧 `update(dt)`，画 `draw(canvas, 脚底屏幕x, 脚底屏幕y, 身高像素)`，例如 `kid.draw(c, X(px), Y(py), 220 * s)`。
@@ -113,3 +114,8 @@
 - 游戏盒子顶部有「📱 手机手柄」按钮，按 OK 弹出二维码和网址；`Qr.java`（`common/Qr.java.tmpl`）只放在游戏盒子里。
 - 每个游戏的 AndroidManifest 里要有 `INTERNET` 权限，`sync-phonepad.sh` 会自动补。
 - 局域网里任何人都能打开这个网页控制前台游戏，只发方向键、OK、返回，所以不要往里加敏感操作。
+
+## 11. 封面（游戏盒子里的卡片）
+
+- 封面是 `res/drawable-nodpi/banner.jpg`（640×360），由封面生成器 `covergen/` 画：每个游戏在 `covergen/src/com/jack/covergen/Covers*.java` 里有一段海报画法（主角放大、摆代表性的动作，配主题色和道具，**不写字**，游戏名由盒子显示）。
+- 新游戏：在某个 `Covers*.java` 里加一个 `Cover`，然后编译 covergen、装到模拟器生成 PNG（输出在 `/sdcard/Android/data/com.jack.covergen/files/covers/`），缩成 640×360 的 jpg 放进游戏的 `res/drawable-nodpi/banner.jpg`。

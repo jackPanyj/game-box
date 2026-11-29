@@ -113,14 +113,12 @@ public class HubActivity extends Activity {
                         new Game("com.jack.tvrungun", ".RunGunActivity", "泡泡突击队", "横版闯关，用泡泡枪打机器人，可以两个人"),
                         new Game("com.jack.tvshooter", ".ShooterActivity", "星空战机", "驾驶战机打敌机，还有大首领"),
                         new Game("com.jack.tvtank", ".TankActivity", "小坦克保卫战", "保护基地，可以两个人一起玩"),
-                        new Game("com.jack.tvbomb", ".BombActivity", "炸弹小子", "放炸弹炸开箱子，找到出口"),
                         new Game("com.jack.tvgarden", ".GardenActivity", "花园保卫战", "种下小卫士，挡住一波波小虫子"),
                         new Game("com.jack.tvmole", ".MoleActivity", "打地鼠", "60 秒敲地鼠，金地鼠加时间，别敲小兔子"),
                 },
                 {
                         new Game("com.jack.tvmatch", ".MatchActivity", "消消乐", "交换相邻的水果，三个连成一线就消掉"),
                         new Game("com.jack.tvbubble", ".BubbleActivity", "泡泡射击", "瞄准发射泡泡，三个一样的颜色就会破"),
-                        new Game("com.jack.tv2048", ".Game2048Activity", "2048", "一样的数字合在一起，凑出 2048"),
                         new Game("com.jack.tvblocks", ".BlocksActivity", "落方块", "拼满一行就消掉"),
                         new Game("com.jack.tvsnake", ".SnakeActivity", "贪吃蛇", "吃得越多越长，别撞到自己"),
                 },
@@ -128,18 +126,13 @@ public class HubActivity extends Activity {
                         new Game("com.jack.tvroll", ".RollActivity", "滚滚球闯关", "推箱子、踩开关，让小球滚到饼干那里"),
                         new Game("com.jack.tvrobot", ".RobotActivity", "小机器人编程", "排好指令，让小机器人走到终点"),
                         new Game("com.jack.tvtangram", ".TangramActivity", "七巧板", "用七块板拼出小动物和房子"),
-                        new Game("com.jack.tvlight", ".LightActivity", "反射光线", "转动镜子，让光照到所有水晶"),
                         new Game("com.jack.tvoneline", ".OneLineActivity", "一笔画", "一笔画完所有线，不能走回头路"),
                         new Game("com.jack.tvsort", ".SortActivity", "颜色排排队", "把同色的球放进同一根试管"),
-                        new Game("com.jack.tvhanoi", ".HanoiActivity", "搬塔游戏", "把甜甜圈从左边搬到右边，大的不能压小的"),
-                        new Game("com.jack.tvsudoku", ".SudokuActivity", "数独", "每行每列每宫都不重复"),
                         new Game("com.jack.tvsimon", ".SimonActivity", "跟我学", "记住小动物唱的顺序，再唱一遍"),
                         new Game("com.jack.tvmemory", ".MemoryActivity", "记忆翻牌", "翻开卡片，找出一样的两张"),
                 },
                 {
                         new Game("com.jack.tvgomoku", ".GomokuActivity", "五子棋", "五颗连成一线就赢，可以和电脑下"),
-                        new Game("com.jack.tvxiangqi", ".XiangqiActivity", "中国象棋", "和电脑下象棋，可以悔棋"),
-                        new Game("com.jack.tvreversi", ".ReversiActivity", "黑白棋", "夹住对方的棋子就能翻过来"),
                         new Game("com.jack.tvludo", ".LudoActivity", "飞行棋", "掷骰子起飞，先让飞机都回家"),
                 },
                 {
@@ -611,7 +604,12 @@ public class HubActivity extends Activity {
             text.setTextSize(34 * s);
             int n = PhonePad.clients();
             text.setColor(Color.argb(al, n > 0 ? 46 : 140, n > 0 ? 125 : 140, n > 0 ? 50 : 150));
-            c.drawText(n > 0 ? "✅ 已连接 " + n + " 台手机，进游戏也能用" : "等手机连上……", X(760), Y(600), text);
+            StringBuilder who = new StringBuilder();
+            for (int pn : PhonePad.players()) { if (who.length() > 0) who.append("、"); who.append(pn).append("P"); }
+            c.drawText(n > 0 ? "✅ 已连接：" + who + "（1P 当遥控器，2P 当手柄）" : "等手机连上……", X(760), Y(600), text);
+            text.setTextSize(26 * s);
+            text.setColor(Color.argb((int) (170 * t), 59, 42, 47));
+            c.drawText("双人游戏：第二台手机就是 2P", X(760), Y(650), text);
             text.setTextSize(26 * s);
             text.setColor(Color.argb((int) (160 * t), 59, 42, 47));
             c.drawText("按任意键关闭", X(760), Y(715), text);
