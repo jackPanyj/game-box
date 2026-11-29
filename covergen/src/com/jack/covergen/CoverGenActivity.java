@@ -27,7 +27,7 @@ public class CoverGenActivity extends Activity {
         setContentView(tv);
         String only = getIntent().getStringExtra("only");
         List<Cover> all = new ArrayList<Cover>();
-        CoversA.register(all); CoversB.register(all); CoversC.register(all); CoversD.register(all); CoversE.register(all);
+        CoversA.register(all); CoversB.register(all); CoversC.register(all); CoversD.register(all); CoversE.register(all); CoversF.register(all); CoversG.register(all);
         File dir = new File(getExternalFilesDir(null), "covers");
         dir.mkdirs();
         StringBuilder log = new StringBuilder();

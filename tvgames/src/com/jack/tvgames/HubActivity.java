@@ -91,6 +91,7 @@ public class HubActivity extends Activity {
         final String pkg, cls, name, desc;
         Drawable banner;
         boolean installed;
+        boolean inside;   // 合集版：游戏就在盒子这个 APK 里面
         float k = 1, appear;   // 当前缩放、出场进度
         Game(String pkg, String cls, String name, String desc) { this.pkg = pkg; this.cls = cls; this.name = name; this.desc = desc; }
     }
@@ -98,7 +99,7 @@ public class HubActivity extends Activity {
     static class HubView extends View implements Choreographer.FrameCallback {
         private static final float W = 1600, H = 900;
         // 分类（一行一类）；没装的游戏不显示
-        private static final String[] ROW_NAMES = {"🏃  跑跳冒险", "🎯  瞄准射击", "🧩  消除益智", "🧠  动脑解谜", "♟  棋牌", "🏡  经营养成", "📚  学习启蒙", "🎵  音乐和创意"};
+        private static final String[] ROW_NAMES = {"🏃  跑跳冒险", "👫  两个人玩", "🎯  瞄准射击", "🧩  消除益智", "🧠  动脑解谜", "♟  棋牌", "🏡  经营养成", "📚  学习启蒙", "🎵  音乐和创意"};
         private final Game[][] ALL = {
                 {
                         new Game("com.jack.tvdino", ".DinoActivity", "小恐龙快跑", "跳过仙人掌和石头，空中还能二段跳"),
@@ -108,6 +109,19 @@ public class HubActivity extends Activity {
                         new Game("com.jack.tvlane", ".LaneActivity", "三道快跑", "换道、跳跃、滑铲，一直往前跑"),
                         new Game("com.jack.tvcross", ".CrossActivity", "小鸭过马路", "躲开小汽车，踩着木头过河回家"),
                         new Game("com.jack.tvmaze", ".MazeActivity", "迷宫吃豆豆", "在迷宫里吃豆豆，别被小云朵抓到"),
+                },
+                {
+                        new Game("com.jack.tvquiz", ".QuizActivity", "抢答小擂台", "两个人抢答，答对加分，答错让给对方"),
+                        new Game("com.jack.tvcarrot", ".CarrotActivity", "拔萝卜比赛", "狂按拔萝卜，比谁先拔出来，也能一起拔"),
+                        new Game("com.jack.tvpenalty", ".PenaltyActivity", "点球大战", "瞄准射门，再当一回守门员"),
+                        new Game("com.jack.tvhoop", ".HoopActivity", "投篮高手", "看准力量，把球投进篮筐"),
+                        new Game("com.jack.tvmole", ".MoleActivity", "打地鼠", "60 秒敲地鼠，金地鼠加时间，别敲小兔子"),
+                        new Game("com.jack.tvhop", ".HopActivity", "跳跳冒险", "跑跑跳跳闯关，踩小怪、吃金币、找旗子"),
+                        new Game("com.jack.tvrungun", ".RunGunActivity", "泡泡突击队", "横版闯关，用泡泡枪打机器人，可以两个人"),
+                        new Game("com.jack.tvsnow", ".SnowActivity", "雪球小勇士", "把小怪裹成雪球，踢出去撞倒一串"),
+                        new Game("com.jack.tvtank", ".TankActivity", "小坦克保卫战", "保护基地，可以两个人一起玩"),
+                        new Game("com.jack.tvgomoku", ".GomokuActivity", "五子棋", "五颗连成一线就赢，可以和电脑下"),
+                        new Game("com.jack.tvludo", ".LudoActivity", "飞行棋", "掷骰子起飞，先让飞机都回家"),
                 },
                 {
                         new Game("com.jack.tvrungun", ".RunGunActivity", "泡泡突击队", "横版闯关，用泡泡枪打机器人，可以两个人"),
@@ -223,8 +237,17 @@ public class HubActivity extends Activity {
 
         private void loadBanners() {
             PackageManager pm = getContext().getPackageManager();
+            String me = getContext().getPackageName();
             for (Game[] r : ALL)
                 for (Game g : r) {
+                    // 合集版（build-bundle.sh 打的包）：游戏和封面都在本 APK 里，封面叫 banner_<游戏目录名>
+                    int rid = getResources().getIdentifier("banner_" + g.pkg.substring(g.pkg.lastIndexOf('.') + 1), "drawable", me);
+                    if (rid != 0) {
+                        g.installed = true; g.inside = true;
+                        g.banner = getResources().getDrawable(rid);
+                        continue;
+                    }
+                    g.inside = false;
                     try {
                         pm.getApplicationInfo(g.pkg, 0);
                         g.installed = true;
@@ -351,9 +374,14 @@ public class HubActivity extends Activity {
         private void launch(Game g) {
             try {
                 Intent i = new Intent(Intent.ACTION_MAIN);
-                i.setClassName(g.pkg, g.pkg + g.cls);
-                // 每次都重新启动游戏，保证宝宝模式、休息提醒这些设置生效
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                if (g.inside) {
+                    // 合集版：游戏在同一个 APK 里，直接开（不能用 CLEAR_TASK，否则会把盒子自己也关掉）
+                    i.setClassName(getContext().getPackageName(), g.pkg + g.cls);
+                } else {
+                    i.setClassName(g.pkg, g.pkg + g.cls);
+                    // 每次都重新启动游戏，保证宝宝模式、休息提醒这些设置生效
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                }
                 i.putExtra("kid_baby", baby);
                 long lim = REST_MIN[restIdx] * 60000L;
                 if (lim > 0) {
