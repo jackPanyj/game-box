@@ -98,7 +98,7 @@ public class HubActivity extends Activity {
     static class HubView extends View implements Choreographer.FrameCallback {
         private static final float W = 1600, H = 900;
         // 分类（一行一类）；没装的游戏不显示
-        private static final String[] ROW_NAMES = {"🏃  跑跳冒险", "🎯  射击对战", "🗺  冒险", "🧩  消除益智", "🧠  动脑解谜", "♟  棋牌", "⚽  体育竞技", "🏡  经营养成", "📚  学习启蒙", "🎵  音乐和创意"};
+        private static final String[] ROW_NAMES = {"🏃  跑跳冒险", "🎯  射击对战", "🧩  消除益智", "🧠  动脑解谜", "♟  棋牌", "⚽  体育竞技", "🏡  经营养成", "📚  学习启蒙", "🎵  音乐和创意"};
         private final Game[][] ALL = {
                 {
                         new Game("com.jack.tvdino", ".DinoActivity", "小恐龙快跑", "跳过仙人掌和石头，空中还能二段跳"),
@@ -116,10 +116,6 @@ public class HubActivity extends Activity {
                         new Game("com.jack.tvbomb", ".BombActivity", "炸弹小子", "放炸弹炸开箱子，找到出口"),
                         new Game("com.jack.tvgarden", ".GardenActivity", "花园保卫战", "种下小卫士，挡住一波波小虫子"),
                         new Game("com.jack.tvmole", ".MoleActivity", "打地鼠", "60 秒敲地鼠，金地鼠加时间，别敲小兔子"),
-                },
-                {
-                        new Game("com.jack.tvtankrpg", ".TankRpgActivity", "坦克大冒险", "开着坦克去冒险，打怪升级改装坦克"),
-                        new Game("com.jack.tvmonster", ".MonsterActivity", "小怪物伙伴", "交朋友、组队伍，和小怪物一起冒险"),
                 },
                 {
                         new Game("com.jack.tvmatch", ".MatchActivity", "消消乐", "交换相邻的水果，三个连成一线就消掉"),
