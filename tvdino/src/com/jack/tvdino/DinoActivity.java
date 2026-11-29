@@ -313,6 +313,7 @@ public class DinoActivity extends Activity {
             } else if (state == TITLE) { dino.pose = Toon.WALK; dino.walkSpeed = 1; }
             else if (state == OVER) dino.pose = Toon.HURT;
             else dino.pose = Toon.IDLE;
+            dino.lookFront = state == TITLE;   // 开始画面里原地踏步：保持正面（藏在卡片后面）
             dino.update(dt);
             mascot.pose = state == TITLE ? Toon.HAPPY : state == PAUSE ? Toon.SIT : newRecord ? Toon.HAPPY : Toon.SAD;
             mascot.update(dt);

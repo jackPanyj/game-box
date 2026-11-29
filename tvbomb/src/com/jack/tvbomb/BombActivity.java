@@ -558,6 +558,7 @@ public class BombActivity extends Activity {
             for (Enemy e : enemies) {
                 e.hop += dt;
                 if (e.dir == 1) e.cr.face = 1; else if (e.dir == 3) e.cr.face = -1;
+                e.cr.lookFront = e.dir == 0 || e.dir == 2;   // 上下走画正面，左右走画侧面
                 e.cr.update(dt);
             }
             if (state != PLAY) return;
@@ -759,7 +760,7 @@ public class BombActivity extends Activity {
                 if (pose != t.pose && (pose == Toon.HAPPY || pose == Toon.WAVE)) t.jump(1);
                 t.pose = pose;
                 if (p.face == 1) t.face = 1; else if (p.face == 3) t.face = -1;
-                t.lookFront = state != PLAY || p.face == 2;
+                t.lookFront = state != PLAY || p.face == 0 || p.face == 2;   // 上下走正面，左右走侧面
                 t.walkSpeed = 0.8f + 0.25f * p.speed;
                 t.update(dt);
             }

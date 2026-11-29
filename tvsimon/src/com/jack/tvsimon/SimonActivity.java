@@ -149,7 +149,7 @@ public class SimonActivity extends Activity {
             whale.ears = Critter.EAR_NONE; whale.tail = Critter.TAIL_NONE; whale.legs = 0; whale.rebuild();
             pets[3] = whale;
             for (Critter k : pets) k.lookFront = true;
-            owl.lookFront = true;
+            owl.lookFront = true; owl.view = Toon.VIEW_FRONT;   // 猫头鹰原地蹦跳，不画侧面（看向按钮时只转眼睛）
             mascot.lookFront = true;
             padShade = new LinearGradient(0, -PAD_R, 0, PAD_R,
                     new int[]{Color.argb(90, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(0, 40, 20, 40), Color.argb(60, 40, 20, 40)},

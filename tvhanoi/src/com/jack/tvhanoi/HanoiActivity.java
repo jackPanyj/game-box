@@ -393,6 +393,7 @@ public class HanoiActivity extends Activity {
             int bp = state == WIN || state == DEMO_END ? Toon.HAPPY : bearHop > 0 ? (bearHop > 0.5f ? Toon.JUMP : Toon.FALL)
                     : heldShake > 0 ? Toon.SAD : Toon.IDLE;
             if (bp != bear.pose) { if (bp == Toon.HAPPY) bear.land(1.2f); bear.pose = bp; }
+            bear.lookFront = true;   // 原地蹦，保持正面
             bear.update(dt);
             for (int p = 0; p < 3; p++) {
                 pegShake[p] = Math.max(0, pegShake[p] - dt * 2.5f);

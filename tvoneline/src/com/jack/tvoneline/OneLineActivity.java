@@ -555,7 +555,10 @@ public class OneLineActivity extends Activity {
             else p = Toon.IDLE;
             if (animE != NONE && px != null) {
                 float dx = px[animTo] - px[animFrom];
+                float dy = py[animTo] - py[animFrom];
                 if (Math.abs(dx) > 1) pen.face = dx > 0 ? 1 : -1;
+                // 主要是横着走画侧面；主要是上下走就用正面
+                pen.lookFront = Math.abs(dx) < Math.abs(dy) * 0.8f;
             }
             if (p != pen.pose) { if (p == Toon.HAPPY) pen.jump(1); pen.pose = p; }
             pen.update(dt);

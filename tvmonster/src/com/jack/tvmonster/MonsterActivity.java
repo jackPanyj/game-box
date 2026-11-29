@@ -1032,10 +1032,10 @@ public class MonsterActivity extends Activity {
             return k;
         }
 
-        /** d：0 上 1 右 2 下 3 左。小人是正面画法：左右时转身，朝下看镜头。 */
+        /** d：0 上 1 右 2 下 3 左。左右走画侧面，上下走画正面。 */
         private void drawToon(Canvas c, Toon k, float x, float y, int d) {
             if (d == 1) k.face = 1; else if (d == 3) k.face = -1;
-            k.lookFront = d == 2;
+            k.lookFront = d == 0 || d == 2;   // 上下走没有侧面，用正面；左右走才是侧面
             k.draw(c, ui.X(x), ui.Y(y), 132 * ui.s);
         }
 

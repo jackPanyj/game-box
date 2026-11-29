@@ -165,6 +165,7 @@ public class SprintActivity extends Activity {
             mascot.shirt = JERSEY[0]; mascot.shorts = true; mascot.pants = Color.rgb(55, 71, 79); mascot.shoes = Color.WHITE;
             mascot.hat = Toon.HAT_CAP; mascot.hatColor = Color.rgb(255, 202, 40);
             mascot.rebuild();
+            mascot.lookFront = true;   // 卡片上原地跑，不画侧面
         }
 
         /** 让两位小运动员（Toon）的动作跟着比赛状态走。 */

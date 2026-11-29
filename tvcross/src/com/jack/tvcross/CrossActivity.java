@@ -137,6 +137,7 @@ public class CrossActivity extends Activity {
         private float time, cardT, scorePulse, heartPulse, levelPulse, nestPulse, shownScore;
         // 小鸭子
         private int row = START_ROW, face = 0, fromRow, toRow, deadKind;
+        private boolean hopSide;   // 左右跳画侧面，前后跳保持正面
         private float dx = START_X, fromX, toX, hopT = -1, hopDur = HOP_T, hopArc = 28, spawnT, deadT, faceFlipTarget = 1;
         private boolean hopping, bouncing, dead;
         private int nestTarget = -1;
@@ -313,6 +314,7 @@ public class CrossActivity extends Activity {
         private void hop(int d) {
             if (hopping || dead || spawnT < 0.25f) return;
             face = d;
+            hopSide = d == 1 || d == 3;
             if (d == 1) faceFlipTarget = 1; else if (d == 3) faceFlipTarget = -1;
             int tr = row;
             float tx = dx;
@@ -872,7 +874,7 @@ public class CrossActivity extends Activity {
             else pose = Toon.IDLE;
             duck.pose = pose;
             duck.face = faceFlipTarget;
-            duck.lookFront = state != PLAY;
+            duck.lookFront = state != PLAY || !hopSide;
             duck.update(dt);
             for (int i = 0; i < 5; i++) if (nests[i]) homeDucks[i].update(dt);
         }

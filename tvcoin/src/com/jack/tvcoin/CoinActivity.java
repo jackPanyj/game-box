@@ -144,8 +144,7 @@ public class CoinActivity extends Activity {
             keeper.body = Color.rgb(161, 120, 88); keeper.belly = Color.rgb(239, 214, 186); keeper.inner = Color.rgb(239, 154, 154);
             keeper.rebuild();
             keeper.lookFront = true;
-            cust.lookFront = true;
-            cust.face = -1;
+            cust.face = -1;   // 顾客左右走：走路画侧面，站着自动回正面
             cust.snapFace();
             dressCustomer();
         }

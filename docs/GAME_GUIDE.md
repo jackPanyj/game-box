@@ -93,6 +93,7 @@
 - 不是人也不是动物的东西（车、飞机、坦克、方块、棋子、水果），继续自己画，但要统一风格：
   - 深色描边 `Toon.OUTLINE`，线宽约是物体尺寸的 2%：先用 `FILL_AND_STROKE` 的描边笔画一遍，再填色。
   - 加一层上亮下暗的明暗，再加一小块白色高光。
+- **侧面**：`Toon` 和 `Critter` 都有字段 `view`（`VIEW_AUTO` 默认 / `VIEW_FRONT` / `VIEW_SIDE`）。AUTO 下 WALK、RUN、JUMP、FALL 自动画纯侧面（朝 `face` 方向），其它动作画正面；切换带 0.15 秒转身。角色朝镜头走、俯视图里上下走、原地跑跳时，设 `lookFront = true` 保持正面。
 - **界面用 `Ui`**：
   - `ui.frame(s, ox, oy, w, h)` 在 `onSizeChanged` 里调用。
   - `ui.sky(c, 上色, 下色)` 画背景，`ui.cloud(...)` 画云。

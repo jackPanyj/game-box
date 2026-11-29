@@ -322,6 +322,7 @@ public class HoopActivity extends Activity {
             kid.holding = hasBall && state != OVER;
             kid.pose = cheerT < 1 ? Toon.HAPPY : missT < 0.8f ? Toon.SAD : shootT < 0.45f ? Toon.JUMP : Toon.IDLE;
             if (oldShoot < 0.45f && shootT + dt >= 0.45f) kid.land(0.8f);
+            kid.lookFront = true;   // 原地起跳投篮，保持正面（球举在头顶）
             kid.update(dt);
             mascot.update(dt);
             scorePulse = Math.max(0, scorePulse - dt * 4);

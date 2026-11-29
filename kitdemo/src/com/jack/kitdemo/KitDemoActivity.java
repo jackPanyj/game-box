@@ -11,7 +11,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 
-/** 角色库 / 界面库展示页：◀ ▶ 换动作，OK 弹卡片，▲ 让大家正脸，▼ 转身。 */
+/** 角色库 / 界面库展示页：◀ ▶ 换动作，OK 弹卡片，▲ 让大家正脸，▼ 转身，V 切视角（自动/侧面/正面），Z 特写。 */
 public class KitDemoActivity extends Activity {
     private DemoView v;
 
@@ -45,6 +45,9 @@ public class KitDemoActivity extends Activity {
         int base;
         long last;
         boolean running, card;
+        int zoom;
+        boolean slow;
+        int viewMode;
         float cardT, score, shown, bump, focus0 = 1, focus1;
         int sel;
         float s = 1, ox, oy;
@@ -68,6 +71,8 @@ public class KitDemoActivity extends Activity {
                 k.hairStyle = l[5]; k.hat = l[6]; if (l[7] != 0) k.hatColor = l[7];
                 k.skirt = i == 1 || i == 5; k.shorts = i == 2;
                 k.rebuild();
+                k.face = i % 2 == 0 ? 1 : -1;
+                k.snapFace();
                 kids[i] = k;
             }
             kids[4].holding = true;
@@ -103,6 +108,16 @@ public class KitDemoActivity extends Activity {
                     for (Toon k : kids) k.face = -k.face;
                     for (Critter k : pets) k.face = -k.face;
                     return true;
+                case KeyEvent.KEYCODE_V:
+                    viewMode = (viewMode + 1) % 3;
+                    for (Toon k : kids) k.view = new int[]{Toon.VIEW_AUTO, Toon.VIEW_SIDE, Toon.VIEW_FRONT}[viewMode];
+                    return true;
+                case KeyEvent.KEYCODE_S:
+                    slow = !slow;
+                    return true;
+                case KeyEvent.KEYCODE_Z:
+                    zoom = (zoom + 1) % 4;
+                    return true;
                 case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER:
                     card = !card; cardT = 0;
                     for (Toon k : kids) k.land(1);
@@ -123,7 +138,7 @@ public class KitDemoActivity extends Activity {
             if (!running) return;
             float dt = last == 0 ? 0.016f : (nanos - last) / 1e9f;
             last = nanos;
-            for (Toon k : kids) k.update(dt);
+            for (Toon k : kids) k.update(slow ? dt * 0.08f : dt);
             for (Critter k : pets) k.update(dt);
             ui.fx.update(dt);
             cardT += dt;
@@ -156,8 +171,18 @@ public class KitDemoActivity extends Activity {
             ui.pill(c, 30, 26, 300, "⭐", "得分 " + Math.round(shown), 0xFFFF9F43, bump);
             ui.pill(c, 350, 26, 260, "❤", "命 3", 0xFFFF5C8A, 0);
             ui.pill(c, 1290, 26, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);
-            ui.label(c, "动作：" + NAMES[base] + " …  ◀ ▶ 换动作   ▲ 正脸   ▼ 转身   OK 卡片", 800, 135, 34, 0xFF3B2A2F, Color.WHITE, Paint.Align.CENTER);
+            ui.label(c, "动作：" + NAMES[base] + " …  ◀ ▶ 换动作   ▲ 正脸   ▼ 转身   V 视角:" + new String[]{"自动", "侧面", "正面"}[viewMode] + "   OK 卡片", 800, 135, 34, 0xFF3B2A2F, Color.WHITE, Paint.Align.CENTER);
 
+            if (zoom > 0) {
+                int off = new int[]{0, 0, 3, 4}[zoom];
+                for (int i = 0; i < 3; i++) {
+                    float x = 330 + i * 470;
+                    kids[off + i].draw(c, ui.X(x), ui.Y(780), 560 * s);
+                    ui.center(c, NAMES[(base + off + i) % POSES.length], x, 840, 32, 0xFF33691E);
+                }
+                ui.fx.draw(c);
+                return;
+            }
             for (int i = 0; i < kids.length; i++) {
                 float x = 140 + i * 220;
                 kids[i].draw(c, ui.X(x), ui.Y(440), 240 * s);

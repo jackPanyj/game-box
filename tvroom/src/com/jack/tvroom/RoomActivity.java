@@ -834,7 +834,7 @@ public class RoomActivity extends Activity {
                     e.pet = makePet(e.kind, col(e.kind, e.color)); e.petKind = e.kind; e.petColor = e.color;
                 }
                 e.pet.pose = e.moveT < 0.9f ? Toon.WALK : e.animT < 0.9f ? Toon.HAPPY : nightK > 0.6f ? Toon.SLEEP : Toon.IDLE;
-                e.pet.lookFront = e.moveT >= 0.9f;
+                e.pet.lookFront = e.moveT >= 0.9f || e.fromC == cc2;   // 上下格子走（朝镜头 / 背离镜头）画正面，左右走才画侧面
                 curPet = e.pet;
             }
             drawItem(c, e.kind, e.color, e.on, e.animT, cc2 + r * 7, e.onK);

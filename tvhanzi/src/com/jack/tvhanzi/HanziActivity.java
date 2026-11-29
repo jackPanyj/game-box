@@ -144,6 +144,7 @@ public class HanziActivity extends Activity {
         private int nodeShakeIdx = -1;
 
         // 地图上的小熊猫
+        private boolean avSide;
         private float avFromX, avFromY, avT = 1;
 
         // 一轮
@@ -437,6 +438,7 @@ public class HanziActivity extends Activity {
             float cx = avFromX + (nodeX(mapSel) - avFromX) * t, cy = avFromY + (nodeY(mapSel) - avFromY) * t;
             avFromX = cx; avFromY = cy; avT = 0;
             if (nodeX(n) != cx) panda.face = nodeX(n) > cx ? 1 : -1;
+            avSide = Math.abs(nodeX(n) - cx) > Math.abs(nodeY(n) - cy);   // 横着跳画侧面，竖着跳画正面
             panda.jump(1);
             mapSel = n;
         }
@@ -512,6 +514,7 @@ public class HanziActivity extends Activity {
             if (state == RESULT) panda.pose = resultStars >= 2 ? Toon.HAPPY : Toon.SAD;
             else if (avT < 1) panda.pose = Toon.JUMP;
             else panda.pose = Toon.IDLE;
+            panda.lookFront = !avSide;
             panda.update(dt);
             for (int g = 0; g < 8; g++) if (nodePop[g] > 0) {
                 float before = nodePop[g];

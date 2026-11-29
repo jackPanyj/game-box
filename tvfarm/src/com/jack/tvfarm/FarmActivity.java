@@ -722,7 +722,7 @@ public class FarmActivity extends Activity {
                 a.wait -= dt;
                 if (a.wait <= 0) {
                     float base = a.kind == 0 ? BX[2] : BX[3];
-                    a.tx = base - (a.kind == 0 ? 70 : 60) + random.nextFloat() * (a.kind == 0 ? 160 : 140);
+                    a.tx = base - (a.kind == 0 ? 60 : 45) + random.nextFloat() * (a.kind == 0 ? 120 : 90);   // 侧面身体更宽，走动范围收一点，别超出棚台
                     a.wait = 2 + random.nextFloat() * 3;
                 }
                 float dx = a.tx - a.x;
@@ -731,6 +731,7 @@ public class FarmActivity extends Activity {
                 // 小动物的动作：被点到跳一下、做好了开心、走路、晚上睡觉
                 Critter k = a.k;
                 k.face = a.face;
+                k.lookFront = a.hopT < 0.45f;   // 点一下原地蹦：画正面；走路才是侧面
                 if (a.hopT < 0.45f) k.pose = Toon.JUMP;
                 else if (a.prog >= prodT(a.kind)) k.pose = Toon.HAPPY;
                 else if (Math.abs(dx) > 3) k.pose = Toon.WALK;

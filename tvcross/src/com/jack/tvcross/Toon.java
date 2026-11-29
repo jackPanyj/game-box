@@ -30,6 +30,8 @@ final class Toon {
             HMM = 6, DOZE = 7, BRAVE = 8;
     // ---- 发型 / 帽子 ----
     static final int HAIR_SHORT = 0, HAIR_BOB = 1, HAIR_PIGTAIL = 2, HAIR_SPIKY = 3, HAIR_BUN = 4, HAIR_NONE = 5;
+    // ---- 视角：AUTO = 走/跑/跳/落且没有 lookFront 时画侧面，其他动作正面 ----
+    static final int VIEW_AUTO = 0, VIEW_FRONT = 1, VIEW_SIDE = 2;
     static final int HAT_NONE = 0, HAT_CAP = 1, HAT_HELMET = 2, HAT_BEANIE = 3, HAT_CROWN = 4, HAT_CHEF = 5;
 
     static final int OUTLINE = 0xFF3B2A2F;
@@ -49,7 +51,8 @@ final class Toon {
     int mood = MOOD_AUTO;
     float face = 1;          // 1 朝右，-1 朝左
     float walkSpeed = 1;     // 走/跑动画快慢倍数
-    boolean lookFront;       // 眼睛看镜头（不往朝向那边瞟）
+    boolean lookFront;       // 眼睛看镜头（不往朝向那边瞟）；AUTO 视角下也强制画正面
+    int view = VIEW_AUTO;    // VIEW_AUTO / VIEW_FRONT / VIEW_SIDE，切换时有 0.15 秒的转身缓动
     boolean holding;         // 朝向那一侧的手按 aim 角度伸直（拿枪、拿棒子）
     float aim;               // 度，0 = 水平向外，正数向上
     Hand hand;               // 朝向那一侧手里画的东西，可为 null
@@ -58,8 +61,11 @@ final class Toon {
 
     // ---- 内部 ----
     // F = 朝向那一侧的手/腿，O = 另一侧
-    private static final int TILT = 0, HEAD = 1, AO = 2, EO = 3, AF = 4, EF = 5, LO = 6, LF = 7, SPREAD = 8, BOB = 9, N = 10;
+    private static final int TILT = 0, HEAD = 1, AO = 2, EO = 3, AF = 4, EF = 5, LO = 6, LF = 7, SPREAD = 8, BOB = 9;
+    // 侧面专用关节（角度：0 垂下，正数 = 往朝向那边抬；膝/肘 = 往后/往前弯）
+    private static final int A_N = 10, E_N = 11, A_F = 12, E_F = 13, H_N = 14, K_N = 15, H_F = 16, K_F = 17, GW = 18, SHEAD = 19, N = 20;
     private final float[] cur = new float[N], tgt = new float[N];
+    private float sideV, tailA = 22;   // sideV：0 正面 → 1 侧面
     private float t, phase, faceShown = 1, glance = 1, sq, sqV, blinkT = 2, blink = 1, flash;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ol = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -67,7 +73,8 @@ final class Toon {
     private final Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rf = new RectF();
     private final Path path = new Path();
-    private final Shader shHead, shBody, shLimb, shFoot;
+    private final Shader shHead, shBody, shLimb, shFoot, shHeadS;
+    private final Path pE = new Path(), pR = new Path(), pS = new Path();
     private int skinB, hairD;
 
     // 身体尺寸（本地单位）
@@ -83,6 +90,7 @@ final class Toon {
         int[] g = {Color.argb(80, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(0, 40, 20, 40), Color.argb(55, 40, 20, 40)};
         float[] gp = {0, 0.38f, 0.62f, 1};
         shHead = new LinearGradient(0, HCY - HRY, 0, HCY + HRY, g, gp, Shader.TileMode.CLAMP);
+        shHeadS = new LinearGradient(0, -HRY, 0, HRY, g, gp, Shader.TileMode.CLAMP);
         shBody = new LinearGradient(0, -108, 0, -46, g, gp, Shader.TileMode.CLAMP);
         shLimb = new LinearGradient(-9, 0, 9, 0, g, gp, Shader.TileMode.CLAMP);
         shFoot = new LinearGradient(0, -8, 0, 8, g, gp, Shader.TileMode.CLAMP);
@@ -112,7 +120,14 @@ final class Toon {
     void hurt() { flash = 1; sqV += 5; }
     void poke() { sqV += 4; }
     /** 立刻转向（不播缓动）。 */
-    void snapFace() { faceShown = face; glance = face; }
+    void snapFace() { faceShown = face; glance = face; sideV = wantSide() ? 1 : 0; }
+
+    /** 现在要不要画侧面。 */
+    boolean wantSide() {
+        if (view == VIEW_SIDE) return true;
+        if (view == VIEW_FRONT || lookFront) return false;
+        return pose == WALK || pose == RUN || pose == JUMP || pose == FALL;
+    }
 
     int currentMood() {
         if (mood != MOOD_AUTO) return mood;
@@ -136,7 +151,10 @@ final class Toon {
         phase += dt * rate * Math.max(0.3f, walkSpeed);
         targets();
         float a = 1 - (float) Math.exp(-16 * dt);
-        for (int i = 0; i < N; i++) cur[i] += (tgt[i] - cur[i]) * a;
+        float a2 = 1 - (float) Math.exp(-34 * dt);   // 侧面的摆臂摆腿要跟得上节奏
+        for (int i = 0; i < N; i++) cur[i] += (tgt[i] - cur[i]) * (i >= A_N && i != SHEAD ? a2 : a);
+        float goal = wantSide() ? 1 : 0, step = dt / 0.15f;
+        sideV += Math.max(-step, Math.min(step, goal - sideV));
         float ka = 1 - (float) Math.exp(-14 * dt);
         faceShown += (face - faceShown) * ka;
         boolean center = lookFront || pose == HAPPY || pose == WAVE || pose == SAD || pose == SLEEP || pose == SIT;
@@ -153,6 +171,9 @@ final class Toon {
             if (k >= 1) { blink = 1; blinkT = 2 + (float) Math.random() * 3.5f; }
         }
         if (flash > 0) flash = Math.max(0, flash - dt * 2.5f);
+        float tt = pose == RUN ? 52 + 12 * (float) Math.sin(phase * 2) : pose == WALK ? 30 + 6 * (float) Math.sin(phase * 2)
+                : pose == JUMP ? 62 : pose == FALL ? 74 : 22;
+        tailA += (tt - tailA) * (1 - (float) Math.exp(-12 * dt));
     }
 
     /** a = 胳膊往外张开的角度（0 垂下，90 平伸，180 举过头），e = 手肘往里弯。lo/lf = 抬脚高度。 */
@@ -210,6 +231,70 @@ final class Toon {
                 set(br * 0.8f, (float) Math.sin(t * 0.9f) * 2.5f, 11 + br * 2, 10, 11 + br * 2, 10, 0, 0, 0, br * 1.5f);
         }
         if (holding) { tgt[AF] = 90 + aim; tgt[EF] = 0; }
+        sideTargets(sp, br, f);
+    }
+
+    private static float cl(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+    /** 腿：phi = 这条腿的相位；A = 摆幅，K = 摆动时的屈膝，bias = 整体往前的偏置。 */
+    private void legCycle(int hi, int ki, float phi, float A, float K, float bias, float rest) {
+        float s = (float) Math.sin(phi), co = (float) Math.cos(phi);
+        tgt[hi] = bias + A * s;
+        tgt[ki] = rest + K * (float) Math.pow(Math.max(0, co), 1.1);
+    }
+
+    /** 侧面的关节目标：近侧 N / 远侧 F。 */
+    private void sideTargets(float sp, float br, float f) {
+        float ph = phase, wt = t;
+        float tilt = tgt[TILT], head = 0, gw = 1, bob = tgt[BOB];
+        float aN, eN, aF, eF;
+        switch (pose) {
+            case WALK:
+                legCycle(H_N, K_N, ph, 27, 42, 2, 5);
+                legCycle(H_F, K_F, ph + (float) Math.PI, 27, 42, 2, 5);
+                aN = -24 * sp + 4; eN = 16 + 14 * Math.max(0, sp);
+                aF = 24 * sp + 4; eF = 16 + 14 * Math.max(0, -sp);
+                tilt = 4 * f; head = 1.5f; bob = 0;
+                break;
+            case RUN: {
+                float co = (float) Math.cos(ph);
+                legCycle(H_N, K_N, ph, 46, 100, 12, 14);
+                legCycle(H_F, K_F, ph + (float) Math.PI, 46, 100, 12, 14);
+                aN = -62 * sp + 8; eN = 88 + 14 * Math.max(0, sp);
+                aF = 62 * sp + 8; eF = 88 + 14 * Math.max(0, -sp);
+                tilt = 13 * f; head = -4; gw = 0.4f; bob = -9 * Math.abs(co);
+                break;
+            }
+            case JUMP:
+                tgt[H_N] = 70; tgt[K_N] = 72; tgt[H_F] = -34; tgt[K_F] = 18;
+                aN = 174; eN = 8; aF = 152; eF = 16;
+                tilt = 2 * f; head = -3; gw = 0; bob = 0;
+                break;
+            case FALL: {
+                float w = (float) Math.sin(wt * 17);
+                tgt[H_N] = 22 + 5 * w; tgt[K_N] = 24; tgt[H_F] = -12 - 5 * w; tgt[K_F] = 14;
+                aN = 112 + 14 * w; eN = 22; aF = 100 - 14 * w; eF = 24;
+                tilt = 0; head = 2; gw = 0; bob = 0;
+                break;
+            }
+            case SIT:
+                tgt[H_N] = 88; tgt[K_N] = 88; tgt[H_F] = 92; tgt[K_F] = 90;
+                aN = 38; eN = 62; aF = 34; eF = 66; tilt = 0; head = 2; gw = 0; bob = tgt[BOB];
+                break;
+            default: {
+                // 其他动作（强制侧面时）：手臂沿用正面的角度，腿站直，轻微屈膝
+                tgt[H_N] = 0; tgt[K_N] = Math.max(4, tgt[LF] * 2.2f);
+                tgt[H_F] = 0; tgt[K_F] = Math.max(4, tgt[LO] * 2.2f);
+                aN = tgt[AF]; eN = tgt[EF]; aF = tgt[AO]; eF = tgt[EO];
+                if (pose == WAVE) { aN = 150; eN = 20 + (float) Math.sin(wt * 10) * 24; }
+                tilt = tgt[TILT]; head = pose == SAD || pose == SLEEP ? 8 : 0;
+                gw = pose == HAPPY ? 0 : 1; bob = tgt[BOB];
+            }
+        }
+        if (holding) { aN = 90 + aim; eN = 0; }
+        tgt[A_N] = aN; tgt[E_N] = eN; tgt[A_F] = aF; tgt[E_F] = eF;
+        tgt[GW] = wantSide() ? gw : 0; tgt[SHEAD] = head;
+        if (wantSide()) { tgt[TILT] = tilt; tgt[BOB] = bob; }
     }
 
     // ---- 画 ----
@@ -231,6 +316,23 @@ final class Toon {
         c.translate(0, cur[BOB]);
         c.scale(1 + sq * 0.4f, 1 - sq * 0.4f);
         c.rotate(cur[TILT]);
+
+        // 转身：宽度 1 → 0（正面）再 0 → 1（侧面）
+        float u = sideV;
+        boolean side = u >= 0.5f;
+        float m = Math.abs(2 * u - 1);
+        float sx = u <= 0 || u >= 1 ? 1 : 0.06f + 0.94f * m * m * (3 - 2 * m);
+        if (side) {
+            float fsc = Math.abs(faceShown) > 0.97f ? Math.signum(faceShown) : faceShown;
+            c.translate(0, groundDy() * cur[GW]);
+            c.scale(sx * fsc, 1);
+            drawSide(c);
+            if (flash > 0) flashOverlay(c);
+            if (a255 < 255) c.restore();
+            c.restore();
+            return;
+        }
+        if (sx != 1) c.scale(sx, 1);
 
         // 朝右时右手是 F；朝左时左手是 F
         int fs = faceShown >= 0 ? 1 : -1;
@@ -274,13 +376,16 @@ final class Toon {
         if (eL > 100) arm(c, -1, aL, eL, handL);
         if (eR > 100) arm(c, 1, aR, eR, handR);
 
-        if (flash > 0) {
-            fill.setColor(Color.argb((int) (150 * flash * (0.5f + 0.5f * (float) Math.sin(t * 40))), 255, 255, 255));
-            rf.set(-60, -200, 60, 4);
-            c.drawRoundRect(rf, 50, 50, fill);
-        }
+        if (flash > 0) flashOverlay(c);
         if (a255 < 255) c.restore();
         c.restore();
+    }
+
+    private void flashOverlay(Canvas c) {
+        fill.setShader(null);
+        fill.setColor(Color.argb((int) (150 * flash * (0.5f + 0.5f * (float) Math.sin(t * 40))), 255, 255, 255));
+        rf.set(-60, -200, 60, 4);
+        c.drawRoundRect(rf, 50, 50, fill);
     }
 
     /** side = -1 左 / 1 右；在镜像后的坐标里统一按“右边”画。 */
@@ -497,6 +602,423 @@ final class Toon {
             c.drawRoundRect(rf, 7, 7, p);
             rf.set(37, cy - 24, 50, cy + 4);
             c.drawRoundRect(rf, 7, 7, p);
+        }
+    }
+
+
+    // =====================================================================
+    // 侧面（profile）：朝 +x，远侧的手脚颜色略暗，画在躯干后面；近侧的画在前面
+    // =====================================================================
+    private static final float THIGH = 24, SHIN = 24;
+
+    /** 两只脚里最低的那只，保证它踩在地上（脚底 y = 1，和正面一致）。 */
+    private float groundDy() {
+        float lowest = -1000;
+        for (int i = 0; i < 2; i++) {
+            float h = cur[i == 0 ? H_N : H_F], k = cur[i == 0 ? K_N : K_F];
+            float sh = h - k;
+            float g = cl(0.5f * sh, -35, 35);
+            float gr = (float) Math.toRadians(g);
+            float ay = HIP_Y + THIGH * (float) Math.cos(Math.toRadians(h)) + SHIN * (float) Math.cos(Math.toRadians(sh));
+            float yb = 7 * (float) Math.cos(gr) + (g > 0 ? 9 * (float) Math.sin(gr) : -17 * (float) Math.sin(gr));
+            lowest = Math.max(lowest, ay + yb);
+        }
+        return cl(1 - lowest, 0, 16);
+    }
+
+    private void drawSide(Canvas c) {
+        float aN = cur[A_N];
+        sideArm(c, cur[A_F], cur[E_F], false);
+        sideLeg(c, cur[H_F], cur[K_F], false);
+        sideLeg(c, cur[H_N], cur[K_N], true);
+        // 躯干：比正面窄（约 60%）
+        rrect(c, -16.5f, -108, 16.5f, -47, 16, shirt, shBody);
+        fill.setColor(light(shirt, 0.4f));
+        rf.set(3, -107, 15, -99);
+        c.drawRoundRect(rf, 4, 4, fill);
+        if (skirt) {
+            path.reset();
+            path.moveTo(-15, -66); path.lineTo(15, -66); path.lineTo(26, -38); path.lineTo(-26, -38); path.close();
+            c.drawPath(path, ol);
+            fill.setColor(pants);
+            c.drawPath(path, fill);
+            fill.setColor(dark(pants, 0.85f));
+            rf.set(-23, -44, 23, -38);
+            c.drawRect(rf, fill);
+        } else {
+            fill.setColor(dark(pants, 0.9f));
+            rf.set(-15.5f, -58, 15.5f, -48);
+            c.drawRect(rf, fill);
+        }
+        boolean armOver = aN > 100;
+        if (!armOver) sideArm(c, aN, cur[E_N], true);
+        c.save();
+        c.rotate(cur[SHEAD], 0, -104);
+        c.translate(3, HCY);
+        drawHeadSide(c);
+        c.restore();
+        if (armOver) sideArm(c, aN, cur[E_N], true);
+    }
+
+    /** theta：0 垂下，90 向前平伸，180 举过头；eps：手肘往前弯。 */
+    private void sideArm(Canvas c, float theta, float eps, boolean near) {
+        int sk = near ? skin : dark(skin, 0.86f), sh = near ? shirt : dark(shirt, 0.8f);
+        c.save();
+        c.translate(0, SHOULDER_Y);
+        c.rotate(-theta);
+        c.save();
+        c.translate(0, UA);
+        c.rotate(-eps);
+        rrect(c, -6.5f, -4, 6.5f, FA, 6.5f, sk, shLimb);
+        circ(c, 0, FA + 1, 9, sk, null);
+        if (near && hand != null && holding) {
+            c.save();
+            c.translate(0, FA + 1);
+            c.rotate(90);
+            hand.draw(c, fp);
+            c.restore();
+        }
+        c.restore();
+        rrect(c, -8, -8, 8, UA + 4, 8, sh, shLimb);
+        c.restore();
+    }
+
+    private void sideLeg(Canvas c, float hip, float knee, boolean near) {
+        int sk = near ? skin : dark(skin, 0.86f), pn = near ? pants : dark(pants, 0.8f), so = near ? shoes : dark(shoes, 0.8f);
+        boolean short_ = shorts || skirt;
+        float s = hip - knee, g = cl(0.5f * s, -35, 35);
+        c.save();
+        c.translate(0, HIP_Y);
+        c.rotate(-hip);
+        c.translate(0, THIGH);
+        c.rotate(knee);
+        rrect(c, -8, -4, 8, SHIN + 2, 8, short_ ? sk : pn, shLimb);
+        c.save();
+        c.translate(0, SHIN);
+        c.rotate(s - g);
+        rrect(c, -9, -8, 17, 7, 8, so, shFoot);
+        c.restore();
+        c.rotate(-knee);
+        c.translate(0, -THIGH);
+        rrect(c, -9.5f, -6, 9.5f, THIGH + 4, 9, pn, shLimb);
+        c.restore();
+    }
+
+    // ---- 侧脸：坐标原点 = 头中心，+x 朝前 ----
+    private void shape(Canvas c, Path p, int color) {
+        c.drawPath(p, ol);
+        fill.setShader(null);
+        fill.setColor(color);
+        c.drawPath(p, fill);
+    }
+
+    private void capsule(Canvas c, float x1, float y1, float x2, float y2, float w, int color) {
+        fp.setShader(null);
+        fp.setStyle(Paint.Style.STROKE);
+        fp.setStrokeCap(Paint.Cap.ROUND);
+        fp.setColor(OUTLINE);
+        fp.setStrokeWidth(w + OL * 2);
+        c.drawLine(x1, y1, x2, y2, fp);
+        fp.setColor(color);
+        fp.setStrokeWidth(w);
+        c.drawLine(x1, y1, x2, y2, fp);
+        fp.setStyle(Paint.Style.FILL);
+    }
+
+    private void drawHeadSide(Canvas c) {
+        boolean back = hat == HAT_NONE || hat == HAT_CAP || hat == HAT_BEANIE;
+        if (back && hairStyle == HAIR_BUN) {
+            circ(c, -27, -HRY - 3, 18, hair, null);
+            fill.setColor(Color.argb(70, 255, 255, 255));
+            rf.set(-37, -HRY - 14, -24, -HRY - 8);
+            c.drawRoundRect(rf, 4, 4, fill);
+        }
+        // 脸 + 小鼻尖：先一起描边再一起填色，不留分界线
+        rf.set(-HRX, -HRY, HRX, HRY);
+        c.drawOval(rf, ol);
+        c.drawCircle(HRX - 1.5f, 8, 6.5f, ol);
+        fill.setShader(null);
+        fill.setColor(skin);
+        c.drawOval(rf, fill);
+        c.drawCircle(HRX - 1.5f, 8, 6.5f, fill);
+        shade.setShader(shHeadS);
+        c.drawOval(rf, shade);
+        // 耳朵：头中间偏后
+        rf.set(-17, 1, -3, 17);
+        fp.setShader(null);
+        fp.setStyle(Paint.Style.FILL);
+        fp.setColor(skinB);
+        c.drawOval(rf, fp);
+        fp.setStyle(Paint.Style.STROKE);
+        fp.setStrokeCap(Paint.Cap.ROUND);
+        fp.setStrokeWidth(2.8f);
+        fp.setColor(dark(skin, 0.68f));
+        c.drawOval(rf, fp);
+        fp.setStyle(Paint.Style.FILL);
+        sideFace(c);
+        if (hat == HAT_NONE) { hairSideFront(c); } else hatSide(c);
+        if (back && hairStyle == HAIR_PIGTAIL) pigtailSide(c);
+    }
+
+    private void sideFace(Canvas c) {
+        Paint p = fp;
+        int mood = currentMood();
+        float ex = 27, ey = 1, u = 1;
+        p.setShader(null);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(Color.argb(115, 255, 120, 130));
+        rf.set(13, 10, 33, 19);
+        c.drawOval(rf, p);
+        p.setColor(eyeColor);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        float sw = 4.2f;
+        float gl = 1.5f;
+        switch (mood) {
+            case JOY: Face.arcEye(c, p, rf, ex, ey, u, sw, true); break;
+            case DOZE: Face.arcEye(c, p, rf, ex, ey, u, sw, false); break;
+            case OUCH:
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(sw);
+                c.drawLine(ex - 6, ey - 6, ex + 5, ey + 6, p);
+                c.drawLine(ex + 5, ey - 6, ex - 6, ey + 6, p);
+                p.setStyle(Paint.Style.FILL);
+                break;
+            default: {
+                float h = mood == WOW ? 16 : mood == GLUM ? 12 : 14.5f;
+                float w = mood == WOW ? 12 : 10.5f;
+                float py = mood == HMM ? -3 : 0;
+                float b = mood == WOW ? 1 : blink;
+                if (b < 0.3f) {
+                    p.setStyle(Paint.Style.STROKE);
+                    p.setStrokeWidth(sw);
+                    c.drawLine(ex - 5, ey, ex + 5, ey, p);
+                    p.setStyle(Paint.Style.FILL);
+                } else {
+                    Face.eye(c, p, rf, ex + gl, ey + py, w, h * b, u, eyeColor);
+                }
+            }
+        }
+        // 眉毛
+        p.setColor(eyeColor);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(3.6f);
+        float by = ey - 17;
+        switch (mood) {
+            case GLUM: c.drawLine(ex - 6, by + 2, ex + 7, by - 3, p); break;
+            case BRAVE: c.drawLine(ex - 7, by - 3, ex + 7, by + 2, p); break;
+            case WOW:
+                rf.set(ex - 8, by - 6, ex + 8, by + 2);
+                c.drawArc(rf, 200, 140, false, p);
+                break;
+            case HMM: c.drawLine(ex - 7, by - 1, ex + 8, by - 5, p); break;
+            default:
+        }
+        // 嘴：在朝向那一侧
+        float mx = 32, my = 25;
+        p.setStrokeWidth(3.8f);
+        switch (mood) {
+            case JOY:
+            case EXCITED: {
+                rf.set(mx - 8, my - 6, mx + 6, my + 9);
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(0xFF8E3B46);
+                c.drawArc(rf, 0, 180, true, p);
+                p.setColor(0xFFFF8A9A);
+                rf.set(mx - 4, my + 2, mx + 3, my + 8);
+                c.drawOval(rf, p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(3.2f);
+                p.setColor(eyeColor);
+                rf.set(mx - 8, my - 6, mx + 6, my + 9);
+                c.drawArc(rf, 0, 180, true, p);
+                break;
+            }
+            case WOW:
+            case OUCH:
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(0xFF8E3B46);
+                rf.set(mx - 4, my - 3, mx + 4, my + (mood == OUCH ? 9 : 8));
+                c.drawOval(rf, p);
+                break;
+            case GLUM:
+                rf.set(mx - 6, my + 1, mx + 6, my + 10);
+                c.drawArc(rf, 200, 140, false, p);
+                break;
+            case HMM:
+                c.drawLine(mx - 5, my + 3, mx + 5, my + 1, p);
+                break;
+            case DOZE:
+                p.setStyle(Paint.Style.FILL);
+                rf.set(mx - 3, my, mx + 3, my + 5);
+                c.drawOval(rf, p);
+                break;
+            default:
+                rf.set(mx - 7, my - 7, mx + 6, my + 3);
+                c.drawArc(rf, 25, 130, false, p);
+        }
+        p.setStyle(Paint.Style.FILL);
+    }
+
+    /** 头发区域（头顶 + 后脑，带刘海和鬓角），结果放进 pS。 */
+    private void hairRegion(int style, boolean bangs) {
+        Path r = pR;
+        r.reset();
+        if (bangs) {
+            r.moveTo(-90, -100); r.lineTo(90, -100); r.lineTo(90, -21);
+            r.lineTo(53, -19);
+            r.quadTo(30, -31, 14, -8);
+        } else {
+            r.moveTo(-90, -100); r.lineTo(14, -100); r.lineTo(14, -8);
+        }
+        if (style == HAIR_BOB) {
+            r.lineTo(8, 0); r.lineTo(-90, 0);
+        } else {
+            r.lineTo(2, -9); r.lineTo(-19, -7);
+            r.lineTo(-24, 8); r.lineTo(-34, 24); r.lineTo(-90, 24);
+        }
+        r.close();
+        pE.reset();
+        rf.set(-HRX - 3.5f, -HRY - 4.5f, HRX + 3.5f, HRY + 3);
+        pE.addOval(rf, Path.Direction.CW);
+        pS.set(pE);
+        pS.op(r, Path.Op.INTERSECT);
+        if (style == HAIR_BOB) {
+            r.reset();
+            rf.set(-58, -34, 8, 38);
+            r.addRoundRect(rf, 26, 26, Path.Direction.CW);
+            pS.op(r, Path.Op.UNION);
+        } else if (style == HAIR_SPIKY && bangs) {
+            r.reset();
+            r.moveTo(50, -28);
+            r.lineTo(46, -58); r.lineTo(32, -46); r.lineTo(24, -72); r.lineTo(8, -54);
+            r.lineTo(-6, -76); r.lineTo(-18, -55); r.lineTo(-34, -72); r.lineTo(-43, -47);
+            r.lineTo(-60, -52); r.lineTo(-54, -24);
+            r.lineTo(-20, -30); r.lineTo(20, -34);
+            r.close();
+            pS.op(r, Path.Op.UNION);
+        }
+    }
+
+    private void hairSideFront(Canvas c) {
+        if (hairStyle == HAIR_NONE) return;
+        hairRegion(hairStyle, true);
+        shape(c, pS, hair);
+        fill.setColor(Color.argb(70, 255, 255, 255));
+        rf.set(-12, -43, 14, -36);
+        c.drawRoundRect(rf, 4, 4, fill);
+    }
+
+    /** 戴帽子时露在帽子下面的后脑头发。 */
+    private void hairSideUnder(Canvas c) {
+        if (hairStyle == HAIR_NONE) return;
+        hairRegion(hairStyle, false);
+        shape(c, pS, hair);
+    }
+
+    private void pigtailSide(Canvas c) {
+        float ang = tailA;
+        float tx = -34, ty = -22;
+        float ex = tx - 62 * (float) Math.sin(Math.toRadians(ang)), ey = ty + 62 * (float) Math.cos(Math.toRadians(ang));
+        capsule(c, tx, ty, ex, ey, 19, hair);
+        circ(c, tx + 1, ty - 1, 7, 0xFFFF5C8A, null);
+    }
+
+    private void domeCut(float rx, float ry, float oy, float frontY, float backY) {
+        Path r = pR;
+        r.reset();
+        r.moveTo(-90, -100); r.lineTo(90, -100); r.lineTo(90, frontY); r.lineTo(-90, backY); r.close();
+        pE.reset();
+        rf.set(-rx, oy - ry, rx, oy + ry);
+        pE.addOval(rf, Path.Direction.CW);
+        pS.set(pE);
+        pS.op(r, Path.Op.INTERSECT);
+    }
+
+    private void hatSide(Canvas c) {
+        switch (hat) {
+            case HAT_CAP: {
+                hairSideUnder(c);
+                domeCut(HRX + 4, HRY + 9, -3, -22, -6);
+                shape(c, pS, hatColor);
+                fill.setColor(Color.argb(80, 255, 255, 255));
+                rf.set(-16, -47, 8, -40);
+                c.drawRoundRect(rf, 4, 4, fill);
+                circ(c, -2, -HRY - 8, 5, light(hatColor, 0.3f), null);
+                // 帽檐朝前
+                c.save();
+                c.translate(32, -17);
+                c.rotate(6);
+                rrect(c, -12, -5, 38, 5, 5, dark(hatColor, 0.8f), null);
+                c.restore();
+                break;
+            }
+            case HAT_HELMET: {
+                domeCut(HRX + 8, HRY + 9, -2, -18, -14);
+                pR.reset();
+                pR.moveTo(-90, -100); pR.lineTo(90, -100); pR.lineTo(90, -18); pR.lineTo(14, -12);
+                pR.lineTo(10, 18); pR.lineTo(-90, 18); pR.close();
+                pS.set(pE);
+                pS.op(pR, Path.Op.INTERSECT);
+                shape(c, pS, hatColor);
+                pE.set(pS);
+                pR.reset();
+                pR.moveTo(-8, -33); pR.lineTo(90, -33); pR.lineTo(90, -21); pR.lineTo(-8, -21); pR.close();
+                pE.op(pR, Path.Op.INTERSECT);
+                fill.setColor(light(hatColor, 0.45f));
+                c.drawPath(pE, fill);
+                fill.setColor(Color.argb(110, 255, 255, 255));
+                rf.set(-26, -49, -2, -41);
+                c.drawRoundRect(rf, 4, 4, fill);
+                // 护耳上的小扣
+                circ(c, -6, 6, 4, light(hatColor, 0.5f), null);
+                break;
+            }
+            case HAT_BEANIE: {
+                hairSideUnder(c);
+                domeCut(HRX + 4, HRY + 12, -4, -18, -6);
+                shape(c, pS, hatColor);
+                pE.set(pS);
+                pR.reset();
+                pR.moveTo(-90, -22); pR.lineTo(90, -34); pR.lineTo(90, -17); pR.lineTo(-90, -4); pR.close();
+                pE.op(pR, Path.Op.INTERSECT);
+                fill.setColor(light(hatColor, 0.3f));
+                c.drawPath(pE, fill);
+                circ(c, -6, -HRY - 17, 11, Color.WHITE, null);
+                break;
+            }
+            case HAT_CROWN: {
+                hairSideFront(c);
+                path.reset();
+                float by = -HRY + 8;
+                path.moveTo(-27, by);
+                path.lineTo(-30, by - 30); path.lineTo(-13, by - 16);
+                path.lineTo(1, by - 37); path.lineTo(15, by - 16);
+                path.lineTo(32, by - 30); path.lineTo(28, by);
+                path.close();
+                c.save();
+                c.rotate(5, 0, by);
+                c.drawPath(path, ol);
+                fill.setColor(0xFFFFCA28);
+                c.drawPath(path, fill);
+                circ(c, 1, by - 10, 5, 0xFFE91E63, null);
+                c.restore();
+                break;
+            }
+            case HAT_CHEF: {
+                hairSideUnder(c);
+                for (int pass = 0; pass < 2; pass++) {
+                    Paint p = pass == 0 ? ol : fill;
+                    if (pass == 1) fill.setColor(Color.WHITE);
+                    c.drawCircle(-19, -HRY - 18, 21, p);
+                    c.drawCircle(20, -HRY - 18, 21, p);
+                    c.drawCircle(0, -HRY - 30, 25, p);
+                    rf.set(-38, -HRY - 14, 38, -22);
+                    c.drawRoundRect(rf, 8, 8, p);
+                }
+                break;
+            }
+            default:
         }
     }
 
