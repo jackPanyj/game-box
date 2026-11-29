@@ -1,9 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 游戏盒子图标：手柄小伙伴 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
-    <path android:fillColor="#3949AB" android:pathData="M0,0h96v96h-96z" />
-    <path android:fillColor="#66BB6A" android:pathData="M14,14h30v30h-30z" />
-    <path android:fillColor="#FFCA28" android:pathData="M52,14h30v30h-30z" />
-    <path android:fillColor="#29B6F6" android:pathData="M14,52h30v30h-30z" />
-    <path android:fillColor="#EF5350" android:pathData="M52,52h30v30h-30z" />
+    <path android:pathData="M22,0h52a22,22 0 0,1 22,22v52a22,22 0 0,1 -22,22h-52a22,22 0 0,1 -22,-22v-52a22,22 0 0,1 22,-22z" android:fillColor="#5BB8EA" />
+    <path android:pathData="M17,13Q17.9,17.1 22,18Q17.9,18.9 17,23Q16.1,18.9 12,18Q16.1,17.1 17,13z" android:fillColor="#FFFFFF" android:fillAlpha="0.9" />
+    <path android:pathData="M77.0,80.0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z" android:fillColor="#FFFFFF" android:fillAlpha="0.8" />
+    <group android:scaleX="0.5200" android:scaleY="0.5200" android:translateX="-35.20" android:translateY="-0.96">
+        <path android:pathData="M98.0,160.0a62.0,7.0 0 1,0 124.0,0a62.0,7.0 0 1,0 -124.0,0z" android:fillColor="#000000" android:fillAlpha="0.14" />
+        <path android:pathData="M96.0,74.0C96.0,56.0 110.0,48.0 128.0,48.0H192.0C210.0,48.0 224.0,56.0 224.0,74.0L236.0,120.0C241.0,138.0 229.0,150.0 213.0,149.0C201.0,148.0 194.0,140.0 188.0,130.0H132.0C126.0,140.0 119.0,148.0 107.0,149.0C91.0,150.0 79.0,138.0 84.0,120.0Z" android:fillColor="#FFC247" android:strokeColor="#4A2F2B" android:strokeWidth="5.00" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M110.0,60.0Q128.0,53.0 150.0,54.0" android:strokeColor="#FFFFFF" android:strokeWidth="4.50" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeAlpha="0.75" />
+        <path android:pathData="M112.0,70.0h10.0v10.0h10.0v10.0h-10.0v10.0h-10.0v-10.0h-10.0v-10.0h10.0z" android:fillColor="#EF5B4D" android:strokeColor="#4A2F2B" android:strokeWidth="3.20" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M196.5,76.0a6.5,6.5 0 1,0 13.0,0a6.5,6.5 0 1,0 -13.0,0z" android:fillColor="#6FD3C0" android:strokeColor="#4A2F2B" android:strokeWidth="3.00" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M209.5,91.0a6.5,6.5 0 1,0 13.0,0a6.5,6.5 0 1,0 -13.0,0z" android:fillColor="#FF8FB3" android:strokeColor="#4A2F2B" android:strokeWidth="3.00" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M142.8,86.0a5.2,6.6 0 1,0 10.4,0a5.2,6.6 0 1,0 -10.4,0z" android:fillColor="#4A2F2B" />
+        <path android:pathData="M166.8,86.0a5.2,6.6 0 1,0 10.4,0a5.2,6.6 0 1,0 -10.4,0z" android:fillColor="#4A2F2B" />
+        <path android:pathData="M144.3,83.4a2.0,2.0 0 1,0 4.0,0a2.0,2.0 0 1,0 -4.0,0z" android:fillColor="#FFFFFF" />
+        <path android:pathData="M168.3,83.4a2.0,2.0 0 1,0 4.0,0a2.0,2.0 0 1,0 -4.0,0z" android:fillColor="#FFFFFF" />
+        <path android:pathData="M133.0,99.0a6.0,3.8 0 1,0 12.0,0a6.0,3.8 0 1,0 -12.0,0z" android:fillColor="#FF7F96" android:fillAlpha="0.55" />
+        <path android:pathData="M175.0,99.0a6.0,3.8 0 1,0 12.0,0a6.0,3.8 0 1,0 -12.0,0z" android:fillColor="#FF7F96" android:fillAlpha="0.55" />
+        <path android:pathData="M151.0,99.0Q160.0,110.0 169.0,99.0Z" android:fillColor="#7A2E3A" android:strokeColor="#4A2F2B" android:strokeWidth="2.80" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
 </vector>
