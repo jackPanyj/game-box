@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：两个气球和一颗星 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#B3E5FC" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#C5E1A5" android:pathData="M0,76Q30,66 60,74T96,70V96H0z" />
+    <path android:strokeColor="#78909C" android:strokeWidth="1.5" android:fillColor="#00000000" android:pathData="M30,54Q26,66 30,76" />
+    <path android:fillColor="#3B2A2F" android:pathData="M6,38a24,19 0 1,0 48,0a24,19 0 1,0 -48,0z" />
+    <path android:fillColor="#EF5350" android:pathData="M8,38a22,17 0 1,0 44,0a22,17 0 1,0 -44,0z" />
+    <path android:fillColor="#55FFFFFF" android:pathData="M15,30a6,3 0 1,0 12,0a6,3 0 1,0 -12,0z" />
+    <path android:strokeColor="#78909C" android:strokeWidth="1.5" android:fillColor="#00000000" android:pathData="M66,48Q62,60 66,70" />
+    <path android:fillColor="#3B2A2F" android:pathData="M42,32a24,19 0 1,0 48,0a24,19 0 1,0 -48,0z" />
+    <path android:fillColor="#42A5F5" android:pathData="M44,32a22,17 0 1,0 44,0a22,17 0 1,0 -44,0z" />
+    <path android:fillColor="#55FFFFFF" android:pathData="M51,24a6,3 0 1,0 12,0a6,3 0 1,0 -12,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M22,36h16a2,2 0 0,1 2,2v1a2,2 0 0,1 -2,2h-16a2,2 0 0,1 -2,-2v-1a2,2 0 0,1 2,-2zM58,30h16a2,2 0 0,1 2,2v1a2,2 0 0,1 -2,2h-16a2,2 0 0,1 -2,-2v-1a2,2 0 0,1 2,-2z" />
+    <path android:fillColor="#FFCA28" android:pathData="M48,60L51,68L60,68L53,73L55,82L48,77L41,82L43,73L36,68L45,68z" />
+</vector>

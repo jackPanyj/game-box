@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：一棵树，上面太阳和雪花各占一角 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#CDEBFF" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#FFD54F" android:pathData="M65,20a11,11 0 1,0 22,0a11,11 0 1,0 -22,0z" />
+    <path android:fillColor="#9CCC65" android:pathData="M0,72h96v24h-96z" />
+    <path android:fillColor="#8D6E63" android:strokeColor="#3B2A2F" android:strokeWidth="3" android:strokeLineJoin="round" android:pathData="M42,46h12v34h-12z" />
+    <path android:fillColor="#66BB6A" android:strokeColor="#3B2A2F" android:strokeWidth="3" android:strokeLineJoin="round" android:pathData="M15,40a17,17 0 1,0 34,0a17,17 0 1,0 -34,0zM47,40a17,17 0 1,0 34,0a17,17 0 1,0 -34,0zM28,26a20,20 0 1,0 40,0a20,20 0 1,0 -40,0z" />
+    <path android:fillColor="#FF80AB" android:pathData="M26,38a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
+    <path android:fillColor="#FF80AB" android:pathData="M54,34a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
+    <path android:fillColor="#FF80AB" android:pathData="M42,24a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M10,16a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M23,8a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z" />
+</vector>

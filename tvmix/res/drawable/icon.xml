@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：烧瓶里冒着彩色泡泡 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#EDE7F6" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#3B2A2F" android:pathData="M36,14h24v26a30,30 0 1,1 -24,0z" />
+    <path android:fillColor="#E1F5FE" android:pathData="M39,16h18v28a27,27 0 1,1 -18,0z" />
+    <path android:fillColor="#AB47BC" android:pathData="M22,62c2,-10 12,-16 26,-16c14,0 24,6 26,16c0,14 -12,22 -26,22c-14,0 -26,-8 -26,-22z" />
+    <path android:fillColor="#CE93D8" android:pathData="M25,60c3,-8 12,-12 23,-12c11,0 20,4 23,12z" />
+    <path android:fillColor="#FDD835" android:pathData="M62,10a7,7 0 1,0 14,0a7,7 0 1,0 -14,0z" />
+    <path android:fillColor="#FF7043" android:pathData="M74,26a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" />
+    <path android:fillColor="#42A5F5" android:pathData="M18,26a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+</vector>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：一只小猫 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#B3E5FC" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#A5D6A7" android:pathData="M0,70Q30,60 60,68T96,64V96H0z" />
+    <path android:fillColor="#3B2A2F" android:pathData="M14,56a28,24 0 1,0 56,0a28,24 0 1,0 -56,0z" />
+    <path android:fillColor="#FFA726" android:pathData="M17,56a25,21 0 1,0 50,0a25,21 0 1,0 -50,0z" />
+    <path android:fillColor="#3B2A2F" android:pathData="M46,42a20,18 0 1,0 40,0a20,18 0 1,0 -40,0z" />
+    <path android:fillColor="#FFA726" android:pathData="M49,42a17,15 0 1,0 34,0a17,15 0 1,0 -34,0z" />
+    <path android:fillColor="#3B2A2F" android:pathData="M52,28L58,12L66,26z" />
+    <path android:fillColor="#FFA726" android:pathData="M54,28L58,17L63,27z" />
+    <path android:fillColor="#3B2A2F" android:pathData="M76,28L86,12L86,32z" />
+    <path android:fillColor="#FFA726" android:pathData="M78,28L84,17L84,30z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M67,40a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" />
+    <path android:fillColor="#3B2A2F" android:pathData="M70,41a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z" />
+    <path android:fillColor="#3B2A2F" android:pathData="M64,48L68,48L66,52z" />
+    <path android:fillColor="#F8BBD0" android:pathData="M54,50a4,3 0 1,0 8,0a4,3 0 1,0 -8,0z" />
+</vector>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：跷跷板和苹果 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#FFF8E1" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#C5E1A5" android:pathData="M0,76h96v20h-96z" />
+    <path android:fillColor="#6D4C41" android:pathData="M48,56l-12,24h24z" />
+    <path android:fillColor="#FFB74D" android:pathData="M10,56l76,-12l0,8l-76,12z" />
+    <path android:fillColor="#E53935" android:pathData="M14,48a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+    <path android:fillColor="#E53935" android:pathData="M27,48a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+    <path android:fillColor="#E53935" android:pathData="M40,48a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+    <path android:fillColor="#E53935" android:pathData="M54,30a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+    <path android:fillColor="#E53935" android:pathData="M67,30a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+    <path android:fillColor="#E53935" android:pathData="M80,30a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+</vector>

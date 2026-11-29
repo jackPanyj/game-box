@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：一个篮子，一条小鱼正掉进去 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#E1F5FE" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#A5D6A7" android:pathData="M0,78h96v18h-96z" />
+    <path android:fillColor="#42A5F5" android:pathData="M26,26c12,-16 38,-16 50,0c-12,16 -38,16 -50,0z" />
+    <path android:fillColor="#42A5F5" android:pathData="M74,26l16,-12v24z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M36,22a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
+    <path android:fillColor="#3B2A2F" android:pathData="M14,54h68l-14,32h-40z" />
+    <path android:fillColor="#C8975A" android:pathData="M18,57h60l-12,26h-36z" />
+    <path android:fillColor="#DDB173" android:pathData="M18,57h60v8h-60z" />
+</vector>

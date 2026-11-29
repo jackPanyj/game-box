@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：圆圆的笑脸小人 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#FFE3EF" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#64B5F6" android:strokeColor="#3B2A2F" android:strokeWidth="3" android:strokeLineJoin="round" android:pathData="M42,60h12a12,12 0 0 1 12,12v6a12,12 0 0 1 -12,12h-12a12,12 0 0 1 -12,-12v-6a12,12 0 0 1 12,-12z" />
+    <path android:fillColor="#FFDDC1" android:strokeColor="#3B2A2F" android:strokeWidth="3" android:strokeLineJoin="round" android:pathData="M20,38a28,28 0 1,0 56,0a28,28 0 1,0 -56,0z" />
+    <path android:fillColor="#5D4037" android:strokeColor="#3B2A2F" android:strokeWidth="3" android:strokeLineJoin="round" android:pathData="M20,34a28,26 0 0 1 56,0z" />
+    <path android:fillColor="#2B1D24" android:pathData="M34.4,42a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0zM54.4,42a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0z" />
+    <path android:fillColor="#F2A488" android:pathData="M45,48a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z" />
+    <path android:fillColor="#00000000" android:strokeColor="#3B2A2F" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M39,55a10,7 0 0 0 18,0" />
+    <path android:fillColor="#FF9DB5" android:pathData="M27,50a4,4 0 1,0 8,0a4,4 0 1,0 -8,0zM61,50a4,4 0 1,0 8,0a4,4 0 1,0 -8,0z" />
+</vector>

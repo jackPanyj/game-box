@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 图标：一大一小两个球和小鳄鱼 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#E8F5E9" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#FF7043" android:pathData="M8,40a16,16 0 1,0 32,0a16,16 0 1,0 -32,0z" />
+    <path android:fillColor="#42A5F5" android:pathData="M62,52a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z" />
+    <path android:fillColor="#43A047" android:pathData="M20,76 q0,-12 18,-12 h40 q8,0 8,10 v10h-66z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M24,76l5,-8l5,8zM38,76l5,-8l5,8z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M65,68a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z" />
+    <path android:fillColor="#3B2A2F" android:pathData="M68.5,68a2.5,2.5 0 1,0 5.0,0a2.5,2.5 0 1,0 -5.0,0z" />
+</vector>
