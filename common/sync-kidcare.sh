@@ -9,3 +9,5 @@ for d in tv*/; do
   [ -d "$dir" ] || continue
   sed "s/__PKG__/$pkg/" common/KidCare.java.tmpl > "$dir/KidCare.java"
 done
+# 手机手柄和 KidCare 配套（KidCare 里会调用它）
+sh common/sync-phonepad.sh

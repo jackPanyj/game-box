@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>手机手柄</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+html,body{margin:0;height:100%;background:#1f2340;color:#fff;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
+#top{position:fixed;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;justify-content:space-between;font-size:15px;z-index:2}
+#st::before{content:"● ";color:#ff8a65}
+#st.ok::before{color:#6ee07a}
+#g{opacity:.8}
+#pad{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-evenly;padding:48px 14px 14px}
+@media (orientation:portrait){#pad{flex-direction:column;padding-top:56px}}
+#dp{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:8px;width:min(52vw,320px,62vh);aspect-ratio:1}
+@media (orientation:portrait){#dp{width:min(78vw,340px)}}
+.b{border-radius:20px;background:#3a4080;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;box-shadow:0 6px 0 #262a58;transition:transform .05s;position:relative}
+.b.on{transform:translateY(5px);box-shadow:0 1px 0 #262a58;background:#6670e8}
+#dp .b[data-k=U]{grid-area:1/2}
+#dp .b[data-k=L]{grid-area:2/1}
+#dp .b[data-k=R]{grid-area:2/3}
+#dp .b[data-k=D]{grid-area:3/2}
+#dp .c{grid-area:2/2;background:#2b3066;box-shadow:none;pointer-events:none;border-radius:50%}
+#ab{display:flex;gap:22px;align-items:center}
+#ab .b{border-radius:50%;width:min(24vw,130px,28vh);aspect-ratio:1;font-size:26px;background:#d4506e;box-shadow:0 6px 0 #8e2f47}
+#ab .b.on{background:#ff7a97;box-shadow:0 1px 0 #8e2f47}
+#ab .b[data-k=B]{width:min(18vw,100px,22vh);background:#e0a43a;box-shadow:0 6px 0 #956b1d;margin-top:40px}
+#ab .b[data-k=B].on{background:#ffc863;box-shadow:0 1px 0 #956b1d}
+@media (orientation:portrait){#ab .b{width:min(30vw,140px)}#ab .b[data-k=B]{width:min(22vw,104px)}}
+</style>
+<div id="top"><span id="st">连接中…</span><span id="g"></span></div>
+<div id="pad">
+  <div id="dp">
+    <div class="b" data-k="U">▲</div>
+    <div class="b" data-k="L">◀</div>
+    <div class="c"></div>
+    <div class="b" data-k="R">▶</div>
+    <div class="b" data-k="D">▼</div>
+  </div>
+  <div id="ab">
+    <div class="b" data-k="B">返回</div>
+    <div class="b" data-k="A">OK</div>
+  </div>
+</div>
+<script>
+var ws, st = document.getElementById('st'), g = document.getElementById('g');
+function conn() {
+  ws = new WebSocket('ws://' + location.host + '/ws');
+  ws.onopen = function () { st.className = 'ok'; st.textContent = '已连接'; };
+  ws.onmessage = function (e) { if (e.data.indexOf('hello:') === 0) g.textContent = e.data.substr(6); };
+  ws.onclose = function () { st.className = ''; st.textContent = '连接中…'; g.textContent = ''; setTimeout(conn, 800); };
+  ws.onerror = function () { try { ws.close(); } catch (x) {} };
+}
+conn();
+setInterval(function () { if (ws && ws.readyState === 1) ws.send('p'); }, 4000);
+function send(s) { if (ws && ws.readyState === 1) ws.send(s); }
+var btns = document.querySelectorAll('.b');
+function releaseAll() { for (var i = 0; i < btns.length; i++) if (btns[i].classList.contains('on')) { btns[i].classList.remove('on'); send('u' + btns[i].getAttribute('data-k')); } }
+Array.prototype.forEach.call(btns, function (b) {
+  var k = b.getAttribute('data-k');
+  function dn(e) { e.preventDefault(); if (b.classList.contains('on')) return; b.classList.add('on'); send('d' + k); if (navigator.vibrate) navigator.vibrate(10); }
+  function up(e) { e.preventDefault(); if (!b.classList.contains('on')) return; b.classList.remove('on'); send('u' + k); }
+  b.addEventListener('pointerdown', dn);
+  b.addEventListener('pointerup', up);
+  b.addEventListener('pointercancel', up);
+  b.addEventListener('pointerleave', up);
+  b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+});
+document.addEventListener('visibilitychange', function () { if (document.hidden) releaseAll(); });
+window.addEventListener('blur', releaseAll);
+document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+</script>

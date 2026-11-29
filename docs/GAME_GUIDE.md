@@ -102,3 +102,13 @@
   - 粒子和飘字：`ui.fx.burst / text`，每帧调 `update(dt)` 和 `draw(c)`。
   - 缓动函数：`Ui.outBack` 等，以及 `Ui.approach`。
 - 坐标约定：`Ui` 的 x、y 都是 1600×900 虚拟坐标；`Toon`、`Critter` 的 `draw` 收的是屏幕像素。
+
+## 10. 手机当手柄（自动带上，不用写代码）
+
+- 每个游戏里的 `PhonePad.java` 由 `common/PhonePad.java.tmpl` 和 `common/phonepad.html` 生成，由 `KidCare.resume / pause` 自动启动和关闭。**新游戏只要按第 5 节接好 KidCare，就自动支持手机手柄。**不要手改这个文件；要改就改模板，再跑 `sh common/sync-phonepad.sh`（`sh common/sync-kidcare.sh` 也会顺带跑它）。
+- 原理：前台游戏在电视上起一个很小的 HTTP + WebSocket 服务（端口 8765）。手机和电视连同一个 Wi-Fi，用手机浏览器打开 `http://电视IP:8765`，就是一个手柄页面（方向键、OK、返回）。按键被转成真正的 `KeyEvent` 交给当前 Activity，所以游戏里照常用 `onKeyDown / onKeyUp` 就行。
+- 按住会像遥控器一样连发 repeat：需要按住的操作用 keyDown / keyUp，单次操作忽略 repeat（见第 3 节）。
+- 换游戏时服务会重启，手机网页自动重连，网址不变。
+- 游戏盒子顶部有「📱 手机手柄」按钮，按 OK 弹出二维码和网址；`Qr.java`（`common/Qr.java.tmpl`）只放在游戏盒子里。
+- 每个游戏的 AndroidManifest 里要有 `INTERNET` 权限，`sync-phonepad.sh` 会自动补。
+- 局域网里任何人都能打开这个网页控制前台游戏，只发方向键、OK、返回，所以不要往里加敏感操作。

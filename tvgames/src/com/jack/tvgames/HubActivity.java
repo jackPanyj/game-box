@@ -41,16 +41,26 @@ public class HubActivity extends Activity {
     protected void onResume() {
         super.onResume();
         hub.onReturn();
+        PhonePad.start(this);
+        PhonePad.onChange = new Runnable() {
+            @Override public void run() { hub.phoneChanged(); }
+        };
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         hub.hidden = true;
+        PhonePad.onChange = null;
+        PhonePad.stop();
     }
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (hub.phoneCardOpen()) {   // 二维码卡片开着：任意键关掉
+            if (event.getRepeatCount() == 0) hub.closePhoneCard();
+            return true;
+        }
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_ESCAPE) {
             finish();
             return true;
@@ -248,7 +258,12 @@ public class HubActivity extends Activity {
         private static final int[] REST_MIN = {0, 15, 20, 30};
         private boolean baby;
         private int restIdx, topSel = -1;
-        private float topK0 = 1, topK1 = 1, topPop0, topPop1;
+        private float topK0 = 1, topK1 = 1, topK2 = 1, topPop0, topPop1;
+        // 手机手柄二维码卡片
+        private boolean phoneCard;
+        private float phoneT;
+        private String phoneUrl = "";
+        private boolean[][] phoneQr;
         private float hx, hy, hw = -1;     // 选框位置（缓动跟随）
         private float time, pressT = -1;   // pressT >= 0：正在“按下去”准备打开游戏
         boolean hidden;
@@ -359,11 +374,24 @@ public class HubActivity extends Activity {
             return best;
         }
 
+        void phoneChanged() { kick(); }
+
+        boolean phoneCardOpen() { return phoneCard; }
+
+        void closePhoneCard() { phoneCard = false; sound(Sfx.ROW); kick(); }
+
+        private static final int[] TOP_ORDER = {2, 0, 1};   // 顶部三个按钮从左到右
+
         /** 顶部开关：◀ ▶ 切换，OK 改设置，▼ 回到卡片。 */
         private boolean topKey(int k, int repeat) {
             switch (k) {
-                case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_DPAD_RIGHT:
-                    topSel = 1 - topSel; sound(Sfx.MOVE); break;
+                case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_DPAD_RIGHT: {
+                    int pos = 0;
+                    for (int i = 0; i < TOP_ORDER.length; i++) if (TOP_ORDER[i] == topSel) pos = i;
+                    int np = Math.max(0, Math.min(TOP_ORDER.length - 1, pos + (k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1)));
+                    if (np != pos) { topSel = TOP_ORDER[np]; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
+                    break;
+                }
                 case KeyEvent.KEYCODE_DPAD_DOWN:
                     topSel = -1; sound(Sfx.ROW); break;
                 case KeyEvent.KEYCODE_DPAD_UP:
@@ -371,7 +399,8 @@ public class HubActivity extends Activity {
                 case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
                 case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_SPACE:
                     if (repeat > 0) return true;
-                    if (topSel == 0) { baby = !baby; topPop0 = 1; prefs.edit().putBoolean("baby", baby).apply(); }
+                    if (topSel == 2) { phoneCard = true; phoneT = time; }
+                    else if (topSel == 0) { baby = !baby; topPop0 = 1; prefs.edit().putBoolean("baby", baby).apply(); }
                     else { restIdx = (restIdx + 1) % REST_MIN.length; topPop1 = 1; prefs.edit().putInt("rest", restIdx).apply(); }
                     sound(Sfx.OPEN);
                     break;
@@ -496,7 +525,7 @@ public class HubActivity extends Activity {
             c.drawText("小游戏", X(80), Y(95 - 30 * (1 - head)), text);
             text.setTextSize(28 * s);
             text.setColor(Color.argb((int) (170 * head), 255, 255, 255));
-            c.drawText("方向键选择 · OK 开始 · 返回 回到桌面", X(300), Y(90 - 30 * (1 - head)), text);
+            c.drawText("OK 开始 · 返回 回桌面", X(300), Y(90 - 30 * (1 - head)), text);
             drawTop(c, head);
 
             // 选框目标位置；hx/hy 缓动跟随
@@ -544,6 +573,8 @@ public class HubActivity extends Activity {
             text.setColor(Color.argb((int) (230 * head), 255, 255, 255));
             c.drawText(sel.installed ? sel.desc : "这个游戏还没装", X(W / 2), Y(882), text);
 
+            if (phoneCard) drawPhoneCard(c, w, h);
+
             if (pressT >= 0) {   // 打开游戏：屏幕渐暗
                 float t = Math.min(1, pressT / 0.32f);
                 paint.setColor(Color.argb((int) (255 * t * t), 10, 10, 30));
@@ -555,6 +586,7 @@ public class HubActivity extends Activity {
         private void drawTop(Canvas c, float head) {
             topK0 += ((topSel == 0 ? 1.1f : 1f) - topK0) * 0.2f;
             topK1 += ((topSel == 1 ? 1.1f : 1f) - topK1) * 0.2f;
+            topK2 += ((topSel == 2 ? 1.1f : 1f) - topK2) * 0.2f;
             topPop0 = Math.max(0, topPop0 - 0.06f); topPop1 = Math.max(0, topPop1 - 0.06f);
             String a = "👶 宝宝模式：" + (baby ? "开" : "关");
             String b = "⏰ 休息提醒：" + (REST_MIN[restIdx] == 0 ? "关" : REST_MIN[restIdx] + " 分钟");
@@ -563,13 +595,78 @@ public class HubActivity extends Activity {
             float wa = Math.max(text.measureText("👶 宝宝模式：开"), text.measureText(a)) / s + 40;
             float wb = Math.max(text.measureText("⏰ 休息提醒：30 分钟"), text.measureText(b)) / s + 40;
             float y = 78 - 30 * (1 - head), xb = 1555 - wb / 2, xa = xb - wb / 2 - 20 - wa / 2;
+            int nph = PhonePad.clients();
+            String ph = "📱 手机手柄" + (nph > 0 ? " · " + nph : "");
+            float wp = Math.max(text.measureText("📱 手机手柄 · 4"), text.measureText(ph)) / s + 40;
+            float xp = xa - wa / 2 - 20 - wp / 2;
+            pillTop(c, xp, y, wp, ph, topSel == 2, nph > 0, topK2, head);
             pillTop(c, xa, y, wa, a, topSel == 0, baby, topK0 * (1 + 0.15f * (float) Math.sin(topPop0 * Math.PI)), head);
             pillTop(c, xb, y, wb, b, topSel == 1, restIdx > 0, topK1 * (1 + 0.15f * (float) Math.sin(topPop1 * Math.PI)), head);
             if (topSel >= 0) {
                 text.setTextSize(22 * s);
                 text.setColor(Color.argb((int) (190 * head), 255, 255, 255));
-                c.drawText("家长设置 · OK 切换 · ▼ 回去选游戏", X(1555 - (wa + wb + 20) / 2), Y(y + 52), text);
+                c.drawText(topSel == 2 ? "手机当手柄 · OK 显示二维码 · ▼ 回去选游戏" : "家长设置 · OK 切换 · ▼ 回去选游戏",
+                        X(1555 - (wa + wb + wp + 40) / 2), Y(y + 52), text);
             }
+        }
+
+        /** 手机手柄说明卡：左边二维码，右边三步说明和网址。 */
+        private void drawPhoneCard(Canvas c, int w, int h) {
+            float t = easeOutCubic(Math.min(1, (time - phoneT) / 0.3f));
+            int al = (int) (255 * t);
+            paint.setColor(Color.argb((int) (190 * t), 10, 10, 30));
+            c.drawRect(0, 0, w, h, paint);
+            c.save();
+            float k = 0.92f + 0.08f * t;
+            c.scale(k, k, X(800), Y(450));
+            paint.setColor(Color.argb(al, 255, 255, 255));
+            rect.set(X(200), Y(130), X(1400), Y(770));
+            c.drawRoundRect(rect, 44 * s, 44 * s, paint);
+
+            String url = PhonePad.url();
+            if (!url.equals(phoneUrl)) { phoneUrl = url; phoneQr = url.length() > 0 ? Qr.encode(url) : null; }
+            float qx = 270, qy = 230, qs = 400;
+            paint.setColor(Color.argb(al, 245, 245, 250));
+            rect.set(X(qx - 24), Y(qy - 24), X(qx + qs + 24), Y(qy + qs + 24));
+            c.drawRoundRect(rect, 24 * s, 24 * s, paint);
+            text.setTextAlign(Paint.Align.CENTER);
+            if (phoneQr != null) {
+                int n = phoneQr.length;
+                float cell = qs / n;
+                paint.setColor(Color.argb(al, 30, 30, 50));
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                        if (phoneQr[y][x]) c.drawRect(X(qx + x * cell), Y(qy + y * cell), X(qx + (x + 1) * cell) + 1, Y(qy + (y + 1) * cell) + 1, paint);
+            } else {
+                text.setTextSize(34 * s);
+                text.setColor(Color.argb(al, 120, 120, 140));
+                c.drawText("电视还没连上 Wi-Fi", X(qx + qs / 2), Y(qy + qs / 2), text);
+            }
+
+            text.setTextAlign(Paint.Align.LEFT);
+            text.setFakeBoldText(true);
+            text.setTextSize(58 * s);
+            text.setColor(Color.argb(al, 57, 73, 171));
+            c.drawText("📱 手机当手柄", X(760), Y(250), text);
+            text.setFakeBoldText(false);
+            text.setTextSize(34 * s);
+            text.setColor(Color.argb(al, 59, 42, 47));
+            c.drawText("1  手机连上和电视一样的 Wi-Fi", X(760), Y(340), text);
+            c.drawText("2  用手机浏览器扫左边的码", X(760), Y(395), text);
+            c.drawText("    或者直接输入网址：", X(760), Y(450), text);
+            text.setFakeBoldText(true);
+            text.setTextSize(46 * s);
+            text.setColor(Color.argb(al, 216, 67, 21));
+            c.drawText(url.length() > 0 ? url : "—", X(760), Y(520), text);
+            text.setFakeBoldText(false);
+            text.setTextSize(34 * s);
+            int n = PhonePad.clients();
+            text.setColor(Color.argb(al, n > 0 ? 46 : 140, n > 0 ? 125 : 140, n > 0 ? 50 : 150));
+            c.drawText(n > 0 ? "✅ 已连接 " + n + " 台手机，进游戏也能用" : "等手机连上……", X(760), Y(600), text);
+            text.setTextSize(26 * s);
+            text.setColor(Color.argb((int) (160 * t), 59, 42, 47));
+            c.drawText("按任意键关闭", X(760), Y(715), text);
+            c.restore();
         }
 
         private void pillTop(Canvas c, float cx, float cy, float w, String str, boolean focus, boolean on, float k, float head) {

@@ -34,12 +34,14 @@ final class KidCare {
 
     static void resume(Activity a) {
         current = a;
+        PhonePad.start(a);   // 手机当手柄：手机浏览器打开盒子里显示的网址就能控制
         H.removeCallbacks(CHECK);
         H.postDelayed(CHECK, 2000);
     }
 
     static void pause() {
         current = null;
+        PhonePad.stop();
         H.removeCallbacks(CHECK);
     }
 
