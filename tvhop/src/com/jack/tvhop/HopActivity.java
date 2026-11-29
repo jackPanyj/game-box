@@ -27,6 +27,9 @@ import java.util.Random;
  * 收集金币，碰到旗子过关。6 关，开始卡片上 ◀ ▶ 选择已经解锁的关。
  * 宝宝模式（KidCare.baby()）：掉下坑不扣心（从刚才站的地方回来）、小豆虫走得慢、5 颗心，最高分单独记。
  * 返回 / B / Start 暂停，暂停时再按返回退出。
+ * 双人合作：开局用哪个设备，那个就是 1P；另一个（手柄 / 第二台手机，或遥控器）在游戏里按 A / OK 随时加入当 2P（红色小团子）。
+ * 镜头跟着两个人中间；一个人掉坑或被碰到不算输，变成泡泡飘回同伴身边再冒出来（两个人都倒下才扣心）。
+ * 一个人碰到旗子就过关，另一个坐泡泡飞过去。金币和分数两个人合计。
  */
 public class HopActivity extends Activity {
     private GameView game;
@@ -54,6 +57,13 @@ public class HopActivity extends Activity {
         game.onReturn();
     }
 
+    /** 手柄 / 第二台手机（source 是 GAMEPAD 或 JOYSTICK）。 */
+    private static boolean fromPad(KeyEvent e) {
+        int s = e.getSource();
+        return (s & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
@@ -61,13 +71,13 @@ public class HopActivity extends Activity {
             if (event.getRepeatCount() == 0 && game.back()) finish();
             return true;
         }
-        if (game.keyDown(keyCode, event.getRepeatCount())) return true;
+        if (game.keyDown(keyCode, event.getRepeatCount(), fromPad(event))) return true;
         return super.onKeyDown(keyCode, event);
     }
 
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
-        if (game.keyUp(keyCode)) return true;
+        if (game.keyUp(keyCode, fromPad(event))) return true;
         return super.onKeyUp(keyCode, event);
     }
 
@@ -84,8 +94,8 @@ public class HopActivity extends Activity {
             int dir = -1;
             if (Math.max(Math.abs(x), Math.abs(y)) >= 0.5f) dir = Math.abs(x) > Math.abs(y) ? (x > 0 ? 1 : 3) : (y > 0 ? 2 : 0);
             if (dir != padDir) {   // 摇杆也要“松开”，否则按住跑的状态停不下来
-                if (padDir >= 0) game.keyUp(PAD_KEYS[padDir]);
-                if (dir >= 0) game.keyDown(PAD_KEYS[dir], 0);
+                if (padDir >= 0) game.keyUp(PAD_KEYS[padDir], true);
+                if (dir >= 0) game.keyDown(PAD_KEYS[dir], 0, true);
                 padDir = dir;
             }
             return true;
@@ -132,19 +142,31 @@ public class HopActivity extends Activity {
         private final String sfxKey = baby ? "_baby" : "";
 
         private int state = TITLE, level, unlocked, lives = maxLives, coins, stomps, score, best, earnedStars;
-        private float time, cardT, shake, scorePulse, heartPulse, coinPulse, shownScore, winT, titleCam;
-        // 小团子
-        private float prevPy, px, py, vx, vy, coyote, buffer, invuln, runPhase, respawnT = 9, safeX, safeY, checkX, checkY;
-        private boolean onGround, left, right, jumpHeld;
-        private int facing = 1;
-        private Ent riding;
+        private float time, cardT, shake, scorePulse, heartPulse, coinPulse, shownScore, winT, titleCam, joinPulse;
+        private float checkX, checkY, goalX, goalY;
+
+        /** 一个小团子（1P / 2P 各一个）。 */
+        static final class P {
+            final int id;
+            final Critter hero;
+            boolean active, onGround, left, right, jumpHeld;
+            float prevPy, px, py, vx, vy, coyote, buffer, invuln, runPhase, respawnT = 9, safeX, safeY, hurtT = 9, edgeT;
+            int facing = 1;
+            Ent riding;
+            // 泡泡：掉坑 / 被碰到 / 落在后面太远时，坐泡泡飘回同伴身边
+            boolean bub;
+            float bubT, bubPopT = 9;
+            P(int id, Critter hero) { this.id = id; this.hero = hero; }
+        }
+        private final P[] pl = {new P(0, makeHero(0)), new P(1, makeHero(1))};
+        private boolean p1Pad;   // 开局用的是不是手柄：那个设备是 1P，另一种设备是 2P
+        private static final int[] PCOL = {0xFF42A5F5, 0xFFEF5350};   // 1P 蓝、2P 红（和手机手柄页面一致）
         private float cam;
         private Shader sky;
         private int shaderH = -1;
         // 共享角色库 / 界面库
         private final Ui ui = new Ui();
-        private final Critter hero = makeHero(), heroMascot = makeHero(), bugMascot = makeBug();
-        private float hurtT = 9;
+        private final Critter heroMascot = makeHero(0), hero2Mascot = makeHero(1), bugMascot = makeBug();
 
         GameView(Context context) {
             super(context);
@@ -160,10 +182,11 @@ public class HopActivity extends Activity {
             setFocusable(true);
         }
 
-        /** 小团子：薄荷绿的圆团子，头顶一棵小嫩芽。 */
-        private static Critter makeHero() {
+        /** 小团子：1P 薄荷绿、头顶一棵小嫩芽；2P 草莓红、头顶小黄芽。 */
+        private static Critter makeHero(int id) {
             Critter k = new Critter();
-            k.body = 0xFF4DD0B4; k.belly = 0xFFB2EBDC; k.accent = 0xFF8BC34A;
+            if (id == 0) { k.body = 0xFF4DD0B4; k.belly = 0xFFB2EBDC; k.accent = 0xFF8BC34A; }
+            else { k.body = 0xFFFF7A8A; k.belly = 0xFFFFD6DC; k.accent = 0xFFFFCA28; }
             k.shape = Critter.SHAPE_BLOB; k.ears = Critter.EAR_ANTENNA; k.tail = Critter.TAIL_NONE;
             k.rebuild();
             return k;
@@ -288,9 +311,10 @@ public class HopActivity extends Activity {
             }
             coinTotal = 0;
             for (int r = 0; r < ROWS; r++) for (int c = 0; c < cols; c++) if (g[r][c] == 'o') coinTotal++;
-            px = 2 * T + T / 2; py = 13 * T; vx = vy = 0; facing = 1;
-            safeX = checkX = px; safeY = checkY = py;
-            riding = null; onGround = true; cam = 0; titleCam = 0;
+            for (Ent e : ents) if (e.kind == GOAL) { goalX = e.x; goalY = e.y; }
+            checkX = 2 * T + T / 2; checkY = 13 * T;
+            for (P p : pl) placeAt(p, checkX - p.id * 50, checkY);
+            cam = 0; titleCam = 0;
         }
 
         private boolean solid(int c, int r) {
@@ -305,16 +329,44 @@ public class HopActivity extends Activity {
 
         // ------------------------------------------------------------ 流程
 
+        private void placeAt(P p, float x, float y) {
+            p.px = p.safeX = x; p.py = p.safeY = y; p.vx = p.vy = 0; p.facing = 1;
+            p.riding = null; p.onGround = true; p.bub = false; p.bubT = 0; p.edgeT = 0;
+        }
+
+        private void clearInput() { for (P p : pl) { p.left = p.right = p.jumpHeld = false; } }
+
+        private boolean two() { return pl[1].active; }
+
+        /** 站着（没在泡泡里）的玩家。 */
+        private boolean up(P p) { return p.active && !p.bub; }
+
+        private P mate(P p) { return pl[1 - p.id]; }
+
         private void startLevel(int n) {
             level = n;
             buildLevel(n);
             lives = maxLives; coins = 0; stomps = 0; score = 0; shownScore = 0; newRecord = false;
-            invuln = 0; respawnT = 0; bits.clear(); pops.clear(); hurtT = 9;
-            left = right = jumpHeld = false; buffer = 0;
+            bits.clear(); pops.clear();
+            for (P p : pl) { p.invuln = 0; p.respawnT = 0; p.hurtT = 9; p.buffer = 0; p.bubPopT = 9; }
+            pl[0].active = true;
+            clearInput();
             best = bestOf(n);
             state = PLAY;
             sound(Sfx.START);
             if (musicOn && music != null) { music.restart(); music.setSpeed(1f); }
+        }
+
+        private void join(P p) {
+            P a = pl[0];
+            p.active = true;
+            float x = Math.max(cam + 80, Math.min(cam + W - 80, a.px - 50));
+            if (up(a) && a.onGround) placeAt(p, x, a.py); else { placeAt(p, x, 0); bubble(p); }
+            p.invuln = 1.2f; p.respawnT = 0; p.hurtT = 9; p.buffer = 0;
+            p.left = p.right = p.jumpHeld = false;
+            pop(p.px, p.py - 130, "2P 来啦！", PCOL[1], 50);
+            sparks(p.px, p.py - 40, 12, Color.rgb(255, 205, 210));
+            sound(Sfx.CHECK);
         }
 
         private void gameOver() {
@@ -323,7 +375,7 @@ public class HopActivity extends Activity {
             sound(Sfx.OVER);
         }
 
-        private void win() {
+        private void win(P who) {
             state = WIN; winT = 0; cardT = -1.3f;
             score += 200 + lives * 50;
             scorePulse = 1;
@@ -337,11 +389,13 @@ public class HopActivity extends Activity {
             if (music != null) music.pause();
             sound(Sfx.WIN);
             for (int i = 0; i < 40; i++) confetti();
+            P m = mate(who);   // 同伴坐泡泡飞到旗子旁边
+            if (m.active && !m.bub) bubble(m);
         }
 
         void onLeave() {
             hidden = true;
-            left = right = jumpHeld = false;
+            clearInput();
             if (state == PLAY) { state = PAUSE; cardT = 0; }
             if (music != null) music.pause();
         }
@@ -355,7 +409,7 @@ public class HopActivity extends Activity {
         boolean back() {
             if (state == PLAY) {
                 state = PAUSE; cardT = 0;
-                left = right = jumpHeld = false;
+                clearInput();
                 if (music != null) music.pause();
                 sound(Sfx.CLICK);
                 return false;
@@ -364,7 +418,7 @@ public class HopActivity extends Activity {
             return true;
         }
 
-        private void toTitle() { state = TITLE; cardT = 0; buildLevel(level); }
+        private void toTitle() { state = TITLE; cardT = 0; pl[1].active = false; buildLevel(level); }
 
         private static boolean isOk(int k) {
             return k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_NUMPAD_ENTER
@@ -372,26 +426,35 @@ public class HopActivity extends Activity {
                     || k == KeyEvent.KEYCODE_BUTTON_X || k == KeyEvent.KEYCODE_BUTTON_Y;
         }
 
-        boolean keyUp(int k) {
-            if (k == KeyEvent.KEYCODE_DPAD_LEFT) { left = false; return true; }
-            if (k == KeyEvent.KEYCODE_DPAD_RIGHT) { right = false; return true; }
-            if (isOk(k) || k == KeyEvent.KEYCODE_DPAD_UP) { jumpHeld = false; return true; }
+        private P who(boolean pad) { return pl[pad == p1Pad ? 0 : 1]; }
+
+        boolean keyUp(int k, boolean pad) {
+            P p = who(pad);
+            if (k == KeyEvent.KEYCODE_DPAD_LEFT) { p.left = false; return true; }
+            if (k == KeyEvent.KEYCODE_DPAD_RIGHT) { p.right = false; return true; }
+            if (isOk(k) || k == KeyEvent.KEYCODE_DPAD_UP) { p.jumpHeld = false; return true; }
             return false;
         }
 
-        boolean keyDown(int k, int repeat) {
+        boolean keyDown(int k, int repeat, boolean pad) {
             if (state == PLAY) {
-                if (k == KeyEvent.KEYCODE_DPAD_LEFT) { left = true; return true; }
-                if (k == KeyEvent.KEYCODE_DPAD_RIGHT) { right = true; return true; }
-                if (isOk(k) || k == KeyEvent.KEYCODE_DPAD_UP) {
-                    if (repeat == 0) { buffer = 0.13f; jumpHeld = true; }   // 跳跃缓冲：落地前一点点按也算
+                P p = who(pad);
+                boolean jump = isOk(k) || k == KeyEvent.KEYCODE_DPAD_UP;
+                if (!p.active) {   // 另一个设备：按 A / OK 加入
+                    if (jump && repeat == 0) join(p);
+                    return jump || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_DPAD_DOWN;
+                }
+                if (k == KeyEvent.KEYCODE_DPAD_LEFT) { p.left = true; return true; }
+                if (k == KeyEvent.KEYCODE_DPAD_RIGHT) { p.right = true; return true; }
+                if (jump) {
+                    if (repeat == 0) { p.buffer = 0.13f; p.jumpHeld = true; }   // 跳跃缓冲：落地前一点点按也算
                     return true;
                 }
                 return k == KeyEvent.KEYCODE_DPAD_DOWN;
             }
             if (repeat > 0) return true;
             if (isOk(k)) {
-                if (state == TITLE) startLevel(level);
+                if (state == TITLE) { p1Pad = pad; startLevel(level); }
                 else if (state == PAUSE) {
                     state = PLAY; lastFrame = 0; sound(Sfx.CLICK);
                     if (musicOn && music != null) music.resume();
@@ -461,7 +524,8 @@ public class HopActivity extends Activity {
             cardT = Math.min(1, cardT + dt / 0.4f);
             shownScore += (score - shownScore) * Math.min(1, dt * 10);
             if (Math.abs(score - shownScore) < 0.5f) shownScore = score;
-            hurtT += dt;
+            joinPulse += dt;
+            for (P p : pl) { p.hurtT += dt; p.bubPopT += dt; }
             updateCharacters(dt);
             if (state == TITLE || state == PLAY || state == WIN) for (Ent e : ents) e.t += dt;
 
@@ -471,52 +535,124 @@ public class HopActivity extends Activity {
                 float maxCam = cols * T - W;
                 float k = (float) (0.5 - 0.5 * Math.cos(titleCam / Math.max(200, maxCam) * Math.PI));
                 cam = k * maxCam;
-                runPhase += dt * 3;
+                for (P p : pl) p.runPhase += dt * 3;
                 return;
             }
             if (state == PAUSE || state == OVER) return;
             if (state == WIN) {
                 winT += dt;
                 if (random.nextFloat() < dt * 8) confetti();
-                vx += (0 - vx) * Math.min(1, dt * 6);
-                if (onGround && winT > 0.4f && ((int) (winT / 0.7f)) != ((int) ((winT - dt) / 0.7f))) { vy = -700; onGround = false; hero.jump(0.8f); }   // 高兴地蹦
                 updatePlatforms(dt);
-                physics(dt, 0);
+                for (P p : pl) {
+                    if (!p.active) continue;
+                    if (p.bub) { updateBubble(p, dt); continue; }
+                    p.vx += (0 - p.vx) * Math.min(1, dt * 6);
+                    float wt = winT + p.id * 0.35f;   // 两个人错开一点蹦
+                    if (p.onGround && wt > 0.4f && ((int) (wt / 0.7f)) != ((int) ((wt - dt) / 0.7f))) { p.vy = -700; p.onGround = false; p.hero.jump(0.8f); }   // 高兴地蹦
+                    physics(p, dt, 0);
+                }
                 updateCam(dt);
                 return;
             }
 
             updatePlatforms(dt);
             updateEnemies(dt);
-            invuln = Math.max(0, invuln - dt);
-            respawnT += dt;
-            buffer -= dt;
-            int dir = (right ? 1 : 0) - (left ? 1 : 0);
-            if (dir != 0) facing = dir;
-            float target = dir * runMax;
-            float a = onGround ? (dir != 0 ? 2600 : 3000) : 1700;   // 速度缓动：按住加速，松开滑一小段
-            if (vx < target) vx = Math.min(target, vx + a * dt); else if (vx > target) vx = Math.max(target, vx - a * dt);
-            coyote = onGround ? 0.1f : coyote - dt;   // 离开平台后 0.1 秒内还能起跳
-            if (buffer > 0 && coyote > 0) {
-                vy = -JUMP_V; onGround = false; coyote = 0; buffer = 0; riding = null;
-                hero.jump(1);
-                dust(px, py, 5);
-                sound(Sfx.JUMP);
-            }
-            physics(dt, 1);
-            if (onGround) runPhase += Math.abs(vx) * dt / 26;
+            for (P p : pl) {
+                if (!p.active || state != PLAY) continue;
+                p.invuln = Math.max(0, p.invuln - dt);
+                p.respawnT += dt;
+                p.buffer -= dt;
+                if (p.bub) { updateBubble(p, dt); continue; }
+                int dir = (p.right ? 1 : 0) - (p.left ? 1 : 0);
+                if (dir != 0) p.facing = dir;
+                float target = dir * runMax;
+                float a = p.onGround ? (dir != 0 ? 2600 : 3000) : 1700;   // 速度缓动：按住加速，松开滑一小段
+                if (p.vx < target) p.vx = Math.min(target, p.vx + a * dt); else if (p.vx > target) p.vx = Math.max(target, p.vx - a * dt);
+                p.coyote = p.onGround ? 0.1f : p.coyote - dt;   // 离开平台后 0.1 秒内还能起跳
+                if (p.buffer > 0 && p.coyote > 0) {
+                    p.vy = -JUMP_V; p.onGround = false; p.coyote = 0; p.buffer = 0; p.riding = null;
+                    p.hero.jump(1);
+                    dust(p.px, p.py, 5);
+                    sound(Sfx.JUMP);
+                }
+                physics(p, dt, 1);
+                if (p.onGround) p.runPhase += Math.abs(p.vx) * dt / 26;
 
-            collectCoins();
-            touchEnts();
-            if (state != PLAY) return;
-            if (py > ROWS * T + 140) fellInPit();
+                collectCoins(p);
+                touchEnts(p);
+                if (state != PLAY) return;
+                if (p.py > ROWS * T + 140) fellInPit(p);
+                if (state != PLAY) return;
+            }
+            // 双人：一个人顶在屏幕边上跑了一会儿，落在后面的那个坐泡泡跟上来
+            if (two()) for (P p : pl) {
+                if (p.edgeT > 1.3f && up(mate(p))) {
+                    p.edgeT = 0;
+                    bubble(mate(p));
+                    pop(mate(p).px, mate(p).py - 120, "跟上来～", PCOL[mate(p).id], 40);
+                }
+            }
             updateCam(dt);
         }
 
         private void updateCam(float dt) {
-            float look = vx * 0.35f;
-            float target = Math.max(0, Math.min(cols * T - W, px - W * 0.4f + look));
+            float target;
+            P a = pl[0], b = pl[1];
+            if (up(a) && up(b)) target = (a.px + b.px) / 2 - W * 0.5f;   // 双人：镜头跟着两个人中间
+            else {
+                P f = up(b) && !up(a) ? b : a;
+                target = f.px - W * 0.4f + (two() ? 0 : f.vx * 0.35f);
+            }
+            target = Math.max(0, Math.min(cols * T - W, target));
             cam += (target - cam) * Math.min(1, dt * 5);   // 镜头平滑跟随
+        }
+
+        // ------------------------------------------------------------ 泡泡
+
+        private void bubble(P p) {
+            p.bub = true; p.bubT = 0;
+            p.vx = 0; p.vy = 0; p.onGround = false; p.riding = null; p.buffer = 0;
+            p.left = p.right = p.jumpHeld = false;
+            if (p.py > H - 80) p.py = H - 80;   // 掉进坑里：从屏幕底下冒出来
+            p.px = Math.max(cam + 60, Math.min(cam + W - 60, p.px));
+            p.hurtT = 9;
+        }
+
+        /** 泡泡先往上飘，再缓缓飘到同伴头顶（过关时飘到旗子旁边），然后啵地一下冒出来。 */
+        private void updateBubble(P p, float dt) {
+            p.bubT += dt;
+            P m = mate(p);
+            float tx, ty;
+            boolean canPop;
+            if (state == WIN) { tx = goalX - 70 - p.id * 10; ty = goalY - 70; canPop = p.bubT > 1.2f; }
+            else if (up(m)) { tx = m.px - m.facing * 50; ty = m.py - 120; canPop = p.bubT > (baby ? 2.2f : 2.8f) && m.onGround; }
+            else { tx = p.px; ty = Math.min(p.py, H * 0.45f); canPop = false; }   // 两个都在泡泡里：先等着（另一处会处理）
+            if (p.bubT < 0.5f) p.py -= 260 * dt * (1 - p.bubT / 0.5f);   // 先往上一冒
+            else {
+                float k = Math.min(1, dt * 2.4f);
+                p.px += (tx - p.px) * k;
+                p.py += (ty + (float) Math.sin(p.bubT * 3) * 10 - p.py) * k;
+            }
+            if (canPop && Math.abs(p.px - tx) < 40 && Math.abs(p.py - ty) < 50) {
+                if (state == WIN) popBubble(p, tx, goalY);
+                else {   // 冒在同伴身后一点点（那里有地面才行，不然就冒在同伴脚下）
+                    float x = m.px - m.facing * 46;
+                    int row = (int) (m.py / T);
+                    boolean ok = m.riding == null && floorAt((int) ((x - HW) / T), row) && floorAt((int) ((x + HW) / T), row)
+                            && !solid((int) ((x - HW) / T), row - 1) && !solid((int) ((x + HW) / T), row - 1);
+                    popBubble(p, ok ? x : m.px, m.py);
+                }
+            }
+        }
+
+        private void popBubble(P p, float x, float y) {
+            p.bub = false; p.bubPopT = 0;
+            p.px = p.safeX = x; p.py = p.safeY = y; p.vx = 0; p.vy = -380; p.onGround = false; p.riding = null;
+            p.respawnT = 0.2f; p.invuln = 1.4f;
+            p.hero.jump(1);
+            sparks(x, y - 60, 14, Color.rgb(179, 229, 252));
+            pop(x, y - 140, "啵！", Color.WHITE, 46);
+            sound(Sfx.SPRING);
         }
 
         private void updatePlatforms(float dt) {
@@ -552,34 +688,42 @@ public class HopActivity extends Activity {
         }
 
         /** 移动小团子并处理和地形、平台的碰撞。 */
-        private void physics(float dt, int mode) {
-            prevPy = py;
-            if (riding != null) { px += riding.dx; py += riding.dy; }
+        private void physics(P p, float dt, int mode) {
+            p.prevPy = p.py;
+            if (p.riding != null) { p.px += p.riding.dx; p.py += p.riding.dy; }
             float gmul = 1;
-            if (vy < 0 && !jumpHeld && mode == 1) gmul = 2.5f;              // 早松手：跳得矮
-            else if (Math.abs(vy) < 140 && jumpHeld) gmul = 0.6f;           // 最高点稍微停一下，好控制
-            vy = Math.min(MAX_FALL, vy + GRAV * gmul * dt);
+            if (p.vy < 0 && !p.jumpHeld && mode == 1) gmul = 2.5f;              // 早松手：跳得矮
+            else if (Math.abs(p.vy) < 140 && p.jumpHeld) gmul = 0.6f;           // 最高点稍微停一下，好控制
+            p.vy = Math.min(MAX_FALL, p.vy + GRAV * gmul * dt);
             // 横向
-            px += vx * dt;
-            float top = py - PH + 2, bot = py - 2;
+            float oldPx = p.px;
+            p.px += p.vx * dt;
+            if (mode == 1 && up(mate(p))) {   // 双人：不能跑出屏幕，顶在边上记个时（太久了就把落后的同伴用泡泡带过来）
+                float lo = cam + 40, hi = cam + W - 40;
+                boolean push = false;
+                if (p.px > hi && p.vx > 0) { p.px = Math.max(hi, oldPx); push = p.right; }
+                else if (p.px < lo && p.vx < 0) { p.px = Math.min(lo, oldPx); push = p.left; }
+                p.edgeT = push ? p.edgeT + dt : 0;
+            } else p.edgeT = 0;
+            float top = p.py - PH + 2, bot = p.py - 2;
             int r0 = (int) Math.floor(top / T), r1 = (int) Math.floor(bot / T);
-            if (vx > 0) {
-                int c = (int) Math.floor((px + HW) / T);
-                for (int r = r0; r <= r1; r++) if (solid(c, r)) { px = c * T - HW - 0.01f; vx = 0; break; }
-            } else if (vx < 0) {
-                int c = (int) Math.floor((px - HW) / T);
-                for (int r = r0; r <= r1; r++) if (solid(c, r)) { px = (c + 1) * T + HW + 0.01f; vx = 0; break; }
+            if (p.vx > 0) {
+                int c = (int) Math.floor((p.px + HW) / T);
+                for (int r = r0; r <= r1; r++) if (solid(c, r)) { p.px = c * T - HW - 0.01f; p.vx = 0; break; }
+            } else if (p.vx < 0) {
+                int c = (int) Math.floor((p.px - HW) / T);
+                for (int r = r0; r <= r1; r++) if (solid(c, r)) { p.px = (c + 1) * T + HW + 0.01f; p.vx = 0; break; }
             }
             // 纵向
-            float old = py;
-            py += vy * dt;
-            boolean was = onGround;
-            float impact = vy;
-            onGround = false;
-            riding = null;
-            int cl = (int) Math.floor((px - HW + 1) / T), cr = (int) Math.floor((px + HW - 1) / T);
-            if (vy >= 0) {
-                int ra = (int) Math.floor(old / T), rb = (int) Math.floor(py / T);
+            float old = p.py;
+            p.py += p.vy * dt;
+            boolean was = p.onGround;
+            float impact = p.vy;
+            p.onGround = false;
+            p.riding = null;
+            int cl = (int) Math.floor((p.px - HW + 1) / T), cr = (int) Math.floor((p.px + HW - 1) / T);
+            if (p.vy >= 0) {
+                int ra = (int) Math.floor(old / T), rb = (int) Math.floor(p.py / T);
                 float land = Float.MAX_VALUE;
                 for (int r = Math.max(0, ra); r <= rb && r < ROWS; r++) {
                     if (r * T < old - 0.5f) continue;
@@ -590,35 +734,35 @@ public class HopActivity extends Activity {
                 Ent best = null;
                 for (Ent e : ents) {
                     if (e.kind != PLAT_H && e.kind != PLAT_V) continue;
-                    if (px + HW < e.x || px - HW > e.x + e.w) continue;
-                    if (old <= e.y + 0.5f && py >= e.y && e.y < land) { land = e.y; best = e; }
+                    if (p.px + HW < e.x || p.px - HW > e.x + e.w) continue;
+                    if (old <= e.y + 0.5f && p.py >= e.y && e.y < land) { land = e.y; best = e; }
                 }
                 if (land != Float.MAX_VALUE) {
-                    py = land; vy = 0; onGround = true; riding = best;
+                    p.py = land; p.vy = 0; p.onGround = true; p.riding = best;
                     if (!was && impact > 350) {
-                        hero.land(Math.min(1.5f, 0.5f + impact / 1600f));
-                        dust(px, py, 4);
+                        p.hero.land(Math.min(1.5f, 0.5f + impact / 1600f));
+                        dust(p.px, p.py, 4);
                         if (impact > 700) sound(Sfx.LAND);
                     }
                 }
             } else {
-                float head = py - PH;
+                float head = p.py - PH;
                 int r = (int) Math.floor(head / T);
                 boolean hit = false;
                 for (int c = cl; c <= cr; c++) if (solid(c, r) && r >= 0) hit = true;
-                if (hit) { py = (r + 1) * T + PH; vy = 0; }
+                if (hit) { p.py = (r + 1) * T + PH; p.vy = 0; }
             }
-            if (px < HW) px = HW;
+            if (p.px < HW) p.px = HW;
             // 记下最后站稳的地方（宝宝模式掉坑后从这里回来）
-            if (onGround && riding == null) {
-                int row = (int) (py / T);
-                if (floorAt(cl, row) && floorAt(cr, row)) { safeX = px; safeY = py; }
+            if (p.onGround && p.riding == null) {
+                int row = (int) (p.py / T);
+                if (floorAt(cl, row) && floorAt(cr, row)) { p.safeX = p.px; p.safeY = p.py; }
             }
         }
 
-        private void collectCoins() {
-            int cl = (int) Math.floor((px - HW) / T), cr = (int) Math.floor((px + HW) / T);
-            int r0 = (int) Math.floor((py - PH) / T), r1 = (int) Math.floor((py - 1) / T);
+        private void collectCoins(P p) {
+            int cl = (int) Math.floor((p.px - HW) / T), cr = (int) Math.floor((p.px + HW) / T);
+            int r0 = (int) Math.floor((p.py - PH) / T), r1 = (int) Math.floor((p.py - 1) / T);
             for (int r = Math.max(0, r0); r <= r1 && r < ROWS; r++)
                 for (int c = Math.max(0, cl); c <= cr && c < cols; c++)
                     if (g[r][c] == 'o') {
@@ -629,34 +773,34 @@ public class HopActivity extends Activity {
                     }
         }
 
-        private void touchEnts() {
-            float old = prevPy;
+        private void touchEnts(P p) {
+            float old = p.prevPy;
             for (int i = 0; i < ents.size(); i++) {
                 Ent e = ents.get(i);
                 switch (e.kind) {
                     case ENEMY: {
                         if (e.dieT >= 0) break;
-                        if (Math.abs(px - e.x) > HW + e.w / 2 - 4 || py < e.y - e.h || py - PH > e.y) break;
-                        if (vy > 0 && old <= e.y - e.h + 22) {   // 从上面踩
+                        if (Math.abs(p.px - e.x) > HW + e.w / 2 - 4 || p.py < e.y - e.h || p.py - PH > e.y) break;
+                        if (p.vy > 0 && old <= e.y - e.h + 22) {   // 从上面踩
                             e.dieT = 0;
                             e.bug.hurt();
                             stomps++; score += 50; scorePulse = 1;
-                            vy = jumpHeld ? -1000 : -720; onGround = false; hero.jump(0.7f);
+                            p.vy = p.jumpHeld ? -1000 : -720; p.onGround = false; p.hero.jump(0.7f);
                             pop(e.x, e.y - e.h - 30, "+50", Color.rgb(178, 255, 89), 46);
                             sound(Sfx.STOMP);
-                        } else if (invuln <= 0 && respawnT > 0.6f) hurt(e.x);
+                        } else if (p.invuln <= 0 && p.respawnT > 0.6f) hurt(p, e.x);
                         break;
                     }
                     case SPRING: {
                         float st = e.y - e.h;
-                        if (vy > 0 && Math.abs(px - e.x) < HW + e.w / 2 && py >= st && old <= st + 24) {
-                            py = st; vy = -SPRING_V; onGround = false; riding = null; e.t = 0; hero.jump(1.3f);
+                        if (p.vy > 0 && Math.abs(p.px - e.x) < HW + e.w / 2 && p.py >= st && old <= st + 24) {
+                            p.py = st; p.vy = -SPRING_V; p.onGround = false; p.riding = null; e.t = 0; p.hero.jump(1.3f);
                             sound(Sfx.SPRING);
                         }
                         break;
                     }
                     case CHECK:
-                        if (!e.on && px > e.x - 10) {
+                        if (!e.on && p.px > e.x - 10) {
                             e.on = true; e.t = 0; checkX = e.x; checkY = e.y;
                             pop(e.x, e.y - 200, "存档啦！", Color.rgb(129, 212, 250), 42);
                             sparks(e.x, e.y - 150, 10, Color.rgb(129, 212, 250));
@@ -664,33 +808,41 @@ public class HopActivity extends Activity {
                         }
                         break;
                     case GOAL:
-                        if (px > e.x - 14) { e.on = true; e.t = 0; win(); return; }
+                        if (p.px > e.x - 14) { e.on = true; e.t = 0; win(p); return; }
                         break;
                 }
             }
         }
 
-        private void hurt(float fromX) {
+        private void hurt(P p, float fromX) {
+            if (up(mate(p))) {   // 双人：同伴还站着，就不扣心，变成泡泡飘过去
+                p.hero.hurt(); shake = 0.2f;
+                sound(Sfx.HURT);
+                sparks(p.px, p.py - 40, 8, Color.rgb(255, 205, 210));
+                bubble(p);
+                return;
+            }
             lives--; heartPulse = 1; shake = 0.35f;
-            hero.hurt(); hurtT = 0;
-            invuln = baby ? 2.4f : 1.6f;
-            vx = (px < fromX ? -1 : 1) * 320; vy = -600; onGround = false; riding = null;
+            p.hero.hurt(); p.hurtT = 0;
+            p.invuln = baby ? 2.4f : 1.6f;
+            p.vx = (p.px < fromX ? -1 : 1) * 320; p.vy = -600; p.onGround = false; p.riding = null;
             sound(Sfx.HURT);
             if (lives <= 0) { lives = 0; gameOver(); }
         }
 
-        private void fellInPit() {
+        private void fellInPit(P p) {
             sound(Sfx.FALL);
+            if (up(mate(p))) { bubble(p); return; }   // 双人：同伴还站着，坐泡泡回来
             if (baby) {   // 宝宝模式：不扣心，从刚才站稳的地方回来
-                px = safeX; py = safeY;
-                pop(px, py - 120, "没关系～", Color.rgb(255, 205, 210), 46);
+                p.px = p.safeX; p.py = p.safeY;
+                pop(p.px, p.py - 120, "没关系～", Color.rgb(255, 205, 210), 46);
             } else {
                 lives--; heartPulse = 1;
                 if (lives <= 0) { lives = 0; gameOver(); return; }
-                px = checkX; py = checkY;
+                p.px = checkX; p.py = checkY;
             }
-            vx = 0; vy = 0; onGround = true; riding = null; respawnT = 0; invuln = 1.2f;
-            cam = Math.max(0, Math.min(cols * T - W, px - W * 0.4f));
+            p.vx = 0; p.vy = 0; p.onGround = true; p.riding = null; p.respawnT = 0; p.invuln = 1.2f;
+            cam = Math.max(0, Math.min(cols * T - W, p.px - W * 0.4f));
         }
 
         private Bit bit() {
@@ -755,16 +907,20 @@ public class HopActivity extends Activity {
 
         private void updateCharacters(float dt) {
             // 小团子：按状态换动作
-            if (state == WIN) hero.pose = Toon.HAPPY;
-            else if (hurtT < 0.5f) hero.pose = Toon.HURT;
-            else if (!onGround) hero.pose = vy < 0 ? Toon.JUMP : Toon.FALL;
-            else if (Math.abs(vx) > 300) hero.pose = Toon.RUN;
-            else if (Math.abs(vx) > 30) hero.pose = Toon.WALK;
-            else hero.pose = Toon.IDLE;
-            hero.walkSpeed = Math.max(0.5f, Math.abs(vx) / 300f);
-            hero.face = facing;
-            hero.lookFront = state == WIN;
-            hero.update(dt);
+            for (P p : pl) {
+                Critter hero = p.hero;
+                if (p.bub) hero.pose = Toon.HAPPY;
+                else if (state == WIN) hero.pose = Toon.HAPPY;
+                else if (p.hurtT < 0.5f) hero.pose = Toon.HURT;
+                else if (!p.onGround) hero.pose = p.vy < 0 ? Toon.JUMP : Toon.FALL;
+                else if (Math.abs(p.vx) > 300) hero.pose = Toon.RUN;
+                else if (Math.abs(p.vx) > 30) hero.pose = Toon.WALK;
+                else hero.pose = Toon.IDLE;
+                hero.walkSpeed = Math.max(0.5f, Math.abs(p.vx) / 300f);
+                hero.face = p.facing;
+                hero.lookFront = state == WIN || p.bub;
+                hero.update(dt);
+            }
             for (Ent e : ents) {
                 if (e.bug == null) continue;
                 e.bug.pose = e.dieT >= 0 ? Toon.HURT : Toon.WALK;
@@ -776,7 +932,10 @@ public class HopActivity extends Activity {
             heroMascot.lookFront = true;
             bugMascot.pose = state == PAUSE ? Toon.SLEEP : state == WIN ? Toon.HAPPY : Toon.IDLE;
             bugMascot.face = -1;
+            hero2Mascot.pose = heroMascot.pose == Toon.SAD ? Toon.IDLE : heroMascot.pose;
+            hero2Mascot.lookFront = true;
             heroMascot.update(dt);
+            hero2Mascot.update(dt);
             bugMascot.update(dt);
         }
 
@@ -789,7 +948,7 @@ public class HopActivity extends Activity {
             drawBackground(c, w, h);
             drawTiles(c);
             for (Ent e : ents) drawEnt(c, e);
-            if (state != TITLE) drawHero(c);
+            if (state != TITLE) { drawHero(c, pl[1]); drawHero(c, pl[0]); }
             for (Bit b : bits) {
                 int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
                 if (b.star) {
@@ -1020,10 +1179,41 @@ public class HopActivity extends Activity {
         }
 
         /** 小团子。原点在脚底中间。 */
-        private void drawHero(Canvas c) {
-            if (invuln > 0 && ((int) (invuln * 12)) % 2 == 0) return;   // 受伤后闪烁
-            float appear = respawnT < 0.45f ? easeOutBack(clamp01(respawnT / 0.45f)) : 1;
-            hero.draw(c, WX(px), Y(py), 82 * s * appear);
+        private void drawHero(Canvas c, P p) {
+            if (!p.active) return;
+            if (p.bub) { drawBubble(c, p); return; }
+            boolean blink = p.invuln > 0 && ((int) (p.invuln * 12)) % 2 == 0;   // 受伤后闪烁
+            if (!blink) {
+                float appear = p.respawnT < 0.45f ? easeOutBack(clamp01(p.respawnT / 0.45f)) : 1;
+                p.hero.draw(c, WX(p.px), Y(p.py), 82 * s * appear);
+            }
+            if (two()) ui.label(c, p.id == 0 ? "1P" : "2P", p.px - cam, p.py - 96, 28, PCOL[p.id], Color.WHITE, Paint.Align.CENTER);
+        }
+
+        /** 泡泡：半透明大圆 + 高光，小团子缩在里面，泡泡一胀一缩（缓动）。刚冒出来时用 easeOutBack 胀大。 */
+        private void drawBubble(Canvas c, P p) {
+            float grow = easeOutBack(clamp01(p.bubT / 0.4f));
+            float wob = (float) Math.sin(p.bubT * 5) * 0.05f;
+            float r = 66 * grow, cx = WX(p.px), cy = Y(p.py - 50);
+            c.save();
+            c.scale(1 + wob, 1 - wob, cx, cy);
+            p.hero.draw(c, cx, cy + 34 * s * grow, 62 * s * grow);
+            paint.setColor(Color.argb(70, 179, 229, 252));
+            c.drawCircle(cx, cy, r * s, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(5 * s);
+            paint.setColor(Color.argb(200, 255, 255, 255));
+            c.drawCircle(cx, cy, r * s, paint);
+            paint.setColor(PCOL[p.id] & 0x00FFFFFF | 0xB0000000);
+            paint.setStrokeWidth(3 * s);
+            c.drawCircle(cx, cy, (r - 6) * s, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.argb(210, 255, 255, 255));
+            rect.set(cx - r * 0.62f * s, cy - r * 0.7f * s, cx - r * 0.18f * s, cy - r * 0.42f * s);
+            c.drawOval(rect, paint);
+            c.drawCircle(cx + r * 0.45f * s, cy + r * 0.4f * s, 5 * s * grow, paint);
+            c.restore();
+            ui.label(c, p.id == 0 ? "1P" : "2P", p.px - cam, p.py - 50 - r - 14, 28, PCOL[p.id], Color.WHITE, Paint.Align.CENTER);
         }
 
         // ------------------------------------------------------------ HUD 和卡片
@@ -1034,6 +1224,12 @@ public class HopActivity extends Activity {
             ui.pill(c, 275, 26, 310, "⭐", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
             ui.pill(c, 600, 26, 290, "💰", coins + "/" + coinTotal, 0xFFFFB300, coinPulse);
             ui.pill(c, W - 30 - 220, 26, 220, "❤", "命 " + lives, 0xFFFF5C8A, heartPulse);
+            // 2P：没加入时一个轻轻跳的「按 A 加入」提示，加入后变成红色 2P 胶囊（宽度固定）
+            if (two()) ui.pill(c, W - 30 - 220 - 16 - 250, 26, 250, null, "2P 一起玩", PCOL[1], 0);
+            else if (state == PLAY) {
+                float jp = joinPulse % 1.6f;
+                ui.pill(c, W - 30 - 220 - 16 - 330, 26, 330, null, p1Pad ? "遥控器按 OK 加入" : "手柄按 A 加入", 0xFF7E8CE0, jp < 0.5f ? jp / 0.5f : 0);
+            }
             if (baby) ui.pill(c, 30, 104, 290, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
@@ -1058,7 +1254,7 @@ public class HopActivity extends Activity {
                 l1 = "拿到 " + coins + " 个金币 · 踩了 " + stomps + " 只小豆虫"; hint = "真棒，按 OK 再来一次吧！";
             } else {
                 boolean last = level + 1 >= LEVELS;
-                title = last ? "全部通关啦！" : "过关啦！"; tc = 0xFFFF9800; accent = 0xFFFFB300;
+                title = last ? "全部通关啦！" : two() ? "一起过关啦！" : "过关啦！"; tc = 0xFFFF9800; accent = 0xFFFFB300;
                 sub = score + " 分" + (newRecord ? " · 新纪录！" : "");
                 l1 = "金币 " + coins + "/" + coinTotal + " · 踩了 " + stomps + " 只小豆虫";
                 starsShown = earnedStars;
@@ -1066,14 +1262,18 @@ public class HopActivity extends Activity {
                 hint = last ? "太厉害了！按 OK 回到开始" : "按 OK 去下一关";
             }
             ui.beginCard(c, Math.max(0, cardT) * 0.4f, 1000, 600, accent);
-            heroMascot.draw(c, ui.X(380), ui.Y(420), 150 * ui.s);
+            if (two()) {
+                heroMascot.draw(c, ui.X(330), ui.Y(420), 130 * ui.s);
+                hero2Mascot.draw(c, ui.X(440), ui.Y(440), 130 * ui.s);
+            } else heroMascot.draw(c, ui.X(380), ui.Y(420), 150 * ui.s);
             bugMascot.draw(c, ui.X(1220), ui.Y(420), 120 * ui.s);
             ui.title(c, title, 800, 272, 76, tc);
             ui.center(c, sub, 800, 338, 40, 0xFFFF9800);
             if (starsShown >= 0) ui.stars(c, 800, 425, starsShown, 3, starT);
             ui.center(c, l1, 800, starsShown >= 0 ? 510 : 440, 30, 0xFF6D5A63);
             ui.button(c, 800, 590, 500, 86, hint, 0xFF4CAF50, 1);
-            ui.hints(c, 690, "▲ 音乐：" + (musicOn ? "开" : "关"), "▼ 音效：" + (soundOn ? "开" : "关"));
+            if (state == TITLE) ui.hints(c, 690, "另一个人进游戏后按 A 加入", "▲ 音乐：" + (musicOn ? "开" : "关"), "▼ 音效：" + (soundOn ? "开" : "关"));
+            else ui.hints(c, 690, "▲ 音乐：" + (musicOn ? "开" : "关"), "▼ 音效：" + (soundOn ? "开" : "关"));
             ui.endCard(c);
         }
     }

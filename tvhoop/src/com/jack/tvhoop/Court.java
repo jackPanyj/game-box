@@ -52,6 +52,9 @@ final class Court {
 
     boolean moving() { return LV[level][2] > 0; }
 
+    /** 这一关篮架（含底座）最右能到哪里：双人模式按它把半场缩放到半个屏幕。 */
+    float rightEdge() { return LV[level][0] + LV[level][2] + rimW + 14 + 40 + 74; }
+
     /** 按当前篮筐位置估算刚好进的出手速度。 */
     float perfectSpeed(float t) {
         hoopAt(t, hp);

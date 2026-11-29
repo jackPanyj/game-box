@@ -31,6 +31,9 @@ import java.util.Random;
  * 每队 5 球，提前分出胜负就结束；5 球打平就一球一球地决胜。
  * 返回 / B / Start 暂停，暂停时再按返回退出。
  * 宝宝模式（KidCare.baby()）：瞄准圈和力量条晃得慢、瞄准圈不会跑出球门、电脑门将更常扑错、电脑射门更常偏、我们扑救范围更大，战绩单独记。
+ * 双人：开始卡片上 ◀ ▶ 选「两个人」，或者手柄（第二台手机）按 A 直接加入。1P 蓝熊（遥控器），2P 红狐（手柄），
+ * 每轮一个踢一个守、下一脚交换。踢的人 ◀ OK ▶ 选方向、再按 OK 定力量；守的人 ◀ OK ▶ 选扑哪边。
+ * 两个人都按好了才一起揭晓（画面上只显示「✓ 好了」，不露方向）。五轮比进球，平了一球一球决胜；宝宝模式五轮平了就算平局。
  */
 public class PenaltyActivity extends Activity {
     private GameView game;
@@ -58,6 +61,13 @@ public class PenaltyActivity extends Activity {
         game.onReturn();
     }
 
+    /** 手柄 / 第二台手机发来的键算 2P（照抄 tvsnow）。 */
+    private static boolean fromPad(KeyEvent e) {
+        int s = e.getSource();
+        return (s & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
@@ -65,7 +75,7 @@ public class PenaltyActivity extends Activity {
             if (event.getRepeatCount() == 0 && game.back()) finish();
             return true;
         }
-        if (game.keyDown(keyCode, event.getRepeatCount())) return true;
+        if (game.keyDown(keyCode, event.getRepeatCount(), fromPad(event))) return true;
         return super.onKeyDown(keyCode, event);
     }
 
@@ -81,7 +91,7 @@ public class PenaltyActivity extends Activity {
             if (Math.abs(x) < 0.5f && Math.abs(y) < 0.5f) { x = e.getAxisValue(MotionEvent.AXIS_X); y = e.getAxisValue(MotionEvent.AXIS_Y); }
             int dir = -1;
             if (Math.max(Math.abs(x), Math.abs(y)) >= 0.5f) dir = Math.abs(x) > Math.abs(y) ? (x > 0 ? 1 : 3) : (y > 0 ? 2 : 0);
-            if (dir != padDir) { if (dir >= 0) game.keyDown(PAD_KEYS[dir], 0); padDir = dir; }
+            if (dir != padDir) { if (dir >= 0) game.keyDown(PAD_KEYS[dir], 0, true); padDir = dir; }
             return true;
         }
         return super.dispatchGenericMotionEvent(e);
@@ -132,12 +142,44 @@ public class PenaltyActivity extends Activity {
         private int shaderH = -1;
         private final Ui ui = new Ui();
         // 共享角色库：门将 / 射门的 / 卡片吉祥物，小熊和企鹅各一套
-        private final Critter bearK = Critter.bear(), pengK = penguin(), bearS = Critter.bear(), pengS = penguin();
-        private final Critter bearM = Critter.bear(), pengM = penguin();
-        private final Critter[] all = {bearK, pengK, bearS, pengS, bearM, pengM};
+        // 双人时 bear* 换成 1P 蓝熊，peng* 换成 2P 红狐（bear 位 = 1P / 小熊队，peng 位 = 2P / 企鹅队）
+        private final Critter[] solo = {Critter.bear(), penguin(), Critter.bear(), penguin(), Critter.bear(), penguin()};
+        private final Critter[] duo = {blueBear(), redFox(), blueBear(), redFox(), blueBear(), redFox()};
+        private Critter bearK, pengK, bearS, pengS, bearM, pengM;
+        private Critter[] all;
+        static final int BLUE = 0xFF1E88E5, RED = 0xFFE53935;   // 1P 蓝、2P 红（和手机手柄页面一致）
+
+        // 双人
+        private boolean two;
+        private int winner;                       // 双人结算：0 = 1P 赢，1 = 2P 赢，-1 = 平局
+        private int shootStep, shootDir, keepPick = -9;   // 踢的人：0 选方向 1 定力量 2 好了；守的人 -9 = 还没选
+        private float shootDoneT, keepDoneT;      // 「✓ 好了」弹出来的计时
         // 观众：每种衣服颜色 × 肤色预先画成小贴图（同屏 180 个，逐个画太费老电视）
         private final Bitmap[] fans = new Bitmap[12];
         private float fanS = -1;
+
+        private static Critter blueBear() {
+            Critter k = Critter.bear();
+            k.body = 0xFF64A6E8; k.belly = 0xFFE3F0FC; k.inner = 0xFFE3F0FC;
+            k.rebuild();
+            return k;
+        }
+
+        private static Critter redFox() {
+            Critter k = Critter.fox();
+            k.body = 0xFFE5533D;
+            k.rebuild();
+            return k;
+        }
+
+        private void useCast() {
+            Critter[] a = two ? duo : solo;
+            bearK = a[0]; pengK = a[1]; bearS = a[2]; pengS = a[3]; bearM = a[4]; pengM = a[5];
+            all = a;
+            bearK.lookFront = true; pengK.lookFront = true;
+            bearK.shadow = pengK.shadow = false;   // 扑出去时影子留在地上，自己画
+            pengM.face = -1;
+        }
 
         private static Critter penguin() {
             Critter k = Critter.chick();
@@ -156,9 +198,7 @@ public class PenaltyActivity extends Activity {
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
-            bearK.lookFront = true; pengK.lookFront = true;
-            bearK.shadow = pengK.shadow = false;   // 扑出去时影子留在地上，自己画
-            pengM.face = -1;
+            useCast();
             cardMascots();
             setFocusable(true);
         }
@@ -183,6 +223,7 @@ public class PenaltyActivity extends Activity {
             ballX = SPOT_X; ballY = SPOT_Y; ballR = 30; ballRot = 0;
             keeperU = 0; keeperDive = 0; keeperDiveT = 0; keeperDir = 0;
             pressDir = -2; celebrate = 0;
+            shootStep = 0; keepPick = -9; shootDir = 0;
             aimT = random.nextFloat() * 2; powerT = 0;
             sound(Sfx.WHISTLE);
         }
@@ -199,8 +240,13 @@ public class PenaltyActivity extends Activity {
                 if (over != 0 && (pTaken < 5 || cTaken < 5)) decidedEarly = true;
             }
             if (over == 0 && pTaken == cTaken && pTaken >= 5 && pGoals != cGoals) over = pGoals > cGoals ? 1 : 2;
-            if (pTaken >= MAXK - 1 && cTaken >= MAXK - 1 && over == 0) over = pGoals >= cGoals ? 1 : 2;
-            if (over != 0) { endMatch(over == 1); return; }
+            // 双人宝宝模式更宽松：五轮打平就算平局，不用一球一球决胜
+            if (over == 0 && two && baby && pTaken == 5 && cTaken == 5) over = 3;
+            if (pTaken >= MAXK - 1 && cTaken >= MAXK - 1 && over == 0) over = two && pGoals == cGoals ? 3 : pGoals >= cGoals ? 1 : 2;
+            if (over != 0) {
+                if (two) endDuo(over == 1 ? 0 : over == 2 ? 1 : -1); else endMatch(over == 1);
+                return;
+            }
             startKick(!playerShoots);
             if (pTaken == 5 && cTaken == 5 && playerShoots) pop(800, 360, "平局！一球决胜负", 0xFFFF9800, 60);
         }
@@ -224,10 +270,37 @@ public class PenaltyActivity extends Activity {
             cardMascots();
         }
 
-        /** 卡片上的小熊和企鹅：开始开心，暂停睡觉，结算时赢的开心、输的难过。 */
+        /** 双人结算：不记战绩，两个人都夸。 */
+        private void endDuo(int w) {
+            winner = w;
+            state = OVER;
+            cardT = -0.4f;
+            sound(Sfx.WIN);
+            crowdCheer = 1.5f;
+            confetti(140);
+            if (music != null) music.pause();
+            cardMascots();
+        }
+
+        private void setTwo(boolean on) {
+            if (two == on) return;
+            two = on;
+            useCast();
+            if (state == OVER) state = TITLE;
+            cardT = 0.75f;   // 卡片轻轻弹一下
+            cardMascots();
+            if (on) { bearM.jump(1); pengM.jump(1); }
+            sound(on ? Sfx.CHEER : Sfx.CLICK);
+        }
+
+        /** 卡片上的小熊和企鹅：开始开心，暂停睡觉，结算时赢的开心、输的难过（双人时两个都开心）。 */
         private void cardMascots() {
             if (state == PAUSE) { bearM.pose = Toon.SLEEP; pengM.pose = Toon.SLEEP; }
-            else if (state == OVER) {
+            else if (state == OVER && two) {
+                bearM.pose = Toon.HAPPY; pengM.pose = Toon.HAPPY;
+                if (winner != 1) bearM.jump(1);
+                if (winner != 0) pengM.jump(1);
+            } else if (state == OVER) {
                 bearM.pose = playerWon ? Toon.HAPPY : Toon.SAD; pengM.pose = playerWon ? Toon.SAD : Toon.HAPPY;
                 if (playerWon) bearM.jump(1); else pengM.jump(1);
             } else { bearM.pose = Toon.HAPPY; pengM.pose = Toon.HAPPY; }
@@ -262,9 +335,35 @@ public class PenaltyActivity extends Activity {
                     || k == KeyEvent.KEYCODE_BUTTON_X || k == KeyEvent.KEYCODE_BUTTON_Y;
         }
 
-        boolean keyDown(int k, int repeat) {
+        /** 双人时按键给谁：1P（遥控器）在小熊队踢的时候是踢球的人，否则是守门的人。 */
+        private boolean duoKey(int k, boolean pad) {
+            int d = -2;
+            if (k == KeyEvent.KEYCODE_DPAD_LEFT) d = -1;
+            else if (k == KeyEvent.KEYCODE_DPAD_RIGHT) d = 1;
+            else if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN || isOk(k)) d = 0;
+            if (d == -2) return false;
+            if (phase != AIM) return true;
+            boolean shooter = pad != playerShoots;   // playerShoots = 1P 踢；1P 不是手柄
+            if (shooter) {
+                if (shootStep == 0) {
+                    shootDir = d; shootStep = 1; powerT = 0;
+                    sound(Sfx.LOCK);
+                } else if (shootStep == 1 && isOk(k)) {
+                    power = powerNow(); shootStep = 2; shootDoneT = 0;
+                    sound(Sfx.LOCK);
+                }
+            } else if (keepPick == -9) {
+                keepPick = d; keepDoneT = 0;
+                sound(Sfx.LOCK);
+            }
+            if (shootStep == 2 && keepPick != -9) { phase = RUN; phaseT = 0; }   // 两个人都好了：一起揭晓
+            return true;
+        }
+
+        boolean keyDown(int k, int repeat, boolean pad) {
             if (state == PLAY) {
                 if (repeat > 0) return true;
+                if (two) return duoKey(k, pad);
                 if (playerShoots) {
                     if (!isOk(k)) return k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT
                             || k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN;
@@ -295,6 +394,8 @@ public class PenaltyActivity extends Activity {
             }
             if (repeat > 0) return true;
             if (isOk(k)) {
+                // 手柄（或第二台手机）在开始 / 结算卡片上按 A：2P 加入
+                if (pad && !two && (state == TITLE || (state == OVER && cardT > 0.3f))) { setTwo(true); return true; }
                 if (state == TITLE || (state == OVER && cardT > 0.3f)) newGame();
                 else if (state == PAUSE) {
                     state = PLAY; lastFrame = 0; sound(Sfx.CLICK);
@@ -308,9 +409,9 @@ public class PenaltyActivity extends Activity {
                 case KeyEvent.KEYCODE_DPAD_DOWN:
                     soundOn = !soundOn; prefs.edit().putBoolean("sound", soundOn).apply(); sound(Sfx.CLICK); return true;
                 case KeyEvent.KEYCODE_DPAD_LEFT:
-                    if (state == PAUSE) newGame();
-                    return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    if (state == PAUSE) { if (k == KeyEvent.KEYCODE_DPAD_LEFT) newGame(); }
+                    else if (state == TITLE) setTwo(!two);   // ◀ ▶ 选一个人 / 两个人（结算卡片上不响应，免得误按把结果翻掉）
                     return true;
             }
             return false;
@@ -388,19 +489,22 @@ public class PenaltyActivity extends Activity {
                 return;
             }
             phaseT += dt;
+            shootDoneT += dt; keepDoneT += dt;
             if (keeperDiveT > 0) keeperDiveT += dt;
             switch (phase) {
                 case INTRO:
                     if (phaseT > 1.3f) {
                         phaseT = 0;
-                        if (playerShoots) { phase = AIM; aimT = random.nextFloat() * 2; }
+                        if (two) { phase = AIM; shootStep = 0; keepPick = -9; }
+                        else if (playerShoots) { phase = AIM; aimT = random.nextFloat() * 2; }
                         else cpuPrepare();
                     }
                     break;
-                case AIM: aimT += dt; break;
+                case AIM: aimT += dt; if (two && shootStep == 1) powerT += dt; break;
                 case POWER: powerT += dt; break;
                 case RUN:
-                    if (playerShoots && phaseT >= 0.45f) playerKick();
+                    if (two) { if (phaseT >= 0.45f) duoKick(); }
+                    else if (playerShoots && phaseT >= 0.45f) playerKick();
                     else if (!playerShoots && phaseT >= cpuRunTime()) cpuKick();
                     break;
                 case FLIGHT: updateFlight(dt); break;
@@ -445,6 +549,23 @@ public class PenaltyActivity extends Activity {
             sound(Sfx.KICK);
         }
 
+        /** 双人：两个人都选好了，按踢球方向 + 力量算出球的落点，守门的人同时扑出去。 */
+        private void duoKick() {
+            float p = power, over = baby ? 0.95f : 0.86f;
+            targetU = shootDir * 0.62f + (random.nextFloat() - 0.5f) * (shootDir == 0 ? 0.24f : 0.2f);
+            targetV = 0.2f + 0.55f * p;
+            if (p > over) targetV = 1.1f + (p - over) * 2;   // 太用力：飞过横梁
+            if (p < 0.25f) targetV = 0.08f;                  // 太轻：贴地滚
+            flightTime = 0.95f - 0.45f * p;
+            keeperDir = keepPick; keeperDiveT = 0.0001f;
+            kickAt = time;
+            phase = FLIGHT; phaseT = 0;
+            shake = 0.08f;
+            (playerShoots ? bearS : pengS).jump(1);
+            sound(Sfx.KICK);
+            sound(Sfx.DIVE);
+        }
+
         private void cpuKick() {
             flightTime = baby ? 1.05f : 0.75f;
             pengS.jump(1);
@@ -487,7 +608,10 @@ public class PenaltyActivity extends Activity {
             float u = targetU, v = targetV, au = Math.abs(u);
             phase = RESULT; phaseT = 0; afterT = 0;
             boolean postHit = (au >= 0.97f && au <= 1.05f && v <= 1.05f) || (v >= 0.97f && v <= 1.05f && au <= 1.05f);
-            if (au > 1.05f) result = R_WIDE;
+            if (two) postHit = false;   // 双人：结果只看方向和力量，小朋友看得懂
+            if (two && v > 1.05f) result = R_OVER;
+            else if (two) result = keepPick == shootDir ? R_SAVE : R_GOAL;
+            else if (au > 1.05f) result = R_WIDE;
             else if (v > 1.05f) result = R_OVER;
             else if (postHit) result = random.nextFloat() < 0.35f ? R_POST_IN : R_POST;
             else if (keeperReaches(u, v)) result = R_SAVE;
@@ -514,6 +638,21 @@ public class PenaltyActivity extends Activity {
                 default:
                     bounceVx = Math.signum(u) * 160; bounceVy = result == R_OVER ? -200 : 0;
                     break;
+            }
+            if (two) {   // 双人：谁表现好就夸谁，没进也是鼓励的话
+                String sh = playerShoots ? "1P" : "2P", kp = playerShoots ? "2P" : "1P";
+                int sc = playerShoots ? BLUE : RED, kc = playerShoots ? RED : BLUE;
+                if (result == R_GOAL) {
+                    crowdCheer = 1.2f; sound(Sfx.CHEER); celebrate = 0.0001f; confetti(60);
+                    pop(800, 150, sh + " 进球啦！", sc, 84);
+                } else if (result == R_SAVE) {
+                    crowdCheer = 1.2f; sound(Sfx.CHEER);
+                    pop(800, 150, kp + " 扑住啦！好厉害！", kc, 70);
+                } else {
+                    sound(Sfx.AWW);
+                    pop(800, 150, "飞高啦，差一点点！", 0xFF5C6BC0, 60);
+                }
+                return;
             }
             if (goodForUs) {
                 crowdCheer = 1.2f;
@@ -606,7 +745,7 @@ public class PenaltyActivity extends Activity {
             text.setTextSize(30 * s);
             for (int i = 0; i < 6; i++) {
                 text.setColor(i % 2 == 0 ? Color.rgb(255, 213, 79) : Color.WHITE);
-                c.drawText(i % 2 == 0 ? "加油 ⚽" : "小熊 vs 企鹅", X(140 + i * 270), Y(446), text);
+                c.drawText(i % 2 == 0 ? "加油 ⚽" : two ? "蓝熊 vs 红狐" : "小熊 vs 企鹅", X(140 + i * 270), Y(446), text);
             }
             // 草地 + 条纹
             paint.setColor(Color.WHITE);
@@ -639,7 +778,7 @@ public class PenaltyActivity extends Activity {
             drawKeeper(c);
             drawPosts(c);
             // 影子：守门时宝宝模式提前提示企鹅要踢的位置
-            if (state == PLAY && !playerShoots && phase == RUN) {
+            if (state == PLAY && !two && !playerShoots && phase == RUN) {
                 float lead = baby ? 0.9f : 0.25f, left = cpuRunTime() - phaseT;
                 if (left < lead) {
                     float a = 1 - left / lead;
@@ -653,9 +792,10 @@ public class PenaltyActivity extends Activity {
             }
             if (state == PLAY || state == TITLE) drawShooter(c);
             if (!inNet) drawBall(c);
-            if (state == PLAY && playerShoots && (phase == AIM || phase == POWER || phase == RUN)) drawAim(c);
+            if (state == PLAY && !two && playerShoots && (phase == AIM || phase == POWER || phase == RUN)) drawAim(c);
             if (state == TITLE) drawTitleAim(c);
-            if (state == PLAY && !playerShoots && (phase == RUN || phase == FLIGHT) && pressDir == -2) drawKeepHint(c);
+            if (state == PLAY && !two && !playerShoots && (phase == RUN || phase == FLIGHT) && pressDir == -2) drawKeepHint(c);
+            if (state == PLAY && two && (phase == AIM || phase == RUN)) drawDuo(c);
 
             for (Bit b : bits) {
                 int a = (int) (255 * Math.min(1, b.life / b.max * 2));
@@ -920,10 +1060,22 @@ public class PenaltyActivity extends Activity {
             c.drawLine(X(x), Y(y + r * 0.6f), X(x), Y(y + r * 1.3f), paint);
             paint.setStyle(Paint.Style.FILL);
             // 力量条（球右边）
-            if (phase == POWER || phase == RUN) {
-                float p = phase == POWER ? powerNow() : power;
+            if (phase == POWER || phase == RUN) drawPower(c, phase == POWER ? powerNow() : power, easeOutBack(Math.min(1, (phase == POWER ? phaseT : 1) / 0.3f)));
+            // 提示
+            String hint = phase == AIM ? "按 OK 定方向" : phase == POWER ? "再按 OK 定力量" : null;
+            if (hint != null) {
+                float k = easeOutBack(Math.min(1, phaseT / 0.3f));
+                c.save();
+                c.scale(k, k, X(800), Y(615));
+                ui.label(c, hint, 800, 630, 44, Color.WHITE, Ui.INK, Paint.Align.CENTER);
+                c.restore();
+            }
+        }
+
+        /** 力量条（球右边）：绿色是好力量，太满变红会飞高。 */
+        private void drawPower(Canvas c, float p, float appear) {
+            {
                 float bx = 900, top = 600, bot = 840, bw = 40;
-                float appear = easeOutBack(Math.min(1, (phase == POWER ? phaseT : 1) / 0.3f));
                 c.save();
                 c.scale(appear, appear, X(bx + bw / 2), Y(bot));
                 paint.setColor(Toon.OUTLINE);
@@ -943,15 +1095,46 @@ public class PenaltyActivity extends Activity {
                 ui.label(c, "力量", bx + bw / 2, top - 22, 30, Color.WHITE, Ui.INK, Paint.Align.CENTER);
                 c.restore();
             }
-            // 提示
-            String hint = phase == AIM ? "按 OK 定方向" : phase == POWER ? "再按 OK 定力量" : null;
-            if (hint != null) {
+        }
+
+        /**
+         * 双人选择面板：左边是踢球的人，右边是守门的人，各自用自己的颜色。
+         * 只显示该按什么、按好了打个勾，不显示选了哪边，免得对方偷看。
+         */
+        private void drawDuo(Canvas c) {
+            boolean p1Shoots = playerShoots;
+            String shName = p1Shoots ? "1P 踢球" : "2P 踢球", kpName = p1Shoots ? "2P 守门" : "1P 守门";
+            String shOk = p1Shoots ? "OK" : "A", kpOk = p1Shoots ? "A" : "OK";
+            int shCol = p1Shoots ? BLUE : RED, kpCol = p1Shoots ? RED : BLUE;
+            float in = easeOutBack(Math.min(1, (phase == AIM ? phaseT : 1) / 0.35f));
+            // 踢球的人（左下，靠着射门的球员）
+            String l1, l2;
+            boolean shDone = shootStep >= 2;
+            if (shootStep == 0) { l1 = "选方向"; l2 = "◀  " + shOk + "  ▶"; }
+            else if (shootStep == 1) { l1 = "再按 " + shOk; l2 = "定力量"; }
+            else { l1 = "✓ 好了"; l2 = "等对方…"; }
+            duoPanel(c, 250, shName, l1, l2, shCol, in, shDone, shootDoneT);
+            boolean kpDone = keepPick != -9;
+            duoPanel(c, 1350, kpName, kpDone ? "✓ 好了" : "扑哪边？", kpDone ? "等对方…" : "◀  " + kpOk + "  ▶", kpCol, in, kpDone, keepDoneT);
+            if (shootStep >= 1) drawPower(c, shootStep == 1 ? powerNow() : power, easeOutBack(Math.min(1, (shootStep == 1 ? powerT : 1) / 0.3f)));
+            if (phase == RUN) {   // 揭晓
                 float k = easeOutBack(Math.min(1, phaseT / 0.3f));
                 c.save();
-                c.scale(k, k, X(800), Y(615));
-                ui.label(c, hint, 800, 630, 44, Color.WHITE, Ui.INK, Paint.Align.CENTER);
+                c.scale(k, k, X(800), Y(560));
+                ui.label(c, "揭晓！", 800, 580, 70, 0xFFFFEB3B, Ui.INK, Paint.Align.CENTER);
                 c.restore();
             }
+        }
+
+        private void duoPanel(Canvas c, float cx, String who, String l1, String l2, int col, float in, boolean done, float doneT) {
+            float pop = done ? 1 + 0.12f * (float) Math.sin(Math.PI * Math.min(1, doneT / 0.3f)) : 1;
+            c.save();
+            c.scale(in * pop, in * pop, X(cx), Y(720));
+            ui.panel(c, cx - 200, 590, cx + 200, 850, 34, done ? 0xFF43A047 : col);
+            ui.label(c, who, cx, 650, 46, Color.WHITE, Toon.dark(col, 0.5f), Paint.Align.CENTER);
+            ui.label(c, l1, cx, 730, 52, 0xFFFFF59D, Ui.INK, Paint.Align.CENTER);
+            ui.label(c, l2, cx, 805, 46, Color.WHITE, Ui.INK, Paint.Align.CENTER);
+            c.restore();
         }
 
         private void drawTitleAim(Canvas c) {
@@ -996,17 +1179,24 @@ public class PenaltyActivity extends Activity {
             String main, sub;
             boolean sudden = pTaken >= 5 && cTaken >= 5;
             int rd = Math.max(pTaken, cTaken) + (pTaken == cTaken ? 1 : 0);
-            if (playerShoots) { main = "🐻 轮到小熊踢球"; sub = sudden ? "一球决胜负" : "第 " + rd + " 轮"; }
+            if (two && playerShoots) { main = "1P 蓝熊踢，2P 红狐守"; sub = sudden ? "一球决胜负" : "第 " + rd + " 轮"; }
+            else if (two) { main = "2P 红狐踢，1P 蓝熊守"; sub = sudden ? "一球决胜负" : "第 " + rd + " 轮"; }
+            else if (playerShoots) { main = "🐻 轮到小熊踢球"; sub = sudden ? "一球决胜负" : "第 " + rd + " 轮"; }
             else { main = "🐧 企鹅来踢了，小熊守门"; sub = sudden ? "一球决胜负" : "第 " + rd + " 轮"; }
-            int col = playerShoots ? 0xFFE53935 : 0xFF1E88E5;
+            int col = two ? (playerShoots ? BLUE : RED) : playerShoots ? 0xFFE53935 : 0xFF1E88E5;
             ui.panel(c, bx - 520, 560, bx + 520, 700, 40, col);
             ui.label(c, main, bx, 630, 56, Color.WHITE, Toon.dark(col, 0.55f), Paint.Align.CENTER);
             ui.label(c, sub, bx, 680, 34, 0xFFFFE082, Toon.dark(col, 0.55f), Paint.Align.CENTER);
         }
 
         private void drawHud(Canvas c, int w, int h) {
-            ui.pill(c, 545, 24, 240, "🐻", "小熊 " + pGoals, 0xFFE53935, scorePulseP);
-            ui.pill(c, 815, 24, 240, "🐧", "企鹅 " + cGoals, 0xFF1E88E5, scorePulseC);
+            if (two) {
+                ui.pill(c, 520, 24, 265, "🐻", "1P 蓝熊 " + pGoals, BLUE, scorePulseP);
+                ui.pill(c, 815, 24, 265, "🦊", "2P 红狐 " + cGoals, RED, scorePulseC);
+            } else {
+                ui.pill(c, 545, 24, 240, "🐻", "小熊 " + pGoals, 0xFFE53935, scorePulseP);
+                ui.pill(c, 815, 24, 240, "🐧", "企鹅 " + cGoals, 0xFF1E88E5, scorePulseC);
+            }
             ui.label(c, ":", 800, 70, 40, Color.WHITE, Ui.INK, Paint.Align.CENTER);
             // 每一脚的记录：绿 = 进，红 = 没进，浅色 = 还没踢
             int shown = Math.max(5, Math.max(pTaken, cTaken));
@@ -1026,7 +1216,8 @@ public class PenaltyActivity extends Activity {
                     c.drawCircle(ui.X(x - dr * 0.35f), ui.Y(dy - dr * 0.35f), dr * 0.3f * s, paint);
                 }
             }
-            ui.pill(c, 1290, 24, 280, "🏆", "赢了 " + wins + " 场", 0xFFFFB300, 0);
+            if (two) ui.pill(c, 1290, 24, 280, "👫", "两个人比赛", 0xFF5C6BC0, 0);
+            else ui.pill(c, 1290, 24, 280, "🏆", "赢了 " + wins + " 场", 0xFFFFB300, 0);
             int rd = Math.max(1, Math.max(pTaken, cTaken) + (pTaken == cTaken ? 1 : 0));
             boolean sudden = pTaken >= 5 && cTaken >= 5;
             ui.pill(c, 30, 24, 290, "⚽", sudden ? "决胜球" : "第 " + Math.min(5, rd) + " / 5 轮", 0xFF26A69A, 0);
@@ -1036,14 +1227,25 @@ public class PenaltyActivity extends Activity {
         private void drawCard(Canvas c, int w, int h) {
             String title, sub, l1, l2 = null, hint;
             int tc = 0xFF43A047;
-            if (state == TITLE) {
-                title = "点球大战"; sub = "🐻 小熊队  对  企鹅队 🐧";
+            if (state == TITLE && two) {
+                title = "点球大战"; tc = 0xFF5C6BC0; sub = null;
+                l1 = "1P 遥控器（蓝熊） · 2P 手柄（红狐）";
+                l2 = "轮流踢、轮流守，两个人都按好了才揭晓！";
+                hint = "按 OK 键开始";
+            } else if (state == TITLE) {
+                title = "点球大战"; sub = null;
                 l1 = "踢球：按 OK 定方向，再按 OK 定力量（绿色最好）";
                 l2 = "守门：看准了按 ◀ ▶ 扑球，▲ 跳起来，OK 站中间";
                 hint = "按 OK 键开始";
             } else if (state == PAUSE) {
-                title = "暂停"; tc = 0xFF42A5F5; sub = "小熊 " + pGoals + " : " + cGoals + " 企鹅";
+                title = "暂停"; tc = 0xFF42A5F5; sub = two ? "1P " + pGoals + " : " + cGoals + " 2P" : "小熊 " + pGoals + " : " + cGoals + " 企鹅";
                 l1 = "◀ 重新开始　　再按 返回 退出"; hint = "按 OK 键继续";
+            } else if (two) {
+                if (winner == 0) { title = "🏆 1P 赢了！"; tc = BLUE; }
+                else if (winner == 1) { title = "🏆 2P 赢了！"; tc = RED; }
+                else { title = "平局！一样棒！"; tc = 0xFFFF9800; }
+                sub = "1P " + pGoals + " : " + cGoals + " 2P";
+                l1 = "两个人都踢得真棒，守得也好！"; hint = "按 OK 再踢一场";
             } else if (playerWon) {
                 title = "🏆 小熊队赢啦！"; tc = 0xFFFF9800; sub = pGoals + " : " + cGoals + (decidedEarly ? " · 提前锁定胜局" : "");
                 l1 = "一共赢了 " + wins + " 场 · 最多连赢 " + bestStreak + " 场"; hint = "按 OK 再踢一场";
@@ -1053,14 +1255,38 @@ public class PenaltyActivity extends Activity {
             }
             ui.beginCard(c, Math.max(0, cardT) * 0.4f, 940, 600, tc);
             ui.title(c, title, 800, 260, 80, tc);
-            ui.center(c, sub, 800, 335, state == OVER ? 52 : 40, 0xFFFF9F43);
+            if (sub != null) ui.center(c, sub, 800, 335, state == OVER ? 52 : 40, 0xFFFF9F43);
+            else drawModePick(c);
             ui.center(c, l1, 800, 410, 30, 0xFF6D5A63);
             if (l2 != null) ui.center(c, l2, 800, 455, 30, 0xFF6D5A63);
             ui.button(c, 800, 580, 560, 84, hint, 0xFF4CAF50, 1);
-            ui.hints(c, 690, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+            if (state == PAUSE) ui.hints(c, 690, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+            else ui.hints(c, 690, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"), state == OVER ? (two ? "返回 选人数" : "🎮 手柄按 A 加入") : two ? "◀ ▶ 选人数" : "🎮 手柄按 A 加入");
+            if (two && state != PAUSE) {
+                ui.label(c, "1P", 415, 360, 30, Color.WHITE, BLUE, Paint.Align.CENTER);
+                ui.label(c, "2P", 1185, 360, 30, Color.WHITE, RED, Paint.Align.CENTER);
+            }
             bearM.draw(c, ui.X(415), ui.Y(330), 140 * s);
             pengM.draw(c, ui.X(1185), ui.Y(330), 140 * s);
             ui.endCard(c);
+        }
+
+        /** 开始卡片上的人数选择：◀ 一个人 · 两个人 ▶，选中的那个是彩色的。 */
+        private void drawModePick(Canvas c) {
+            float y = 335;
+            String[] names = {"🐻 一个人", "👫 两个人"};
+            for (int i = 0; i < 2; i++) {
+                boolean on = (i == 1) == two;
+                float cx = 680 + i * 240;
+                float k = on ? 1 + 0.06f * (float) Math.sin(Math.PI * Math.min(1, cardT)) : 0.92f;
+                c.save();
+                c.scale(k, k, ui.X(cx), ui.Y(y));
+                ui.panel(c, cx - 110, y - 34, cx + 110, y + 34, 34, on ? (i == 1 ? 0xFF5C6BC0 : 0xFF43A047) : 0xFFCFC6C2);
+                ui.label(c, names[i], cx, y + 12, 34, Color.WHITE, on ? Ui.INK : 0xFF9E9590, Paint.Align.CENTER);
+                c.restore();
+            }
+            ui.label(c, "◀", 535, y + 12, 40, 0xFFFF9F43, Color.WHITE, Paint.Align.CENTER);
+            ui.label(c, "▶", 1065, y + 12, 40, 0xFFFF9F43, Color.WHITE, Paint.Align.CENTER);
         }
     }
 }

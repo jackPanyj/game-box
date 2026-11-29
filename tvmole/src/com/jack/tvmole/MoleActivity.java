@@ -28,6 +28,8 @@ import java.util.Random;
  * 普通地鼠 +10，金地鼠 +50 还加 3 秒，戴头盔的要敲两下，小兔子别敲（-20）。连续敲中有连击加成。
  * 返回 / B / Start 暂停，暂停时再按返回退出。
  * 宝宝模式（KidCare.baby()）：90 秒、地鼠露头更久、没有头盔地鼠、小兔子少且敲到不扣分，最高分单独记。
+ * 双人：开始卡片上 ◀▶ 选「两个人」（或手柄直接按 A）。草地分成左右两半，1P（遥控器 / 第一台手机）用蓝锤子打左边，
+ * 2P（手柄 / 第二台手机）用红锤子打右边，两边同时冒出一样的地鼠，比谁分高。
  */
 public class MoleActivity extends Activity {
     private GameView game;
@@ -55,6 +57,13 @@ public class MoleActivity extends Activity {
         game.onReturn();
     }
 
+    /** 手柄 / 第二台手机（source 是 GAMEPAD 或 JOYSTICK）就是 2P。 */
+    private static boolean fromPad(KeyEvent e) {
+        int s = e.getSource();
+        return (s & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
@@ -62,7 +71,7 @@ public class MoleActivity extends Activity {
             if (event.getRepeatCount() == 0 && game.back()) finish();
             return true;
         }
-        if (game.keyDown(keyCode, event.getRepeatCount())) return true;
+        if (game.keyDown(keyCode, event.getRepeatCount(), fromPad(event))) return true;
         return super.onKeyDown(keyCode, event);
     }
 
@@ -78,7 +87,7 @@ public class MoleActivity extends Activity {
             if (Math.abs(x) < 0.5f && Math.abs(y) < 0.5f) { x = e.getAxisValue(MotionEvent.AXIS_X); y = e.getAxisValue(MotionEvent.AXIS_Y); }
             int dir = -1;
             if (Math.max(Math.abs(x), Math.abs(y)) >= 0.5f) dir = Math.abs(x) > Math.abs(y) ? (x > 0 ? 1 : 3) : (y > 0 ? 2 : 0);
-            if (dir != padDir) { if (dir >= 0) game.keyDown(PAD_KEYS[dir], 0); padDir = dir; }
+            if (dir != padDir) { if (dir >= 0) game.keyDown(PAD_KEYS[dir], 0, true); padDir = dir; }
             return true;
         }
         return super.dispatchGenericMotionEvent(e);
@@ -95,7 +104,7 @@ public class MoleActivity extends Activity {
         static final class Hole { int kind, phase; float t, upTime; boolean helmet; Critter mole, bunny; }
         static final class Helmet { float x, y, vx, vy, rot, vr, life, k; }
 
-        private final Hole[] holes = new Hole[9];
+        private final Hole[] holes = new Hole[18];   // 双人时 0..8 是左边（1P），9..17 是右边（2P）
         private final ArrayList<Helmet> helmets = new ArrayList<>();
         private final Random random = new Random();
         private final SharedPreferences prefs;
@@ -116,10 +125,15 @@ public class MoleActivity extends Activity {
         private final float gameTime = baby ? 90 : GAME_TIME;
         private final String bestKey = baby ? "best_baby" : "best";
 
-        private int state = TITLE, score, best, combo, bestCombo, hits, swings, cur = 4, lastTick;
-        private float timeLeft = gameTime, elapsed, spawnT, time;
-        private float hx = HX[1], hy = HY[1], swingT = 9;
-        private float shake, cardT, scorePulse, timePulse, comboPulse, shownScore;
+        // 双人：两个玩家各一套分数、连击、锤子；单人只用下标 0
+        private boolean two, twoGame, modeChosen;   // modeChosen：这次在开始卡片上用 ◀▶ 选过模式了   // two = 卡片上选的模式，twoGame = 这一局是不是双人
+        private int state = TITLE, best, lastTick;
+        private final int[] score = new int[2], combo = new int[2], bestCombo = new int[2], hits = new int[2], swings = new int[2], cur = {4, 4};
+        private float timeLeft = gameTime, elapsed, spawnT, time, modeT = 1;
+        private final float[] hx = new float[2], hy = new float[2], swingT = {9, 9};
+        private final float[] scorePulse = new float[2], comboPulse = new float[2], shownScore = new float[2];
+        private float shake, cardT, timePulse;
+        private static final int[] PCOL = {0xFF42A5F5, 0xFFEF5350};   // 1P 蓝、2P 红（和手机手柄页面一致）
         private Shader sky, grass;
 
         GameView(Context context) {
@@ -135,7 +149,7 @@ public class MoleActivity extends Activity {
             ol.setStyle(Paint.Style.FILL_AND_STROKE);
             ol.setStrokeJoin(Paint.Join.ROUND);
             ol.setStrokeCap(Paint.Cap.ROUND);
-            for (int i = 0; i < 9; i++) {
+            for (int i = 0; i < 18; i++) {
                 Hole o = holes[i] = new Hole();
                 o.mole = moleCritter();
                 o.bunny = Critter.bunny();
@@ -145,14 +159,33 @@ public class MoleActivity extends Activity {
             mascot.pose = Toon.WAVE;
             mascot.shadow = true;
             setFocusable(true);
+            for (int p = 0; p < 2; p++) { hx[p] = holeX(p * 9 + 4); hy[p] = holeY(4); }
         }
+
+        // ------------------------------------------------------------ 洞的位置
+        // 单人：中间 3×3；双人：左右各一片 3×3，缩小一点
+
+        private int nHoles() { return twoGame ? 18 : 9; }
+        private static final float FIELD_K = 0.78f;
+        private float holeX(int i) {
+            if (!twoGame) return HX[i % 3];
+            return (i < 9 ? 170 : 970) + (i % 9 % 3) * 230;
+        }
+        private float holeY(int i) { return HY[i % 9 / 3]; }
+        private float holeK(int i) { return HS[i % 9 / 3] * (twoGame ? FIELD_K : 1); }
+        private int owner(int i) { return twoGame && i >= 9 ? 1 : 0; }
 
         // ------------------------------------------------------------ 流程
 
         private void newGame() {
             for (Hole o : holes) { o.kind = NONE; o.phase = IDLE; o.t = 0; }
             helmets.clear(); ui.fx.clear();
-            score = 0; combo = 0; bestCombo = 0; hits = 0; swings = 0; shownScore = 0;
+            twoGame = two;
+            for (int p = 0; p < 2; p++) {
+                score[p] = 0; combo[p] = 0; bestCombo[p] = 0; hits[p] = 0; swings[p] = 0; shownScore[p] = 0;
+                cur[p] = p * 9 + 4; hx[p] = holeX(cur[p]); hy[p] = holeY(cur[p]); swingT[p] = 9;
+            }
+            if (!twoGame) cur[0] = 4;
             timeLeft = gameTime; elapsed = 0; spawnT = 0.6f; lastTick = 11; newRecord = false;
             state = PLAY;
             sound(Sfx.START);
@@ -163,11 +196,11 @@ public class MoleActivity extends Activity {
             state = OVER;
             cardT = -0.12f;
             for (Hole o : holes) if (o.phase == RISE || o.phase == UP) { o.phase = FALL; o.t = 0; }
-            if (score > best) { best = score; newRecord = true; prefs.edit().putInt(bestKey, best).apply(); }
-            // 结算吉祥物：敲中不少就开心，几乎没敲中就“差一点点”
-            mascot.pose = newRecord || hits >= 5 ? Toon.HAPPY : Toon.SAD;
+            if (!twoGame && score[0] > best) { best = score[0]; newRecord = true; prefs.edit().putInt(bestKey, best).apply(); }
+            // 结算吉祥物：敲中不少就开心，几乎没敲中就“差一点点”；双人总是开心
+            mascot.pose = twoGame || newRecord || hits[0] >= 5 ? Toon.HAPPY : Toon.SAD;
             mascot.land(1);
-            if (newRecord) ui.fx.burst(W / 2, 240, 0, 30, Ui.Fx.CONFETTI);
+            if (newRecord || twoGame) ui.fx.burst(W / 2, 240, 0, 30, Ui.Fx.CONFETTI);
             if (music != null) music.pause();
             sound(Sfx.OVER);
         }
@@ -191,7 +224,7 @@ public class MoleActivity extends Activity {
                 sound(Sfx.CLICK);
                 return false;
             }
-            if (state == OVER) { state = TITLE; cardT = 0; mascot.pose = Toon.WAVE; return false; }
+            if (state == OVER) { state = TITLE; cardT = 0; mascot.pose = Toon.WAVE; modeChosen = false; return false; }
             return true;
         }
 
@@ -201,14 +234,15 @@ public class MoleActivity extends Activity {
                     || k == KeyEvent.KEYCODE_BUTTON_X || k == KeyEvent.KEYCODE_BUTTON_Y;
         }
 
-        boolean keyDown(int k, int repeat) {
+        boolean keyDown(int k, int repeat, boolean pad) {
             if (state == PLAY) {
-                if (isOk(k)) { if (repeat == 0) whack(cur); return true; }
+                int p = twoGame && pad ? 1 : 0, base = p * 9;   // 双人时手柄管右边的红锤子；单人谁按都行
+                if (isOk(k)) { if (repeat == 0) whack(cur[p], p); return true; }
                 if (k >= KeyEvent.KEYCODE_1 && k <= KeyEvent.KEYCODE_9) {   // 数字键直接敲对应的洞（手机键盘排列）
-                    if (repeat == 0) { cur = k - KeyEvent.KEYCODE_1; whack(cur); }
+                    if (repeat == 0) { cur[p] = base + k - KeyEvent.KEYCODE_1; whack(cur[p], p); }
                     return true;
                 }
-                int r = cur / 3, c = cur % 3;
+                int j = cur[p] - base, r = j / 3, c = j % 3;
                 switch (k) {
                     case KeyEvent.KEYCODE_DPAD_UP: r = Math.max(0, r - 1); break;
                     case KeyEvent.KEYCODE_DPAD_DOWN: r = Math.min(2, r + 1); break;
@@ -216,10 +250,14 @@ public class MoleActivity extends Activity {
                     case KeyEvent.KEYCODE_DPAD_RIGHT: c = Math.min(2, c + 1); break;
                     default: return false;
                 }
-                if (r * 3 + c != cur) { cur = r * 3 + c; sound(Sfx.MOVE); }
+                if (base + r * 3 + c != cur[p]) { cur[p] = base + r * 3 + c; sound(Sfx.MOVE); }
                 return true;
             }
             if (repeat > 0) return true;
+            if (state == TITLE && pad && !two && !modeChosen && isOk(k)) {   // 手柄在开始画面按 A：直接切到两个人（用 ◀▶ 选过「一个人」就照常开始）
+                setTwo(true);
+                return true;
+            }
             if (isOk(k)) {
                 if (state == TITLE || (state == OVER && cardT > 0.12f)) newGame();
                 else if (state == PAUSE) {
@@ -235,11 +273,24 @@ public class MoleActivity extends Activity {
                     soundOn = !soundOn; prefs.edit().putBoolean("sound", soundOn).apply(); sound(Sfx.CLICK); return true;
                 case KeyEvent.KEYCODE_DPAD_LEFT:
                     if (state == PAUSE) newGame();
+                    else if (state == TITLE) { modeChosen = true; setTwo(!two); }
                     return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    if (state == TITLE) { modeChosen = true; setTwo(!two); }
                     return true;
             }
             return false;
+        }
+
+        private void setTwo(boolean v) {
+            if (two == v) return;
+            two = v; modeT = 0;
+            if (state == TITLE) {   // 背景里的草地也跟着变成一片 / 两半
+                for (Hole o : holes) { o.kind = NONE; o.phase = IDLE; o.t = 0; }
+                twoGame = v;
+            }
+            mascot.poke();
+            sound(Sfx.CLICK);
         }
 
         private float height(Hole o) {
@@ -252,10 +303,10 @@ public class MoleActivity extends Activity {
             }
         }
 
-        private void whack(int i) {
-            swingT = 0; swings++;
+        private void whack(int i, int p) {
+            swingT[p] = 0; swings[p]++;
             Hole o = holes[i];
-            float k = HS[i / 3], x = HX[i % 3], y = HY[i / 3];
+            float k = holeK(i), x = holeX(i), y = holeY(i);
             boolean can = (o.phase == RISE || o.phase == UP || o.phase == FALL) && height(o) > 0.35f;
             if (!can) {
                 sound(Sfx.MISS);
@@ -273,7 +324,7 @@ public class MoleActivity extends Activity {
             if (o.kind == BUNNY) {
                 o.phase = HIT; o.t = 0;
                 o.bunny.pose = Toon.SAD; o.bunny.hurt();
-                score = Math.max(0, score - 20); combo = 0;
+                score[p] = Math.max(0, score[p] - 20); combo[p] = 0;
                 shake = 0.2f;
                 pop(x, topY - 40, "-20", Color.rgb(255, 82, 82), 54);
                 pop(x, topY - 100, "别敲小兔子！", Color.WHITE, 40);
@@ -297,23 +348,25 @@ public class MoleActivity extends Activity {
             }
             o.phase = HIT; o.t = 0;
             o.mole.pose = Toon.HURT; o.mole.hurt();
-            hits++; combo++;
-            bestCombo = Math.max(bestCombo, combo);
-            int mult = combo >= 10 ? 3 : combo >= 5 ? 2 : 1;
+            hits[p]++; combo[p]++;
+            bestCombo[p] = Math.max(bestCombo[p], combo[p]);
+            int mult = combo[p] >= 10 ? 3 : combo[p] >= 5 ? 2 : 1;
             int base = o.kind == GOLD ? 50 : o.kind == HELMET ? 20 : 10;
-            score += base * mult;
-            scorePulse = 1;
+            score[p] += base * mult;
+            scorePulse[p] = 1;
             shake = 0.15f;
             pop(x, topY - 40, "+" + base * mult + (mult > 1 ? " ×" + mult : ""), o.kind == GOLD ? Color.rgb(255, 213, 79) : Color.rgb(178, 255, 89), 54);
             sparks(x, topY, o.kind == GOLD ? 22 : 12, o.kind == GOLD ? Color.rgb(255, 213, 79) : Color.rgb(255, 241, 118));
-            if (o.kind == GOLD) {
+            if (o.kind == GOLD && !twoGame) {   // 双人共用一个倒计时，金地鼠只加分不加时间
                 timeLeft += 3;
                 pop(x, topY - 105, "+3 秒", Color.rgb(129, 212, 250), 42);
                 sound(Sfx.GOLD);
+            } else if (o.kind == GOLD) {
+                sound(Sfx.GOLD);
             } else sound(Sfx.HIT);
-            if (combo % 5 == 0) {
-                comboPulse = 1;
-                pop(W / 2, 250, combo + " 连击！", Color.rgb(255, 167, 38), 70);
+            if (combo[p] % 5 == 0) {
+                comboPulse[p] = 1;
+                pop(twoGame ? (p == 0 ? 400 : 1200) : W / 2, 250, combo[p] + " 连击！", Color.rgb(255, 167, 38), twoGame ? 60 : 70);
                 sound(Sfx.COMBO);
             }
         }
@@ -359,19 +412,23 @@ public class MoleActivity extends Activity {
                 if (hm.life <= 0) it.remove();
             }
             shake = Math.max(0, shake - dt);
-            scorePulse = Math.max(0, scorePulse - dt * 4);
             timePulse = Math.max(0, timePulse - dt * 3);
-            comboPulse = Math.max(0, comboPulse - dt * 3);
             cardT = Math.min(5, cardT + dt);
-            swingT += dt;
-            shownScore += (score - shownScore) * Math.min(1, dt * 10);
-            if (Math.abs(score - shownScore) < 0.5f) shownScore = score;
-            // 锤子缓动跟到当前的洞
-            hx += (HX[cur % 3] - hx) * Math.min(1, dt * 18);
-            hy += (HY[cur / 3] - hy) * Math.min(1, dt * 18);
+            modeT = Math.min(1, modeT + dt * 3);
+            for (int p = 0; p < 2; p++) {
+                scorePulse[p] = Math.max(0, scorePulse[p] - dt * 4);
+                comboPulse[p] = Math.max(0, comboPulse[p] - dt * 3);
+                swingT[p] += dt;
+                shownScore[p] += (score[p] - shownScore[p]) * Math.min(1, dt * 10);
+                if (Math.abs(score[p] - shownScore[p]) < 0.5f) shownScore[p] = score[p];
+                // 锤子缓动跟到当前的洞
+                hx[p] += (holeX(cur[p]) - hx[p]) * Math.min(1, dt * 18);
+                hy[p] += (holeY(cur[p]) - hy[p]) * Math.min(1, dt * 18);
+            }
 
             if (state == PAUSE) return;
-            for (Hole o : holes) {
+            for (int i = 0; i < 18; i++) {
+                Hole o = holes[i];
                 if (o.phase == IDLE) continue;
                 o.t += dt;
                 switch (o.phase) {
@@ -379,7 +436,7 @@ public class MoleActivity extends Activity {
                     case UP: if (o.t >= o.upTime) { o.phase = FALL; o.t = 0; } break;
                     case FALL:
                         if (o.t >= FALL_T) {
-                            if (state == PLAY && o.kind != BUNNY && combo > 0) combo = 0;   // 让地鼠溜了：连击断掉
+                            if (state == PLAY && o.kind != BUNNY && combo[owner(i)] > 0) combo[owner(i)] = 0;   // 让地鼠溜了：连击断掉
                             o.phase = IDLE; o.kind = NONE;
                         }
                         break;
@@ -401,8 +458,9 @@ public class MoleActivity extends Activity {
             if (timeLeft <= 0) { timeLeft = 0; gameOver(); return; }
 
             spawnT -= dt;
-            int active = 0;
-            for (Hole o : holes) if (o.phase != IDLE) active++;
+            int active = 0, active2 = 0;
+            for (int i = 0; i < 9; i++) { if (holes[i].phase != IDLE) active++; if (twoGame && holes[i + 9].phase != IDLE) active2++; }
+            active = Math.max(active, active2);   // 双人：按忙的那边算
             if (baby) {   // 宝宝模式：最多同时 2 只，间隔长、露头久，变快得很慢
                 int maxActive = Math.min(2, 1 + (int) (elapsed / 30));
                 if (spawnT <= 0 && active < maxActive) {
@@ -418,37 +476,48 @@ public class MoleActivity extends Activity {
             }
         }
 
+        /** 双人时两边在同一个位置冒出一模一样的小动物，公平比赛。 */
+        private boolean freeAt(int j) { return holes[j].phase == IDLE && (!twoGame || holes[j + 9].phase == IDLE); }
+
         private void spawn(float upTime) {
             int free = 0;
-            for (Hole o : holes) if (o.phase == IDLE) free++;
+            for (int j = 0; j < 9; j++) if (freeAt(j)) free++;
             if (free == 0) return;
             int pick = random.nextInt(free);
-            for (Hole o : holes) {
-                if (o.phase != IDLE) continue;
+            for (int j = 0; j < 9; j++) {
+                if (!freeAt(j)) continue;
                 if (pick-- > 0) continue;
                 float r = random.nextFloat();
                 boolean title = state == TITLE;
+                int kind;
                 if (baby) {   // 宝宝模式：没有头盔地鼠，小兔子只有 6%
-                    o.kind = r < 0.1f ? GOLD : r < 0.16f && (title || elapsed > 4) ? BUNNY : MOLE;
-                } else if (r < 0.08f) o.kind = GOLD;
-                else if (r < 0.22f && (title || elapsed > 8)) o.kind = HELMET;
-                else if (r < 0.34f && (title || elapsed > 4)) o.kind = BUNNY;
-                else o.kind = MOLE;
-                o.helmet = o.kind == HELMET;
-                if (o.kind == BUNNY) { o.bunny.pose = Toon.IDLE; }
-                else {
-                    boolean gold = o.kind == GOLD;
-                    o.mole.body = gold ? 0xFFFFCA28 : 0xFF9C7563;
-                    o.mole.belly = gold ? 0xFFFFF3C4 : 0xFFE8D5C4;
-                    o.mole.inner = gold ? 0xFFFFAB91 : 0xFFFFB3A7;
-                    o.mole.rebuild();
-                    o.mole.pose = gold ? Toon.HAPPY : Toon.IDLE;
-                }
-                o.upTime = upTime * (o.kind == GOLD ? 0.6f : o.kind == BUNNY ? 1.15f : o.kind == HELMET ? 1.3f : 1f);
-                o.phase = RISE; o.t = 0;
+                    kind = r < 0.1f ? GOLD : r < 0.16f && (title || elapsed > 4) ? BUNNY : MOLE;
+                } else if (r < 0.08f) kind = GOLD;
+                else if (r < 0.22f && (title || elapsed > 8)) kind = HELMET;
+                else if (r < 0.34f && (title || elapsed > 4)) kind = BUNNY;
+                else kind = MOLE;
+                float up = upTime * (kind == GOLD ? 0.6f : kind == BUNNY ? 1.15f : kind == HELMET ? 1.3f : 1f);
+                setup(holes[j], kind, up);
+                if (twoGame) setup(holes[j + 9], kind, up);
                 if (!title) sound(Sfx.POP);
                 return;
             }
+        }
+
+        private void setup(Hole o, int kind, float up) {
+            o.kind = kind;
+            o.helmet = kind == HELMET;
+            if (kind == BUNNY) { o.bunny.pose = Toon.IDLE; }
+            else {
+                boolean gold = kind == GOLD;
+                o.mole.body = gold ? 0xFFFFCA28 : 0xFF9C7563;
+                o.mole.belly = gold ? 0xFFFFF3C4 : 0xFFE8D5C4;
+                o.mole.inner = gold ? 0xFFFFAB91 : 0xFFFFB3A7;
+                o.mole.rebuild();
+                o.mole.pose = gold ? Toon.HAPPY : Toon.IDLE;
+            }
+            o.upTime = up;
+            o.phase = RISE; o.t = 0;
         }
 
         private void sparks(float x, float y, int n, int color) { ui.fx.burst(x, y, color, n, Ui.Fx.STAR); }
@@ -522,9 +591,9 @@ public class MoleActivity extends Activity {
             // 草地上的小花（固定位置，避开洞）
             for (int i = 0; i < 26; i++) {
                 float fx = (i * 487 % 1560) + 20, fy = 280 + (i * 173 % 600);
-                boolean nearHole = false;
-                for (int r = 0; r < 3; r++) for (int col = 0; col < 3; col++)
-                    if (Math.abs(fx - HX[col]) < 170 && Math.abs(fy - HY[r]) < 90) nearHole = true;
+                boolean nearHole = twoGame && Math.abs(fx - W / 2) < 40;
+                for (int q = 0; q < nHoles(); q++)
+                    if (Math.abs(fx - holeX(q)) < 170 * holeK(q) / HS[q % 9 / 3] && Math.abs(fy - holeY(q)) < 90) nearHole = true;
                 if (nearHole) continue;
                 paint.setColor(Toon.OUTLINE);
                 for (int p = 0; p < 5; p++) {
@@ -540,7 +609,8 @@ public class MoleActivity extends Activity {
                 c.drawCircle(X(fx), Y(fy), 4 * s, paint);
             }
 
-            for (int i = 0; i < 9; i++) drawHole(c, i, w);
+            if (twoGame) drawSides(c, h);
+            for (int i = 0; i < nHoles(); i++) drawHole(c, i, w);
             for (Helmet hm : helmets) {
                 c.save();
                 c.translate(X(hm.x), Y(hm.y));
@@ -549,7 +619,10 @@ public class MoleActivity extends Activity {
                 drawHelmet(c, 0, 0);
                 c.restore();
             }
-            if (state == PLAY || state == PAUSE) drawHammer(c);
+            if (state == PLAY || state == PAUSE) {
+                drawHammer(c, 0);
+                if (twoGame) drawHammer(c, 1);
+            }
             ui.fx.draw(c);
             drawHud(c);
             if (state != PLAY && cardT > 0) drawCard(c);
@@ -557,9 +630,29 @@ public class MoleActivity extends Activity {
 
         private static final int[] FLOWERS = {0xFFFFF59D, 0xFFFFFFFF, 0xFFF8BBD0};
 
+        /** 双人：左边淡蓝、右边淡红，中间一道小篱笆，地上写 1P / 2P。 */
+        private void drawSides(Canvas c, int h) {
+            paint.setColor(Color.argb(36, 66, 165, 245));
+            c.drawRect(0, Y(242), X(W / 2), h, paint);
+            paint.setColor(Color.argb(30, 239, 83, 80));
+            c.drawRect(X(W / 2), Y(242), getWidth(), h, paint);
+            // 篱笆：一根横杆 + 一排木桩，描边 + 高光
+            ol.setStrokeWidth(5 * s);
+            for (float y = 262; y < H + 40; y += 64) {
+                rect.set(X(W / 2 - 11), Y(y), X(W / 2 + 11), Y(y + 50));
+                c.drawRoundRect(rect, 8 * s, 8 * s, ol);
+                paint.setColor(Color.rgb(255, 236, 179));
+                c.drawRoundRect(rect, 8 * s, 8 * s, paint);
+                paint.setColor(Color.argb(120, 255, 255, 255));
+                c.drawCircle(X(W / 2 - 4), Y(y + 10), 3 * s, paint);
+            }
+            ui.label(c, "1P", 46, 300, 52, PCOL[0], Color.WHITE, Paint.Align.LEFT);
+            ui.label(c, "2P", W - 46, 300, 52, PCOL[1], Color.WHITE, Paint.Align.RIGHT);
+        }
+
         private void drawHole(Canvas c, int i, int w) {
             Hole o = holes[i];
-            float k = HS[i / 3], x = HX[i % 3], y = HY[i / 3];
+            float k = holeK(i), x = holeX(i), y = holeY(i);
             // 洞：描边 + 土色外圈 + 深色洞口
             ol.setStrokeWidth(8 * s * k);
             rect.set(X(x - 118 * k), Y(y - 44 * k), X(x + 118 * k), Y(y + 44 * k));
@@ -604,10 +697,13 @@ public class MoleActivity extends Activity {
                 }
             }
             // 当前选中的洞：地上一圈淡淡的光
-            if ((state == PLAY || state == PAUSE) && i == cur) {
+            int sel = i == cur[0] ? 0 : twoGame && i == cur[1] ? 1 : -1;
+            if ((state == PLAY || state == PAUSE) && sel >= 0) {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(6 * s);
-                paint.setColor(Color.argb((int) (120 + 80 * Math.sin(time * 6)), 255, 235, 59));
+                int a = (int) (120 + 80 * Math.sin(time * 6));
+                if (twoGame) paint.setColor(sel == 0 ? Color.argb(a + 40, 66, 165, 245) : Color.argb(a + 40, 239, 83, 80));
+                else paint.setColor(Color.argb(a, 255, 235, 59));
                 rect.set(X(x - 134 * k), Y(y - 54 * k), X(x + 134 * k), Y(y + 58 * k));
                 c.drawOval(rect, paint);
                 paint.setStyle(Paint.Style.FILL);
@@ -671,8 +767,10 @@ public class MoleActivity extends Activity {
             c.drawCircle(x - 30, y - 2, 6, paint);
         }
 
-        private void drawHammer(Canvas c) {
-            float k = HS[0] + (hy - HY[0]) / (HY[2] - HY[0]) * (HS[2] - HS[0]);
+        private void drawHammer(Canvas c, int p) {
+            float hx = this.hx[p], hy = this.hy[p], swingT = this.swingT[p];
+            float k = (HS[0] + (hy - HY[0]) / (HY[2] - HY[0]) * (HS[2] - HS[0])) * (twoGame ? FIELD_K : 1);
+            boolean blue = twoGame && p == 0;   // 双人：1P 蓝锤子，2P 红锤子；单人还是原来的红锤子
             float a;
             // 手握在洞的右下方；平时锤头举在右上方（两个洞之间的空当里），敲的时候斜着砸到地鼠头顶
             if (swingT < 0.06f) a = 80 - 52 * easeInCubic(swingT / 0.06f);              // 敲下去：越来越快
@@ -702,13 +800,13 @@ public class MoleActivity extends Activity {
             paint.setColor(Color.rgb(141, 103, 70));
             rect.set(-30, -8, 6, 8);
             c.drawRoundRect(rect, 8, 8, paint);
-            paint.setColor(Color.rgb(198, 40, 40));
+            paint.setColor(blue ? Color.rgb(21, 101, 192) : Color.rgb(198, 40, 40));
             rect.set(-196, -50, -126, 58);
             c.drawRoundRect(rect, 22, 22, paint);
-            paint.setColor(Color.rgb(239, 83, 80));
+            paint.setColor(blue ? Color.rgb(66, 165, 245) : Color.rgb(239, 83, 80));
             rect.set(-196, -50, -126, 40);
             c.drawRoundRect(rect, 22, 22, paint);
-            paint.setColor(Color.rgb(255, 205, 210));   // 两头的软垫
+            paint.setColor(blue ? Color.rgb(187, 222, 251) : Color.rgb(255, 205, 210));   // 两头的软垫
             rect.set(-196, -56, -126, -38);
             c.drawRoundRect(rect, 9, 9, paint);
             rect.set(-196, 40, -126, 58);
@@ -717,21 +815,31 @@ public class MoleActivity extends Activity {
             rect.set(-186, -30, -174, 22);
             c.drawRoundRect(rect, 6, 6, paint);
             c.restore();
+            if (twoGame) ui.label(c, p == 0 ? "1P" : "2P", hx + 118 * k, hy - 318 * k, 30, PCOL[p], Color.WHITE, Paint.Align.CENTER);
         }
 
         private void drawHud(Canvas c) {
             if (state == TITLE) return;
-            // 胶囊宽度都固定，数字变化时绝不左右晃
-            ui.pill(c, 30, 26, 290, "⭐", "得分 " + Math.round(shownScore), 0xFFFF9F43, scorePulse);
-            ui.pill(c, 340, 26, 290, "🏆", "最高 " + best, 0xFF42A5F5, 0);
-            if (combo >= 2) {
-                int mult = combo >= 10 ? 3 : combo >= 5 ? 2 : 1;
-                ui.pill(c, 650, 26, 300, "🔥", "连击 " + combo + (mult > 1 ? " ×" + mult : ""), 0xFFFF7043, comboPulse);
-            }
-            // 倒计时：胶囊 + 进度条，最后 10 秒变红并跳动
             int sec = (int) Math.ceil(timeLeft);
             boolean hurry = sec <= 10 && state == PLAY;
-            ui.pill(c, W - 30 - 220, 26, 220, "⏱", sec + " 秒", hurry ? 0xFFEF5350 : 0xFF26A69A, timePulse);
+            if (twoGame) {
+                // 双人：左上 1P 蓝胶囊，右上 2P 红胶囊，中间倒计时；宽度固定
+                ui.pill(c, 30, 26, 280, null, "1P  " + Math.round(shownScore[0]) + " 分", PCOL[0], scorePulse[0]);
+                ui.pill(c, W - 30 - 280, 26, 280, null, "2P  " + Math.round(shownScore[1]) + " 分", PCOL[1], scorePulse[1]);
+                if (combo[0] >= 2) ui.pill(c, 330, 26, 230, "🔥", "连击 " + combo[0], 0xFFFF7043, comboPulse[0]);
+                if (combo[1] >= 2) ui.pill(c, W - 330 - 230, 26, 230, "🔥", "连击 " + combo[1], 0xFFFF7043, comboPulse[1]);
+                ui.pill(c, W / 2 - 110, 26, 220, "⏱", sec + " 秒", hurry ? 0xFFEF5350 : 0xFF26A69A, timePulse);
+            } else {
+                // 胶囊宽度都固定，数字变化时绝不左右晃
+                ui.pill(c, 30, 26, 290, "⭐", "得分 " + Math.round(shownScore[0]), 0xFFFF9F43, scorePulse[0]);
+                ui.pill(c, 340, 26, 290, "🏆", "最高 " + best, 0xFF42A5F5, 0);
+                if (combo[0] >= 2) {
+                    int mult = combo[0] >= 10 ? 3 : combo[0] >= 5 ? 2 : 1;
+                    ui.pill(c, 650, 26, 300, "🔥", "连击 " + combo[0] + (mult > 1 ? " ×" + mult : ""), 0xFFFF7043, comboPulse[0]);
+                }
+                // 倒计时：胶囊 + 进度条，最后 10 秒变红并跳动
+                ui.pill(c, W - 30 - 220, 26, 220, "⏱", sec + " 秒", hurry ? 0xFFEF5350 : 0xFF26A69A, timePulse);
+            }
             float bl = 30, br = W - 30, bt = 104, bb = 118;
             ui.rf.set(ui.X(bl) - 3 * s, ui.Y(bt) - 3 * s, ui.X(br) + 3 * s, ui.Y(bb) + 3 * s);
             paint.setColor(Toon.OUTLINE);
@@ -748,7 +856,7 @@ public class MoleActivity extends Activity {
                 paint.setColor(Color.argb(110, 255, 255, 255));
                 c.drawRoundRect(ui.rf, 2 * s, 2 * s, paint);
             }
-            if (baby) ui.pill(c, 30, 134, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);
+            if (baby) ui.pill(c, twoGame ? W / 2 - 140 : 30, 134, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);
         }
 
         private void drawCard(Canvas c) {
@@ -759,23 +867,49 @@ public class MoleActivity extends Activity {
             int ink = 0xFF6D5A63;
             String hm = "▲ 音乐 " + (musicOn ? "开" : "关"), hs = "▼ 音效 " + (soundOn ? "开" : "关");
             if (state == TITLE) {
-                ui.title(c, "打地鼠", cx, 265, 84, Toon.dark(accent, 0.85f));
-                ui.center(c, (int) gameTime + " 秒，敲得越多分越高", cx, 335, 34, 0xFFFF8F00);
-                ui.center(c, "地鼠 +10 · 金地鼠 +50 还加 3 秒", cx, 395, 28, ink);
-                if (!baby) ui.center(c, "戴头盔的要敲两下", cx, 435, 28, ink);
-                ui.center(c, "小兔子是好朋友，别敲它！", cx, baby ? 435 : 475, 28, 0xFFEC407A);
-                ui.button(c, cx, 555, 320, 84, "按 OK 开始", 0xFF66BB6A, 1);
-                ui.hints(c, 680, "方向键 移动锤子", "OK 敲", hm, hs);
+                ui.title(c, "打地鼠", cx, 250, 80, Toon.dark(accent, 0.85f));
+                if (two) {
+                    ui.center(c, "左边 1P 蓝锤子 · 右边 2P 红锤子", cx, 312, 32, 0xFFFF8F00);
+                    ui.center(c, (int) gameTime + " 秒，看谁敲得多！", cx, 360, 28, ink);
+                    ui.center(c, "遥控器管左边 · 手柄管右边", cx, 400, 28, ink);
+                } else {
+                    ui.center(c, (int) gameTime + " 秒，敲得越多分越高", cx, 312, 32, 0xFFFF8F00);
+                    ui.center(c, "地鼠 +10 · 金地鼠 +50 还加 3 秒", cx, 360, 28, ink);
+                    if (!baby) ui.center(c, "戴头盔的要敲两下", cx, 400, 28, ink);
+                }
+                ui.center(c, "小兔子是好朋友，别敲它！", cx, 440, 28, 0xFFEC407A);
+                // 模式：◀ 一个人 / 两个人 ▶，选中的那个亮起来、轻轻弹一下
+                float f = Ui.outBack(modeT);
+                ui.button(c, cx - 140, 500, 220, 60, "一个人", PCOL[0], two ? 1 - f : f);
+                ui.button(c, cx + 140, 500, 220, 60, "两个人", PCOL[1], two ? f : 1 - f);
+                ui.button(c, cx, 590, 320, 76, "按 OK 开始", 0xFF66BB6A, 1);
+                ui.hints(c, 690, "◀▶ 一个人 / 两个人", two ? "OK 敲" : "手柄按 A 一起玩", hm, hs);
             } else if (state == PAUSE) {
                 ui.title(c, "暂停", cx, 280, 84, Toon.dark(accent, 0.8f));
-                ui.center(c, "得分 " + score + " · 还剩 " + (int) Math.ceil(timeLeft) + " 秒", cx, 370, 36, ink);
+                String sc = twoGame ? "1P " + score[0] + " 分 · 2P " + score[1] + " 分" : "得分 " + score[0];
+                ui.center(c, sc + " · 还剩 " + (int) Math.ceil(timeLeft) + " 秒", cx, 370, 36, ink);
                 ui.button(c, cx, 490, 320, 84, "按 OK 继续", accent, 1);
                 ui.hints(c, 680, "◀ 重新开始", hm, hs, "再按 返回 退出");
+            } else if (twoGame) {
+                // 双人结算：谁赢都夸两个人；宝宝模式差 30 分以内算平局
+                int d = score[0] - score[1], tie = baby ? 30 : 0;
+                String head = Math.abs(d) <= tie ? "平局！一样棒！" : d > 0 ? "1P 赢了！" : "2P 赢了！";
+                int hc = Math.abs(d) <= tie ? 0xFF66BB6A : d > 0 ? PCOL[0] : PCOL[1];
+                ui.title(c, head, cx, 262, 80, hc);
+                ui.label(c, "1P", cx - 150, 350, 40, Color.WHITE, Toon.dark(PCOL[0], 0.55f), Paint.Align.CENTER);
+                ui.label(c, "2P", cx + 150, 350, 40, Color.WHITE, Toon.dark(PCOL[1], 0.55f), Paint.Align.CENTER);
+                ui.title(c, score[0] + " 分", cx - 150, 410, 54, PCOL[0]);
+                ui.title(c, score[1] + " 分", cx + 150, 410, 54, PCOL[1]);
+                ui.center(c, "敲中 " + hits[0] + " 下", cx - 150, 452, 26, ink);
+                ui.center(c, "敲中 " + hits[1] + " 下", cx + 150, 452, 26, ink);
+                ui.center(c, "两个人都好厉害！", cx, 500, 32, 0xFFFF8F00);
+                ui.button(c, cx, 575, 360, 76, "按 OK 再比一次", accent, 1);
+                ui.hints(c, 680, hm, hs, "返回 换模式");
             } else {
                 ui.title(c, "时间到，真棒！", cx, 270, 76, accent);
-                ui.title(c, score + " 分" + (newRecord ? " · 新纪录！" : ""), cx, 360, 60, 0xFFFFA000);
-                int acc = swings == 0 ? 0 : Math.round(hits * 100f / swings);
-                ui.center(c, "敲中 " + hits + " 下 · 命中率 " + acc + "% · 最多连击 " + bestCombo, cx, 430, 30, ink);
+                ui.title(c, score[0] + " 分" + (newRecord ? " · 新纪录！" : ""), cx, 360, 60, 0xFFFFA000);
+                int acc = swings[0] == 0 ? 0 : Math.round(hits[0] * 100f / swings[0]);
+                ui.center(c, "敲中 " + hits[0] + " 下 · 命中率 " + acc + "% · 最多连击 " + bestCombo[0], cx, 430, 30, ink);
                 ui.button(c, cx, 540, 360, 84, "按 OK 再玩一次", accent, 1);
                 ui.hints(c, 680, hm, hs);
             }
