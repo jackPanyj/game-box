@@ -1,71 +1,150 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>手机手柄</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
-html,body{margin:0;height:100%;background:#1f2340;color:#fff;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
-#top{position:fixed;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;justify-content:space-between;font-size:15px;z-index:2}
+html,body{--h:1vh;--w:1vw;margin:0;height:100%;background:#15182f;color:#fff;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
+#pad{position:fixed;left:0;top:0;width:100vw;height:100vh;background:linear-gradient(#262b52,#1a1d3a)}
+@media (orientation:portrait){#pad{width:100vh;height:100vw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg);--h:1vw;--w:1vh}}
+#st{position:absolute;top:calc(2.5*var(--h));left:50%;transform:translateX(-50%);font-size:max(13px,calc(3.2*var(--h)));opacity:.9;white-space:nowrap}
 #st::before{content:"● ";color:#ff8a65}
 #st.ok::before{color:#6ee07a}
-#g{opacity:.8}
-#pad{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-evenly;padding:48px 14px 14px}
-@media (orientation:portrait){#pad{flex-direction:column;padding-top:56px}}
-#dp{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:8px;width:min(52vw,320px,62vh);aspect-ratio:1}
-@media (orientation:portrait){#dp{width:min(78vw,340px)}}
-.b{border-radius:20px;background:#3a4080;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;box-shadow:0 6px 0 #262a58;transition:transform .05s;position:relative}
-.b.on{transform:translateY(5px);box-shadow:0 1px 0 #262a58;background:#6670e8}
-#dp .b[data-k=U]{grid-area:1/2}
-#dp .b[data-k=L]{grid-area:2/1}
-#dp .b[data-k=R]{grid-area:2/3}
-#dp .b[data-k=D]{grid-area:3/2}
-#dp .c{grid-area:2/2;background:#2b3066;box-shadow:none;pointer-events:none;border-radius:50%}
-#ab{display:flex;gap:22px;align-items:center}
-#ab .b{border-radius:50%;width:min(24vw,130px,28vh);aspect-ratio:1;font-size:26px;background:#d4506e;box-shadow:0 6px 0 #8e2f47}
-#ab .b.on{background:#ff7a97;box-shadow:0 1px 0 #8e2f47}
-#ab .b[data-k=B]{width:min(18vw,100px,22vh);background:#e0a43a;box-shadow:0 6px 0 #956b1d;margin-top:40px}
-#ab .b[data-k=B].on{background:#ffc863;box-shadow:0 1px 0 #956b1d}
-@media (orientation:portrait){#ab .b{width:min(30vw,140px)}#ab .b[data-k=B]{width:min(22vw,104px)}}
+#g{margin-left:12px;opacity:.7}
+/* 肩键 */
+.sh{position:absolute;top:0;width:calc(24*var(--w));height:calc(15*var(--h));background:#3a4080;border-radius:0 0 calc(3*var(--h)) calc(3*var(--h));display:flex;align-items:center;justify-content:center;font-size:max(14px,calc(4*var(--h)));font-weight:700;box-shadow:0 calc(.8*var(--h)) 0 #262a58;color:#c9cdf5}
+#l1{left:calc(5*var(--w))}
+#r1{right:calc(5*var(--w))}
+.sh.on{background:#6670e8;transform:translateY(calc(.6*var(--h)))}
+/* 十字键 */
+#dp{position:absolute;left:calc(7*var(--w));top:50%;margin-top:calc(-17*var(--h));width:calc(34*var(--h));height:calc(34*var(--h))}
+#dp i{position:absolute;background:#3a4080;box-shadow:0 calc(.7*var(--h)) 0 #262a58}
+#dp .h{left:0;top:34%;width:100%;height:32%;border-radius:calc(2*var(--h))}
+#dp .v{left:34%;top:0;width:32%;height:100%;border-radius:calc(2*var(--h))}
+#dp .ctr{left:34%;top:34%;width:32%;height:32%;background:#2d3268;box-shadow:none;border-radius:50%}
+#dp b{position:absolute;font-size:max(14px,calc(4.2*var(--h)));color:#c9cdf5;font-weight:400;pointer-events:none}
+#dp b.u{left:50%;top:7%;transform:translateX(-50%)}
+#dp b.d{left:50%;bottom:7%;transform:translateX(-50%)}
+#dp b.l{left:7%;top:50%;transform:translateY(-50%)}
+#dp b.r{right:7%;top:50%;transform:translateY(-50%)}
+#dp u{position:absolute;background:#6670e8;opacity:0;text-decoration:none;pointer-events:none;border-radius:calc(2*var(--h))}
+#dp u.on{opacity:.9}
+#dp u.U{left:34%;top:0;width:32%;height:36%}
+#dp u.D{left:34%;bottom:0;width:32%;height:36%}
+#dp u.L{left:0;top:34%;width:36%;height:32%}
+#dp u.R{right:0;top:34%;width:36%;height:32%}
+/* ABXY */
+#fb{position:absolute;right:calc(6*var(--w));top:50%;margin-top:calc(-19*var(--h));width:calc(38*var(--h));height:calc(38*var(--h))}
+.f{position:absolute;width:calc(13*var(--h));height:calc(13*var(--h));border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:max(18px,calc(5.2*var(--h)));font-weight:800;line-height:1;box-shadow:0 calc(.8*var(--h)) 0 rgba(0,0,0,.35)}
+.f small{font-size:max(9px,calc(2.1*var(--h)));font-weight:600;margin-top:calc(.4*var(--h));opacity:.9}
+.f.on{transform:translateY(calc(.7*var(--h)));box-shadow:0 calc(.1*var(--h)) 0 rgba(0,0,0,.35);filter:brightness(1.35)}
+#bY{left:50%;top:0;margin-left:calc(-6.5*var(--h));background:#e2b53c}
+#bX{left:0;top:50%;margin-top:calc(-6.5*var(--h));background:#3d86e0}
+#bB{right:0;top:50%;margin-top:calc(-6.5*var(--h));background:#d9534f}
+#bA{left:50%;bottom:0;margin-left:calc(-6.5*var(--h));background:#3fb56a}
+/* 选择 / 开始 */
+.mid{position:absolute;bottom:calc(9*var(--h));width:calc(15*var(--w));height:calc(7.5*var(--h));border-radius:calc(4*var(--h));background:#3a4080;display:flex;align-items:center;justify-content:center;font-size:max(12px,calc(3*var(--h)));color:#c9cdf5;box-shadow:0 calc(.6*var(--h)) 0 #262a58}
+#sE{left:calc(50% - calc(17*var(--w)))}
+#sS{left:calc(50% + calc(2*var(--w)))}
+.mid.on{background:#6670e8;transform:translateY(calc(.5*var(--h)))}
+#hint{position:absolute;bottom:calc(2.4*var(--h));left:0;right:0;text-align:center;font-size:max(10px,calc(2.2*var(--h)));opacity:.4}
 </style>
-<div id="top"><span id="st">连接中…</span><span id="g"></span></div>
 <div id="pad">
+  <div id="st">连接中…<span id="g"></span></div>
+  <div class="sh" id="l1" data-k="1">L1</div>
+  <div class="sh" id="r1" data-k="2">R1</div>
   <div id="dp">
-    <div class="b" data-k="U">▲</div>
-    <div class="b" data-k="L">◀</div>
-    <div class="c"></div>
-    <div class="b" data-k="R">▶</div>
-    <div class="b" data-k="D">▼</div>
+    <i class="h"></i><i class="v"></i><i class="ctr"></i>
+    <u class="U"></u><u class="D"></u><u class="L"></u><u class="R"></u>
+    <b class="u">▲</b><b class="d">▼</b><b class="l">◀</b><b class="r">▶</b>
   </div>
-  <div id="ab">
-    <div class="b" data-k="B">返回</div>
-    <div class="b" data-k="A">OK</div>
+  <div id="fb">
+    <div class="f" id="bY" data-k="Y">Y</div>
+    <div class="f" id="bX" data-k="X">X</div>
+    <div class="f" id="bB" data-k="B">B<small>返回</small></div>
+    <div class="f" id="bA" data-k="A">A<small>确定</small></div>
   </div>
+  <div class="mid" id="sE" data-k="E">选择</div>
+  <div class="mid" id="sS" data-k="S">开始</div>
+  <div id="hint">手机横着拿，像手柄一样用</div>
 </div>
 <script>
 var ws, st = document.getElementById('st'), g = document.getElementById('g');
 function conn() {
   ws = new WebSocket('ws://' + location.host + '/ws');
-  ws.onopen = function () { st.className = 'ok'; st.textContent = '已连接'; };
+  ws.onopen = function () { st.className = 'ok'; st.firstChild.nodeValue = '已连接'; };
   ws.onmessage = function (e) { if (e.data.indexOf('hello:') === 0) g.textContent = e.data.substr(6); };
-  ws.onclose = function () { st.className = ''; st.textContent = '连接中…'; g.textContent = ''; setTimeout(conn, 800); };
+  ws.onclose = function () { st.className = ''; st.firstChild.nodeValue = '连接中…'; g.textContent = ''; setTimeout(conn, 800); };
   ws.onerror = function () { try { ws.close(); } catch (x) {} };
 }
 conn();
 setInterval(function () { if (ws && ws.readyState === 1) ws.send('p'); }, 4000);
 function send(s) { if (ws && ws.readyState === 1) ws.send(s); }
-var btns = document.querySelectorAll('.b');
-function releaseAll() { for (var i = 0; i < btns.length; i++) if (btns[i].classList.contains('on')) { btns[i].classList.remove('on'); send('u' + btns[i].getAttribute('data-k')); } }
-Array.prototype.forEach.call(btns, function (b) {
+function buzz() { if (navigator.vibrate) navigator.vibrate(10); }
+
+// 普通按键（ABXY、肩键、选择、开始）：多指可以同时按
+var held = {};
+function bindBtn(b) {
   var k = b.getAttribute('data-k');
-  function dn(e) { e.preventDefault(); if (b.classList.contains('on')) return; b.classList.add('on'); send('d' + k); if (navigator.vibrate) navigator.vibrate(10); }
-  function up(e) { e.preventDefault(); if (!b.classList.contains('on')) return; b.classList.remove('on'); send('u' + k); }
+  function dn(e) { e.preventDefault(); if (held[k]) return; held[k] = 1; b.classList.add('on'); send('d' + k); buzz(); }
+  function up(e) { e.preventDefault(); if (!held[k]) return; held[k] = 0; b.classList.remove('on'); send('u' + k); }
   b.addEventListener('pointerdown', dn);
   b.addEventListener('pointerup', up);
   b.addEventListener('pointercancel', up);
   b.addEventListener('pointerleave', up);
-  b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-});
+}
+Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), bindBtn);
+
+// 十字键：一整块触摸区，手指滑到哪个方向就是哪个方向，斜着按是两个键
+var dp = document.getElementById('dp'), dirs = { U: 0, D: 0, L: 0, R: 0 }, dpId = -1;
+function setDirs(n) {
+  for (var k in dirs) {
+    if (n[k] && !dirs[k]) { send('d' + k); buzz(); dp.querySelector('u.' + k).classList.add('on'); }
+    if (!n[k] && dirs[k]) { send('u' + k); dp.querySelector('u.' + k).classList.remove('on'); }
+    dirs[k] = n[k] ? 1 : 0;
+  }
+}
+function dpMove(e) {
+  var r = dp.getBoundingClientRect(), cx, cy;
+  // 竖屏时整个页面转了 90 度，要把触摸点换回手柄自己的坐标
+  var portrait = window.innerHeight > window.innerWidth;
+  var px = e.clientX, py = e.clientY;
+  if (portrait) { var t = px; px = py; py = window.innerWidth - t; var rr = { left: r.top, top: window.innerWidth - r.right, width: r.height, height: r.width }; r = rr; }
+  cx = r.left + r.width / 2; cy = r.top + r.height / 2;
+  var dx = (px - cx) / (r.width / 2), dy = (py - cy) / (r.height / 2);
+  var n = { U: 0, D: 0, L: 0, R: 0 };
+  if (Math.sqrt(dx * dx + dy * dy) > 0.22) {
+    var a = Math.atan2(dy, dx) * 180 / Math.PI;     // 右=0，下=90
+    if (a > -67.5 && a < 67.5) n.R = 1;
+    if (a > 22.5 && a < 157.5) n.D = 1;
+    if (a > 112.5 || a < -112.5) n.L = 1;
+    if (a > -157.5 && a < -22.5) n.U = 1;
+  }
+  setDirs(n);
+}
+dp.addEventListener('pointerdown', function (e) { e.preventDefault(); if (dpId >= 0) return; dpId = e.pointerId; try { dp.setPointerCapture(dpId); } catch (x) {} dpMove(e); });
+dp.addEventListener('pointermove', function (e) { if (e.pointerId === dpId) { e.preventDefault(); dpMove(e); } });
+function dpEnd(e) { if (e.pointerId === dpId) { dpId = -1; setDirs({ U: 0, D: 0, L: 0, R: 0 }); } }
+dp.addEventListener('pointerup', dpEnd);
+dp.addEventListener('pointercancel', dpEnd);
+
+function releaseAll() {
+  setDirs({ U: 0, D: 0, L: 0, R: 0 });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function (b) { var k = b.getAttribute('data-k'); if (held[k]) { held[k] = 0; b.classList.remove('on'); send('u' + k); } });
+}
 document.addEventListener('visibilitychange', function () { if (document.hidden) releaseAll(); });
 window.addEventListener('blur', releaseAll);
+document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+// 第一次点屏幕时尝试全屏并锁横屏（安卓 Chrome 支持；iPhone 不支持就靠竖屏时自动转 90 度）
+document.addEventListener('pointerdown', function once() {
+  document.removeEventListener('pointerdown', once);
+  try {
+    var el = document.documentElement;
+    var rq = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (rq) { var p = rq.call(el); if (p && p.then) p.then(function () { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); }).catch(function () {}); }
+  } catch (x) {}
+});
 </script>
