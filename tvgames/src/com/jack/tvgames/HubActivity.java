@@ -98,7 +98,7 @@ public class HubActivity extends Activity {
     static class HubView extends View implements Choreographer.FrameCallback {
         private static final float W = 1600, H = 900;
         // 分类（一行一类）；没装的游戏不显示
-        private static final String[] ROW_NAMES = {"🏃  跑跳冒险", "🎯  射击对战", "🧩  消除益智", "🧠  动脑解谜", "♟  棋牌", "⚽  体育竞技", "🏡  经营养成", "📚  学习启蒙", "🎵  音乐和创意"};
+        private static final String[] ROW_NAMES = {"🏃  跑跳冒险", "🎯  瞄准射击", "🧩  消除益智", "🧠  动脑解谜", "♟  棋牌", "🏡  经营养成", "📚  学习启蒙", "🎵  音乐和创意"};
         private final Game[][] ALL = {
                 {
                         new Game("com.jack.tvdino", ".DinoActivity", "小恐龙快跑", "跳过仙人掌和石头，空中还能二段跳"),
@@ -115,6 +115,8 @@ public class HubActivity extends Activity {
                         new Game("com.jack.tvtank", ".TankActivity", "小坦克保卫战", "保护基地，可以两个人一起玩"),
                         new Game("com.jack.tvgarden", ".GardenActivity", "花园保卫战", "种下小卫士，挡住一波波小虫子"),
                         new Game("com.jack.tvmole", ".MoleActivity", "打地鼠", "60 秒敲地鼠，金地鼠加时间，别敲小兔子"),
+                        new Game("com.jack.tvpenalty", ".PenaltyActivity", "点球大战", "瞄准射门，再当一回守门员"),
+                        new Game("com.jack.tvhoop", ".HoopActivity", "投篮高手", "看准力量，把球投进篮筐"),
                 },
                 {
                         new Game("com.jack.tvmatch", ".MatchActivity", "消消乐", "交换相邻的水果，三个连成一线就消掉"),
@@ -134,13 +136,6 @@ public class HubActivity extends Activity {
                 {
                         new Game("com.jack.tvgomoku", ".GomokuActivity", "五子棋", "五颗连成一线就赢，可以和电脑下"),
                         new Game("com.jack.tvludo", ".LudoActivity", "飞行棋", "掷骰子起飞，先让飞机都回家"),
-                },
-                {
-                        new Game("com.jack.tvracer", ".RacerActivity", "小车大赛", "开着小车比赛，抢道具冲第一"),
-                        new Game("com.jack.tvpinball", ".PinballActivity", "弹珠台", "左右拍挡板，别让球掉下去"),
-                        new Game("com.jack.tvpenalty", ".PenaltyActivity", "点球大战", "瞄准射门，再当一回守门员"),
-                        new Game("com.jack.tvhoop", ".HoopActivity", "投篮高手", "看准力量，把球投进篮筐"),
-                        new Game("com.jack.tvsprint", ".SprintActivity", "运动会", "赛跑、跨栏、跳远，拿金牌"),
                 },
                 {
                         new Game("com.jack.tvpet", ".PetActivity", "我的小宠物", "照顾小宠物，喂饭、洗澡、陪它玩"),
