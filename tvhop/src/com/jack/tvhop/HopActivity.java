@@ -65,6 +65,12 @@ public class HopActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) return true;   // 调参面板：菜单键开关，打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -87,6 +93,7 @@ public class HopActivity extends Activity {
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (Tune.isOpen()) return true;
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
                 && e.getAction() == MotionEvent.ACTION_MOVE) {
             float x = e.getAxisValue(MotionEvent.AXIS_HAT_X), y = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
@@ -137,7 +144,14 @@ public class HopActivity extends Activity {
 
         // 宝宝模式：掉坑不扣心、小豆虫慢、心更多，最高分单独记
         private final boolean baby = KidCare.baby();
-        private final int maxLives = baby ? 5 : 3;
+        private int maxLives = tunedLives();   // 先把所有参数登记一遍，面板一打开就列全
+        private int tunedLives() { tuneAll(); return Math.max(1, (baby ? 5 : 3) + tuneLives()); }
+        // ---- 调参面板（家长菜单键打开）：在原数值上乘倍数，宝宝模式的放宽照样生效 ----
+        private static float tuneRun() { return Tune.f("run", "跑步速度", 1f, 0.6f, 1.4f, 0.1f); }
+        private static float tuneJump() { return Tune.f("jump", "跳跃高度", 1f, 0.9f, 1.3f, 0.05f); }
+        private static float tuneBug() { return Tune.f("bug", "小虫速度", 1f, 0.2f, 2f, 0.1f); }
+        private static int tuneLives() { return Tune.i("lives", "命数加减", 0, -2, 5); }
+        private static void tuneAll() { tuneRun(); tuneJump(); tuneBug(); tuneLives(); }
         private final float runMax = baby ? 380 : 430, enemySpeed = baby ? 45 : 80;
         private final String sfxKey = baby ? "_baby" : "";
 
@@ -346,6 +360,8 @@ public class HopActivity extends Activity {
         private void startLevel(int n) {
             level = n;
             buildLevel(n);
+            tuneAll();
+            maxLives = tunedLives();
             lives = maxLives; coins = 0; stomps = 0; score = 0; shownScore = 0; newRecord = false;
             bits.clear(); pops.clear();
             for (P p : pl) { p.invuln = 0; p.respawnT = 0; p.hurtT = 9; p.buffer = 0; p.bubPopT = 9; }
@@ -503,6 +519,7 @@ public class HopActivity extends Activity {
         public void doFrame(long nanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.033f, (nanos - lastFrame) / 1e9f);
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时游戏暂停
             lastFrame = nanos;
             update(dt);
             invalidate();
@@ -565,12 +582,12 @@ public class HopActivity extends Activity {
                 if (p.bub) { updateBubble(p, dt); continue; }
                 int dir = (p.right ? 1 : 0) - (p.left ? 1 : 0);
                 if (dir != 0) p.facing = dir;
-                float target = dir * runMax;
+                float target = dir * runMax * tuneRun();
                 float a = p.onGround ? (dir != 0 ? 2600 : 3000) : 1700;   // 速度缓动：按住加速，松开滑一小段
                 if (p.vx < target) p.vx = Math.min(target, p.vx + a * dt); else if (p.vx > target) p.vx = Math.max(target, p.vx - a * dt);
                 p.coyote = p.onGround ? 0.1f : p.coyote - dt;   // 离开平台后 0.1 秒内还能起跳
                 if (p.buffer > 0 && p.coyote > 0) {
-                    p.vy = -JUMP_V; p.onGround = false; p.coyote = 0; p.buffer = 0; p.riding = null;
+                    p.vy = -JUMP_V * (float) Math.sqrt(tuneJump()); p.onGround = false; p.coyote = 0; p.buffer = 0; p.riding = null;
                     p.hero.jump(1);
                     dust(p.px, p.py, 5);
                     sound(Sfx.JUMP);
@@ -678,7 +695,7 @@ public class HopActivity extends Activity {
                     }
                     continue;
                 }
-                float nx = e.x + e.vx * dt;
+                float nx = e.x + e.vx * tuneBug() * dt;
                 int row = (int) (e.y / T) ;   // 脚下那一行
                 int front = (int) ((nx + Math.signum(e.vx) * e.w / 2) / T);
                 boolean wall = solid(front, row - 1);
@@ -975,6 +992,7 @@ public class HopActivity extends Activity {
             }
             drawHud(c);
             if (state != PLAY && cardT > 0) drawCard(c);
+            Tune.draw(c, w, h);
         }
 
         private void drawBackground(Canvas c, int w, int h) {

@@ -54,6 +54,12 @@ public class DinoActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) return true;   // 调参面板：菜单键开关，打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -70,6 +76,7 @@ public class DinoActivity extends Activity {
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (Tune.isOpen()) return true;
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
                 && e.getAction() == MotionEvent.ACTION_MOVE) {
             float x = e.getAxisValue(MotionEvent.AXIS_HAT_X), y = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
@@ -116,7 +123,8 @@ public class DinoActivity extends Activity {
         // 宝宝模式：这几个数在构造时按模式定好，普通模式和原来完全一样
         private final boolean baby = KidCare.baby();
         private final float startSpeed = baby ? 340 : START_SPEED, maxSpeed = baby ? 600 : MAX_SPEED;
-        private final int maxLives = baby ? 5 : 3;
+        private int maxLives = tunedLives();   // 先把所有参数登记一遍，面板一打开就列全
+        private int tunedLives() { tuneAll(); return Math.max(1, (baby ? 5 : 3) + tuneLives()); }
         private final String bestKey = baby ? "best_baby" : "best";
 
         private int state = TITLE, lives = maxLives, eaten, best, speedTier;
@@ -158,13 +166,23 @@ public class DinoActivity extends Activity {
             return k;
         }
 
+        // ---- 调参面板（家长菜单键打开）：都是在原数值上乘倍数，宝宝模式的放宽照样生效 ----
+        private static float tuneSpeed() { return Tune.f("speed", "跑步速度", 1f, 0.5f, 1.6f, 0.1f); }
+        private static float tuneAccel() { return Tune.f("accel", "越跑越快", 1f, 0f, 2f, 0.1f); }
+        private static float tuneGap() { return Tune.f("gap", "障碍间隔", 1f, 0.7f, 2f, 0.1f); }
+        private static float tuneJump() { return Tune.f("jump", "跳跃高度", 1f, 0.8f, 1.3f, 0.05f); }
+        private static int tuneLives() { return Tune.i("lives", "命数加减", 0, -2, 5); }
+        private static void tuneAll() { tuneSpeed(); tuneAccel(); tuneGap(); tuneJump(); tuneLives(); }
+
         private int score() { return (int) (dist / 40) + (int) bonus; }
 
         // ------------------------------------------------------------ 流程
 
         private void newGame() {
             obs.clear(); fruits.clear(); flies.clear(); ui.fx.clear();
-            lives = maxLives; eaten = 0; bonus = 0; dist = 0; runTime = 0; speed = startSpeed; speedTier = 0;
+            tuneAll();
+            maxLives = tunedLives();
+            lives = maxLives; eaten = 0; bonus = 0; dist = 0; runTime = 0; speed = startSpeed * tuneSpeed(); speedTier = 0;
             dy = GROUND; vy = 0; onGround = true; jumps = 0; invuln = 0; flipT = 9; fallT = 0;
             nextOb = 700; shownScore = 0; newRecord = false; bannerT = 9;
             state = PLAY;
@@ -243,12 +261,12 @@ public class DinoActivity extends Activity {
 
         private void jump() {
             if (onGround) {
-                vy = -JUMP_V; onGround = false; jumps = 1;
+                vy = -JUMP_V * (float) Math.sqrt(tuneJump()); onGround = false; jumps = 1;
                 dino.jump(1);                      // 起跳：身体拉长
                 dust(DINO_X, GROUND, 6);
                 sound(Sfx.JUMP);
             } else if (jumps < 2) {
-                vy = -DJUMP_V; jumps = 2; flipT = 0;   // 二段跳：空中翻个跟头
+                vy = -DJUMP_V * (float) Math.sqrt(tuneJump()); jumps = 2; flipT = 0;   // 二段跳：空中翻个跟头
                 dino.jump(0.8f);
                 sound(Sfx.DJUMP);
             }
@@ -283,6 +301,7 @@ public class DinoActivity extends Activity {
         public void doFrame(long nanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.033f, (nanos - lastFrame) / 1e9f);
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时游戏暂停
             lastFrame = nanos;
             update(dt);
             invalidate();
@@ -332,10 +351,11 @@ public class DinoActivity extends Activity {
             if (state != PLAY) return;
 
             runTime += dt;
-            speed = Math.min(maxSpeed, startSpeed + runTime * (baby ? 4 : 9));   // 宝宝模式加速更慢
-            int tier = (int) ((speed - startSpeed) / 120);
+            float base = Math.min(maxSpeed, startSpeed + runTime * (baby ? 4 : 9) * tuneAccel());   // 宝宝模式加速更慢
+            speed = base * tuneSpeed();
+            int tier = (int) ((base - startSpeed) / 120);
             if (tier > speedTier) { speedTier = tier; bannerT = 0; sound(Sfx.SPEED); }
-            if (music != null && musicOn) music.setSpeed(1 + (speed - startSpeed) / 2400f);
+            if (music != null && musicOn) music.setSpeed(1 + (base - startSpeed) / 2400f);
             float move = speed * dt;
             dist += move;
 
@@ -379,7 +399,7 @@ public class DinoActivity extends Activity {
         private void spawn() {
             Ob o = new Ob();
             float r = random.nextFloat();
-            boolean hard = speed > 680 && !baby;   // 宝宝模式没有大仙人掌和双仙人掌
+            boolean hard = speed / tuneSpeed() > 680 && !baby;   // 宝宝模式没有大仙人掌和双仙人掌
             if (r < 0.34f) o.kind = CACTUS;
             else if (r < 0.58f) o.kind = ROCK;
             else if (r < 0.8f) o.kind = hard ? BIG : CACTUS;
@@ -394,6 +414,7 @@ public class DinoActivity extends Activity {
             obs.add(o);
             float gap = baby ? speed * (1.5f + random.nextFloat() * 0.9f) + 420   // 宝宝模式间隔宽得多
                     : speed * (0.9f + random.nextFloat() * 0.9f) + 260;
+            gap *= tuneGap();
             nextOb = gap;
             // 水果：一半概率在障碍物上方摆一道弧线（跳过去顺便吃到），偶尔在半空放一颗星星（要二段跳）
             float cx = o.x + o.w / 2;
@@ -561,6 +582,7 @@ public class DinoActivity extends Activity {
             }
             drawHud(c, w, h);
             if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            Tune.draw(c, w, h);
         }
 
         private void hills(Canvas c, float offset, float base, float amp, float period, int color) {

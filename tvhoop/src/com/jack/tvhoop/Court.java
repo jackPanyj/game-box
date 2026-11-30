@@ -27,7 +27,8 @@ final class Court {
     }
 
     final boolean baby;
-    final float rimW;         // 篮筐半宽（中心到前后沿）
+    float rimW;               // 篮筐半宽（中心到前后沿）；调参面板可以乘倍数
+    float moveK = 1;          // 篮筐左右上下摆动的快慢倍数（调参面板）
     int level;
     private final float[] hp = new float[2];
 
@@ -46,6 +47,7 @@ final class Court {
 
     void hoopAt(float t, float[] out) {
         float[] l = LV[level];
+        t *= moveK;
         out[0] = l[0] + l[2] * pingPong(t / (l[3] / 2));
         out[1] = l[1] + l[4] * pingPong(t / (l[5] / 2) + 0.5f);
     }

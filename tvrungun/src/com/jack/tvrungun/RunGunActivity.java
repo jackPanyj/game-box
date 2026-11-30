@@ -65,6 +65,12 @@ public class RunGunActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) { game.invalidate(); return true; }   // 调参面板打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -215,7 +221,16 @@ public class RunGunActivity extends Activity {
 
         private final boolean baby = KidCare.baby();
         private final String bestKey = baby ? "best_baby" : "best";
-        private final int maxHp = baby ? 5 : 3, startLives = baby ? 6 : 3;
+        private int maxHp, startLives;   // 构造时 / 每局开始按调参面板算
+
+        /** 调参面板：家长可调的参数（都在原有数值上乘倍数 / 加减，宝宝模式照样生效）。 */
+        private static float tGameSpeed() { return Tune.f("game_speed", "整体速度", 1f, 0.6f, 1.3f, 0.1f); }
+        private static float tEnemySpeed() { return Tune.f("enemy_speed", "敌人走路速度", 1f, 0.5f, 1.6f, 0.1f); }
+        private static float tFireGap() { return Tune.f("fire_gap", "敌人开火间隔", 1f, 0.5f, 2f, 0.1f); }
+        private static float tBossHp() { return Tune.f("boss_hp", "Boss 血量", 1f, 0.5f, 1.5f, 0.1f); }
+        private static int tExtraHearts() { return Tune.i("extra_hearts", "多给几颗心", 0, -1, 3); }
+        private static int tExtraLives() { return Tune.i("extra_lives", "多给几条命", 0, -2, 5); }
+        private static void tuneAll() { tGameSpeed(); tEnemySpeed(); tFireGap(); tBossHp(); tExtraHearts(); tExtraLives(); }
 
         private int state = TITLE, stage, sel, unlocked, score, best, lostThisStage, starsGot, totalKills, shotSoundSkip;
         private String terrain = "";
@@ -227,6 +242,8 @@ public class RunGunActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("rungun", Context.MODE_PRIVATE);
+            tuneAll();   // 面板一打开就列全
+            maxHp = (baby ? 5 : 3) + tExtraHearts(); startLives = (baby ? 6 : 3) + tExtraLives();
             best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
@@ -365,6 +382,8 @@ public class RunGunActivity extends Activity {
         // ------------------------------------------------------------ 流程
 
         private void newGame(boolean pad) {
+            tuneAll();
+            maxHp = (baby ? 5 : 3) + tExtraHearts(); startLives = (baby ? 6 : 3) + tExtraLives();
             p1Pad = pad;
             score = 0; shownScore = 0; totalKills = 0; newRecord = false; finalWin = false;
             for (Player p : pl) { p.active = false; p.out = false; p.lives = startLives; p.weapon = W_BUBBLE; p.kills = 0; }
@@ -584,6 +603,8 @@ public class RunGunActivity extends Activity {
         public void doFrame(long nanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.033f, (nanos - lastFrame) / 1e9f);
+            dt *= tGameSpeed();
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时暂停
             lastFrame = nanos;
             update(dt);
             invalidate();
@@ -891,7 +912,7 @@ public class RunGunActivity extends Activity {
 
         // ------------------------------------------------------------ 敌人
 
-        private float eSpeed() { return baby ? 0.6f : 1f; }
+        private float eSpeed() { return (baby ? 0.6f : 1f) * tEnemySpeed(); }
 
         private void updateEnemies(float dt) {
             for (int i = 0; i < enemies.size(); i++) {
@@ -917,7 +938,7 @@ public class RunGunActivity extends Activity {
                                 e.face = (int) dir;
                                 orb(O_ORB, e.x + dir * 40, e.y - 56, dir * 260 * (baby ? 0.65f : 1), 0, 13);
                                 sound(Sfx.ESHOT);
-                                e.cd = (2.4f + random.nextFloat()) * (baby ? 1.8f : 1);
+                                e.cd = (2.4f + random.nextFloat()) * (baby ? 1.8f : 1) * tFireGap();
                             }
                             break;
                         }
@@ -977,7 +998,7 @@ public class RunGunActivity extends Activity {
                             }
                         } else if (onScreen(e.x) && tgt != null) {
                             e.cd -= dt;
-                            if (e.cd <= 0) { e.tell = baby ? 0.8f : 0.5f; e.cd = (2.0f + random.nextFloat() * 0.8f) * (baby ? 2f : 1) * (stage == 0 ? 1.2f : 1); }
+                            if (e.cd <= 0) { e.tell = baby ? 0.8f : 0.5f; e.cd = (2.0f + random.nextFloat() * 0.8f) * (baby ? 2f : 1) * (stage == 0 ? 1.2f : 1) * tFireGap(); }
                         }
                         break;
                     }
@@ -986,7 +1007,7 @@ public class RunGunActivity extends Activity {
                         e.y = e.baseY + (float) Math.sin(e.t * 3 + e.off) * 55;
                         if (stage >= 2 && onScreen(e.x)) {
                             e.cd -= dt;
-                            if (e.cd <= 0) { orb(O_ORB, e.x, e.y + 20, 0, 220 * (baby ? 0.6f : 1), 11); e.cd = (2.5f + random.nextFloat() * 2) * (baby ? 2 : 1); }
+                            if (e.cd <= 0) { orb(O_ORB, e.x, e.y + 20, 0, 220 * (baby ? 0.6f : 1), 11); e.cd = (2.5f + random.nextFloat() * 2) * (baby ? 2 : 1) * tFireGap(); }
                         }
                         if (e.x < cam - 120) e.dead = true;
                         break;
@@ -1177,7 +1198,7 @@ public class RunGunActivity extends Activity {
             Boss b = boss;
             b.kind = stage; b.alive = true; b.phase = 0; b.t = 0; b.angry = false; b.atk = -1; b.lastAtk = -1; b.flash = 0; b.sq = 0; b.sqV = 0;
             float[] hp = {50, 64, 70, 86};
-            b.maxHp = b.hp = b.shownHp = hp[stage] * (baby ? 0.55f : 1);
+            b.maxHp = b.hp = b.shownHp = hp[stage] * (baby ? 0.55f : 1) * tBossHp();
             b.ground = stage != 2;
             b.r = stage == 1 ? 130 : stage == 2 ? 115 : stage == 3 ? 145 : 120;
             float AR = arenaStart() + W;
@@ -1502,6 +1523,7 @@ public class RunGunActivity extends Activity {
             c.restore();
             drawHud(c);
             if (state != PLAY && cardT > 0) drawCard(c);
+            Tune.draw(c, getWidth(), getHeight());
         }
 
         private void drawBackground(Canvas c, int w, int h) {

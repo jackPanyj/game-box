@@ -58,6 +58,12 @@ public class GardenActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) { game.invalidate(); return true; }   // 调参面板打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -153,6 +159,7 @@ public class GardenActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("garden", Context.MODE_PRIVATE);
+            tuneAll();   // 面板一打开就列全
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             unlocked = Math.max(0, Math.min(LEVELS - 1, prefs.getInt("unlock" + sfxKey, 0)));
@@ -172,7 +179,17 @@ public class GardenActivity extends Activity {
 
         // ------------------------------------------------------------ 流程
 
+        /** 调参面板：家长可调的参数（都在原有数值上乘倍数 / 加减，宝宝模式照样生效）。 */
+        private static float tBugSpeed() { return Tune.f("bug_speed", "小虫速度", 1f, 0.5f, 1.6f, 0.1f); }
+        private static float tBugCount() { return Tune.f("bug_count", "每关小虫数量", 1f, 0.5f, 1.5f, 0.1f); }
+        private static float tSpawnGap() { return Tune.f("spawn_gap", "小虫出现间隔", 1f, 0.6f, 2f, 0.1f); }
+        private static float tBugHp() { return Tune.f("bug_hp", "小虫耐打", 1f, 0.5f, 1.5f, 0.1f); }
+        private static float tSkyGap() { return Tune.f("sky_gap", "能量果掉落间隔", 1f, 0.5f, 2f, 0.1f); }
+        private static int tStartEnergy() { return Math.round(Tune.f("start_energy", "开局多给能量", 0f, -50f, 300f, 50f)); }
+        private static void tuneAll() { tBugSpeed(); tBugCount(); tSpawnGap(); tBugHp(); tSkyGap(); tStartEnergy(); }
+
         private void startLevel(int lv) {
+            tuneAll();
             level = lv;
             for (int r = 0; r < ROWS; r++) {
                 for (int c = 0; c < COLS; c++) grid[r][c] = null;
@@ -180,12 +197,13 @@ public class GardenActivity extends Activity {
             }
             bugs.clear(); seeds.clear(); drops.clear(); ui.fx.clear(); rings.clear();
             for (int i = 0; i < 6; i++) { cdLeft[i] = 0; cardLift[i] = 0; cardShake[i] = 0; }
-            energy = (lv == 0 ? 150 : 150 + 25 * Math.min(4, lv)) + (baby ? 150 : 0);
+            energy = (lv == 0 ? 150 : 150 + 25 * Math.min(4, lv)) + (baby ? 150 : 0) + tStartEnergy();
             shownEnergy = energy;
             total = baby ? Math.max(4, Math.round(LV_TOTAL[lv] * 0.6f)) : LV_TOTAL[lv];
+            total = Math.max(3, Math.round(total * tBugCount()));
             finalStart = total - (int) Math.ceil(total * 0.3f);
             spawned = 0; finalWave = false; bannerT = 9; winDelay = -1; shownProg = 0; lvT = 0;
-            spawnT = baby ? 26 : 20;
+            spawnT = (baby ? 26 : 20) * tSpawnGap();
             skyT = 4;
             sel = 0; focusBar = false; curR = 2; curC = 1;
             rollersLeft = ROWS;
@@ -349,6 +367,7 @@ public class GardenActivity extends Activity {
         public void doFrame(long nanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.033f, (nanos - lastFrame) / 1e9f);
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时暂停
             lastFrame = nanos;
             update(dt);
             invalidate();
@@ -383,7 +402,7 @@ public class GardenActivity extends Activity {
             // 天上掉能量果
             skyT -= dt;
             if (skyT <= 0) {
-                skyT = (baby ? 7 : 10) * (0.8f + random.nextFloat() * 0.4f);
+                skyT = (baby ? 7 : 10) * (0.8f + random.nextFloat() * 0.4f) * tSkyGap();
                 Drop d = new Drop();
                 d.x = colX(random.nextInt(COLS)) + (random.nextFloat() - 0.5f) * 60;
                 d.y0 = -40; d.y = d.y0; d.ty = rowY(random.nextInt(ROWS)) + 10; d.phase = 0;
@@ -422,17 +441,17 @@ public class GardenActivity extends Activity {
             b.kind = kind;
             b.row = level == 0 ? 1 + random.nextInt(3) : random.nextInt(ROWS);
             b.x = W + 50 + random.nextFloat() * 40;
-            b.hp = b.max = BHP[kind] * (baby ? 1f : 1f + 0.1f * level);   // 后面的关小虫更耐打（宝宝模式不变）
+            b.hp = b.max = BHP[kind] * (baby ? 1f : 1f + 0.1f * level) * tBugHp();   // 后面的关小虫更耐打（宝宝模式不变）
             b.speed = BSPEED[kind] * (baby ? 0.7f : 1f) * (0.92f + random.nextFloat() * 0.16f);
             b.phase = random.nextFloat() * 6;
             b.k = makeBug(kind);
             b.k.face = -1;
             bugs.add(b);
             spawned++;
-            if (finalWave) spawnT = (baby ? 4.5f : 2.4f) * (0.7f + random.nextFloat() * 0.6f);
+            if (finalWave) spawnT = (baby ? 4.5f : 2.4f) * (0.7f + random.nextFloat() * 0.6f) * tSpawnGap();
             else {
                 float p = spawned / (float) Math.max(1, finalStart);
-                spawnT = (LV_I0[level] + (LV_I1[level] - LV_I0[level]) * Math.min(1, p)) * (baby ? 1.35f : 1f) * (0.8f + random.nextFloat() * 0.4f);
+                spawnT = (LV_I0[level] + (LV_I1[level] - LV_I0[level]) * Math.min(1, p)) * (baby ? 1.35f : 1f) * (0.8f + random.nextFloat() * 0.4f) * tSpawnGap();
             }
         }
 
@@ -553,7 +572,7 @@ public class GardenActivity extends Activity {
                         break;
                     }
                 }
-                if (!b.eating) b.x -= b.speed * k * dt;
+                if (!b.eating) b.x -= b.speed * k * tBugSpeed() * dt;
                 if (b.x < GX + 20 && rollState[b.row] == 0 && rollAppear[b.row] >= 1) {
                     rollState[b.row] = 1; rollT[b.row] = 0; rollersLeft--;
                     sound(Sfx.ROLL);
@@ -715,6 +734,7 @@ public class GardenActivity extends Activity {
             for (int i = 0, n = drops.size(); i < n; i++) drawDrop(c, drops.get(i));
             if (state == PLAY && finalWave && bannerT < 3) drawBanner(c);
             if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            Tune.draw(c, w, h);
         }
 
         private void drawBackground(Canvas c) {

@@ -55,6 +55,12 @@ public class ShooterActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) { game.invalidate(); return true; }   // 调参面板打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -162,6 +168,7 @@ public class ShooterActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("shooter", Context.MODE_PRIVATE);
+            tuneAll();   // 面板一打开就列全
             best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
@@ -182,9 +189,19 @@ public class ShooterActivity extends Activity {
 
         // ------------------------------------------------------------ 流程
 
+        /** 调参面板：家长可调的参数（都在原有数值上乘倍数 / 加减，宝宝模式照样生效）。 */
+        private static float tEnemySpeed() { return Tune.f("enemy_speed", "敌机速度", 1f, 0.5f, 1.6f, 0.1f); }
+        private static float tBulletSpeed() { return Tune.f("bullet_speed", "敌人子弹速度", 1f, 0.5f, 1.6f, 0.1f); }
+        private static float tFireGap() { return Tune.f("fire_gap", "敌人开火间隔", 1f, 0.5f, 2f, 0.1f); }
+        private static float tSpawnGap() { return Tune.f("spawn_gap", "敌机出现间隔", 1f, 0.5f, 2f, 0.1f); }
+        private static float tBossHp() { return Tune.f("boss_hp", "Boss 血量", 1f, 0.5f, 1.5f, 0.1f); }
+        private static int tExtraLives() { return Tune.i("extra_lives", "多给几条命", 0, -3, 5); }
+        private static void tuneAll() { tEnemySpeed(); tBulletSpeed(); tFireGap(); tSpawnGap(); tBossHp(); tExtraLives(); }
+
         private void newGame() {
+            tuneAll();
             level = 1; score = 0;
-            lives = baby ? BABY_LIVES : START_LIVES;
+            lives = (baby ? BABY_LIVES : START_LIVES) + tExtraLives();
             bombs = baby ? BABY_BOMBS : START_BOMBS;
             power = baby ? 2 : 1;          // 宝宝模式一开始就是双发
             newRecord = false; shield = false;
@@ -352,6 +369,7 @@ public class ShooterActivity extends Activity {
         public void doFrame(long frameTimeNanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0 : Math.min(0.033f, (frameTimeNanos - lastFrame) / 1e9f);
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时暂停
             lastFrame = frameTimeNanos;
             update(dt);
             invalidate();
@@ -484,10 +502,10 @@ public class ShooterActivity extends Activity {
             enemyShots.add(s);
         }
 
-        private float bulletSpeed() { return (230 + level * 15) * (baby ? BABY_BULLET_SPEED : 1); }
+        private float bulletSpeed() { return (230 + level * 15) * (baby ? BABY_BULLET_SPEED : 1) * tBulletSpeed(); }
 
         /** 敌人开火间隔：宝宝模式拉长一倍，子弹少很多。 */
-        private float fireGap(float t) { return baby ? t * BABY_FIRE_GAP : t; }
+        private float fireGap(float t) { return (baby ? t * BABY_FIRE_GAP : t) * tFireGap(); }
 
         private float hitR() { return baby ? 9 : PLAYER_HIT_R; }   // 宝宝模式判定再小一点，更容易躲开
 
@@ -503,7 +521,7 @@ public class ShooterActivity extends Activity {
                     spawnT -= dt;
                     if (spawnT <= 0) {
                         spawnT = Math.max(1.3f, 2.8f - level * 0.2f) * (0.8f + random.nextFloat() * 0.4f)
-                                * (baby ? BABY_SPAWN_GAP : 1);
+                                * (baby ? BABY_SPAWN_GAP : 1) * tSpawnGap();
                         spawnWave();
                     }
                 } else if (enemies.isEmpty()) {
@@ -514,7 +532,7 @@ public class ShooterActivity extends Activity {
                 warnT -= dt;
                 if (warnT <= 0) {
                     bossState = 2;
-                    bossMaxHp = bossHp = baby ? 90 + (level - 1) * 35 : 140 + (level - 1) * 70;
+                    bossMaxHp = bossHp = Math.max(20, Math.round((baby ? 90 + (level - 1) * 35 : 140 + (level - 1) * 70) * tBossHp()));
                     bossX = W / 2; bossY = -160; bossT = 0; bossAttackT = 2.5f; bossPattern = 0;
                     bossEnterT = 0; bossSwayT = 0; bossBarT = 0; bossDieT = 0; bossKb = 0;
                     bossHpShown = bossHpTrail = bossMaxHp;
@@ -569,7 +587,7 @@ public class ShooterActivity extends Activity {
                 if (e.y > -ENEMY_R[e.type]) e.inT += dt;     // 露头以后才开始算入场动画
                 // 慢吞吞的飞碟 / 大家伙：先快速冲进场，再缓缓减速到巡航速度
                 float boost = e.type >= 2 ? 1 + 1.5f * (1 - easeOutCubic(Math.min(1, e.inT / 1.2f))) : 1;
-                e.y += e.vy * dt * boost;
+                e.y += e.vy * dt * boost * tEnemySpeed();
                 if (e.type == 1) e.x = e.baseX + (float) Math.sin(e.t * 3) * 130;
                 else e.x = e.baseX + e.swoop * (1 - easeOutCubic(Math.min(1, e.inT / 0.9f)));
                 if (dt > 0) e.lean += ((e.x - e.lastX) / dt - e.lean) * Math.min(1, dt * 10);
@@ -580,7 +598,7 @@ public class ShooterActivity extends Activity {
                     if (e.fireT <= 0 && e.y > 40 && e.y < H * 0.7f) {
                         if (e.type == 2) { aimShot(e.x, e.y + 30, 0); e.fireT = fireGap(1.9f); }
                         else if (baby) { aimShot(e.x, e.y + 50, 0); e.fireT = fireGap(2.3f); }   // 宝宝模式大家伙只打一发
-                        else { for (int k = -1; k <= 1; k++) aimShot(e.x, e.y + 50, k * 18); e.fireT = 2.3f; }
+                        else { for (int k = -1; k <= 1; k++) aimShot(e.x, e.y + 50, k * 18); e.fireT = fireGap(2.3f); }
                     }
                 }
                 if (e.hp <= 0) { killEnemy(e); it.remove(); continue; }
@@ -873,6 +891,7 @@ public class ShooterActivity extends Activity {
             if (bossState == 2 || (bossState == 3 && bossDieT < 0.8f)) drawBossBar(c);
             drawSide(c);
             if (state != PLAY && cardT > 0) drawCard(c);
+            Tune.draw(c, w, h);
         }
 
         private void drawRings(Canvas c) {

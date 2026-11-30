@@ -119,3 +119,9 @@
 
 - 封面是 `res/drawable-nodpi/banner.jpg`（640×360），由封面生成器 `covergen/` 画：每个游戏在 `covergen/src/com/jack/covergen/Covers*.java` 里有一段海报画法（主角放大、摆代表性的动作，配主题色和道具，**不写字**，游戏名由盒子显示）。
 - 新游戏：在某个 `Covers*.java` 里加一个 `Cover`，然后编译 covergen、装到模拟器生成 PNG（输出在 `/sdcard/Android/data/com.jack.covergen/files/covers/`），缩成 640×360 的 jpg 放进游戏的 `res/drawable-nodpi/banner.jpg`。
+
+## 12. 调参面板（家长边玩边调）
+
+- 每个游戏里的 `Tune.java` 由 `common/Tune.java.tmpl` 生成（`sync-kidcare.sh` 会顺带同步，`KidCare.init` 自动调用 `Tune.init`），不要手改。
+- 打开：遥控器「菜单」键（☰）或手机手柄的「选择」键；▲▼ 选、◀▶ 调、OK 恢复默认、返回关闭；值存在本机。
+- 接入三处：要调的值用 `Tune.f(...)` / `Tune.i(...)` 取（默认值等于原值，最好是在原值上乘倍数或加减，宝宝模式也能用）；`dispatchKeyEvent` 最前面 `if (Tune.key(e)) return true;`；`onDraw` 最后 `Tune.draw(c, w, h)`，面板打开时 `Tune.isOpen()` 让游戏暂停。每个游戏 3～6 个参数，名字要家长看得懂。

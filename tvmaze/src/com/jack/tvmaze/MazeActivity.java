@@ -55,6 +55,12 @@ public class MazeActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) return true;   // 调参面板：菜单键开关，打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -71,6 +77,7 @@ public class MazeActivity extends Activity {
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (Tune.isOpen()) return true;
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
                 && e.getAction() == MotionEvent.ACTION_MOVE) {
             float x = e.getAxisValue(MotionEvent.AXIS_HAT_X), y = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
@@ -131,7 +138,8 @@ public class MazeActivity extends Activity {
 
         private final boolean baby = KidCare.baby();
         private final String keySuffix = baby ? "_baby" : "";
-        private final int maxLives = baby ? 5 : 3;
+        private int maxLives = tunedLives();   // 先把所有参数登记一遍，面板一打开就列全
+        private int tunedLives() { tuneAll(); return Math.max(1, (baby ? 5 : 3) + tuneLives()); }
 
         private int state = TITLE, score, best, level = 1, pickLevel = 1, unlocked, lives, dotsLeft, dotsTotal, chain, caughtCount;
         private float time, cardT, scorePulse, heartPulse, levelPulse, shownScore, readyT, dyingT, modeT, powerT;
@@ -186,10 +194,19 @@ public class MazeActivity extends Activity {
         // ------------------------------------------------------------ 难度
 
         private int mapIndex() { return (level - 1) % MAPS.length; }
-        private float playerSpeed() { return baby ? 4.0f : 4.6f + 0.12f * (level - 1); }
-        private float chaserSpeed() { return playerSpeed() * (baby ? 0.55f : Math.min(0.95f, 0.78f + 0.025f * (level - 1))); }
-        private float powerTime() { return baby ? 10f : Math.max(3.5f, 7.5f - 0.5f * (level - 1)); }
-        private int chaserCount() { return baby ? (level <= 2 ? 1 : 2) : (level == 1 ? 2 : level == 2 ? 3 : 4); }
+        // ---- 调参面板（家长菜单键打开）：在原数值上乘倍数 / 加减，宝宝模式的放宽照样生效 ----
+        private static float tunePlayer() { return Tune.f("player", "团团速度", 1f, 0.6f, 1.5f, 0.1f); }
+        private static float tuneCloud() { return Tune.f("cloud", "小云朵速度", 1f, 0.3f, 1.5f, 0.1f); }
+        private static int tuneClouds() { return Tune.i("clouds", "小云朵数量加减", 0, -2, 2); }
+        private static float tunePower() { return Tune.f("power", "星星糖时间", 1f, 0.5f, 2f, 0.1f); }
+        private static int tuneLives() { return Tune.i("lives", "命数加减", 0, -2, 5); }
+        private static void tuneAll() { tunePlayer(); tuneCloud(); tuneClouds(); tunePower(); tuneLives(); }
+
+        private float basePlayerSpeed() { return baby ? 4.0f : 4.6f + 0.12f * (level - 1); }
+        private float playerSpeed() { return basePlayerSpeed() * tunePlayer(); }
+        private float chaserSpeed() { return basePlayerSpeed() * (baby ? 0.55f : Math.min(0.95f, 0.78f + 0.025f * (level - 1))) * tuneCloud(); }
+        private float powerTime() { return (baby ? 10f : Math.max(3.5f, 7.5f - 0.5f * (level - 1))) * tunePower(); }
+        private int chaserCount() { return Math.max(1, Math.min(4, (baby ? (level <= 2 ? 1 : 2) : (level == 1 ? 2 : level == 2 ? 3 : 4)) + tuneClouds())); }
 
         // ------------------------------------------------------------ 流程
 
@@ -225,7 +242,8 @@ public class MazeActivity extends Activity {
 
         private void startLevel(int lv, boolean fresh) {
             level = lv;
-            if (fresh) { score = 0; shownScore = 0; lives = maxLives; newRecord = false; }
+            tuneAll();
+            if (fresh) { maxLives = tunedLives(); score = 0; shownScore = 0; lives = maxLives; newRecord = false; }
             loadMap(mapIndex());
             placeActors();
             fruitOn = false; fruit1 = false; fruit2 = false;
@@ -368,6 +386,7 @@ public class MazeActivity extends Activity {
         public void doFrame(long nanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.033f, (nanos - lastFrame) / 1e9f);
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时游戏暂停
             lastFrame = nanos;
             update(dt);
             invalidate();
@@ -715,6 +734,7 @@ public class MazeActivity extends Activity {
             if (state == PLAY && readyT > 0 && !dying) drawReady(c);
             drawHud(c, w, h);
             if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            Tune.draw(c, w, h);
         }
 
         /** 墙画一次存进 Bitmap，之后每帧直接贴图，老电视也不卡。 */

@@ -56,6 +56,12 @@ public class LaneActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) return true;   // 调参面板：菜单键开关，打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -72,6 +78,7 @@ public class LaneActivity extends Activity {
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (Tune.isOpen()) return true;
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
                 && e.getAction() == MotionEvent.ACTION_MOVE) {
             float x = e.getAxisValue(MotionEvent.AXIS_HAT_X), y = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
@@ -113,7 +120,14 @@ public class LaneActivity extends Activity {
         private final boolean baby = KidCare.baby();
         private final String bestKey = baby ? "best_baby" : "best";
         private final float startSpeed = baby ? 10.5f : 15.5f, maxSpeed = baby ? 17 : 34;
-        private final int maxLives = baby ? 3 : 1;
+        private int maxLives = tunedLives();   // 先把所有参数登记一遍，面板一打开就列全
+        private int tunedLives() { tuneAll(); return Math.max(1, (baby ? 3 : 1) + tuneLives()); }
+        // ---- 调参面板（家长菜单键打开）：在原数值上乘倍数，宝宝模式的放宽照样生效 ----
+        private static float tuneSpeed() { return Tune.f("speed", "跑步速度", 1f, 0.5f, 1.6f, 0.1f); }
+        private static float tuneAccel() { return Tune.f("accel", "越跑越快", 1f, 0f, 2f, 0.1f); }
+        private static float tuneGap() { return Tune.f("gap", "障碍间隔", 1f, 0.7f, 2f, 0.1f); }
+        private static int tuneLives() { return Tune.i("lives", "命数加减", 0, -2, 5); }
+        private static void tuneAll() { tuneSpeed(); tuneAccel(); tuneGap(); tuneLives(); }
 
         private int state = TITLE, best, coins, lives, coinTone;
         private float time, cardT, shake, scorePulse, coinPulse, lifePulse, shownScore;
@@ -158,6 +172,8 @@ public class LaneActivity extends Activity {
         private void newGame() {
             for (Thing t : things) thingPool.add(t);
             things.clear(); ui.fx.clear();
+            tuneAll();
+            maxLives = tunedLives();
             coins = 0; lives = maxLives; scoreF = 0; shownScore = 0; dist = 0;
             speed = startSpeed; spawnZ = 34;
             lane = 0; lanePos = 0; laneFrom = 0; laneT = 1; jumpY = 0; vy = 0; slideT = 0; invT = 0; stumble = 0; jumpBuf = 0; dropSlide = false;
@@ -291,6 +307,7 @@ public class LaneActivity extends Activity {
         public void doFrame(long nanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.033f, (nanos - lastFrame) / 1e9f);
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时游戏暂停
             lastFrame = nanos;
             update(dt);
             invalidate();
@@ -312,7 +329,7 @@ public class LaneActivity extends Activity {
             runner.update(dt);
             if (state == PAUSE) return;
 
-            float runSpeed = state == PLAY ? speed : (state == TITLE ? 9 : 0);
+            float runSpeed = state == PLAY ? speed * tuneSpeed() : (state == TITLE ? 9 : 0);
             if (state == OVER) runSpeed = 0;
             if (dieT > 0) {   // 撞到之后先停一下再出结算卡片
                 dieT -= dt;
@@ -329,7 +346,7 @@ public class LaneActivity extends Activity {
             stepPlayer(dt);
             if (state != PLAY || dieT > 0) return;
 
-            speed = Math.min(maxSpeed, speed + dt * (baby ? 0.08f : 0.22f));
+            speed = Math.min(maxSpeed, speed + dt * (baby ? 0.08f : 0.22f) * tuneAccel());
             if (music != null && musicOn) music.setSpeed(1 + 0.12f * (speed - startSpeed) / (maxSpeed - startSpeed));
             float mult = dblT > 0 ? 2 : 1;
             scoreF += runSpeed * dt * 0.5f * mult;
@@ -343,7 +360,7 @@ public class LaneActivity extends Activity {
             while (spawnZ < ZFAR) {
                 spawnRow(spawnZ);
                 float gapT = baby ? Math.max(1.5f, 2.1f - dist * 0.0004f) : Math.max(0.62f, 1.15f - dist * 0.00018f);
-                spawnZ += Math.max(8.5f, speed * gapT);
+                spawnZ += Math.max(8.5f, speed * tuneSpeed() * gapT) * tuneGap();   // 按实际跑速算，间隔的「秒数」不随速度倍数变
             }
             // 移动、碰撞
             for (int i = things.size() - 1; i >= 0; i--) {
@@ -514,7 +531,7 @@ public class LaneActivity extends Activity {
             else if (stumble > 0.3f) p = Toon.HURT;
             else p = Toon.RUN;
             runner.pose = p;
-            runner.walkSpeed = (state == PLAY ? speed : 9) / 12f;
+            runner.walkSpeed = (state == PLAY ? speed * tuneSpeed() : 9) / 12f;
         }
 
         // ------------------------------------------------------------ 缓动
@@ -619,6 +636,7 @@ public class LaneActivity extends Activity {
             ui.fx.draw(c);
             drawHud(c);
             if ((state == TITLE || state == PAUSE || state == OVER) && cardT > 0) drawCard(c);
+            Tune.draw(c, w, h);
         }
 
         private void drawRoad(Canvas c) {

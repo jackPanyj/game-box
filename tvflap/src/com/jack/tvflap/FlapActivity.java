@@ -54,6 +54,12 @@ public class FlapActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) return true;   // 调参面板：菜单键开关，打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -70,6 +76,7 @@ public class FlapActivity extends Activity {
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (Tune.isOpen()) return true;
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
                 && e.getAction() == MotionEvent.ACTION_MOVE) {
             float x = e.getAxisValue(MotionEvent.AXIS_HAT_X), y = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
@@ -107,10 +114,23 @@ public class FlapActivity extends Activity {
 
         // 宝宝模式：空当大、慢、3 条命，撞了有无敌时间，最高分单独记
         private final boolean baby = KidCare.baby();
-        private final float grav = baby ? 1450 : 2050, flapV = baby ? 560 : 660, maxFall = baby ? 700 : 900;
-        private final float speed0 = baby ? 210 : 290, speedMax = baby ? 250 : 380;
-        private final float gap0 = baby ? 380 : 290, gapMin = baby ? 330 : 225, spacing = baby ? 560 : 470;
-        private final int maxLives = baby ? 3 : 1;
+        private final float grav0 = baby ? 1450 : 2050, flapV0 = baby ? 560 : 660, maxFall0 = baby ? 700 : 900;
+        private final float speed00 = baby ? 210 : 290, speedMax0 = baby ? 250 : 380;
+        private final float gap00 = baby ? 380 : 290, gapMin0 = baby ? 330 : 225, spacing0 = baby ? 560 : 470;
+        // 调参面板（家长菜单键打开）：都是在上面的原数值上乘倍数，宝宝模式的放宽照样生效
+        private float grav, flapV, maxFall, speed0, speedMax, gap0, gapMin, spacing;
+        private int maxLives = baby ? 3 : 1;
+        private void applyTune() {
+            float sp = Tune.f("speed", "飞行速度", 1f, 0.5f, 1.6f, 0.1f);
+            float gp = Tune.f("gap", "树缝大小", 1f, 0.8f, 1.4f, 0.05f);
+            float spc = Tune.f("spacing", "树的间距", 1f, 0.8f, 1.6f, 0.1f);
+            float fall = Tune.f("fall", "下落快慢", 1f, 0.6f, 1.3f, 0.05f);
+            int extra = Tune.i("lives", "命数加减", 0, 0, 5);
+            speed0 = speed00 * sp; speedMax = speedMax0 * sp;
+            gap0 = gap00 * gp; gapMin = gapMin0 * gp; spacing = spacing0 * spc;
+            grav = grav0 * fall; maxFall = maxFall0 * fall; flapV = flapV0 * (float) Math.sqrt(fall);   // 扑一下飞的高度不变，只是快慢变
+            maxLives = (baby ? 3 : 1) + extra;
+        }
         private final int[] tiers = baby ? new int[]{5, 15, 30, 60} : new int[]{10, 25, 50, 100};
         private final String bestKey = baby ? "best_baby" : "best";
 
@@ -122,6 +142,7 @@ public class FlapActivity extends Activity {
 
         GameView(Context context) {
             super(context);
+            applyTune(); speed = speed0; lives = maxLives;
             prefs = context.getSharedPreferences("flap", Context.MODE_PRIVATE);
             best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
@@ -137,6 +158,7 @@ public class FlapActivity extends Activity {
 
         private void newGame() {
             treePool.addAll(trees); trees.clear(); bits.clear(); ui.fx.clear();
+            applyTune();
             score = 0; shownScore = 0; lives = maxLives; medal = -1; newRecord = false;
             by = 420; vy = 0; rot = 0; invuln = 0; speed = speed0; fallT = 0; nextGapY = 430;
             ready = true;   // 先悬停，等第一次扑翅膀再开始
@@ -240,6 +262,7 @@ public class FlapActivity extends Activity {
         public void doFrame(long nanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.033f, (nanos - lastFrame) / 1e9f);
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时游戏暂停
             lastFrame = nanos;
             update(dt);
             invalidate();
@@ -247,6 +270,9 @@ public class FlapActivity extends Activity {
         }
 
         private void update(float dt) {
+            int oldMax = maxLives;
+            applyTune();
+            if (state == PLAY && maxLives != oldMax) lives = Math.max(1, lives + maxLives - oldMax);   // 局中改命数立刻生效
             time += dt;
             ui.fx.update(dt);
             if (state == OVER) bird.pose = by >= GROUND - BR - 1 ? Toon.SAD : Toon.HURT;
@@ -328,7 +354,7 @@ public class FlapActivity extends Activity {
 
             // 碰撞
             if (by + BR >= GROUND) {
-                if (baby && lives > 1) {   // 宝宝模式：碰地弹起来
+                if (lives > 1) {   // 还有多的命（宝宝模式或家长加了命）：碰地弹起来
                     by = GROUND - BR; vy = -flapV * 1.2f;
                     hit();
                 } else { by = GROUND - BR; crash(); }
@@ -339,7 +365,7 @@ public class FlapActivity extends Activity {
                     if (bx + BR < t.x || bx - BR > t.x + TW) continue;
                     float top = t.gapY - t.gap / 2, bot = t.gapY + t.gap / 2;
                     if (circleRect(bx, by, BR - 4, t.x, -100, t.x + TW, top) || circleRect(bx, by, BR - 4, t.x, bot, t.x + TW, GROUND)) {
-                        if (baby && lives > 1) hit(); else crash();
+                        if (lives > 1) hit(); else crash();
                         return;
                     }
                 }
@@ -447,6 +473,7 @@ public class FlapActivity extends Activity {
             if (flash > 0) { paint.setColor(Color.argb((int) (120 * flash), 255, 255, 255)); c.drawRect(0, 0, w, h, paint); }
             drawHud(c, w, h);
             if (state != PLAY && cardT > 0) drawCard(c);
+            Tune.draw(c, w, h);
         }
 
         private void drawBackground(Canvas c, int w, int h) {
@@ -660,10 +687,8 @@ public class FlapActivity extends Activity {
             // 下一块奖牌：固定宽度胶囊
             if (medal < tiers.length - 1)
                 ui.pill(c, 602, 26, 380, "🎯", "下一块奖牌 " + Math.max(0, tiers[medal + 1] - score), Toon.dark(MEDAL_COL[medal + 1], 0.85f), 0);
-            if (baby) {
-                ui.pill(c, 1230, 26, 200, "❤", "× " + lives, 0xFFFF5C8A, heartPulse);
-                ui.pill(c, 30, 104, 300, "👶", "宝宝模式", 0xFF7E8CE0, 0);
-            }
+            if (maxLives > 1) ui.pill(c, 1230, 26, 200, "❤", "× " + lives, 0xFFFF5C8A, heartPulse);
+            if (baby) ui.pill(c, 30, 104, 300, "👶", "宝宝模式", 0xFF7E8CE0, 0);
             // 已拿到的奖牌：右上角弹出来
             if (medal >= 0) {
                 float k = easeOutBack(clamp01(medalT / 0.5f));

@@ -28,6 +28,7 @@ final class KidCare {
         baby = i.getBooleanExtra("kid_baby", false);
         restAt = i.getLongExtra("kid_rest_at", 0);
         restMs = i.getLongExtra("kid_rest_ms", 0);
+        Tune.init(a);   // 调参面板：菜单键 / 手机「选择」键打开
     }
 
     static boolean baby() { return baby; }

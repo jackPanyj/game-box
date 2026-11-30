@@ -55,6 +55,12 @@ public class CrossActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) return true;   // 调参面板：菜单键开关，打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -71,6 +77,7 @@ public class CrossActivity extends Activity {
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (Tune.isOpen()) return true;
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
                 && e.getAction() == MotionEvent.ACTION_MOVE) {
             float x = e.getAxisValue(MotionEvent.AXIS_HAT_X), y = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
@@ -131,7 +138,14 @@ public class CrossActivity extends Activity {
 
         private final boolean baby = KidCare.baby();
         private final String keySuffix = baby ? "_baby" : "";
-        private final int maxLives = baby ? 7 : 4;
+        private int maxLives = tunedLives();   // 先把所有参数登记一遍，面板一打开就列全
+        private int tunedLives() { tuneAll(); return Math.max(1, (baby ? 7 : 4) + tuneLives()); }
+        // ---- 调参面板（家长菜单键打开）：在原数值上乘倍数 / 加减，宝宝模式的放宽照样生效 ----
+        private static float tuneSpeed() { return Tune.f("speed", "车和水流速度", 1f, 0.5f, 1.6f, 0.1f); }
+        private static int tuneCars() { return Tune.i("cars", "每排车数加减", 0, -2, 2); }
+        private static float tuneLog() { return Tune.f("log", "木头荷叶长度", 1f, 0.8f, 1.5f, 0.1f); }
+        private static int tuneLives() { return Tune.i("lives", "命数加减", 0, -3, 5); }
+        private static void tuneAll() { tuneSpeed(); tuneCars(); tuneLog(); tuneLives(); }
 
         private int state = TITLE, score, best, level = 1, pickLevel = 1, unlocked, lives, filled, furthest, hops;
         private float time, cardT, scorePulse, heartPulse, levelPulse, nestPulse, shownScore;
@@ -180,10 +194,13 @@ public class CrossActivity extends Activity {
                 int n = L_COUNT[i];
                 float len = L_LEN[i];
                 if (l.river) {
-                    float shrink = baby ? 1.15f : Math.max(0.72f, 1 - 0.04f * (level - 1));
+                    float shrink = (baby ? 1.15f : Math.max(0.72f, 1 - 0.04f * (level - 1))) * tuneLog();
                     if (l.kind == K_LOG) len *= shrink;
                     else len = 90 * Math.max(2, Math.round(len / 90 * shrink));   // 荷叶一片 90 宽
-                } else if (!baby) n = Math.min(5, n + (level - 1) / 3);
+                } else {
+                    if (!baby) n = Math.min(5, n + (level - 1) / 3);
+                    n = Math.max(1, Math.min(6, n + tuneCars()));
+                }
                 l.n = n;
                 float spacing = SPAN / n;
                 for (int j = 0; j < n; j++) {
@@ -202,7 +219,8 @@ public class CrossActivity extends Activity {
 
         private void startLevel(int lv, boolean fresh) {
             level = lv;
-            if (fresh) { score = 0; shownScore = 0; lives = maxLives; newRecord = false; hops = 0; }
+            tuneAll();
+            if (fresh) { maxLives = tunedLives(); score = 0; shownScore = 0; lives = maxLives; newRecord = false; hops = 0; }
             for (int i = 0; i < 5; i++) { nests[i] = false; nestT[i] = 0; }
             filled = 0;
             buildLanes();
@@ -365,6 +383,7 @@ public class CrossActivity extends Activity {
         public void doFrame(long nanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.033f, (nanos - lastFrame) / 1e9f);
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时游戏暂停
             lastFrame = nanos;
             update(dt);
             invalidate();
@@ -413,7 +432,7 @@ public class CrossActivity extends Activity {
             // 站在木头 / 荷叶上：跟着漂
             if (!hopping && isRiver(row)) {
                 Lane l = laneByRow[row];
-                dx += l.dir * l.speed * l.k * dt;
+                dx += l.dir * l.speed * tuneSpeed() * l.k * dt;
                 if (platformAt(l, dx) < 0) { fall(); return; }
                 if (dx < 30 || dx > W - 30) {
                     if (baby) { dx = Math.max(30, Math.min(W - 30, dx)); if (platformAt(l, dx) < 0) { fall(); return; } }
@@ -491,7 +510,7 @@ public class CrossActivity extends Activity {
                 if (target == 0 && l.k > 0.6f && l.honkCool <= 0) { sound(Sfx.HONK); l.honkCool = 3; }
                 l.honkCool = Math.max(0, l.honkCool - dt);
                 l.k += (target - l.k) * Math.min(1, dt * (target < l.k ? 6 : 2));   // 刹车快、起步慢
-                float v = l.dir * l.speed * l.k * dt;
+                float v = l.dir * l.speed * tuneSpeed() * l.k * dt;
                 for (int j = 0; j < l.n; j++) {
                     l.x[j] += v;
                     if (l.dir > 0 && l.x[j] - l.len[j] / 2 > WRAP_R) l.x[j] -= SPAN;
@@ -571,6 +590,7 @@ public class CrossActivity extends Activity {
             ui.fx.draw(c);
             drawHud(c);
             if (state != PLAY && cardT > 0) drawCard(c);
+            Tune.draw(c, w, h);
         }
 
         /** 草地、马路、河道画一次存进 Bitmap。 */

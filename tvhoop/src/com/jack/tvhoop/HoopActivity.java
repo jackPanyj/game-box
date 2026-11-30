@@ -66,6 +66,12 @@ public class HoopActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) { game.invalidate(); return true; }   // 调参面板打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -160,8 +166,10 @@ public class HoopActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("hoop", Context.MODE_PRIVATE);
+            tuneAll();   // 面板一打开就列全
             court = new Court(baby);
-            targets = baby ? new int[]{4, 4, 5, 5, 5} : new int[]{6, 7, 7, 8, 8};
+            targets = new int[Court.LEVELS];
+            applyTune();
             unlocked = Math.max(0, Math.min(Court.LEVELS - 1, prefs.getInt("unlocked" + sfx_, 0)));
             level = Math.min(unlocked, prefs.getInt("last" + sfx_, 0));
             court.level = level;
@@ -227,14 +235,34 @@ public class HoopActivity extends Activity {
             p.needleT = random.nextFloat() * 2;
         }
 
+        /** 调参面板：家长可调的参数（都在原有数值上乘倍数 / 加减，宝宝模式照样生效）。 */
+        private static float tNeedle() { return Tune.f("needle_speed", "力量指针速度", 1f, 0.4f, 1.5f, 0.1f); }
+        private static float tRim() { return Tune.f("rim_size", "篮筐大小", 1f, 0.8f, 1.5f, 0.1f); }
+        private static float tMove() { return Tune.f("hoop_move", "篮筐移动速度", 1f, 0.3f, 1.5f, 0.1f); }
+        private static int tExtraTime() { return Math.round(Tune.f("extra_time", "每局多给时间（秒）", 0f, -20f, 60f, 10f)); }
+        private static int tFewer() { return Tune.i("fewer_baskets", "过关少投几个", 0, -2, 3); }
+        private static void tuneAll() { tNeedle(); tRim(); tMove(); tExtraTime(); tFewer(); }
+
+        private float roundTime = ROUND;
+
+        private void applyTune() {
+            tuneAll();
+            int[] base = baby ? new int[]{4, 4, 5, 5, 5} : new int[]{6, 7, 7, 8, 8};
+            for (int i = 0; i < base.length; i++) targets[i] = Math.max(1, base[i] - tFewer());
+            court.rimW = (baby ? 64 : 46) * tRim();
+            court.moveK = tMove();
+            roundTime = ROUND + tExtraTime();
+        }
+
         private void newGame() {
+            applyTune();
             court.level = level;
             layout();
             if (!two) prefs.edit().putInt("last" + sfx_, level).apply();
             ui.fx.clear();
             resetSide(sides[0]); resetSide(sides[1]);
             newRecord = false; passed = false;
-            clock = 0; timeLeft = ROUND; lastTick = 11;
+            clock = 0; timeLeft = roundTime; lastTick = 11;
             court.zone(0, zone, simBall); zoneT = 0;
             state = PLAY; sub = READY; readyT = 0;
             sound(Sfx.START);
@@ -394,6 +422,7 @@ public class HoopActivity extends Activity {
         public void doFrame(long nanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.033f, (nanos - lastFrame) / 1e9f);
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时暂停
             lastFrame = nanos;
             update(dt);
             invalidate();
@@ -441,10 +470,10 @@ public class HoopActivity extends Activity {
             timePulse = Math.max(0, timePulse - dt * 3);
             int n = two ? 2 : 1;
             for (int i = 0; i < n; i++) updateLook(sides[i], dt);
-            if (state == TITLE) { for (int i = 0; i < n; i++) sides[i].needleT += dt; return; }
+            if (state == TITLE) { for (int i = 0; i < n; i++) sides[i].needleT += dt * tNeedle(); return; }
             if (state != PLAY) return;
 
-            for (int i = 0; i < n; i++) sides[i].needleT += dt;
+            for (int i = 0; i < n; i++) sides[i].needleT += dt * tNeedle();
             if (sub == READY) {
                 readyT += dt;
                 if (readyT >= 2.4f) { sub = GO; sound(Sfx.BUZZER); }
@@ -670,6 +699,7 @@ public class HoopActivity extends Activity {
             }
             if (state != TITLE) drawHud(c, w, h);
             if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            Tune.draw(c, w, h);
         }
 
         /** 画一个半场：在本地坐标里画，用画布变换缩放 / 镜像到它在屏幕上的位置。 */
@@ -912,13 +942,13 @@ public class HoopActivity extends Activity {
             c.scale(k, k, X(800), Y(430));
             ui.label(c, sx, 800, 480, 150, (0xFFFFB300 & 0x00FFFFFF) | (a << 24), Color.argb(a, 255, 255, 255), Paint.Align.CENTER);
             c.restore();
-            String tip = two ? "60 秒，谁投进得多谁赢！" : "第 " + (level + 1) + " 关 · 投进 " + targets[level] + " 个就过关";
+            String tip = two ? (int) roundTime + " 秒，谁投进得多谁赢！" : "第 " + (level + 1) + " 关 · 投进 " + targets[level] + " 个就过关";
             ui.label(c, tip, 800, 580, 44, Ui.INK, Color.WHITE, Paint.Align.CENTER);
         }
 
         private void drawTimeBar(Canvas c, float bl, float br, boolean hurry) {
             float bt = 100, bb = 112;
-            float f = Math.max(0, Math.min(1, timeLeft / ROUND));
+            float f = Math.max(0, Math.min(1, timeLeft / roundTime));
             paint.setColor(Toon.OUTLINE);
             rect.set(X(bl - 3), Y(bt - 3), X(br + 3), Y(bb + 3));
             c.drawRoundRect(rect, 9 * s, 9 * s, paint);
@@ -967,14 +997,14 @@ public class HoopActivity extends Activity {
                 title = "两个人比投篮"; tc = 0xFF5C6BC0;
                 sub2 = lv;
                 l1 = "1P 遥控器按 OK 投，2P 手柄按 A 投";
-                l2 = "60 秒，谁投进得多谁赢！";
+                l2 = (int) roundTime + " 秒，谁投进得多谁赢！";
                 hint = "按 OK 键开始";
                 foot = "按 返回 变回一个人玩";
             } else if (state == TITLE) {
                 title = "投篮高手";
                 sub2 = lv;
                 starN = stars(level);
-                l1 = "最高 " + best(level) + " 分 · 60 秒投进 " + targets[level] + " 个过关";
+                l1 = "最高 " + best(level) +  " 分 · " + (int) roundTime + " 秒投进 " + targets[level] + " 个过关";
                 l2 = "指针指到绿色时按 OK 投篮，连进 3 个会着火！";
                 hint = "按 OK 键开始";
                 foot = "🎮 手柄按 A：两个人比赛";

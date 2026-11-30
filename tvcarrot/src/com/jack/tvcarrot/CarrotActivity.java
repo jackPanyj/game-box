@@ -63,6 +63,12 @@ public class CarrotActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) { game.invalidate(); return true; }   // 调参面板打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -146,7 +152,14 @@ public class CarrotActivity extends Activity {
 
         private final boolean baby = KidCare.baby();
         private final String bestSuffix = baby ? "_baby" : "";
-        private final int vsPresses = baby ? 20 : 26;
+        private int vsPresses() { return Math.max(8, Math.round((baby ? 20 : 26) * tVsPresses())); }
+
+        /** 调参面板：家长可调的参数（都在原有数值上乘倍数 / 加减，宝宝模式照样生效）。 */
+        private static float tBotSpeed() { return Tune.f("bot_speed", "电脑小熊速度", 1f, 0.5f, 1.5f, 0.1f); }
+        private static float tVsPresses() { return Tune.f("vs_presses", "比赛萝卜要按几下", 1f, 0.5f, 1.5f, 0.1f); }
+        private static float tCoopPresses() { return Tune.f("coop_presses", "大萝卜要按几下", 1f, 0.5f, 1.5f, 0.1f); }
+        private static int tCoopTime() { return Math.round(Tune.f("coop_time", "合作多给时间（秒）", 0f, -10f, 30f, 5f)); }
+        private static void tuneAll() { tBotSpeed(); tVsPresses(); tCoopPresses(); tCoopTime(); }
 
         private int state = TITLE, pausedFrom, mode, round, roundWinner, matchWinner, coopLv = 1, coopBest;
         private float time, cardT, countT, endT, coopTime, coopLimit, coopUsed, s = 1, ox, oy, titleSel = 1;
@@ -158,6 +171,7 @@ public class CarrotActivity extends Activity {
             super(context);
             race = new Race(baby, System.nanoTime());
             prefs = context.getSharedPreferences("carrot", Context.MODE_PRIVATE);
+            tuneAll();   // 面板一打开就列全
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             mode = Math.max(0, Math.min(2, prefs.getInt("mode", SOLO)));
@@ -210,7 +224,7 @@ public class CarrotActivity extends Activity {
                 plots[1].cx = 1040; plots[1].dir = 1; plots[1].k = 1;
                 kids[0].baseX = 310; kids[0].face = 1; kids[0].plot = plots[0];
                 kids[1].baseX = 1290; kids[1].face = -1; kids[1].plot = plots[1];
-                for (Plot p : plots) { race.resetVs(p.u, vsPresses); resetPlot(p); }
+                for (Plot p : plots) { race.resetVs(p.u, vsPresses()); resetPlot(p); }
                 race.resetBot(bot);
             }
             for (Kid k : kids) {
@@ -224,7 +238,7 @@ public class CarrotActivity extends Activity {
             p.shown = 0; p.leafA = 0; p.leafV = 0; p.flash = 0; p.shakeT = 9; p.flyT = -1; p.slipT = 9; p.freeT = 9;
         }
 
-        private int coopTarget() { return baby ? 34 + 8 * (coopLv - 1) : 50 + 12 * (coopLv - 1); }
+        private int coopTarget() { return Math.max(10, Math.round((baby ? 34 + 8 * (coopLv - 1) : 50 + 12 * (coopLv - 1)) * tCoopPresses())); }
 
         private void startMatch() {
             for (Kid k : kids) k.wins = 0;
@@ -238,7 +252,8 @@ public class CarrotActivity extends Activity {
         private void startRound() {
             round++;
             setupScene();
-            if (mode == COOP) { coopLimit = baby ? 30 : 20; coopTime = coopLimit; }
+            tuneAll();
+            if (mode == COOP) { coopLimit = (baby ? 30 : 20) + tCoopTime(); coopTime = coopLimit; }
             state = COUNT; countT = 0; cardT = 0;
         }
 
@@ -411,6 +426,7 @@ public class CarrotActivity extends Activity {
         public void doFrame(long nanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.033f, (nanos - lastFrame) / 1e9f);
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时暂停
             lastFrame = nanos;
             update(dt);
             invalidate();
@@ -445,7 +461,7 @@ public class CarrotActivity extends Activity {
                 } else {
                     raceUpdate(plots[0], dt);
                     raceUpdate(plots[1], dt);
-                    if (mode == SOLO && race.botTick(bot, plots[1].u, plots[0].u, dt)) pull2Bot();
+                    if (mode == SOLO && race.botTick(bot, plots[1].u, plots[0].u, dt * tBotSpeed())) pull2Bot();
                     if (race.catchUp(plots[0].u, plots[1].u)) onStuck(plots[0]);
                     if (race.catchUp(plots[1].u, plots[0].u)) onStuck(plots[1]);
                 }
@@ -581,6 +597,7 @@ public class CarrotActivity extends Activity {
             if (state == COUNT) drawCount(c);
             if (state == ROUND_END) drawRoundBanner(c);
             if (state == TITLE || state == PAUSE || state == OVER || state == CO_END) { if (cardT > 0) drawCard(c); }
+            Tune.draw(c, w, h);
         }
 
         private void drawScenery(Canvas c, int w, int h) {

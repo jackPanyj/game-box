@@ -51,6 +51,12 @@ public class BlocksActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) { game.invalidate(); return true; }   // 调参面板打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -173,6 +179,7 @@ public class BlocksActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("blocks", Context.MODE_PRIVATE);
+            tuneAll();   // 面板一打开就列全
             best = prefs.getInt("best", 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
@@ -194,7 +201,17 @@ public class BlocksActivity extends Activity {
             return bag.remove(0);
         }
 
+        /** 调参面板：家长可调的参数（都在原有数值上乘倍数 / 加减）。 */
+        private static float tFall() { return Tune.f("fall_speed", "下落速度", 1f, 0.4f, 1.6f, 0.1f); }
+        private static float tSpeedup() { return Tune.f("speedup", "每升一级加快多少", 1f, 0f, 1.5f, 0.1f); }
+        private static int tLevelLines() { return Tune.i("level_lines", "升一级要消几行", 10, 5, 30); }
+        private static float tLock() { return Tune.f("lock_delay", "落地后能挪的时间", 1f, 0.5f, 3f, 0.1f); }
+        private static void tuneAll() { tFall(); tSpeedup(); tLevelLines(); tLock(); }
+
+        private long pausedAt;   // 调参面板打开的时刻（0 = 没打开）
+
         private void newGame() {
+            tuneAll();
             for (int[] row : grid) java.util.Arrays.fill(row, 0);
             score = 0; lines = 0; level = 1; newRecord = false;
             bag.clear();
@@ -333,7 +350,7 @@ public class BlocksActivity extends Activity {
                 ui.fx.text(800, vy - 60, word[Math.min(n, 4)], 0xFF7CB342, 48);
             }
             lines += n;
-            int newLevel = lines / 10 + 1;
+            int newLevel = lines / tLevelLines() + 1;
             if (newLevel > level) { level = newLevel; levelT = 0; levelPulse = 1; sound(Sfx.LEVEL); }
             if (score > best) best = score;
             spawn();
@@ -353,7 +370,7 @@ public class BlocksActivity extends Activity {
         }
 
         /** 等级 1 每格 0.9 秒，每升一级快 70ms，最快 0.12 秒。 */
-        private long fallInterval() { return Math.max(120, 900 - (level - 1) * 70); }
+        private long fallInterval() { return (long) (Math.max(120, 900 - (level - 1) * 70 * tSpeedup()) / tFall()); }
 
         private void sound(int id) { if (soundOn && sfx != null) sfx.play(id); }
 
@@ -488,6 +505,17 @@ public class BlocksActivity extends Activity {
             // 真实 dt，只用于动画；游戏逻辑仍按 uptimeMillis 计时
             float dt = lastNanos == 0 ? 0.016f : Math.min(0.05f, (frameTimeNanos - lastNanos) / 1e9f);
             lastNanos = frameTimeNanos;
+            if (Tune.isOpen()) {   // 调参面板打开时暂停：记下时刻，关掉后把计时整体往后挪
+                if (pausedAt == 0) { pausedAt = SystemClock.uptimeMillis(); leftHeld = rightHeld = downHeld = false; }
+                invalidate();
+                kick();
+                return;
+            }
+            if (pausedAt != 0) {
+                long d = SystemClock.uptimeMillis() - pausedAt;
+                lastFall += d; landedAt += d; clearStart += d; leftAt += d; rightAt += d; lastShift += d; lastSoft += d;
+                pausedAt = 0;
+            }
             animate(dt);
 
             if (state == PLAY) {
@@ -512,7 +540,7 @@ public class BlocksActivity extends Activity {
                     boolean onGround = !fits(cells, px, py + 1);
                     if (onGround) {
                         if (!landed) { landed = true; landedAt = now; }
-                        else if (now - landedAt >= LOCK_DELAY) lockPiece();
+                        else if (now - landedAt >= LOCK_DELAY * tLock()) lockPiece();
                     } else {
                         landed = false;
                     }
@@ -731,6 +759,7 @@ public class BlocksActivity extends Activity {
 
             drawSide(c);
             if (state != PLAY && cardT > 0) drawCard(c);
+            Tune.draw(c, getWidth(), getHeight());
         }
 
         private void drawSide(Canvas c) {

@@ -63,6 +63,12 @@ public class TankActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) { game.invalidate(); return true; }   // 调参面板打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -220,6 +226,7 @@ public class TankActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("tank", Context.MODE_PRIVATE);
+            tuneAll();   // 面板一打开就列全
             best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
@@ -260,9 +267,19 @@ public class TankActivity extends Activity {
                 }
         }
 
+        /** 调参面板：家长可调的参数（都是在原有数值上乘倍数 / 加减，宝宝模式照样生效）。 */
+        private static float tEnemySpeed() { return Tune.f("enemy_speed", "敌人速度", 1f, 0.5f, 1.6f, 0.1f); }
+        private static float tEnemyFire() { return Tune.f("enemy_fire", "敌人开炮间隔", 1f, 0.5f, 2f, 0.1f); }
+        private static float tEnemyCount() { return Tune.f("enemy_count", "每关敌人数量", 1f, 0.5f, 1.5f, 0.1f); }
+        private static float tSpawnGap() { return Tune.f("spawn_gap", "敌人出现间隔", 1f, 0.5f, 2f, 0.1f); }
+        private static float tMySpeed() { return Tune.f("my_speed", "我的坦克速度", 1f, 0.7f, 1.5f, 0.1f); }
+        private static int tExtraLives() { return Tune.i("extra_lives", "多给几条命", 0, -3, 5); }
+        private static void tuneAll() { tEnemySpeed(); tEnemyFire(); tEnemyCount(); tSpawnGap(); tMySpeed(); tExtraLives(); }
+
         private void newGame() {
+            tuneAll();
             level = 1; score = 0; newRecord = false;
-            int startLives = baby ? BABY_LIVES : 5;
+            int startLives = (baby ? BABY_LIVES : 5) + tExtraLives();
             lives[0] = startLives; lives[1] = twoPlayer ? startLives : 0;
             star[0] = star[1] = 0;
             for (int p = 0; p < 2; p++) {   // 外形直接回到 0 级，不播动画
@@ -283,6 +300,7 @@ public class TankActivity extends Activity {
             baseHp = baby ? BABY_BASE_HP : 1; baseHitT = 9;
             freezeT = 0; shovelT = 0; clearT = 0;
             toSpawn = baby ? Math.min(16, 6 + level) : Math.min(30, 10 + level * 2);   // 宝宝模式敌人少一半
+            toSpawn = Math.max(2, Math.round(toSpawn * tEnemyCount()));
             spawnedCount = 0; spawnIdx = 0; spawnTimer = 1.0f;
             for (int p = 0; p < 2; p++) {
                 respawnT[p] = 0;
@@ -475,6 +493,7 @@ public class TankActivity extends Activity {
         public void doFrame(long frameTimeNanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0 : Math.min(0.033f, (frameTimeNanos - lastFrame) / 1e9f);
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时暂停
             lastFrame = frameTimeNanos;
             update(dt);
             invalidate();
@@ -593,7 +612,7 @@ public class TankActivity extends Activity {
             // 刷敌人
             if (toSpawn > 0) {
                 spawnTimer -= dt;
-                if (spawnTimer <= 0) { spawnTimer = Math.max(1.2f, 2.6f - level * 0.1f) * (baby ? 1.6f : 1); spawnEnemy(); }
+                if (spawnTimer <= 0) { spawnTimer = Math.max(1.2f, 2.6f - level * 0.1f) * (baby ? 1.6f : 1) * tSpawnGap(); spawnEnemy(); }
             }
             // 玩家复活
             for (int p = 0; p < 2; p++) {
@@ -679,7 +698,7 @@ public class TankActivity extends Activity {
             boolean moved = false;
             if (d >= 0) {
                 turn(t, d);
-                moved = step(t, t.speed * dt);
+                moved = step(t, t.speed * tMySpeed() * dt);
             }
             setMoving(t, moved, dt);
             if (c.fire && t.fireCd <= 0) {
@@ -697,12 +716,12 @@ public class TankActivity extends Activity {
                 turn(t, d);
                 t.aiT = 0.8f + random.nextFloat() * 1.8f;
             }
-            boolean moved = step(t, t.speed * dt);
+            boolean moved = step(t, t.speed * tEnemySpeed() * dt);
             if (!moved) t.blocked = true;
             setMoving(t, moved, dt);
             if (t.fireCd <= 0) {
                 fire(t);
-                t.fireCd = Math.max(0.9f, 2.2f - level * 0.08f) * (0.7f + random.nextFloat() * 0.8f) * (baby ? 2.2f : 1);
+                t.fireCd = Math.max(0.9f, 2.2f - level * 0.08f) * (0.7f + random.nextFloat() * 0.8f) * (baby ? 2.2f : 1) * tEnemyFire();
             }
         }
 
@@ -1137,6 +1156,8 @@ public class TankActivity extends Activity {
             }
             drawHud(c);
             if (state != PLAY && cardT > 0) drawCard(c);
+            Tune.draw(c, w, h);
+            if (Tune.isOpen()) postInvalidateOnAnimation();   // 面板弹出动画（菜单画面帧循环是停的）
         }
 
         /** 宝宝模式：水晶上方一排小菱形表示还能挨几下，掉的那颗鼓一下后缩小淡出。 */

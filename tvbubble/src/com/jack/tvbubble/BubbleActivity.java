@@ -54,6 +54,12 @@ public class BubbleActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) { game.invalidate(); return true; }   // 调参面板打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -146,6 +152,7 @@ public class BubbleActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("bubble", Context.MODE_PRIVATE);
+            tuneAll();   // 面板一打开就列全
             best = prefs.getInt("best" + sfxKey, 0);
             unlocked = Math.max(1, Math.min(BubbleGrid.LEVELS, prefs.getInt("unlock" + sfxKey, 1)));
             level = unlocked - 1;
@@ -168,12 +175,20 @@ public class BubbleActivity extends Activity {
         // ------------------------------------------------------------ 流程
 
         /** 摆好这一关的泡泡（开始卡片上切换关卡时也会调用，当作预览）。 */
+        /** 调参面板：家长可调的参数（都在原有数值上乘倍数 / 加减，宝宝模式照样生效）。 */
+        private static float tAimSpeed() { return Tune.f("aim_speed", "瞄准转动速度", 1f, 0.4f, 1.6f, 0.1f); }
+        private static float tShotSpeed() { return Tune.f("shot_speed", "泡泡飞行速度", 1f, 0.5f, 1.5f, 0.1f); }
+        private static float tGuide() { return Tune.f("guide_len", "瞄准线长度", 1f, 0.5f, 3f, 0.1f); }
+        private static int tDropMore() { return Tune.i("drop_more", "顶板下压前多打几发", 0, -2, 5); }
+        private static void tuneAll() { tAimSpeed(); tShotSpeed(); tGuide(); tDropMore(); }
+
         private void loadLevel(int lv) {
+            tuneAll();
             level = lv;
             grid.fillLevel(lv, baby);
             for (int i = 0; i < landT.length; i++) { landT[i] = 9; wobX[i] = 0; wobY[i] = 0; }
             ceilRows = 0; ceilY = 0; ceilFrom = 0; ceilTo = 0; ceilT = 1;
-            dropEvery = BubbleGrid.dropEvery(lv);
+            dropEvery = Math.max(2, BubbleGrid.dropEvery(lv) + tDropMore());
             shotsToDrop = dropEvery;
             startCount = grid.count();
             shots = 0; rescues = 0;
@@ -402,6 +417,7 @@ public class BubbleActivity extends Activity {
         public void doFrame(long nanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.033f, (nanos - lastFrame) / 1e9f);
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时暂停
             lastFrame = nanos;
             update(dt);
             invalidate();
@@ -458,7 +474,7 @@ public class BubbleActivity extends Activity {
             // 瞄准：按住加速，松开滑一小段停下
             float dir = (rightHeld ? 1 : 0) - (leftHeld ? 1 : 0);
             if (dir != 0) holdT += dt;
-            float speed = 55 + 75 * Math.min(1, holdT / 0.9f);
+            float speed = (55 + 75 * Math.min(1, holdT / 0.9f)) * tAimSpeed();
             aimVel += (dir * speed - aimVel) * Math.min(1, dt * (dir != 0 ? 10 : 14));
             aim += aimVel * dt;
             if (aim > 78) { aim = 78; aimVel = 0; }
@@ -472,6 +488,7 @@ public class BubbleActivity extends Activity {
         }
 
         private void moveShot(float dt) {
+            dt *= tShotSpeed();
             float dist = SPEED * dt;
             int steps = Math.max(1, (int) Math.ceil(dist / 8));
             float st = dt / steps;
@@ -596,7 +613,7 @@ public class BubbleActivity extends Activity {
             double a = Math.toRadians(aim);
             float dx = (float) Math.sin(a), dy = (float) -Math.cos(a);
             float x = LX + dx * MOUTH, y = LY + dy * MOUTH;
-            float maxLen = baby ? 1600 : 470, step = 6, gap = 34, len = 0;
+            float maxLen = (baby ? 1600 : 470) * tGuide(), step = 6, gap = 34, len = 0;
             float phase = (time * 70) % gap;
             float nextDot = phase;
             guideN = 0;
@@ -679,6 +696,7 @@ public class BubbleActivity extends Activity {
             ui.fx.draw(c);
             drawHud(c, w, h);
             if (state != PLAY && cardT > 0) drawCard(c);
+            Tune.draw(c, w, h);
         }
 
         private void drawField(Canvas c) {

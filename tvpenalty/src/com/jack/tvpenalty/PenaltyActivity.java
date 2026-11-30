@@ -69,6 +69,12 @@ public class PenaltyActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) { game.invalidate(); return true; }   // 调参面板打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -191,6 +197,7 @@ public class PenaltyActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("penalty", Context.MODE_PRIVATE);
+            tuneAll();   // 面板一打开就列全
             wins = prefs.getInt(winsKey, 0);
             bestStreak = prefs.getInt(streakKey, 0);
             soundOn = prefs.getBoolean("sound", true);
@@ -205,7 +212,16 @@ public class PenaltyActivity extends Activity {
 
         // ------------------------------------------------------------ 流程
 
+        /** 调参面板：家长可调的参数（都在原有数值上乘倍数 / 加减，宝宝模式照样生效）。 */
+        private static float tAimSpeed() { return Tune.f("aim_speed", "瞄准圈晃动速度", 1f, 0.4f, 1.5f, 0.1f); }
+        private static float tPowerSpeed() { return Tune.f("power_speed", "力量条晃动速度", 1f, 0.4f, 1.5f, 0.1f); }
+        private static float tKeeper() { return Tune.f("keeper_skill", "电脑门将本领", 1f, 0f, 2f, 0.1f); }
+        private static float tCpuMiss() { return Tune.f("cpu_miss", "电脑射偏机会", 1f, 0f, 3f, 0.1f); }
+        private static float tSaveRange() { return Tune.f("save_range", "我们扑救范围加大", 0f, -0.1f, 0.3f, 0.05f); }
+        private static void tuneAll() { tAimSpeed(); tPowerSpeed(); tKeeper(); tCpuMiss(); tSaveRange(); }
+
         private void newGame() {
+            tuneAll();
             for (int i = 0; i < MAXK; i++) { pk[i] = 0; ck[i] = 0; }
             pTaken = cTaken = pGoals = cGoals = 0;
             decidedEarly = false;
@@ -461,6 +477,7 @@ public class PenaltyActivity extends Activity {
         public void doFrame(long nanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.033f, (nanos - lastFrame) / 1e9f);
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时暂停
             lastFrame = nanos;
             update(dt);
             invalidate();
@@ -485,7 +502,7 @@ public class PenaltyActivity extends Activity {
             cardT = Math.min(1, cardT + dt / 0.4f);
             bannerT += dt;
             if (state != PLAY) {
-                if (state == TITLE) aimT += dt;   // 开始画面里瞄准圈也晃晃
+                if (state == TITLE) aimT += dt * tAimSpeed();   // 开始画面里瞄准圈也晃晃
                 return;
             }
             phaseT += dt;
@@ -500,8 +517,8 @@ public class PenaltyActivity extends Activity {
                         else cpuPrepare();
                     }
                     break;
-                case AIM: aimT += dt; if (two && shootStep == 1) powerT += dt; break;
-                case POWER: powerT += dt; break;
+                case AIM: aimT += dt * tAimSpeed(); if (two && shootStep == 1) powerT += dt * tPowerSpeed(); break;
+                case POWER: powerT += dt * tPowerSpeed(); break;
                 case RUN:
                     if (two) { if (phaseT >= 0.45f) duoKick(); }
                     else if (playerShoots && phaseT >= 0.45f) playerKick();
@@ -521,7 +538,7 @@ public class PenaltyActivity extends Activity {
             // 电脑选一个方向；有时会踢偏（宝宝模式更常踢偏）
             targetU = (random.nextFloat() * 2 - 1) * 0.85f;
             targetV = 0.15f + random.nextFloat() * 0.7f;
-            if (random.nextFloat() < (baby ? 0.25f : 0.1f)) {
+            if (random.nextFloat() < (baby ? 0.25f : 0.1f) * tCpuMiss()) {
                 if (random.nextBoolean()) targetU = Math.signum(targetU + 0.001f) * (1.1f + random.nextFloat() * 0.12f);
                 else targetV = 1.1f + random.nextFloat() * 0.1f;
             }
@@ -538,7 +555,7 @@ public class PenaltyActivity extends Activity {
             flightTime = 0.95f - 0.45f * p;
             // 电脑门将：猜对方向的概率（宝宝模式经常扑错）
             int zone = u < -0.33f ? -1 : u > 0.33f ? 1 : 0;
-            float right = baby ? 0.15f : 0.4f;
+            float right = (baby ? 0.15f : 0.4f) * tKeeper();
             if (random.nextFloat() < right) keeperDir = zone;
             else { int[] other = new int[2]; int n = 0; for (int d = -1; d <= 1; d++) if (d != zone) other[n++] = d; keeperDir = other[random.nextInt(2)]; }
             keeperDiveT = 0.0001f;
@@ -595,7 +612,7 @@ public class PenaltyActivity extends Activity {
                 float ku = keeperDir * 0.6f;
                 return Math.abs(u - ku) < 0.42f + weak && v < 0.85f;
             }
-            float extra = baby ? 0.18f : 0;
+            float extra = (baby ? 0.18f : 0) + tSaveRange();
             if (pressDir == -2) return Math.abs(u) < 0.28f + extra && v < 0.6f;
             float prog = Math.max(0, Math.min(1, (kickAt + flightTime - pressAt + 0.05f) / 0.3f));
             if (pressDir == 0) return Math.abs(u) < 0.36f + extra && v < 0.75f;
@@ -811,6 +828,7 @@ public class PenaltyActivity extends Activity {
             if (state == PLAY && phase == INTRO) drawBanner(c, w);
             if (state != TITLE) drawHud(c, w, h);
             if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            Tune.draw(c, w, h);
         }
 
         private static final int[] FAN_COLS = {Color.rgb(239, 83, 80), Color.rgb(255, 202, 40), Color.rgb(66, 165, 245), Color.rgb(255, 255, 255), Color.rgb(171, 71, 188), Color.rgb(255, 138, 101)};

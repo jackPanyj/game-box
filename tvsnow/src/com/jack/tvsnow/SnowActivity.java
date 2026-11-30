@@ -65,6 +65,12 @@ public class SnowActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) return true;   // 调参面板：菜单键开关，打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -88,6 +94,7 @@ public class SnowActivity extends Activity {
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (Tune.isOpen()) return true;
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
                 && e.getAction() == MotionEvent.ACTION_MOVE) {
             float x = e.getAxisValue(MotionEvent.AXIS_HAT_X), y = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
@@ -181,7 +188,16 @@ public class SnowActivity extends Activity {
         // 宝宝模式：两下就成雪球、小怪慢、雪球冻得久、心多、没有小乌云，最高分单独记
         private final boolean baby = KidCare.baby();
         private final int maxLives = baby ? 6 : 3;
-        private final float snowMax = baby ? 2 : 4, freezeTime = baby ? 14 : 8, speedMul = baby ? 0.55f : 1f;
+        private final float speedMul = baby ? 0.55f : 1f;
+        private float snowMax = baby ? 2 : 4, freezeTime = baby ? 14 : 8;   // 每关开始按调参面板重新算
+        // ---- 调参面板（家长菜单键打开）：在原数值上乘倍数 / 加减，宝宝模式的放宽照样生效 ----
+        private static float tuneMob() { return Tune.f("mob", "小怪速度", 1f, 0.5f, 1.6f, 0.1f); }
+        private static int tuneMobs() { return Tune.i("mobs", "小怪数量加减", 0, -2, 2); }
+        private static int tuneHits() { return Tune.i("hits", "砸雪球次数加减", 0, -1, 2); }
+        private static float tuneFreeze() { return Tune.f("freeze", "雪球冻住时间", 1f, 0.5f, 2f, 0.1f); }
+        private static float tuneCloudT() { return Tune.f("cloudt", "小乌云出现时间", 1f, 0.5f, 3f, 0.1f); }
+        private static int tuneLives() { return Tune.i("lives", "命数加减", 0, -2, 5); }
+        private static void tuneAll() { tuneMob(); tuneMobs(); tuneHits(); tuneFreeze(); tuneCloudT(); tuneLives(); }
         private final String bestSuffix = baby ? "_baby" : "";
 
         private int state = TITLE, level, unlocked, score, earnedStars, hurts, bestChain;
@@ -193,6 +209,7 @@ public class SnowActivity extends Activity {
 
         GameView(Context context) {
             super(context);
+            tuneAll();   // 先把所有参数登记一遍，面板一打开就列全
             prefs = context.getSharedPreferences("snow", Context.MODE_PRIVATE);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
@@ -237,6 +254,9 @@ public class SnowActivity extends Activity {
                 plats.add(p);
             }
             critters.clear(); puffs.clear(); items.clear();
+            tuneAll();
+            snowMax = Math.max(1, (baby ? 2 : 4) + tuneHits());
+            freezeTime = (baby ? 14 : 8) * tuneFreeze();
             int wIdx = lv / 5, inWorld = lv % 5;
             float base = (80 + wIdx * 14 + inWorld * 5) * speedMul;
             if (lv % 5 == 4) {
@@ -251,6 +271,7 @@ public class SnowActivity extends Activity {
             } else {
                 int n = 3 + inWorld + wIdx / 2;
                 if (baby) n = Math.max(2, n - 1);
+                n = Math.max(1, n + tuneMobs());
                 for (int i = 0; i < n; i++) {
                     Plat p = plats.get(plats.size() - 1 - (i % plats.size()));   // 先放高处的平台
                     float x = p.x0 + 40 + random.nextFloat() * Math.max(1, p.x1 - p.x0 - 80);
@@ -288,7 +309,7 @@ public class SnowActivity extends Activity {
         }
 
         private void resetHero(Hero h) {
-            h.lives = maxLives;
+            h.lives = Math.max(1, maxLives + tuneLives());
             h.x = h.id == 0 ? 160 : W - 160; h.y = FLOOR; h.vx = 0; h.vy = 0; h.hw = 22; h.h = 62;
             h.facing = h.id == 0 ? 1 : -1;
             h.left = h.right = h.down = h.jumpHeld = h.fireHeld = false;
@@ -483,6 +504,7 @@ public class SnowActivity extends Activity {
         public void doFrame(long nanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.033f, (nanos - lastFrame) / 1e9f);
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时游戏暂停
             lastFrame = nanos;
             update(dt);
             invalidate();
@@ -696,7 +718,7 @@ public class SnowActivity extends Activity {
                 c.snowCd += dt;
                 if (c.snow > 0 && c.snowCd > (baby ? 4 : 2.5f)) c.snow = Math.max(0, c.snow - dt * (baby ? 0.35f : 0.6f));
                 float frac = c.snow / snowMax;
-                float sp = c.speed * (1 - 0.85f * frac) * (c.angry ? 1.35f : 1f);
+                float sp = c.speed * tuneMob() * (1 - 0.85f * frac) * (c.angry ? 1.35f : 1f);
                 if (c.angry && c.snowCd > 6) c.angry = false;
                 // 想一想：偶尔转身，偶尔朝最近的小勇士走
                 c.thinkT -= dt;
@@ -748,7 +770,7 @@ public class SnowActivity extends Activity {
         }
 
         private void updateBoss(Mob b, float dt, boolean live) {
-            b.vx = b.dir * b.speed * (b.hp < b.maxHp / 2 ? 1.3f : 1f);
+            b.vx = b.dir * b.speed * tuneMob() * (b.hp < b.maxHp / 2 ? 1.3f : 1f);
             b.hopT -= dt;
             if (b.hopT <= 0 && b.onGround) {
                 b.hopT = 3 + random.nextFloat() * 2;
@@ -983,7 +1005,7 @@ public class SnowActivity extends Activity {
         /** 不按时间的话：小乌云飘出来慢慢追人（宝宝模式没有）。 */
         private void updateCloud(float dt) {
             if (baby || winT >= 0) { cloudOn = false; return; }
-            float limit = bossLevel() ? 100 : 70;
+            float limit = (bossLevel() ? 100 : 70) * tuneCloudT();
             if (!warned && levelT > limit - 8) {
                 warned = true;
                 pop(W / 2, 300, "小乌云要来啦，快一点！", Color.rgb(207, 216, 220), 50);
@@ -1156,6 +1178,7 @@ public class SnowActivity extends Activity {
             }
             drawHud(c, w, h);
             if (state != PLAY && cardT > 0) drawCard(c, w, h);
+            Tune.draw(c, w, h);
         }
 
         private void drawScenery(Canvas c, int wd) {

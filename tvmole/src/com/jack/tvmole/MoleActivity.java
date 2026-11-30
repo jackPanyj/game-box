@@ -65,6 +65,12 @@ public class MoleActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) { game.invalidate(); return true; }   // 调参面板打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
                 || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -122,7 +128,14 @@ public class MoleActivity extends Activity {
 
         // 宝宝模式：90 秒、地鼠露头更久、没有头盔地鼠、小兔子少（敲到只提醒不扣分）、变快得慢，最高分单独记
         private final boolean baby = KidCare.baby();
-        private final float gameTime = baby ? 90 : GAME_TIME;
+        private float gameTime = baby ? 90 : GAME_TIME;   // 每局开始再加上调参面板的“多给时间”
+
+        /** 调参面板：家长可调的参数（都在原有数值上乘倍数 / 加减，宝宝模式照样生效）。 */
+        private static float tUpTime() { return Tune.f("up_time", "地鼠露头时间", 1f, 0.6f, 2f, 0.1f); }
+        private static float tSpawnGap() { return Tune.f("spawn_gap", "地鼠出现间隔", 1f, 0.5f, 2f, 0.1f); }
+        private static int tMoreMoles() { return Tune.i("more_moles", "同时多冒几只", 0, -1, 2); }
+        private static int tExtraTime() { return Math.round(Tune.f("extra_time", "每局多给时间（秒）", 0f, -30f, 60f, 10f)); }
+        private static void tuneAll() { tUpTime(); tSpawnGap(); tMoreMoles(); tExtraTime(); }
         private final String bestKey = baby ? "best_baby" : "best";
 
         // 双人：两个玩家各一套分数、连击、锤子；单人只用下标 0
@@ -139,6 +152,8 @@ public class MoleActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("mole", Context.MODE_PRIVATE);
+            tuneAll();   // 面板一打开就列全
+            gameTime += tExtraTime(); timeLeft = gameTime;
             best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
@@ -178,6 +193,8 @@ public class MoleActivity extends Activity {
         // ------------------------------------------------------------ 流程
 
         private void newGame() {
+            tuneAll();
+            gameTime = (baby ? 90 : GAME_TIME) + tExtraTime();
             for (Hole o : holes) { o.kind = NONE; o.phase = IDLE; o.t = 0; }
             helmets.clear(); ui.fx.clear();
             twoGame = two;
@@ -393,6 +410,7 @@ public class MoleActivity extends Activity {
         public void doFrame(long nanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.033f, (nanos - lastFrame) / 1e9f);
+            if (Tune.isOpen()) dt = 0;   // 调参面板打开时暂停
             lastFrame = nanos;
             update(dt);
             invalidate();
@@ -462,17 +480,17 @@ public class MoleActivity extends Activity {
             for (int i = 0; i < 9; i++) { if (holes[i].phase != IDLE) active++; if (twoGame && holes[i + 9].phase != IDLE) active2++; }
             active = Math.max(active, active2);   // 双人：按忙的那边算
             if (baby) {   // 宝宝模式：最多同时 2 只，间隔长、露头久，变快得很慢
-                int maxActive = Math.min(2, 1 + (int) (elapsed / 30));
+                int maxActive = Math.max(1, Math.min(2, 1 + (int) (elapsed / 30)) + tMoreMoles());
                 if (spawnT <= 0 && active < maxActive) {
-                    spawnT = Math.max(0.75f, 1.2f - elapsed * 0.004f) * (0.7f + random.nextFloat() * 0.6f);
-                    spawn(Math.max(1.4f, 2.2f - elapsed * 0.006f));
+                    spawnT = Math.max(0.75f, 1.2f - elapsed * 0.004f) * (0.7f + random.nextFloat() * 0.6f) * tSpawnGap();
+                    spawn(Math.max(1.4f, 2.2f - elapsed * 0.006f) * tUpTime());
                 }
                 return;
             }
-            int maxActive = Math.min(3, 1 + (int) (elapsed / 16));
+            int maxActive = Math.max(1, Math.min(3, 1 + (int) (elapsed / 16)) + tMoreMoles());
             if (spawnT <= 0 && active < maxActive) {
-                spawnT = Math.max(0.4f, 0.95f - elapsed * 0.01f) * (0.7f + random.nextFloat() * 0.6f);
-                spawn(Math.max(0.65f, 1.35f - elapsed * 0.011f));
+                spawnT = Math.max(0.4f, 0.95f - elapsed * 0.01f) * (0.7f + random.nextFloat() * 0.6f) * tSpawnGap();
+                spawn(Math.max(0.65f, 1.35f - elapsed * 0.011f) * tUpTime());
             }
         }
 
@@ -626,6 +644,7 @@ public class MoleActivity extends Activity {
             ui.fx.draw(c);
             drawHud(c);
             if (state != PLAY && cardT > 0) drawCard(c);
+            Tune.draw(c, w, h);
         }
 
         private static final int[] FLOWERS = {0xFFFFF59D, 0xFFFFFFFF, 0xFFF8BBD0};

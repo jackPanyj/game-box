@@ -60,6 +60,12 @@ public class SnakeActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Tune.key(event)) return true;   // 调参面板：菜单键开关，打开时按键都给它
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (event.getRepeatCount() > 0 && game.isOneShot(keyCode)) return true;   // 单次操作忽略连发
         if (game.handleKey(keyCode)) return true;
@@ -74,6 +80,7 @@ public class SnakeActivity extends Activity {
 
     @Override
     public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
+        if (Tune.isOpen()) return true;
         if ((e.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK
                 && e.getAction() == android.view.MotionEvent.ACTION_MOVE) {
             float x = e.getAxisValue(android.view.MotionEvent.AXIS_HAT_X);
@@ -165,6 +172,7 @@ public class SnakeActivity extends Activity {
         private long stepAt;
         private long stepDur = 200;
         private float frozenT = 1;
+        private boolean tuneFrozen;   // 调参面板打开时蛇停在半步上
         private float shake, cardT, cardAge, outT = 1, scorePulse, bestPulse, shownScore;
         private float appearAge = 9, foodT = 1, overT;
         private float sq, sqV, headKick = -1, visAngle, mouth;
@@ -199,7 +207,7 @@ public class SnakeActivity extends Activity {
         private final Runnable tick = new Runnable() {
             @Override
             public void run() {
-                if (state != RUNNING) return;
+                if (state != RUNNING || Tune.isOpen()) return;   // 面板打开时不走（关上后 doFrame 会重新排上）
                 step();
                 invalidate();
                 if (state == RUNNING) handler.postDelayed(this, stepDur);
@@ -230,7 +238,9 @@ public class SnakeActivity extends Activity {
         private void reset() {
             snake.clear();
             int cy0 = ROWS - 4;   // 靠下起步，不和开始卡片重叠太多
-            for (int i = 0; i < 4; i++) snake.add(new int[]{7 - i, cy0});
+            tuneAll();
+            int len = tuneLen();
+            for (int i = 0; i < len; i++) snake.add(new int[]{7 - i, cy0});
             dir = 1;
             pendingDirs.clear();
             score = 0;
@@ -252,10 +262,17 @@ public class SnakeActivity extends Activity {
         /** 宝宝模式的最高分单独存。 */
         private String bestKey() { return baby ? "best_baby" : "best"; }
 
-        /** 越吃越快：从每步 200ms 慢慢降到 100ms；宝宝模式慢很多。 */
+        // ---- 调参面板（家长菜单键打开）：在原数值上乘倍数，宝宝模式的放宽照样生效 ----
+        private static float tuneSpeed() { return Tune.f("speed", "蛇的速度", 1f, 0.5f, 1.6f, 0.1f); }
+        private static float tuneAccel() { return Tune.f("accel", "越吃越快", 1f, 0f, 2f, 0.1f); }
+        private static int tuneLen() { return Tune.i("len", "开始时蛇长", 4, 3, 8); }
+        private static void tuneAll() { tuneSpeed(); tuneAccel(); tuneLen(); }
+
+        /** 越吃越快：从每步 200ms 慢慢降到 100ms；宝宝模式慢很多。再按家长调的倍数缩放。 */
         private long stepDelay() {
-            if (baby) return Math.max(170, 300 - score * 4);
-            return Math.max(100, 200 - score * 5);
+            float a = tuneAccel();
+            float d = baby ? Math.max(170, 300 - score * 4 * a) : Math.max(100, 200 - score * 5 * a);
+            return Math.round(d / tuneSpeed());
         }
 
         private boolean onSnake(int x, int y) {
@@ -532,6 +549,20 @@ public class SnakeActivity extends Activity {
         public void doFrame(long nanos) {
             frameScheduled = false;
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.033f, (nanos - lastFrame) / 1e9f);
+            if (Tune.isOpen() != tuneFrozen) {   // 调参面板打开：蛇停住；关上：从停住的半步接着走
+                long now = SystemClock.uptimeMillis();
+                if (!tuneFrozen) {
+                    if (state == RUNNING) { frozenT = moveT(); handler.removeCallbacks(tick); }
+                    tuneFrozen = true;
+                } else {
+                    tuneFrozen = false;
+                    if (state == RUNNING) {
+                        stepAt = now - (long) (frozenT * stepDur);
+                        handler.postDelayed(tick, Math.max(0, stepDur - (now - stepAt)));
+                    }
+                }
+            }
+            if (Tune.isOpen()) dt = 0;
             lastFrame = nanos;
             update(dt);
             invalidate();
@@ -540,7 +571,7 @@ public class SnakeActivity extends Activity {
 
         /** 当前这一步的插值进度 0→1（线性：蛇匀速前进）。 */
         private float moveT() {
-            if (state != RUNNING) return frozenT;
+            if (state != RUNNING || tuneFrozen) return frozenT;
             return clamp01((SystemClock.uptimeMillis() - stepAt) / (float) Math.max(1, stepDur));
         }
 
@@ -782,6 +813,7 @@ public class SnakeActivity extends Activity {
             } else if (outT < 1 && cardT > 0) {
                 drawCard(c, w, h, cardKind, cardT, outT);
             }
+            Tune.draw(c, w, h);
         }
 
         // ---- 背景：草地 + 木栅栏 + 浅浅的棋盘格 + 小花小草，只画一次 ----
