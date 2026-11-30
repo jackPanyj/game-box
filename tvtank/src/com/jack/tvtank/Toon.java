@@ -205,7 +205,7 @@ final class Toon {
         float ka = 1 - (float) Math.exp(-14 * dt);
         faceShown += (face - faceShown) * ka;
         boolean center = lookFront || pose == HAPPY || pose == WAVE || pose == SAD || pose == SLEEP || pose == SIT;
-        glance += ((center ? 0 : face) - glance) * ka;
+        glance += ((center ? 0 : face) - glance) * Math.min(1, ka * 1.6f);   // 眼睛先转过去，身体再跟上
         // 挤压回弹：弹簧
         float acc = -380 * sq - 15 * sqV;
         sqV += acc * dt;
@@ -477,21 +477,31 @@ final class Toon {
         boolean layer = a255 < 255 || flash > 0;
         if (layer) c.saveLayerAlpha(-170, -300, 170, 30, a255);
         c.scale(1 + sq * 0.4f, 1 - sq * 0.4f);
-        // 转身：宽度 1 → 0（正面）再 0 → 1（侧面）
+        // 转身要有立体感，不能像一张纸那样压扁再翻过来：
+        // - 正面↔侧面：在中途换画法，宽度最少只缩到 0.8；
+        // - 侧面左右换向：中间先转成正面，再转到另一边的侧面；
+        // - 转的过程中轻轻跳一下，身体朝新方向歪一点。
         float u = sideV;
         float m = Math.abs(2 * u - 1);
-        float sx = u <= 0 || u >= 1 ? 1 : 0.06f + 0.94f * m * m * (3 - 2 * m);
-        if (side) {
-            float fsc = Math.abs(faceShown) > 0.97f ? Math.signum(faceShown) : faceShown;
-            c.scale(sx * fsc, 1);
-            c.translate(-100, -241);
-            drawSide(c);
-        } else {
-            int fs = faceShown >= 0 ? 1 : -1;
-            c.scale(sx * fs, 1);
-            c.translate(-100, -241);
-            drawFront(c, fs);
+        float sm = u <= 0 || u >= 1 ? 1 : m * m * (3 - 2 * m);
+        float fa = Math.abs(faceShown);
+        boolean flipping = fa < 0.98f;
+        int fs = faceShown >= 0 ? 1 : -1;
+        float sx = 0.8f + 0.2f * sm;
+        boolean drawSideNow = side;
+        if (side && flipping) {
+            if (fa < 0.45f) drawSideNow = false;
+            sx *= 0.8f + 0.2f * (fa < 0.45f ? 1 - fa / 0.45f : (fa - 0.45f) / 0.55f);
         }
+        float turnP = Math.max(1 - sm, flipping ? 1 - fa : 0);
+        if (turnP > 0) {
+            c.translate(0, -turnP * 8);
+            c.rotate(fs * 5 * turnP);
+        }
+        c.scale(sx * fs, 1);
+        c.translate(-100, -241);
+        if (drawSideNow) drawSide(c);
+        else drawFront(c, fs);
         if (flash > 0) {
             fx.setColor(Color.argb((int) (170 * flash * (0.55f + 0.45f * sin(t * 40))), 255, 255, 255));
             c.drawRect(-80, -80, 280, 260, fx);

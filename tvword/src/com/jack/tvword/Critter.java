@@ -238,10 +238,24 @@ final class Critter {
         int a255 = (int) (255 * alpha);
         if (a255 < 255) c.saveLayerAlpha(-140, -230, 140, 20, a255);
         c.translate(0, bob);
-        float fs = Math.abs(faceShown) < 0.08f ? (faceShown < 0 ? -0.08f : 0.08f) : faceShown;
-        c.scale(fs * tw, 1);
+        // 转身要有立体感：宽度最少只缩到 0.8；侧面左右换向时中间先转成正面；转的时候轻轻跳一下、歪一点
+        float fa = Math.abs(faceShown);
+        boolean flipping = fa < 0.98f;
+        int fsg = faceShown >= 0 ? 1 : -1;
+        float sxs = 0.8f + 0.2f * ease;
+        boolean sideNow = sideOn;
+        if (sideOn && flipping) {
+            if (fa < 0.45f) sideNow = false;
+            sxs *= 0.8f + 0.2f * (fa < 0.45f ? 1 - fa / 0.45f : (fa - 0.45f) / 0.55f);
+        }
+        float turnP = Math.max(1 - ease, flipping ? 1 - fa : 0);
+        if (turnP > 0) {
+            c.translate(0, -turnP * 9);
+            c.rotate(fsg * 5 * turnP);
+        }
+        c.scale(fsg * sxs, 1);
         c.scale(1 + sq * 0.4f, 1 - sq * 0.4f);
-        if (sideOn) {
+        if (sideNow) {
             c.rotate(tilt * 0.5f);
             c.translate(-112, -195);
             drawSide(c);
