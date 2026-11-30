@@ -156,10 +156,10 @@ public class TankActivity extends Activity {
         static final class Ring { float x, y, age, life, r0, r1, width; int color; boolean fill; }        // 冲击波 / 闪光
         static final class Shard { float x, y, vx, vy, rot, vr, size, life, max; int color; }             // 墙被打碎的碎块
 
-        private static final String[] ITEM_LABEL = {"星", "盾", "停", "铲", "命", "炸"};
-        private static final String[] ITEM_NAME = {"炮弹升级", "无敌护盾", "定住敌人", "钢墙护家", "生命 +1", "全屏炸弹"};
+        private static final String[] ITEM_LABEL = {"星", "盾", "停", "铲", "命", "炸", "枪"};
+        private static final String[] ITEM_NAME = {"炮弹升级", "无敌护盾", "定住敌人", "钢墙护家", "生命 +1", "全屏炸弹", "直接满级"};
         private static final int[] ITEM_COLOR = {Color.rgb(255, 202, 40), Color.rgb(79, 195, 247), Color.rgb(149, 117, 205),
-                Color.rgb(141, 110, 99), Color.rgb(240, 98, 146), Color.rgb(239, 83, 80)};
+                Color.rgb(141, 110, 99), Color.rgb(240, 98, 146), Color.rgb(239, 83, 80), Color.rgb(255, 143, 0)};
 
         private final int[][] tile = new int[ROWS][COLS];
         private final int[][] brickHp = new int[ROWS][COLS];
@@ -890,7 +890,7 @@ public class TankActivity extends Activity {
                     Item i = new Item();
                     i.x = c + 0.5f; i.y = r + 0.5f;
                     float x = random.nextFloat();
-                    i.type = x < 0.28f ? 0 : x < 0.45f ? 1 : x < 0.6f ? 2 : x < 0.75f ? 3 : x < 0.87f ? 4 : 5;
+                    i.type = x < 0.26f ? 0 : x < 0.33f ? 6 : x < 0.48f ? 1 : x < 0.62f ? 2 : x < 0.76f ? 3 : x < 0.88f ? 4 : 5;   // 6 = 枪：稀有，吃了直接 3 星
                     items.add(i);
                     sound(Sfx.WARN);
                     return;
@@ -922,6 +922,14 @@ public class TankActivity extends Activity {
                 case 2: freezeT = 8; break;
                 case 3: shovelT = 15; setBaseWall(STEEL); break;
                 case 4: lives[t.who] = Math.min(9, lives[t.who] + 1); break;
+                case 6: {   // 枪：直接变成最强的 3 星
+                    int old = star[t.who];
+                    star[t.who] = 3;
+                    if (3 > old) upgradeLook(t, old);
+                    flash = Math.max(flash, 0.45f); flashColor = Color.rgb(255, 213, 79);
+                    shake = Math.max(shake, 0.2f);
+                    break;
+                }
                 default:
                     for (Iterator<Tank> it = tanks.iterator(); it.hasNext(); ) {
                         Tank k = it.next();
@@ -1196,6 +1204,11 @@ public class TankActivity extends Activity {
             float cx = X(i.x), cy = Y(i.y + (float) Math.sin(i.t * 4) * 0.06f);
             c.save();
             c.scale(k, k, cx, cy);
+            if (i.type == 6) {   // 稀有道具：一圈呼吸的金光
+                float g = 0.5f + 0.5f * (float) Math.sin(i.t * 6);
+                paint.setColor(alpha(Color.rgb(255, 213, 79), a * (0.25f + 0.3f * g)));
+                c.drawCircle(cx, cy, T * (0.62f + 0.08f * g), paint);
+            }
             paint.setColor(alpha(Color.WHITE, a * 0.31f));
             rect.set(cx - T * 0.48f, cy - T * 0.48f, cx + T * 0.48f, cy + T * 0.48f);
             c.drawRoundRect(rect, T * 0.2f, T * 0.2f, paint);
