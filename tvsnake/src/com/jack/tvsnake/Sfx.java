@@ -10,7 +10,7 @@ import android.media.AudioTrack;
  * 启动时把每个音效合成成一小段 PCM，放进 AudioTrack 的静态缓冲区，播放时直接重放。
  */
 final class Sfx {
-    static final int EAT = 0, START = 1, OVER = 2, RECORD = 3, ROCK = 4, CLICK = 5;
+    static final int EAT = 0, START = 1, OVER = 2, RECORD = 3, BUMP = 4, CLICK = 5;
     private static final int RATE = 22050;
 
     private final AudioTrack[] tracks = new AudioTrack[6];
@@ -21,7 +21,7 @@ final class Sfx {
         tracks[OVER] = build(tone(440, 140, 520, 0.35f));
         tracks[RECORD] = build(concat(tone(523, 523, 100, 0.3f), tone(659, 659, 100, 0.3f),
                 tone(784, 784, 100, 0.3f), tone(1047, 1047, 260, 0.3f)));
-        tracks[ROCK] = build(tone(200, 110, 90, 0.45f));
+        tracks[BUMP] = build(tone(200, 110, 90, 0.45f));
         tracks[CLICK] = build(tone(1400, 1400, 22, 0.2f));
     }
 

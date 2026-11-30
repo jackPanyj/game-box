@@ -146,28 +146,27 @@ final class CoversB {
             }
         });
 
-        // ───────── 贪吃蛇：圆滚滚的绿蛇盘着身子，吐着舌头盯住大红苹果，青蛙在旁边加油 ─────────
+        // ───────── 贪吃蛇：花园棋盘上，一节一节的软糖小蛇抬起头，咧嘴笑着盯住大苹果，周围散着草莓、葡萄、香蕉 ─────────
         out.add(new Cover() {
             public String id() { return "tvsnake"; }
             public void draw(Kit k) {
-                k.bg(0xFF1B5466, 0xFF34A3A0);
-                k.p.setColor(0x22FFFFFF);
-                for (int x = 60; x < 1600; x += 80) for (int y = 60; y < 900; y += 80) k.c.drawCircle(k.X(x), k.Y(y), 5 * k.s, k.p);
-                k.blob(1250, 400, 260, 0x22FFF59D);
-                k.blob(1250, 400, 190, 0x22FFF59D);
-                apple(k, 1250, 420, 130);
-                k.spark(1080, 250, 28, 0xFFFFFFFF); k.spark(1420, 560, 22, 0xFFFFFFFF); k.spark(1410, 250, 16, 0xFFFFF59D);
+                snakeGarden(k);
+                k.shadow(1190, 600, 120, 22);
+                apple(k, 1190, 440, 135);
+                k.spark(1040, 270, 30, 0xFFFFFFFF); k.spark(1370, 300, 22, 0xFFFFF59D); k.spark(1350, 580, 18, 0xFFFFFFFF);
+                k.shadow(1385, 790, 62, 13);
+                snakeBerry(k, 1385, 728, 70, 12);
+                k.shadow(905, 805, 58, 12);
+                snakeGrapes(k, 905, 745, 62);
+                k.shadow(1430, 200, 50, 10);
+                snakeBanana(k, 1425, 160, 66, -18);
                 Path body = new Path();
-                body.moveTo(k.X(140), k.Y(690));
-                body.cubicTo(k.X(330), k.Y(800), k.X(700), k.Y(800), k.X(730), k.Y(660));
-                body.cubicTo(k.X(760), k.Y(500), k.X(430), k.Y(560), k.X(410), k.Y(410));
-                body.cubicTo(k.X(395), k.Y(305), k.X(500), k.Y(260), k.X(600), k.Y(290));
-                snakeBody(k, body, 52, 120, 0xFF2E7D32, 0xFFB2FF59);
-                snakeHead(k, 660, 305, 122);
-                Critter frog = Critter.frog();
-                frog.pose = Toon.HAPPY; frog.lookFront = true;
-                Kit.warm(frog, 0.5f);
-                k.critter(frog, 1350, 860, 300);
+                body.moveTo(k.X(250), k.Y(760));
+                body.cubicTo(k.X(420), k.Y(800), k.X(700), k.Y(810), k.X(740), k.Y(660));
+                body.cubicTo(k.X(780), k.Y(510), k.X(440), k.Y(560), k.X(420), k.Y(430));
+                body.cubicTo(k.X(405), k.Y(330), k.X(520), k.Y(300), k.X(620), k.Y(330));
+                snakeBody(k, body, 34, 92);
+                snakeHead(k, 660, 300, 128);
             }
         });
 
@@ -818,71 +817,253 @@ final class CoversB {
         k.c.drawRoundRect(new RectF(k.X(l + 16), k.Y(t + 14), k.X(l + z - 16), k.Y(t + 26)), 6 * k.s, 6 * k.s, k.p);
     }
 
-    // ---- 蛇 ----
-    static void snakeBody(Kit k, Path path, float tailR, float headR, int tailC, int headC) {
-        PathMeasure pm = new PathMeasure(path, false);
-        float len = pm.getLength();
-        int n = 120;
-        float[] pt = new float[2];
-        float[] xs = new float[n + 1], ys = new float[n + 1];
-        for (int i = 0; i <= n; i++) { pm.getPosTan(len * i / n, pt, null); xs[i] = pt[0]; ys[i] = pt[1]; }
+    // ---- 蛇（和游戏里同一个样子：软糖身体、一节一节、背上小圆点、正脸大眼睛） ----
+    static final int SN_HEAD = 0xFF9EE06A, SN_NECK = 0xFF8AD65A, SN_TAIL = 0xFF4FBF9A;
+
+    /** 花园背景：两种很淡的绿交错的棋盘格 + 一圈圆角木栅栏，角上开小花。 */
+    static void snakeGarden(Kit k) {
+        k.bg(0xFFDDF1C4, 0xFFC9E7AC);
+        Paint p = k.p;
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0x16508030);
+        for (int y = 0; y < 9; y++) for (int x = 0; x < 16; x++)
+            if (((x + y) & 1) == 1) k.c.drawRect(k.X(x * 100), k.Y(y * 100), k.X(x * 100 + 100), k.Y(y * 100 + 100), p);
+        // 栅栏：描边 → 木色 → 下缘暗边（中间挖空）
+        float L = 26, T = 26, R = 1574, B = 874, fw = 30;
+        RectF o = new RectF(k.X(L - 5), k.Y(T - 5), k.X(R + 5), k.Y(B + 5));
+        RectF i = new RectF(k.X(L + fw), k.Y(T + fw), k.X(R - fw), k.Y(B - fw));
+        android.graphics.Path ring = new android.graphics.Path();
+        ring.setFillType(android.graphics.Path.FillType.EVEN_ODD);
+        ring.addRoundRect(o, 52 * k.s, 52 * k.s, android.graphics.Path.Direction.CW);
+        RectF i2 = new RectF(i.left + 5 * k.s, i.top + 5 * k.s, i.right - 5 * k.s, i.bottom - 5 * k.s);
+        ring.addRoundRect(i2, 22 * k.s, 22 * k.s, android.graphics.Path.Direction.CW);
+        p.setColor(OL); k.c.drawPath(ring, p);
+        ring.reset();
+        ring.addRoundRect(new RectF(k.X(L), k.Y(T), k.X(R), k.Y(B)), 48 * k.s, 48 * k.s, android.graphics.Path.Direction.CW);
+        ring.addRoundRect(i2.left - 5 * k.s, i2.top - 5 * k.s, i2.right + 5 * k.s, i2.bottom + 5 * k.s, 26 * k.s, 26 * k.s, android.graphics.Path.Direction.CW);
+        p.setColor(0xFFC98A4B); k.c.drawPath(ring, p);
+        ring.reset();
+        ring.addRoundRect(new RectF(k.X(L), k.Y(T), k.X(R), k.Y(B - 7)), 48 * k.s, 48 * k.s, android.graphics.Path.Direction.CW);
+        ring.addRoundRect(i2.left - 5 * k.s, i2.top - 5 * k.s, i2.right + 5 * k.s, i2.bottom + 5 * k.s, 26 * k.s, 26 * k.s, android.graphics.Path.Direction.CW);
+        p.setColor(0xFFE2A866); k.c.drawPath(ring, p);
+        for (int n = 1; n < 6; n++) { snakePost(k, L + fw / 2 + (R - L - fw) * n / 6f, T + fw / 2, 21); snakePost(k, L + fw / 2 + (R - L - fw) * n / 6f, B - fw / 2, 21); }
+        for (int n = 1; n < 3; n++) { snakePost(k, L + fw / 2, T + fw / 2 + (B - T - fw) * n / 3f, 21); snakePost(k, R - fw / 2, T + fw / 2 + (B - T - fw) * n / 3f, 21); }
+        float[] cs = {L + fw / 2, T + fw / 2, R - fw / 2, T + fw / 2, L + fw / 2, B - fw / 2, R - fw / 2, B - fw / 2};
+        int[] pet = {0xFFFF9EB5, 0xFFFFF59D, 0xFFFFFFFF, 0xFFB39DDB};
+        for (int n = 0; n < 8; n += 2) { snakePost(k, cs[n], cs[n + 1], 30); snakeFlower(k, cs[n], cs[n + 1] - 4, 22, pet[n / 2]); }
+        // 草地上的小草
+        float[] tf = {150, 210, 330, 600, 1010, 180, 1470, 420, 560, 140, 140, 520, 1250, 760, 820, 230};
+        for (int n = 0; n < tf.length; n += 2) snakeTuft(k, tf[n], tf[n + 1], 30);
+    }
+
+    static void snakePost(Kit k, float x, float y, float r) {
+        Paint p = k.p;
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(OL);
+        k.c.drawRoundRect(new RectF(k.X(x - r - 5), k.Y(y - r - 5), k.X(x + r + 5), k.Y(y + r + 5)), (r * 0.55f + 4) * k.s, (r * 0.55f + 4) * k.s, p);
+        p.setColor(0xFFB8773C);
+        k.c.drawRoundRect(new RectF(k.X(x - r), k.Y(y - r), k.X(x + r), k.Y(y + r)), r * 0.55f * k.s, r * 0.55f * k.s, p);
+        p.setColor(0xFFD9995A);
+        k.c.drawRoundRect(new RectF(k.X(x - r), k.Y(y - r), k.X(x + r - 3), k.Y(y + r - 6)), r * 0.55f * k.s, r * 0.55f * k.s, p);
+        p.setColor(0x66FFFFFF);
+        k.c.drawCircle(k.X(x - r * 0.45f), k.Y(y - r * 0.5f), r * 0.16f * k.s, p);
+    }
+
+    static void snakeFlower(Kit k, float x, float y, float r, int petal) {
+        Paint p = k.p;
+        p.setStyle(Paint.Style.FILL);
+        for (int pass = 0; pass < 2; pass++) {
+            p.setColor(pass == 0 ? OL : petal);
+            for (int n = 0; n < 5; n++) {
+                double a = n * Math.PI * 2 / 5 - Math.PI / 2;
+                k.c.drawCircle(k.X(x + (float) Math.cos(a) * r * 0.6f), k.Y(y + (float) Math.sin(a) * r * 0.6f), (r * 0.5f + (pass == 0 ? 4 : 0)) * k.s, p);
+            }
+        }
+        p.setColor(OL); k.c.drawCircle(k.X(x), k.Y(y), (r * 0.36f + 4) * k.s, p);
+        p.setColor(0xFFFFC94A); k.c.drawCircle(k.X(x), k.Y(y), r * 0.36f * k.s, p);
+    }
+
+    static void snakeTuft(Kit k, float x, float y, float h) {
         Paint p = k.p;
         p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
-        for (int pass = 0; pass < 3; pass++)
-            for (int i = 0; i < n; i++) {
-                float u = i / (float) n;
-                float w = 2 * (tailR + (headR - tailR) * (float) Math.sqrt(u)) * k.s;
-                float lift = 0;
-                if (pass == 0) { p.setColor(OL); w += 10 * k.s; }
-                else if (pass == 1) p.setColor(mix(tailC, headC, u));
-                else { p.setColor(mix(mix(tailC, headC, u), 0xFFFFFFFF, 0.38f)); w *= 0.26f; lift = -w * 1.1f; }
-                p.setStrokeWidth(w);
-                k.c.drawLine(xs[i], ys[i] + lift, xs[i + 1], ys[i + 1] + lift, p);
-            }
+        for (int pass = 0; pass < 2; pass++) {
+            p.setColor(pass == 0 ? 0x557A5A30 : 0x9E6DBE4E);
+            p.setStrokeWidth((pass == 0 ? 9 : 5) * k.s);
+            k.c.drawLine(k.X(x), k.Y(y), k.X(x - h * 0.45f), k.Y(y - h * 0.8f), p);
+            k.c.drawLine(k.X(x), k.Y(y), k.X(x), k.Y(y - h), p);
+            k.c.drawLine(k.X(x), k.Y(y), k.X(x + h * 0.45f), k.Y(y - h * 0.75f), p);
+        }
         p.setStyle(Paint.Style.FILL);
-        for (int i = 10; i < n - 6; i += 12) {
+    }
+
+    /** 蛇身：path 从尾到头。影子 → 描边 → 下半暗色 → 主色（往左上偏）→ 高光线 → 节缝 → 小圆点。 */
+    static void snakeBody(Kit k, Path path, float tailR, float headR) {
+        PathMeasure pm = new PathMeasure(path, false);
+        float len = pm.getLength();
+        int n = 160;
+        float[] pt = new float[2], tn = new float[2];
+        float[] xs = new float[n + 1], ys = new float[n + 1], rs = new float[n + 1], nx = new float[n + 1], ny = new float[n + 1];
+        for (int i = 0; i <= n; i++) {
+            pm.getPosTan(len * i / n, pt, tn);
+            xs[i] = pt[0]; ys[i] = pt[1]; nx[i] = -tn[1]; ny[i] = tn[0];
             float u = i / (float) n;
-            float r = (tailR + (headR - tailR) * (float) Math.sqrt(u)) * 0.32f * k.s;
-            p.setColor(0x40FFFF8D);
-            k.c.drawCircle(xs[i], ys[i], r, p);
+            rs[i] = (tailR + (headR - tailR) * (float) Math.pow(u, 0.75f)) * k.s;
+        }
+        Paint p = k.p;
+        float ow = 7 * k.s;
+        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
+        for (int pass = 0; pass < 5; pass++) {
+            if (pass == 0) k.c.saveLayerAlpha(null, 0x2C);       // 影子整层半透明，接缝不叠深
+            for (int i = 0; i < n; i++) {
+                float u = i / (float) n, r = (rs[i] + rs[i + 1]) / 2, dx = 0, dy = 0, w;
+                int col = mix(SN_TAIL, SN_NECK, u);
+                if (pass == 0) { p.setColor(0xFF305020); w = 2 * r + 2 * ow; dx = r * 0.12f; dy = r * 0.4f; }
+                else if (pass == 1) { p.setColor(OL); w = 2 * r + 2 * ow; }
+                else if (pass == 2) { p.setColor(Toon.dark(col, 0.8f)); w = 2 * r; }
+                else if (pass == 3) { p.setColor(col); w = 2 * r * 0.78f; dx = -r * 0.05f; dy = -r * 0.16f; }
+                else { if (u < 0.08f) continue; p.setColor(mix(col, 0xFFFFFFFF, 0.4f + u * 0.32f)); w = r * 0.3f; dx = -r * 0.2f; dy = -r * 0.46f; }
+                p.setStrokeWidth(w);
+                k.c.drawLine(xs[i] + dx, ys[i] + dy, xs[i + 1] + dx, ys[i + 1] + dy, p);
+            }
+            if (pass == 0) k.c.restore();
+        }
+        // 节缝和小圆点：每隔一节
+        float segLen = headR * 1.6f * k.s;
+        int seg = 0;
+        for (float d = segLen * 0.5f; d < len * k.s / k.s && d < len - headR * 0.6f * k.s; d += segLen * 0.5f, seg++) {
+            int i = Math.min(n, Math.round(d / len * n));
+            float r = rs[i];
+            if (seg % 2 == 0) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(r * 0.12f);
+                p.setColor(Toon.dark(mix(SN_TAIL, SN_NECK, i / (float) n), 0.86f));
+                float q = r * 0.62f;
+                k.c.drawLine(xs[i] + nx[i] * q - r * 0.05f, ys[i] + ny[i] * q - r * 0.1f, xs[i] - nx[i] * q - r * 0.05f, ys[i] - ny[i] * q - r * 0.1f, p);
+            } else {
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(0xD9FFF3A6);
+                k.c.drawCircle(xs[i] - r * 0.05f, ys[i] - r * 0.12f, r * ((seg / 2) % 2 == 0 ? 0.34f : 0.27f), p);
+            }
+        }
+        p.setStyle(Paint.Style.FILL);
+    }
+
+    /** 正脸蛇头：大眼睛朝右看（盯着苹果），腮红，嘴里吐出分叉的小舌头。 */
+    static void snakeHead(Kit k, float x, float y, float r) {
+        Paint p = k.p;
+        float X = k.X(x), Y = k.Y(y), R = r * k.s, ow = 7 * k.s;
+        float my = Y + R * 0.3f;
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0x2A305020); k.c.drawOval(new RectF(X - R * 0.9f, Y + R * 0.75f, X + R * 0.9f, Y + R * 1.15f), p);
+        p.setColor(OL); k.c.drawCircle(X, Y, R + ow, p);
+        p.setColor(Toon.dark(SN_HEAD, 0.8f)); k.c.drawCircle(X, Y, R, p);
+        p.setColor(SN_HEAD); k.c.drawCircle(X - R * 0.05f, Y - R * 0.1f, R * 0.85f, p);
+        p.setColor(0xD8FFFFFF); k.c.drawOval(new RectF(X - R * 0.62f, Y - R * 0.68f, X - R * 0.2f, Y - R * 0.42f), p);
+        p.setColor(0x88FF8FA3);
+        k.c.drawCircle(X - R * 0.6f, Y + R * 0.24f, R * 0.17f, p);
+        k.c.drawCircle(X + R * 0.6f, Y + R * 0.24f, R * 0.17f, p);
+        // 咧开的笑嘴（上平下圆），里面一小截舌头
+        float rx = R * 0.26f, ry = R * 0.26f;
+        Path m = new Path();
+        m.moveTo(X - rx, my);
+        m.quadTo(X, my - R * 0.05f, X + rx, my);
+        m.cubicTo(X + rx, my + ry * 1.3f, X - rx, my + ry * 1.3f, X - rx, my);
+        m.close();
+        p.setStyle(Paint.Style.FILL_AND_STROKE); p.setStrokeJoin(Paint.Join.ROUND); p.setStrokeWidth(ow * 2); p.setColor(OL);
+        k.c.drawPath(m, p);
+        p.setStyle(Paint.Style.FILL); p.setColor(0xFFB23A48); k.c.drawPath(m, p);
+        k.c.save(); k.c.clipPath(m);
+        p.setColor(0xFFFF8FA3); k.c.drawCircle(X, my + ry * 1.05f, rx * 0.6f, p);
+        k.c.restore();
+        for (int side = -1; side <= 1; side += 2) {
+            float ex = X + side * R * 0.36f, ey = Y - R * 0.1f, er = R * 0.3f;
+            p.setColor(OL); k.c.drawCircle(ex, ey, er + ow * 0.8f, p);
+            p.setColor(Color.WHITE); k.c.drawCircle(ex, ey, er, p);
+            float px = ex + er * 0.3f, py = ey + er * 0.05f;
+            p.setColor(0xFF3A2420); k.c.drawCircle(px, py, er * 0.58f, p);
+            p.setColor(Color.WHITE);
+            k.c.drawCircle(px - er * 0.2f, py - er * 0.24f, er * 0.22f, p);
+            k.c.drawCircle(px + er * 0.16f, py + er * 0.18f, er * 0.09f, p);
         }
     }
 
-    static void snakeHead(Kit k, float x, float y, float r) {
+    static void snakeBerry(Kit k, float x, float y, float r, float rot) {
+        k.c.save();
+        k.c.rotate(rot, k.X(x), k.Y(y));
+        float X = k.X(x), Y = k.Y(y), R = r * k.s / 90f;
+        Path b = new Path();
+        b.moveTo(X, Y + 90 * R);
+        b.cubicTo(X - 52 * R, Y + 74 * R, X - 88 * R, Y + 20 * R, X - 82 * R, Y - 22 * R);
+        b.cubicTo(X - 76 * R, Y - 62 * R, X - 30 * R, Y - 64 * R, X, Y - 56 * R);
+        b.cubicTo(X + 30 * R, Y - 64 * R, X + 76 * R, Y - 62 * R, X + 82 * R, Y - 22 * R);
+        b.cubicTo(X + 88 * R, Y + 20 * R, X + 52 * R, Y + 74 * R, X, Y + 90 * R);
+        b.close();
+        shp(k, b, 0xFFFF4D6A, 7);
         Paint p = k.p;
-        Path t = new Path();
-        float X = k.X(x), Y = k.Y(y), R = r * k.s;
-        t.moveTo(X + R * 0.8f, Y + R * 0.28f);
-        t.lineTo(X + R * 1.45f, Y + R * 0.3f);
-        t.lineTo(X + R * 1.65f, Y + R * 0.12f);
-        t.lineTo(X + R * 1.55f, Y + R * 0.36f);
-        t.lineTo(X + R * 1.68f, Y + R * 0.55f);
-        t.lineTo(X + R * 1.43f, Y + R * 0.42f);
-        t.lineTo(X + R * 0.8f, Y + R * 0.42f);
-        t.close();
-        shp(k, t, 0xFFFF5370, 7);
-        Path h = new Path();
-        h.addOval(new RectF(X - R * 1.05f, Y - R * 0.9f, X + R * 1.1f, Y + R * 0.85f), Path.Direction.CW);
-        shp(k, h, 0xFFB2FF59, 9);
-        k.highlight(x - r * 0.4f, y - r * 0.35f, r * 0.4f);
-        for (int i = -1; i <= 1; i += 2) {
-            float ex = x + r * 0.15f + i * r * 0.42f, ey = y - r * 0.3f;
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(OL);
-            k.c.drawCircle(k.X(ex), k.Y(ey), r * 0.3f * k.s, p);
-            p.setColor(Color.WHITE);
-            k.c.drawCircle(k.X(ex), k.Y(ey), r * 0.25f * k.s, p);
-            p.setColor(0xFF3A2420);
-            k.c.drawCircle(k.X(ex + r * 0.09f), k.Y(ey + r * 0.02f), r * 0.15f * k.s, p);
-            p.setColor(Color.WHITE);
-            k.c.drawCircle(k.X(ex + r * 0.04f), k.Y(ey - r * 0.05f), r * 0.055f * k.s, p);
+        p.setColor(0xFFFFF0A8);
+        float[] sd = {-40, -18, 0, -26, 40, -18, -52, 14, -16, 10, 20, 12, 52, 14, -30, 44, 4, 46, 32, 42, 0, 70};
+        for (int i = 0; i < sd.length; i += 2) k.c.drawOval(new RectF(X + (sd[i] - 4) * R, Y + (sd[i + 1] - 6) * R, X + (sd[i] + 4) * R, Y + (sd[i + 1] + 6) * R), p);
+        Path cx = new Path();
+        float[] tips = {150, 205, 270, 335, 30};
+        float ccy = Y - 58 * R;
+        for (int i = 0; i < tips.length; i++) {
+            double a = Math.toRadians(tips[i]), a0 = Math.toRadians(tips[i] - 24), a1 = Math.toRadians(tips[i] + 24);
+            float rl = (tips[i] == 270 ? 34 : 50) * R;
+            float x0 = X + (float) Math.cos(a0) * 12 * R, y0 = ccy + (float) Math.sin(a0) * 12 * R;
+            if (i == 0) cx.moveTo(x0, y0); else cx.lineTo(x0, y0);
+            cx.quadTo(X + (float) Math.cos(a - 0.25) * rl * 0.8f, ccy + (float) Math.sin(a - 0.25) * rl * 0.8f, X + (float) Math.cos(a) * rl, ccy + (float) Math.sin(a) * rl);
+            cx.quadTo(X + (float) Math.cos(a + 0.25) * rl * 0.8f, ccy + (float) Math.sin(a + 0.25) * rl * 0.8f, X + (float) Math.cos(a1) * 12 * R, ccy + (float) Math.sin(a1) * 12 * R);
         }
-        p.setColor(0x80FF7F96);
-        k.c.drawOval(new RectF(k.X(x - r * 0.75f), k.Y(y + r * 0.1f), k.X(x - r * 0.4f), k.Y(y + r * 0.3f)), p);
-        k.c.drawOval(new RectF(k.X(x + r * 0.6f), k.Y(y + r * 0.08f), k.X(x + r * 0.92f), k.Y(y + r * 0.28f)), p);
-        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(6 * k.s); p.setStrokeCap(Paint.Cap.ROUND); p.setColor(OL);
-        k.c.drawArc(new RectF(k.X(x - r * 0.1f), k.Y(y), k.X(x + r * 0.5f), k.Y(y + r * 0.42f)), 20, 140, false, p);
+        cx.close();
+        shp(k, cx, 0xFF66BB4A, 6);
+        p.setColor(0xDDFFFFFF);
+        k.c.drawOval(new RectF(X - 58 * R, Y - 30 * R, X - 34 * R, Y - 4 * R), p);
+        k.c.restore();
+    }
+
+    static void snakeGrapes(Kit k, float x, float y, float r) {
+        float X = k.X(x), Y = k.Y(y), R = r * k.s / 90f;
+        float[] g = {-44, -30, 0, -34, 44, -30, -22, 12, 22, 12, 0, 52};
+        Paint p = k.p;
         p.setStyle(Paint.Style.FILL);
+        p.setColor(OL);
+        for (int i = 0; i < g.length; i += 2) k.c.drawCircle(X + g[i] * R, Y + g[i + 1] * R, 29 * R + 4 * k.s, p);
+        for (int i = 0; i < g.length; i += 2) {
+            float gx = X + g[i] * R, gy = Y + g[i + 1] * R;
+            p.setColor(0xFFA66BE0); k.c.drawCircle(gx, gy, 29 * R, p);
+            p.setColor(0xFF8E54CC); k.c.drawCircle(gx + 4 * R, gy + 5 * R, 22 * R, p);
+            p.setColor(0xFFB585EA); k.c.drawCircle(gx - 3 * R, gy - 3 * R, 21 * R, p);
+            p.setColor(0xCCFFFFFF); k.c.drawCircle(gx - 11 * R, gy - 11 * R, 7 * R, p);
+        }
+        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(OL); p.setStrokeWidth(22 * R); k.c.drawLine(X, Y - 52 * R, X + 8 * R, Y - 88 * R, p);
+        p.setColor(0xFF8D5A3B); p.setStrokeWidth(9 * R); k.c.drawLine(X, Y - 52 * R, X + 8 * R, Y - 88 * R, p);
+        p.setStyle(Paint.Style.FILL);
+        Path lf = new Path();
+        lf.moveTo(X + 6 * R, Y - 74 * R); lf.quadTo(X + 36 * R, Y - 116 * R, X + 70 * R, Y - 86 * R); lf.quadTo(X + 40 * R, Y - 58 * R, X + 6 * R, Y - 74 * R); lf.close();
+        shp(k, lf, 0xFF7CCB4A, 6);
+    }
+
+    static void snakeBanana(Kit k, float x, float y, float r, float rot) {
+        k.c.save();
+        k.c.rotate(rot, k.X(x), k.Y(y));
+        float X = k.X(x), Y = k.Y(y), R = r * k.s / 90f;
+        Path b = new Path();
+        b.moveTo(X - 74 * R, Y - 62 * R);
+        b.cubicTo(X - 74 * R, Y + 40 * R, X + 40 * R, Y + 82 * R, X + 90 * R, Y + 4 * R);
+        b.quadTo(X + 92 * R, Y - 8 * R, X + 80 * R, Y - 6 * R);
+        b.cubicTo(X + 30 * R, Y + 36 * R, X - 44 * R, Y + 20 * R, X - 50 * R, Y - 64 * R);
+        b.close();
+        shp(k, b, 0xFFFFD84D, 7);
+        Paint p = k.p;
+        p.setColor(0xFF8D6E3F);
+        k.c.drawCircle(X - 62 * R, Y - 64 * R, 10 * R, p);
+        k.c.drawCircle(X + 86 * R, Y, 7 * R, p);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeWidth(10 * R); p.setColor(0x99FFFFFF);
+        Path h = new Path(); h.moveTo(X - 58 * R, Y - 26 * R); h.quadTo(X - 38 * R, Y + 34 * R, X + 30 * R, Y + 40 * R);
+        k.c.drawPath(h, p);
+        p.setStyle(Paint.Style.FILL);
+        k.c.restore();
     }
 
     // ---- 滚滚球 ----

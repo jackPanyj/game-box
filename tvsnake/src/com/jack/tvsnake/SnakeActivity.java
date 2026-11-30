@@ -3,14 +3,14 @@ package com.jack.tvsnake;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.RadialGradient;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -22,19 +22,16 @@ import android.view.WindowManager;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.Random;
 
 /**
- * 电视遥控器版贪吃蛇。
- * 开始画面：左右键切换「经典 / 障碍」模式，确认键（OK / Enter / 手柄 A）开始。
- * 游戏中：方向键转弯，确认键暂停 / 继续；返回键退出。
- * 为小朋友放宽：场地边缘可以穿过去；咬到自己（障碍模式下还有撞到石墙）才结束。
- * 障碍模式：开局有四道石墙，每吃 5 个果子再多一块石头（不会刷在蛇头前方）。
- * 宝宝模式（KidCare.baby()）：走得慢；咬到自己 / 撞到石头不会结束，只是晕一下、掉几节尾巴，
- * 晕完自动拐开继续玩；障碍模式石墙更短、每 10 个果子才加一块石头。最高分单独记。
+ * 电视遥控器版贪吃蛇（软糖绘本画风）。
+ * 开始画面：确认键（OK / Enter / 手柄 A）开始。
+ * 游戏中：方向键转弯，确认键暂停；返回键暂停，暂停卡片上再按返回退出。
+ * 为小朋友放宽：场地边缘可以钻过去，从对面出来；只有咬到自己才结束。
+ * 宝宝模式（KidCare.baby()）：走得慢；咬到自己不会结束，只是晕一下、掉几节尾巴，
+ * 晕完自动拐开继续玩。最高分单独记。
  */
 public class SnakeActivity extends Activity {
     private GameView game;
@@ -64,6 +61,7 @@ public class SnakeActivity extends Activity {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (event.getRepeatCount() > 0 && game.isOneShot(keyCode)) return true;   // 单次操作忽略连发
         if (game.handleKey(keyCode)) return true;
         return super.onKeyDown(keyCode, event);
     }
@@ -100,84 +98,103 @@ public class SnakeActivity extends Activity {
     }
 
     static class GameView extends View implements Choreographer.FrameCallback {
-        private static final int COLS = 32, ROWS = 18;
+        private static final int COLS = 24, ROWS = 14;
         private static final float W = 1600, H = 900;
+        /** 棋盘（虚拟坐标）：每格 46，左上角 (BX, BY)。 */
+        private static final float CELL = 52, BX = (W - COLS * CELL) / 2, BY = 122;
         private static final int READY = 0, RUNNING = 1, PAUSED = 2, OVER = 3;
-        private static final int CLASSIC = 0, OBSTACLE = 1;
-        private static final String[] MODE_NAMES = {"经典模式", "障碍模式"};
         private static final int[][] DIRS = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}}; // 上 右 下 左
         private static final float CARD_IN = 0.38f, CARD_OUT = 0.22f;          // 卡片弹出 / 收起时长（秒）
-        private static final float GULP_SPEED = 14f;                           // 吞下去的鼓包沿身体往后走的速度（节/秒）
+        private static final float GULP_SPEED = 12f;                           // 吞下去的鼓包沿身体往后走的速度（格/秒）
 
-        // 配色
-        private static final int HEAD = Color.rgb(178, 255, 89);
-        private static final int TAIL = Color.rgb(46, 125, 50);
-        private static final int ACCENT = Color.rgb(255, 213, 79);
+        // 配色（软糖绘本）
+        private static final int HEAD = 0xFF9EE06A;     // 蛇头
+        private static final int NECK = 0xFF8AD65A;     // 脖子
+        private static final int TAIL = 0xFF4FBF9A;     // 尾巴（偏薄荷绿）
+        private static final int SPOT = 0xFFFFF3A6;     // 背上的小圆点
+        private static final int BLUSH = 0x88FF8FA3;
+        private static final int PUPIL = 0xFF3A2420;
+        private static final int ACCENT = 0xFFFFCA28;
+        private static final int OL = Toon.OUTLINE;
+        private static final int SHADOW = 0xFFBDD6A4;   // 两种格子颜色压暗后的平均色
 
-        static final class Pop { float x, y, age, life; String s; int color; }        // 飘字（格子坐标，age < 0 表示还没出现）
-        static final class Spark { float x, y, vx, vy, age, life, r; int color; }   // 吃到苹果时的小火花
-        static final class Ring { float x, y, age, life; int color; }               // 扩散的光圈
-        static final class Lost { float x, y, age; }                                 // 宝宝模式撞到后掉下来的尾巴（age < 0 表示还没开始）
+        // 水果
+        private static final int APPLE = 0, BERRY = 1, BANANA = 2, GRAPE = 3, MELON = 4, FRUITS = 5;
+        private static final int[] FRUIT_FX = {0xFFFF5B5B, 0xFFFF4D6A, 0xFFFFD54F, 0xFFA66BE0, 0xFF66BB6A};
+
+        static final class Lost { float x, y, age; }   // 宝宝模式晕倒时掉下来的尾巴（age < 0 表示还没开始）
 
         // 宝宝模式
-        private static final long DIZZY_MS = 1100;                                   // 撞到后晕多久
+        private static final long DIZZY_MS = 1100;
         private final boolean baby = KidCare.baby();
-        private boolean dizzy;                                                       // 正在晕：下一步不走，先看能不能拐开
+        private boolean dizzy;
         private float dizzyAge = 9;
         private final ArrayList<Lost> lost = new ArrayList<>();
 
         private final LinkedList<int[]> snake = new LinkedList<>();
         private final ArrayDeque<Integer> pendingDirs = new ArrayDeque<>();
-        private final boolean[][] wall = new boolean[COLS][ROWS];
         private final Random random = new Random();
         private final Handler handler = new Handler(Looper.getMainLooper());
         private final SharedPreferences prefs;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Ui ui = new Ui();
-        /** 卡片上的吉祥物：小青蛙，开始时开心、差一点时难过。 */
-        private final Critter pal = Critter.frog();
         private final RectF rect = new RectF();
-        private final int[] best = new int[2];
-        private final Typeface bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD);
+        private int best;
 
-        private int mode;
         private int dir = 1;
-        private int foodX, foodY;
+        private int foodX, foodY, foodKind;
         private int score;
         private int state = READY;
         private boolean newRecord;
-        private boolean soundOn;     // 音效
-        private boolean musicOn;     // 背景音乐
+        private boolean soundOn, musicOn;
         private Sfx sfx = new Sfx();
         private Music music = new Music();
 
-        private Shader bgShader;
-        private int shaderH = -1;
+        // 静态背景（草地、栅栏、棋盘、花草）画进一张位图，每帧只贴一次
+        private Bitmap bg;
+        private float bgScale = 1;
+        private final Paint bgPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
         // ---- 动画 ----
         private boolean frameScheduled, hidden;
         private long lastFrame;
+        private float clock;               // 秒，一直走（暂停时也走，卡片上的小蛇要动）
         // 平滑移动：每一步记下「上一步」和「这一步」每节的格子，两步之间按时间插值
         private int[][] fromPts = new int[0][], toPts = new int[0][];
-        private long stepAt;               // 这一步发生的时刻（uptimeMillis）
-        private long stepDur = 200;        // 到下一步的间隔
-        private float frozenT = 1;         // 暂停时停在的插值进度
-        private final float[] jx = new float[COLS * ROWS + 2], jy = new float[COLS * ROWS + 2];
-        // 各种计时
+        private long stepAt;
+        private long stepDur = 200;
+        private float frozenT = 1;
         private float shake, cardT, cardAge, outT = 1, scorePulse, bestPulse, shownScore;
-        private float deathT, appearAge = 9, foodT = 1, modeT = 1, fadeT = 1, selAnim;
-        private float sq, sqV, headKick = -1, visAngle;
+        private float appearAge = 9, foodT = 1, overT;
+        private float sq, sqV, headKick = -1, visAngle, mouth;
         private float eatenAge = 9, eatenDur = 0.2f;
-        private int eatenX, eatenY, cardKind = READY;
-        private int overScore;             // 结算卡片上显示的分数（重开后卡片淡出时还显示这一局的）
+        private int eatenX, eatenY, eatenKind, cardKind = READY;
+        private int overScore;
         private boolean overRecord;
-        private final float[][] rockAge = new float[COLS][ROWS];
-        private final boolean[][] fadeWall = new boolean[COLS][ROWS];   // 换模式 / 重开时要淡出的旧石头
         private final ArrayList<float[]> gulps = new ArrayList<>();
-        private final ArrayList<Pop> pops = new ArrayList<>();
-        private final ArrayList<Spark> sparks = new ArrayList<>();
-        private final ArrayList<Ring> rings = new ArrayList<>();
+
+        // HUD 文字缓存（数字变了才重新拼字符串）
+        private int hudScoreN = -1, hudBestN = -1;
+        private String hudScore = "", hudBest = "";
+        private String hintMusic, hintSound;
+
+        // 蛇身采样（格子坐标，已展开穿墙）：0 是蛇头
+        private static final int MAXJ = COLS * ROWS + 4, MAXS = MAXJ * 8;
+        private final float[] jx = new float[MAXJ], jy = new float[MAXJ];
+        private final float[] cx = new float[MAXS], cy = new float[MAXS], cd = new float[MAXS];
+        private int cm;
+        // 画管子用的屏幕坐标缓冲
+        private final float[] tx = new float[MAXS], ty = new float[MAXS], tr = new float[MAXS], tu = new float[MAXS];
+
+        // 缓存的路径（100 单位的本地坐标）
+        private final Path pApple = new Path(), pLeaf = new Path(), pBerry = new Path(), pCalyx = new Path();
+        private final Path pBanana = new Path(), pBananaHi = new Path(), pMelon = new Path(), pMelonW = new Path(), pMelonR = new Path();
+        private final Path pSpiral = new Path();
+        private final Shader shadeFruit = Toon.shading(-90, -90, 90, 90);
+        private static final float[] BERRY_SEEDS = {-40, -18, 0, -26, 40, -18, -52, 14, -16, 10, 20, 12, 52, 14, -30, 44, 4, 46, 32, 42, 0, 70};
+        private static final float[] GRAPES = {-44, -30, 0, -34, 44, -30, -22, 12, 22, 12, 0, 52};
+        private static final float[] MELON_SEEDS = {-34, 0, 0, 14, 34, 0, -16, 32, 18, 32};
 
         private final Runnable tick = new Runnable() {
             @Override
@@ -185,24 +202,25 @@ public class SnakeActivity extends Activity {
                 if (state != RUNNING) return;
                 step();
                 invalidate();
-                if (state == RUNNING) handler.postDelayed(this, stepDur);   // step() 里已经算好（正常 = stepDelay()，晕的时候更长）
+                if (state == RUNNING) handler.postDelayed(this, stepDur);
             }
         };
 
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("snake", Context.MODE_PRIVATE);
-            best[CLASSIC] = prefs.getInt(bestKey(CLASSIC), 0);
-            best[OBSTACLE] = prefs.getInt(bestKey(OBSTACLE), 0);
-            mode = CLASSIC;   // 每次打开都从经典模式开始
+            best = prefs.getInt(bestKey(), 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             setFocusable(true);
-            text.setTypeface(bold);
-            text.setFontFeatureSettings("tnum");   // 等宽数字：分数变化时 HUD 不晃
+            fill.setStyle(Paint.Style.FILL);
+            line.setStyle(Paint.Style.STROKE);
+            line.setStrokeCap(Paint.Cap.ROUND);
+            line.setStrokeJoin(Paint.Join.ROUND);
+            buildPaths();
+            updateHints();
             reset();
             appearAge = 0;      // 打开时蛇从头到尾弹出来
-            selAnim = mode;
             cardKind = READY;
             cardT = 0;
         }
@@ -210,59 +228,34 @@ public class SnakeActivity extends Activity {
         // ---------------------------------------------------------------- 游戏逻辑
 
         private void reset() {
-            for (int x = 0; x < COLS; x++) System.arraycopy(wall[x], 0, fadeWall[x], 0, ROWS);   // 记下旧石头
             snake.clear();
-            int cy = ROWS - 4;   // 靠下起步，不和开始画面的卡片重叠太多
-            for (int i = 0; i < 4; i++) snake.add(new int[]{8 - i, cy});
+            int cy0 = ROWS - 4;   // 靠下起步，不和开始卡片重叠太多
+            for (int i = 0; i < 4; i++) snake.add(new int[]{7 - i, cy0});
             dir = 1;
             pendingDirs.clear();
             score = 0;
             newRecord = false;
-            for (boolean[] col : wall) Arrays.fill(col, false);
-            if (mode == OBSTACLE) buildArena();
             placeFood();
-
-            // 石头：新出现的从中间往外依次弹出来，消失的淡出，没变的保持不动
-            for (int x = 0; x < COLS; x++)
-                for (int y = 0; y < ROWS; y++) {
-                    boolean was = fadeWall[x][y];
-                    if (wall[x][y] && !was) rockAge[x][y] = -0.018f * (Math.abs(x - COLS / 2) + Math.abs(y - ROWS / 2));
-                    fadeWall[x][y] = was && !wall[x][y];
-                }
-            fadeT = 0;
             toPts = snake.toArray(new int[0][]);
             fromPts = toPts;
             frozenT = 1;
             foodT = 0;
             shownScore = 0;
-            deathT = 0;
-            gulps.clear(); pops.clear(); sparks.clear();
-            eatenAge = 9; headKick = -1; sq = sqV = 0;
+            overT = 0;
+            gulps.clear();
+            ui.fx.clear();
+            eatenAge = 9; headKick = -1; sq = sqV = 0; mouth = 0;
             visAngle = 0;
             dizzy = false; dizzyAge = 9; lost.clear();
         }
 
-        /** 宝宝模式的最高分单独存，不覆盖普通模式的纪录。 */
-        private String bestKey(int m) {
-            return (m == OBSTACLE ? "best_obstacle" : "best") + (baby ? "_baby" : "");
-        }
+        /** 宝宝模式的最高分单独存。 */
+        private String bestKey() { return baby ? "best_baby" : "best"; }
 
-        /** 障碍模式开局：上下两道横墙 + 左右两道竖墙，中间和四角留出通道。 */
-        private void buildArena() {
-            if (baby) {   // 宝宝模式：石墙短一半
-                for (int x = 12; x <= 19; x++) { wall[x][4] = true; wall[x][12] = true; }
-                for (int y = 7; y <= 9; y++) { wall[4][y] = true; wall[27][y] = true; }
-                return;
-            }
-            for (int x = 9; x <= 22; x++) { wall[x][4] = true; wall[x][12] = true; }
-            for (int y = 6; y <= 10; y++) { wall[4][y] = true; wall[27][y] = true; }
-        }
-
-        /** 越吃越快：从每步 200ms 降到最快 90ms；障碍模式稍慢一点，给小朋友反应时间。 */
+        /** 越吃越快：从每步 200ms 慢慢降到 100ms；宝宝模式慢很多。 */
         private long stepDelay() {
-            if (baby) return Math.max(170, (mode == OBSTACLE ? 320 : 300) - score * 4);   // 宝宝模式：慢很多，最快也只到 170ms
-            int base = mode == OBSTACLE ? 220 : 200;
-            return Math.max(90, base - score * 6);
+            if (baby) return Math.max(170, 300 - score * 4);
+            return Math.max(100, 200 - score * 5);
         }
 
         private boolean onSnake(int x, int y) {
@@ -273,34 +266,17 @@ public class SnakeActivity extends Activity {
         private void placeFood() {
             for (int tries = 0; tries < 2000; tries++) {
                 int x = random.nextInt(COLS), y = random.nextInt(ROWS);
-                if (!wall[x][y] && !onSnake(x, y)) { foodX = x; foodY = y; return; }
+                if (!onSnake(x, y)) {
+                    foodX = x; foodY = y;
+                    int k = random.nextInt(FRUITS - 1);
+                    foodKind = k >= foodKind ? k + 1 : k;   // 换一种水果
+                    return;
+                }
             }
         }
 
         private void sound(int id) {
             if (soundOn && sfx != null) sfx.play(id);
-        }
-
-        /** 加一块新石头：不压蛇、不压果子，也不放在蛇头前方 4 格以内或紧挨蛇头的地方。 */
-        private void addRandomRock() {
-            int[] head = snake.getFirst();
-            for (int tries = 0; tries < 500; tries++) {
-                int x = random.nextInt(COLS), y = random.nextInt(ROWS);
-                if (wall[x][y] || onSnake(x, y) || (x == foodX && y == foodY)) continue;
-                if (Math.abs(x - head[0]) + Math.abs(y - head[1]) <= 2) continue;
-                boolean ahead = false;
-                for (int k = 1; k <= 4; k++) {
-                    int ax = (head[0] + DIRS[dir][0] * k + COLS) % COLS;
-                    int ay = (head[1] + DIRS[dir][1] * k + ROWS) % ROWS;
-                    if (ax == x && ay == y) { ahead = true; break; }
-                }
-                if (ahead) continue;
-                wall[x][y] = true;
-                rockAge[x][y] = 0;                                   // 新石头弹出来 + 一圈灰尘
-                addRing(x + 0.5f, y + 0.5f, 0, Color.rgb(190, 184, 200));
-                sound(Sfx.ROCK);
-                return;
-            }
         }
 
         private void step() {
@@ -309,27 +285,26 @@ public class SnakeActivity extends Activity {
             else if (dizzy) unblock();                          // 晕完了小朋友没拐弯：自动拐到能走的方向
             dizzy = false;
             int[] head = snake.getFirst();
-            int nx = (head[0] + DIRS[dir][0] + COLS) % COLS;   // 边缘可以穿过去
+            int nx = (head[0] + DIRS[dir][0] + COLS) % COLS;   // 边缘可以钻过去
             int ny = (head[1] + DIRS[dir][1] + ROWS) % ROWS;
-            if (wall[nx][ny]) { if (baby) bump(); else gameOver(); return; }
             boolean eat = nx == foodX && ny == foodY;
             int[] tail = eat ? null : snake.removeLast();       // 先移走尾巴，追着尾巴走不算咬到
             if (onSnake(nx, ny)) {
                 if (baby) { if (tail != null) snake.addLast(tail); bump(); }
-                else gameOver();
+                else { if (tail != null) snake.addLast(tail); gameOver(); }
                 return;
             }
             snake.addFirst(new int[]{nx, ny});
+            int kind = foodKind;
             if (eat) {
                 score++;
-                if (baby && score > best[mode]) {   // 宝宝模式不会结束，边吃边存纪录
+                if (baby && score > best) {   // 宝宝模式不会结束，边吃边存纪录
                     if (!newRecord) { newRecord = true; bestPulse = 1; }
-                    best[mode] = score;
-                    prefs.edit().putInt(bestKey(mode), score).apply();
+                    best = score;
+                    prefs.edit().putInt(bestKey(), score).apply();
                 }
                 sound(Sfx.EAT);
                 if (music != null) music.setSpeed(1f + Math.min(score, 30) * 0.01f);   // 越吃音乐越快
-                if (mode == OBSTACLE && score % (baby ? 10 : 5) == 0) addRandomRock();
                 placeFood();
             }
 
@@ -342,41 +317,20 @@ public class SnakeActivity extends Activity {
             stepAt = SystemClock.uptimeMillis();
             stepDur = stepDelay();
             if (eat) {
-                // 蛇头要再滑一步才真正碰到苹果，吃的特效都等这一下
+                // 蛇头要再滑一步才真正碰到水果，吃的特效都等这一下
                 float arrive = stepDur / 1000f;
-                eatenX = nx; eatenY = ny; eatenAge = 0; eatenDur = arrive;
-                foodT = -arrive / 0.4f;           // 新苹果等旧的被吞掉再弹出来
-                headKick = arrive;                // 到时候蛇头鼓一下
+                eatenX = nx; eatenY = ny; eatenKind = kind; eatenAge = 0; eatenDur = arrive;
+                foodT = -arrive / 0.4f;           // 新水果等旧的被吞掉再弹出来
+                headKick = arrive;
                 gulps.add(new float[]{-arrive});  // 鼓包沿身体往后传
-                addRing(nx + 0.5f, ny + 0.5f, -arrive, Color.rgb(255, 213, 79));
-                for (int i = 0; i < 8; i++) {
-                    Spark s = new Spark();
-                    double a = i * Math.PI / 4 + random.nextFloat() * 0.5;
-                    float sp = 2.5f + random.nextFloat() * 2f;
-                    s.x = nx + 0.5f; s.y = ny + 0.5f;
-                    s.vx = (float) Math.cos(a) * sp; s.vy = (float) Math.sin(a) * sp;
-                    s.age = -arrive; s.life = 0.45f + random.nextFloat() * 0.2f;
-                    s.r = 0.09f + random.nextFloat() * 0.06f;
-                    s.color = i % 2 == 0 ? Color.rgb(255, 138, 128) : Color.rgb(255, 224, 130);
-                    sparks.add(s);
-                }
-                Pop p = new Pop();
-                p.x = nx + 0.5f; p.y = ny - 0.1f; p.age = -arrive; p.life = 0.8f; p.s = "+1"; p.color = HEAD;
-                pops.add(p);
             }
         }
 
-        private void addRing(float x, float y, float age, int color) {
-            Ring r = new Ring();
-            r.x = x; r.y = y; r.age = age; r.life = 0.45f; r.color = color;
-            rings.add(r);
-        }
-
-        /** 宝宝模式撞到了：原地晕一下，尾巴掉几节（最少留 3 节），不结束。 */
+        /** 宝宝模式咬到自己：原地晕一下，尾巴掉几节（最少留 3 节），不结束。 */
         private void bump() {
             dizzy = true;
             dizzyAge = 0;
-            pendingDirs.clear();                                // 晕的时候按的方向才算数
+            pendingDirs.clear();
             int drop = Math.min(3, snake.size() - 3);
             for (int i = 0; i < drop; i++) {
                 int[] p = snake.removeLast();
@@ -385,19 +339,17 @@ public class SnakeActivity extends Activity {
                 lost.add(l);
             }
             toPts = snake.toArray(new int[0][]);
-            fromPts = toPts;                                    // 原地不动
+            fromPts = toPts;
             stepAt = SystemClock.uptimeMillis();
             stepDur = DIZZY_MS;
             shake = 0.2f;
-            sqV += 6;                                           // 蛇头压扁一下
+            sqV += 6;
             int[] h = snake.getFirst();
-            Pop p = new Pop();
-            p.x = h[0] + 0.5f; p.y = h[1] - 0.1f; p.age = 0; p.life = 1.0f; p.s = "晕乎乎~"; p.color = ACCENT;
-            pops.add(p);
-            sound(Sfx.ROCK);
+            ui.fx.text(BX + (h[0] + 0.5f) * CELL, BY + (h[1] - 0.3f) * CELL, "晕乎乎~", 0xFFFF8F00, 40);
+            sound(Sfx.BUMP);
         }
 
-        /** 晕完后如果前面还是石头或身体，换一个能走的方向（优先左右拐）。 */
+        /** 晕完后如果前面还是身体，换一个能走的方向（优先左右拐）。 */
         private void unblock() {
             if (free(dir)) return;
             int a = (dir + 1) % 4, b = (dir + 3) % 4;
@@ -409,7 +361,6 @@ public class SnakeActivity extends Activity {
         private boolean free(int d) {
             int[] head = snake.getFirst();
             int nx = (head[0] + DIRS[d][0] + COLS) % COLS, ny = (head[1] + DIRS[d][1] + ROWS) % ROWS;
-            if (wall[nx][ny]) return false;
             int[] last = snake.getLast();
             for (int[] p : snake) if (p != last && p[0] == nx && p[1] == ny) return false;   // 尾巴尖会让开
             return true;
@@ -417,23 +368,23 @@ public class SnakeActivity extends Activity {
 
         private void gameOver() {
             state = OVER;
-            if (score > best[mode]) {
-                best[mode] = score;
+            if (score > best) {
+                best = score;
                 newRecord = true;
-                prefs.edit().putInt(bestKey(mode), score).apply();
+                prefs.edit().putInt(bestKey(), score).apply();
             }
             if (music != null) music.pause();
             sound(newRecord ? Sfx.RECORD : Sfx.OVER);
-
-            // 死亡动画：停在上一步结束的位置，抖一下，然后从头到尾一节节缩没，最后弹出结算卡片
+            // 停在上一步结束的位置，晕乎乎转一会儿星星，再弹出结算卡片
+            frozenT = 1;
             fromPts = toPts;
             overScore = score;
             overRecord = newRecord;
             shake = 0.35f;
-            deathT = 0;
+            sqV += 8;
+            overT = 0;
             if (newRecord) bestPulse = 1;
-            int n = toPts.length;
-            float delay = 0.3f + n * deathPer(n) + 0.25f;
+            float delay = 1.3f;
             cardKind = OVER;
             cardT = -delay / CARD_IN;
             cardAge = -delay;
@@ -445,14 +396,14 @@ public class SnakeActivity extends Activity {
             if (fresh) {
                 boolean wasOver = state == OVER;
                 reset();
-                if (wasOver) appearAge = 0;   // 上一局的蛇已经缩没了，新蛇弹出来
+                if (wasOver) appearAge = 0;
                 sound(Sfx.START);
                 if (musicOn && music != null) music.restart();
             } else {
-                sound(Sfx.CLICK);   // 暂停后继续
+                sound(Sfx.CLICK);
                 if (musicOn && music != null) music.resume();
             }
-            outT = 0;               // 卡片淡出收起
+            outT = 0;
             state = RUNNING;
             handler.removeCallbacks(tick);
             long delay = stepDelay();
@@ -460,7 +411,6 @@ public class SnakeActivity extends Activity {
                 stepAt = now;
                 stepDur = delay;
             } else {
-                // 从暂停的位置接着滑，下一步只等剩下的那段时间
                 stepAt = now - (long) (frozenT * stepDur);
                 delay = Math.max(0, stepDur - (now - stepAt));
             }
@@ -492,31 +442,23 @@ public class SnakeActivity extends Activity {
             kick();
         }
 
+        private void updateHints() {
+            hintMusic = "▲ 音乐 " + (musicOn ? "开" : "关");
+            hintSound = "▼ 音效 " + (soundOn ? "开" : "关");
+        }
+
         private void toggleSound() {
             soundOn = !soundOn;
             prefs.edit().putBoolean("sound", soundOn).apply();
+            updateHints();
             sound(Sfx.CLICK);
-            invalidate();
         }
 
         private void toggleMusic() {
             musicOn = !musicOn;
             prefs.edit().putBoolean("music", musicOn).apply();
+            updateHints();
             sound(Sfx.CLICK);
-            invalidate();
-        }
-
-        private void switchMode() {
-            sound(Sfx.CLICK);
-            boolean wasOver = state == OVER;
-            mode = 1 - mode;
-            state = READY;
-            reset();
-            if (wasOver) appearAge = 0;
-            cardKind = READY;
-            if (cardT < 0) { cardT = 0; cardAge = 0; }   // 死亡动画还没播完就换模式：卡片直接弹出来
-            modeT = 0;
-            invalidate();
         }
 
         private void turn(int newDir) {
@@ -526,13 +468,25 @@ public class SnakeActivity extends Activity {
             if (pendingDirs.size() < 2) pendingDirs.add(newDir);
         }
 
+        /** 需要忽略连发的按键（除了方向键，都是单次操作）。 */
+        boolean isOneShot(int keyCode) {
+            return keyCode != KeyEvent.KEYCODE_DPAD_LEFT && keyCode != KeyEvent.KEYCODE_DPAD_RIGHT
+                    && keyCode != KeyEvent.KEYCODE_DPAD_UP && keyCode != KeyEvent.KEYCODE_DPAD_DOWN
+                    || state != RUNNING;
+        }
+
         boolean handleKey(int keyCode) {
-            boolean menu = state == READY || state == OVER;
+            boolean card = state != RUNNING;
             switch (keyCode) {
-                case KeyEvent.KEYCODE_DPAD_UP:    if (state == RUNNING) turn(0); else if (menu) toggleMusic(); return true;
-                case KeyEvent.KEYCODE_DPAD_DOWN:  if (state == RUNNING) turn(2); else if (menu) toggleSound(); return true;
-                case KeyEvent.KEYCODE_DPAD_RIGHT: if (state == RUNNING) turn(1); else if (menu) switchMode(); return true;
-                case KeyEvent.KEYCODE_DPAD_LEFT:  if (state == RUNNING) turn(3); else if (menu) switchMode(); return true;
+                case KeyEvent.KEYCODE_DPAD_UP:    if (!card) turn(0); else toggleMusic(); return true;
+                case KeyEvent.KEYCODE_DPAD_DOWN:  if (!card) turn(2); else toggleSound(); return true;
+                case KeyEvent.KEYCODE_DPAD_RIGHT: if (!card) turn(1); return true;
+                case KeyEvent.KEYCODE_DPAD_LEFT:  if (!card) turn(3); return true;
+                case KeyEvent.KEYCODE_BACK:
+                case KeyEvent.KEYCODE_ESCAPE:
+                case KeyEvent.KEYCODE_BUTTON_B:
+                    if (state == RUNNING) { pauseIfRunning(); sound(Sfx.CLICK); return true; }
+                    return false;   // 卡片上再按返回：交给系统退出
                 case KeyEvent.KEYCODE_DPAD_CENTER:
                 case KeyEvent.KEYCODE_ENTER:
                 case KeyEvent.KEYCODE_NUMPAD_ENTER:
@@ -542,8 +496,8 @@ public class SnakeActivity extends Activity {
                 case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
                     if (state == RUNNING) { pauseIfRunning(); sound(Sfx.CLICK); }
                     else if (state == OVER && cardT < 0.15f) {
-                        // 结算卡片还没弹出来：先跳过死亡动画，避免手快直接开了下一局
-                        if (cardT < 0) { cardT = 0; cardAge = 0; deathT = 99; }
+                        // 结算卡片还没弹出来：先跳过晕乎乎的动画，避免手快直接开了下一局
+                        if (cardT < 0) { cardT = 0; cardAge = 0; }
                     } else start();
                     return true;
                 default:
@@ -570,6 +524,7 @@ public class SnakeActivity extends Activity {
             frameScheduled = false;
             if (sfx != null) { sfx.release(); sfx = null; }
             if (music != null) { music.release(); music = null; }
+            if (bg != null) { bg.recycle(); bg = null; }
             super.onDetachedFromWindow();
         }
 
@@ -580,16 +535,15 @@ public class SnakeActivity extends Activity {
             lastFrame = nanos;
             update(dt);
             invalidate();
-            kick();   // 苹果一直在轻轻跳、蛇在格子之间滑，按屏幕刷新率一直画；切到后台时停
+            kick();
         }
 
-        /** 当前这一步的插值进度 0→1（线性：蛇匀速前进，不然每格都会一顿一顿的）。 */
+        /** 当前这一步的插值进度 0→1（线性：蛇匀速前进）。 */
         private float moveT() {
             if (state != RUNNING) return frozenT;
             return clamp01((SystemClock.uptimeMillis() - stepAt) / (float) Math.max(1, stepDur));
         }
 
-        /** 蛇头现在朝哪个方向滑。 */
         private int headDirIdx() {
             if (toPts.length == 0) return dir;
             float dx = wrapD(toPts[0][0] - fromPts[0][0], COLS), dy = wrapD(toPts[0][1] - fromPts[0][1], ROWS);
@@ -601,36 +555,44 @@ public class SnakeActivity extends Activity {
         }
 
         private void update(float dt) {
+            clock += dt;
             if (state != PAUSED) {   // 暂停时场上的特效也停住
-                for (Iterator<Pop> it = pops.iterator(); it.hasNext(); ) { Pop p = it.next(); p.age += dt; if (p.age >= p.life) it.remove(); }
-                for (Iterator<Spark> it = sparks.iterator(); it.hasNext(); ) {
-                    Spark s = it.next();
-                    s.age += dt;
-                    if (s.age > 0) {
-                        s.x += s.vx * dt; s.y += s.vy * dt;
-                        float drag = Math.max(0, 1 - dt * 4);
-                        s.vx *= drag; s.vy *= drag;
-                    }
-                    if (s.age >= s.life) it.remove();
-                }
-                for (Iterator<Ring> it = rings.iterator(); it.hasNext(); ) { Ring r = it.next(); r.age += dt; if (r.age >= r.life) it.remove(); }
-                for (Iterator<Lost> it = lost.iterator(); it.hasNext(); ) { Lost l = it.next(); l.age += dt; if (l.age >= 0.55f) it.remove(); }
+                ui.fx.update(dt);
+                for (int i = lost.size() - 1; i >= 0; i--) { Lost l = lost.get(i); l.age += dt; if (l.age >= 0.6f) lost.remove(i); }
                 if (dizzyAge < 9) dizzyAge += dt;
-                int n = toPts.length;
-                for (Iterator<float[]> it = gulps.iterator(); it.hasNext(); ) {
-                    float[] g = it.next();
+                float len = toPts.length + 3;
+                for (int i = gulps.size() - 1; i >= 0; i--) {
+                    float[] g = gulps.get(i);
                     g[0] += dt;
-                    if (g[0] * GULP_SPEED > n + 3) it.remove();
+                    if (g[0] * GULP_SPEED > len) gulps.remove(i);
                 }
                 eatenAge += dt;
                 foodT = Math.min(1, foodT + dt / 0.4f);
                 if (headKick > 0) {
                     headKick -= dt;
-                    if (headKick <= 0) { headKick = -1; sqV += 7; scorePulse = 1; }   // 蛇头碰到苹果：鼓一下
+                    if (headKick <= 0) {   // 蛇头碰到水果：鼓一下、冒星星、飘 +1
+                        headKick = -1; sqV += 7; scorePulse = 1;
+                        float fx = BX + (eatenX + 0.5f) * CELL, fy = BY + (eatenY + 0.5f) * CELL;
+                        ui.fx.burst(fx, fy, FRUIT_FX[eatenKind], 9, Ui.Fx.STAR);
+                        ui.fx.burst(fx, fy, ACCENT, 5, Ui.Fx.STAR);
+                        ui.fx.text(fx, fy - CELL * 0.6f, "+1", 0xFFFF7043, 46);
+                    }
                 }
-                for (int x = 0; x < COLS; x++)
-                    for (int y = 0; y < ROWS; y++)
-                        if (rockAge[x][y] < 5) rockAge[x][y] += dt;
+                if (state == OVER) overT += dt;
+                // 嘴巴：水果就在前面时张开，吞下去后合上
+                float want = 0;
+                if (eatenAge < eatenDur) want = 1;
+                else if (state == RUNNING && toPts.length > 0 && foodT > 0.5f) {
+                    float t = moveT();
+                    float hx = fromPts[0][0] + wrapD(toPts[0][0] - fromPts[0][0], COLS) * t;
+                    float hy = fromPts[0][1] + wrapD(toPts[0][1] - fromPts[0][1], ROWS) * t;
+                    float dx = wrapD(foodX - hx, COLS), dy = wrapD(foodY - hy, ROWS);
+                    float d = (float) Math.sqrt(dx * dx + dy * dy);
+                    int hd = headDirIdx();
+                    float ahead = d < 0.01f ? 1 : (dx * DIRS[hd][0] + dy * DIRS[hd][1]) / d;
+                    if (ahead > 0.7f && d < 2.3f) want = clamp01((2.3f - d) / 1.2f);
+                }
+                mouth = Ui.approach(mouth, want, want > mouth ? 14 : 10, dt);
             }
             // 弹簧：sq > 0 横向鼓起，< 0 拉长
             float acc = -260 * sq - 16 * sqV;
@@ -639,33 +601,25 @@ public class SnakeActivity extends Activity {
             shake = Math.max(0, shake - dt);
             scorePulse = Math.max(0, scorePulse - dt * 4);
             bestPulse = Math.max(0, bestPulse - dt * 2.5f);
-            if (state != RUNNING) {   // 收起时停在当时的弹出进度，只弹了一半的卡片不会突然变满
+            if (state != RUNNING) {
                 cardT = Math.min(1, cardT + dt / CARD_IN);
                 cardAge += dt;
             }
             outT = Math.min(1, outT + dt / CARD_OUT);
             if (appearAge < 9) appearAge += dt;
-            modeT = Math.min(1, modeT + dt / 0.3f);
-            fadeT = Math.min(1, fadeT + dt / 0.3f);
-            selAnim += (mode - selAnim) * Math.min(1, dt * 14);
             shownScore += (score - shownScore) * Math.min(1, dt * 10);
             if (Math.abs(score - shownScore) < 0.5f) shownScore = score;
-            if (state == OVER && deathT < 50) deathT += dt;
-            pal.pose = cardKind == OVER ? (overRecord ? Toon.HAPPY : Toon.SAD) : cardKind == PAUSED ? Toon.SLEEP : Toon.HAPPY;
-            pal.lookFront = true;
-            pal.update(dt);
-            // 转弯时眼睛平滑转过去
+            // 转弯时头平滑转过去
             float target = (headDirIdx() - 1) * 90f;
             float diff = ((target - visAngle) % 360 + 540) % 360 - 180;
-            visAngle += diff * Math.min(1, dt * 20);
+            visAngle += diff * Math.min(1, dt * 18);
         }
 
-        // ---------------------------------------------------------------- 缓动
+        // ---------------------------------------------------------------- 缓动和小工具
 
         private static float clamp01(float t) { return t < 0 ? 0 : (t > 1 ? 1 : t); }
         private static float easeOutCubic(float t) { float u = 1 - t; return 1 - u * u * u; }
         private static float easeInCubic(float t) { return t * t * t; }
-        private static float easeInOutCubic(float t) { return t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2; }
         private static float easeOutBack(float t) { float c1 = 1.70158f, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; }
 
         private static float wrapD(float d, int size) {
@@ -678,46 +632,6 @@ public class SnakeActivity extends Activity {
             return (col & 0x00FFFFFF) | ((int) (Color.alpha(col) * clamp01(a)) << 24);
         }
 
-        private static float deathPer(int n) { return Math.min(0.06f, 0.7f / Math.max(1, n)); }
-
-        /** 死亡动画里第 k 节的进度 0→1：先停 0.3 秒抖一下，再从头到尾依次缩没。 */
-        private float deathLocal(int k, int n) {
-            return clamp01((deathT - 0.3f - k * deathPer(n)) / 0.28f);
-        }
-
-        /** 第 k 节的缩放：出场时依次弹出来，死亡时先鼓一下再缩没。 */
-        private float segScale(int k, int n) {
-            float s = 1;
-            if (appearAge < 3) s *= easeOutBack(clamp01((appearAge - k * 0.03f) / 0.32f));
-            if (state == OVER) {
-                float lt = deathLocal(k, n);
-                s *= lt < 0.3f ? 1 + 0.25f * easeOutCubic(lt / 0.3f) : 1.25f * (1 - easeInCubic((lt - 0.3f) / 0.7f));
-            }
-            return s;
-        }
-
-        private float segAlpha(int k, int n) {
-            if (state != OVER) return 1;
-            float lt = deathLocal(k, n);
-            return lt < 0.3f ? 1 : 1 - easeInCubic((lt - 0.3f) / 0.7f);
-        }
-
-        /** 吞下去的鼓包：经过第 k 节时这一节变粗。 */
-        private float bulge(int k) {
-            float f = 1;
-            int n = toPts.length;
-            for (float[] g : gulps) {
-                if (g[0] < 0) continue;
-                float p = g[0] * GULP_SPEED;
-                float amp = 0.42f * (1 - 0.6f * Math.min(1, p / (n + 1)));
-                float d = k - p;
-                f += amp * (float) Math.exp(-d * d / 1.2f);
-            }
-            return f;
-        }
-
-        // ---------------------------------------------------------------- 绘制
-
         private static int blend(int a, int b, float t) {
             return Color.rgb(
                     (int) (Color.red(a) + (Color.red(b) - Color.red(a)) * t),
@@ -725,72 +639,142 @@ public class SnakeActivity extends Activity {
                     (int) (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t));
         }
 
+        /** 晕的程度 0→1：结束时一直晕着；宝宝模式晕一会儿就好。 */
+        private float dizzyLevel() {
+            if (state == OVER) return Math.max(0, easeOutBack(clamp01(overT / 0.3f)));
+            float d = DIZZY_MS / 1000f;
+            if (dizzyAge >= d) return 0;
+            if (dizzyAge < 0.25f) return Math.max(0, easeOutBack(dizzyAge / 0.25f));
+            if (dizzyAge > d - 0.3f) return 1 - easeInCubic((dizzyAge - (d - 0.3f)) / 0.3f);
+            return 1;
+        }
+
+        /** 吞下去的鼓包：经过离头 d 格的地方时那里变粗。 */
+        private float bulge(float d, int n) {
+            float f = 1;
+            for (int i = 0; i < gulps.size(); i++) {
+                float g = gulps.get(i)[0];
+                if (g < 0) continue;
+                float p = g * GULP_SPEED;
+                float amp = 0.4f * (1 - 0.6f * Math.min(1, p / (n + 1)));
+                float x = d - p;
+                f += amp * (float) Math.exp(-x * x / 0.9f);
+            }
+            return f;
+        }
+
+        // ---------------------------------------------------------------- 路径（只建一次）
+
+        private void buildPaths() {
+            Path p = pApple;   // 苹果：上面两个圆肩，中间一个窝
+            p.moveTo(0, -52);
+            p.cubicTo(30, -82, 90, -70, 88, -8);
+            p.cubicTo(86, 52, 46, 88, 14, 80);
+            p.cubicTo(5, 77, -5, 77, -14, 80);
+            p.cubicTo(-46, 88, -86, 52, -88, -8);
+            p.cubicTo(-90, -70, -30, -82, 0, -52);
+            p.close();
+            pLeaf.moveTo(6, -74);
+            pLeaf.quadTo(36, -116, 70, -86);
+            pLeaf.quadTo(40, -58, 6, -74);
+            pLeaf.close();
+
+            p = pBerry;        // 草莓：圆润的倒三角
+            p.moveTo(0, 90);
+            p.cubicTo(-52, 74, -88, 20, -82, -22);
+            p.cubicTo(-76, -62, -30, -64, 0, -56);
+            p.cubicTo(30, -64, 76, -62, 82, -22);
+            p.cubicTo(88, 20, 52, 74, 0, 90);
+            p.close();
+            float[] tips = {150, 205, 270, 335, 30};   // 叶子尖的方向（度）
+            p = pCalyx;
+            float ccx = 0, ccy = -58;
+            for (int i = 0; i < tips.length; i++) {
+                double a = Math.toRadians(tips[i]);
+                float rl = tips[i] == 270 ? 34 : 50;
+                double a0 = Math.toRadians(tips[i] - 24), a1 = Math.toRadians(tips[i] + 24);
+                float x0 = ccx + (float) Math.cos(a0) * 12, y0 = ccy + (float) Math.sin(a0) * 12;
+                if (i == 0) p.moveTo(x0, y0); else p.lineTo(x0, y0);
+                p.quadTo(ccx + (float) Math.cos(a - 0.25) * rl * 0.8f, ccy + (float) Math.sin(a - 0.25) * rl * 0.8f,
+                        ccx + (float) Math.cos(a) * rl, ccy + (float) Math.sin(a) * rl);
+                p.quadTo(ccx + (float) Math.cos(a + 0.25) * rl * 0.8f, ccy + (float) Math.sin(a + 0.25) * rl * 0.8f,
+                        ccx + (float) Math.cos(a1) * 12, ccy + (float) Math.sin(a1) * 12);
+            }
+            p.close();
+
+            p = pBanana;       // 香蕉：弯弯的月牙
+            p.moveTo(-74, -62);
+            p.cubicTo(-74, 40, 40, 82, 90, 4);
+            p.quadTo(92, -8, 80, -6);
+            p.cubicTo(30, 36, -44, 20, -50, -64);
+            p.close();
+            pBananaHi.moveTo(-58, -26);
+            pBananaHi.quadTo(-38, 34, 30, 40);
+
+            pMelon.moveTo(-88, -26);   // 西瓜：一牙半圆
+            pMelon.lineTo(88, -26);
+            pMelon.arcTo(new RectF(-88, -114, 88, 62), 0, 180, false);
+            pMelon.close();
+            pMelonW.moveTo(-76, -26);
+            pMelonW.lineTo(76, -26);
+            pMelonW.arcTo(new RectF(-76, -102, 76, 50), 0, 180, false);
+            pMelonW.close();
+            pMelonR.moveTo(-66, -26);
+            pMelonR.lineTo(66, -26);
+            pMelonR.arcTo(new RectF(-66, -92, 66, 40), 0, 180, false);
+            pMelonR.close();
+
+            // 晕乎乎的蚊香眼：两圈半的螺旋
+            pSpiral.moveTo(0, 0);
+            for (int i = 1; i <= 60; i++) {
+                double a = i / 60.0 * Math.PI * 5;
+                float r = 100 * i / 60f;
+                pSpiral.lineTo((float) Math.cos(a) * r, (float) Math.sin(a) * r);
+            }
+        }
+
+        // ---------------------------------------------------------------- 绘制
+
         @Override
         protected void onSizeChanged(int w, int h, int ow, int oh) {
             super.onSizeChanged(w, h, ow, oh);
             float s = Math.min(w / W, h / H);
             ui.frame(s, (w - W * s) / 2, (h - H * s) / 2, w, h);
+            if (bg != null) { bg.recycle(); bg = null; }
         }
 
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
-            long now = SystemClock.uptimeMillis();
+            if (bg == null && w > 0 && h > 0) buildBackground(w, h);
 
-            // 背景：深青色竖向渐变
-            if (shaderH != h) {
-                bgShader = new LinearGradient(0, 0, 0, h,
-                        new int[]{Color.rgb(15, 32, 39), Color.rgb(32, 58, 67), Color.rgb(44, 83, 100)},
-                        null, Shader.TileMode.CLAMP);
-                shaderH = h;
+            int save = c.save();
+            if (shake > 0) {   // 撞到时整个画面抖一下（衰减的正弦）
+                float amp = CELL * 0.3f * ui.s * (shake / 0.35f);
+                c.drawColor(0xFFA5D888);
+                c.translate((float) Math.sin(shake * 90) * amp, (float) Math.cos(shake * 70) * amp * 0.5f);
             }
-            paint.setColor(Color.WHITE);   // 防止上一帧残留的半透明颜色让背景变暗
-            paint.setShader(bgShader);
-            c.drawRect(0, 0, w, h, paint);
-            paint.setShader(null);
-
-            float top = h * 0.12f;
-            float cell = Math.min((w * 0.94f) / COLS, (h - top - h * 0.03f) / ROWS);
-            float bw = cell * COLS, bh = cell * ROWS;
-            float bx = (w - bw) / 2f, by = top + (h - top - bh) / 2f - h * 0.005f;
-            // 撞到时整块棋盘抖一下（衰减的正弦，比随机抖动顺眼）
-            float ox = bx, oy = by;
-            if (shake > 0) {
-                float amp = cell * 0.4f * (shake / 0.35f);
-                ox += (float) Math.sin(shake * 90) * amp;
-                oy += (float) Math.cos(shake * 70) * amp * 0.5f;
+            if (bg != null) {
+                if (bgScale >= 1) c.drawBitmap(bg, 0, 0, null);
+                else { rect.set(0, 0, w, h); c.drawBitmap(bg, null, rect, bgPaint); }
             }
 
-            // 棋盘：半透明圆角面板 + 细点阵
-            float br = cell * 0.6f;
-            paint.setColor(Color.argb(60, 0, 0, 0));
-            rect.set(ox - cell * 0.15f, oy - cell * 0.05f, ox + bw + cell * 0.15f, oy + bh + cell * 0.3f);
-            c.drawRoundRect(rect, br, br, paint);                       // 底部阴影
-            paint.setColor(Color.argb(28, 255, 255, 255));
-            rect.set(ox - cell * 0.15f, oy - cell * 0.15f, ox + bw + cell * 0.15f, oy + bh + cell * 0.15f);
-            c.drawRoundRect(rect, br, br, paint);
-            paint.setColor(Color.argb(22, 255, 255, 255));
-            for (int y = 0; y < ROWS; y++)
-                for (int x = 0; x < COLS; x++)
-                    c.drawCircle(ox + (x + 0.5f) * cell, oy + (y + 0.5f) * cell, cell * 0.07f, paint);
-
-            drawRocks(c, ox, oy, cell);
-            // 刚被吃掉的苹果：蛇头滑过来时慢慢被吞掉
+            float cellPx = CELL * ui.s;
+            // 刚被吃掉的水果：蛇头滑过来时慢慢被吞掉
             if (eatenAge < eatenDur) {
                 float k = 1 - easeInCubic(clamp01(eatenAge / eatenDur));
-                drawApple(c, ox + (eatenX + 0.5f) * cell, oy + (eatenY + 0.5f) * cell, cell, now, k);
+                drawFood(c, eatenKind, eatenX, eatenY, k, cellPx);
             }
-            if (foodT > 0) drawApple(c, ox + (foodX + 0.5f) * cell, oy + (foodY + 0.5f) * cell, cell, now, easeOutBack(foodT));
-            drawRings(c, ox, oy, cell);
+            if (foodT > 0) drawFood(c, foodKind, foodX, foodY, easeOutBack(foodT), cellPx);
+            drawLost(c, cellPx);
 
-            drawLost(c, ox, oy, cell);
             c.save();
-            c.clipRect(ox - cell * 0.15f, oy - cell * 0.15f, ox + bw + cell * 0.15f, oy + bh + cell * 0.15f);
-            drawSnake(c, ox, oy, cell);
+            c.clipRect(ui.X(BX - 6), ui.Y(BY - 6), ui.X(BX + COLS * CELL + 6), ui.Y(BY + ROWS * CELL + 6));
+            drawSnake(c, cellPx);
             c.restore();
+            c.restoreToCount(save);
 
-            drawSparks(c, ox, oy, cell);
-            drawPops(c, ox, oy, cell);
+            ui.fx.draw(c);
             drawHud(c);
 
             if (state != RUNNING) {
@@ -800,269 +784,741 @@ public class SnakeActivity extends Activity {
             }
         }
 
-        private void drawRock(Canvas c, float cx, float cy, float cell, float k, float a) {
-            float half = cell * 0.44f * k, r = cell * 0.28f * k;
-            float l = cx - half, t = cy - half, rr = cx + half, b = cy + half;
-            float o = cell * 0.05f;
-            paint.setColor(withAlpha(Toon.OUTLINE, a));                        // 深色描边
-            rect.set(l - o, t - o, rr + o, b + o);
-            c.drawRoundRect(rect, r + o, r + o, paint);
-            paint.setColor(withAlpha(Color.rgb(62, 58, 72), a));               // 底部暗边
-            rect.set(l, t + cell * 0.06f * k, rr, b);
-            c.drawRoundRect(rect, r, r, paint);
-            paint.setColor(withAlpha(Color.rgb(120, 114, 132), a));            // 石头主体
-            rect.set(l, t, rr, b - cell * 0.08f * k);
-            c.drawRoundRect(rect, r, r, paint);
-            paint.setColor(withAlpha(Color.argb(90, 255, 255, 255), a));       // 高光
-            rect.set(l + cell * 0.14f * k, t + cell * 0.12f * k, l + cell * 0.48f * k, t + cell * 0.32f * k);
-            c.drawRoundRect(rect, cell * 0.1f * k, cell * 0.1f * k, paint);
-        }
+        // ---- 背景：草地 + 木栅栏 + 浅浅的棋盘格 + 小花小草，只画一次 ----
 
-        private void drawRocks(Canvas c, float ox, float oy, float cell) {
-            // 被拿掉的旧石头：缩小淡出
-            if (fadeT < 1) {
-                float e = easeInCubic(fadeT), k = 1 - 0.6f * e;
+        private void buildBackground(int w, int h) {
+            // 4K 电视上按 1080p 画再放大，省内存
+            bgScale = Math.min(1f, 1920f / w);
+            bg = Bitmap.createBitmap(Math.max(1, Math.round(w * bgScale)), Math.max(1, Math.round(h * bgScale)), Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(bg);
+            c.scale(bgScale, bgScale);
+            ui.sky(c, 0xFFD4F0C4, 0xFF9FD583);
+            Random r = new Random(7);
+            float bw = COLS * CELL, bh = ROWS * CELL;
+            float L = BX, T = BY, R = BX + bw, B = BY + bh;
+
+            // 四角的圆灌木（一半在画面外）
+            bush(c, -30, 900, 120, 0xFF7CC66A);
+            bush(c, 1640, 880, 110, 0xFF7CC66A);
+            bush(c, 1630, 60, 90, 0xFF86CC70);
+            bush(c, -20, 40, 80, 0xFF86CC70);
+            // 两边空地上的小草和小花
+            for (int i = 0; i < 9; i++) {
+                tuft(c, 20 + r.nextFloat() * 90, 140 + i * 85 + r.nextFloat() * 30, 18 + r.nextFloat() * 8);
+                tuft(c, 1490 + r.nextFloat() * 90, 150 + i * 85 + r.nextFloat() * 30, 18 + r.nextFloat() * 8);
+            }
+            int[] petals = {0xFFFF9EB5, 0xFFFFF59D, 0xFFFFFFFF, 0xFFB39DDB, 0xFFFFB074};
+            float[] fl = {64, 250, 100, 470, 54, 690, 1536, 300, 1508, 520, 1550, 740, 520, 54, 1090, 48};
+            for (int i = 0; i < fl.length; i += 2)
+                flower(c, fl[i], fl[i + 1], 15 + r.nextFloat() * 5, petals[(i / 2) % petals.length]);
+
+            // 棋盘下面的影子
+            fill.setColor(0x33305020);
+            rect.set(ui.X(L - 22), ui.Y(T - 12), ui.X(R + 22), ui.Y(B + 36));
+            c.drawRoundRect(rect, 40 * ui.s, 40 * ui.s, fill);
+            // 木栅栏边框：描边 → 木色 → 上缘高光、下缘暗边
+            float fw = 22;
+            fill.setColor(OL);
+            rect.set(ui.X(L - fw - 4), ui.Y(T - fw - 4), ui.X(R + fw + 4), ui.Y(B + fw + 4));
+            c.drawRoundRect(rect, 38 * ui.s, 38 * ui.s, fill);
+            fill.setColor(0xFFC98A4B);
+            rect.set(ui.X(L - fw), ui.Y(T - fw), ui.X(R + fw), ui.Y(B + fw));
+            c.drawRoundRect(rect, 34 * ui.s, 34 * ui.s, fill);
+            fill.setColor(0xFFE2A866);
+            rect.set(ui.X(L - fw), ui.Y(T - fw), ui.X(R + fw), ui.Y(B + fw - 5));
+            c.drawRoundRect(rect, 34 * ui.s, 34 * ui.s, fill);
+            // 木纹：沿着边框的细线
+            line.setColor(0x40874E22);
+            line.setStrokeWidth(2.2f * ui.s);
+            for (float x = L + 30; x < R - 20; x += 62) {
+                c.drawLine(ui.X(x), ui.Y(T - fw * 0.55f), ui.X(x + 26), ui.Y(T - fw * 0.55f), line);
+                c.drawLine(ui.X(x + 20), ui.Y(B + fw * 0.5f), ui.X(x + 46), ui.Y(B + fw * 0.5f), line);
+            }
+            for (float y = T + 30; y < B - 20; y += 62) {
+                c.drawLine(ui.X(L - fw * 0.5f), ui.Y(y), ui.X(L - fw * 0.5f), ui.Y(y + 26), line);
+                c.drawLine(ui.X(R + fw * 0.5f), ui.Y(y + 20), ui.X(R + fw * 0.5f), ui.Y(y + 46), line);
+            }
+            // 棋盘：描边 → 两种很淡的绿交错
+            fill.setColor(OL);
+            rect.set(ui.X(L - 3), ui.Y(T - 3), ui.X(R + 3), ui.Y(B + 3));
+            c.drawRoundRect(rect, 18 * ui.s, 18 * ui.s, fill);
+            c.save();
+            Path clip = new Path();
+            rect.set(ui.X(L), ui.Y(T), ui.X(R), ui.Y(B));
+            clip.addRoundRect(rect, 16 * ui.s, 16 * ui.s, Path.Direction.CW);
+            c.clipPath(clip);
+            fill.setColor(0xFFDDF1C4);
+            c.drawRect(rect, fill);
+            fill.setColor(0xFFD1EBB4);
+            for (int y = 0; y < ROWS; y++)
                 for (int x = 0; x < COLS; x++)
-                    for (int y = 0; y < ROWS; y++)
-                        if (fadeWall[x][y]) drawRock(c, ox + (x + 0.5f) * cell, oy + (y + 0.5f) * cell, cell, k, 1 - e);
+                    if (((x + y) & 1) == 1) c.drawRect(ui.X(L + x * CELL), ui.Y(T + y * CELL), ui.X(L + (x + 1) * CELL), ui.Y(T + (y + 1) * CELL), fill);
+            // 草地上零星的小草芽和小白点
+            line.setColor(0x3A5E9E3C);
+            line.setStrokeWidth(2.4f * ui.s);
+            for (int i = 0; i < 46; i++) {
+                float gx = L + 10 + r.nextFloat() * (bw - 20), gy = T + 10 + r.nextFloat() * (bh - 20);
+                c.drawLine(ui.X(gx), ui.Y(gy), ui.X(gx - 3), ui.Y(gy - 7), line);
+                c.drawLine(ui.X(gx + 4), ui.Y(gy), ui.X(gx + 6), ui.Y(gy - 8), line);
             }
-            for (int x = 0; x < COLS; x++)
-                for (int y = 0; y < ROWS; y++) {
-                    if (!wall[x][y]) continue;
-                    float age = rockAge[x][y];
-                    if (age <= 0) continue;
-                    float k = age < 0.35f ? easeOutBack(age / 0.35f) : 1;   // 弹出来
-                    drawRock(c, ox + (x + 0.5f) * cell, oy + (y + 0.5f) * cell, cell, k, 1);
-                }
+            fill.setColor(0x66FFFFFF);
+            for (int i = 0; i < 30; i++)
+                c.drawCircle(ui.X(L + r.nextFloat() * bw), ui.Y(T + r.nextFloat() * bh), 2.6f * ui.s, fill);
+            // 上缘一道淡淡的内阴影，棋盘有点凹进去的感觉
+            fill.setColor(Color.WHITE);
+            fill.setShader(new LinearGradient(0, ui.Y(T), 0, ui.Y(T + 16), 0x30406020, 0x00406020, Shader.TileMode.CLAMP));
+            c.drawRect(ui.X(L), ui.Y(T), ui.X(R), ui.Y(T + 16), fill);
+            fill.setShader(null);
+            c.restore();
+
+            // 栅栏桩：每隔几格一个，四角大一点，顶上开一朵小花
+            int nxp = Math.round(bw / (4 * CELL)), nyp = Math.round(bh / (4 * CELL));
+            for (int i = 1; i < nxp; i++) {
+                post(c, L + bw * i / nxp, T - fw / 2, 15);
+                post(c, L + bw * i / nxp, B + fw / 2, 15);
+            }
+            for (int i = 1; i < nyp; i++) {
+                post(c, L - fw / 2, T + bh * i / nyp, 15);
+                post(c, R + fw / 2, T + bh * i / nyp, 15);
+            }
+            float[] cs = {L - fw / 2, T - fw / 2, R + fw / 2, T - fw / 2, L - fw / 2, B + fw / 2, R + fw / 2, B + fw / 2};
+            for (int i = 0; i < 8; i += 2) {
+                post(c, cs[i], cs[i + 1], 21);
+                flower(c, cs[i], cs[i + 1] - 4, 15, petals[i / 2]);
+                tuft(c, cs[i] + (i % 4 == 0 ? 26 : -26), cs[i + 1] + 16, 16);
+            }
         }
 
-        private void drawApple(Canvas c, float cx, float cy, float cell, long now, float k) {
+        private void bush(Canvas c, float x, float y, float r, int col) {
+            float[] o = {-0.55f, 0.1f, 0.62f, 0, -0.7f, 0.15f, 0, -0.3f, 0.75f, 0.6f, 0.2f, 0.62f};
+            fill.setColor(OL);
+            for (int i = 0; i < o.length; i += 3) c.drawCircle(ui.X(x + o[i] * r), ui.Y(y + o[i + 1] * r), (o[i + 2] * r + 4) * ui.s, fill);
+            fill.setColor(col);
+            for (int i = 0; i < o.length; i += 3) c.drawCircle(ui.X(x + o[i] * r), ui.Y(y + o[i + 1] * r), o[i + 2] * r * ui.s, fill);
+            fill.setColor(0x40FFFFFF);
+            c.drawCircle(ui.X(x - 0.2f * r), ui.Y(y - 0.55f * r), r * 0.18f * ui.s, fill);
+        }
+
+        private void tuft(Canvas c, float x, float y, float hgt) {
+            for (int pass = 0; pass < 2; pass++) {
+                line.setColor(pass == 0 ? OL : 0xFF6DBE4E);
+                line.setStrokeWidth((pass == 0 ? 7.5f : 4f) * ui.s);
+                c.drawLine(ui.X(x), ui.Y(y), ui.X(x - hgt * 0.45f), ui.Y(y - hgt * 0.8f), line);
+                c.drawLine(ui.X(x), ui.Y(y), ui.X(x), ui.Y(y - hgt), line);
+                c.drawLine(ui.X(x), ui.Y(y), ui.X(x + hgt * 0.45f), ui.Y(y - hgt * 0.75f), line);
+            }
+        }
+
+        private void flower(Canvas c, float x, float y, float r, int petal) {
+            float pr = r * 0.5f;
+            fill.setColor(OL);
+            for (int i = 0; i < 5; i++) {
+                double a = i * Math.PI * 2 / 5 - Math.PI / 2;
+                c.drawCircle(ui.X(x + (float) Math.cos(a) * r * 0.6f), ui.Y(y + (float) Math.sin(a) * r * 0.6f), (pr + 2.5f) * ui.s, fill);
+            }
+            fill.setColor(petal);
+            for (int i = 0; i < 5; i++) {
+                double a = i * Math.PI * 2 / 5 - Math.PI / 2;
+                c.drawCircle(ui.X(x + (float) Math.cos(a) * r * 0.6f), ui.Y(y + (float) Math.sin(a) * r * 0.6f), pr * ui.s, fill);
+            }
+            fill.setColor(OL);
+            c.drawCircle(ui.X(x), ui.Y(y), (r * 0.36f + 2.5f) * ui.s, fill);
+            fill.setColor(0xFFFFC94A);
+            c.drawCircle(ui.X(x), ui.Y(y), r * 0.36f * ui.s, fill);
+            fill.setColor(0xAAFFFFFF);
+            c.drawCircle(ui.X(x - r * 0.12f), ui.Y(y - r * 0.12f), r * 0.11f * ui.s, fill);
+        }
+
+        private void post(Canvas c, float x, float y, float r) {
+            fill.setColor(OL);
+            rect.set(ui.X(x - r - 3.5f), ui.Y(y - r - 3.5f), ui.X(x + r + 3.5f), ui.Y(y + r + 3.5f));
+            c.drawRoundRect(rect, (r * 0.55f + 3) * ui.s, (r * 0.55f + 3) * ui.s, fill);
+            fill.setColor(0xFFB8773C);
+            rect.set(ui.X(x - r), ui.Y(y - r), ui.X(x + r), ui.Y(y + r));
+            c.drawRoundRect(rect, r * 0.55f * ui.s, r * 0.55f * ui.s, fill);
+            fill.setColor(0xFFD9995A);
+            rect.set(ui.X(x - r), ui.Y(y - r), ui.X(x + r - 2), ui.Y(y + r - 4));
+            c.drawRoundRect(rect, r * 0.55f * ui.s, r * 0.55f * ui.s, fill);
+            line.setColor(0x55874E22);
+            line.setStrokeWidth(2.2f * ui.s);
+            c.drawCircle(ui.X(x - 1), ui.Y(y - 2), r * 0.42f * ui.s, line);
+            fill.setColor(0x66FFFFFF);
+            c.drawCircle(ui.X(x - r * 0.45f), ui.Y(y - r * 0.5f), r * 0.16f * ui.s, fill);
+        }
+
+        // ---- 水果 ----
+
+        /** 水果在格子 (gx, gy)：弹出缩放 k，平时轻轻上下浮，地上一个小影子。 */
+        private void drawFood(Canvas c, int kind, int gx, int gy, float k, float cellPx) {
             if (k <= 0.02f) return;
-            float pulse = 1f + 0.07f * (float) Math.sin(now / 160.0);
-            float rad = cell * 0.40f * pulse * k;
-            cy += (float) Math.sin(now / 300.0) * cell * 0.05f;   // 轻轻上下浮动
-            // 光晕
-            paint.setColor(Color.argb(45, 255, 82, 82));
-            c.drawCircle(cx, cy, rad * 1.55f, paint);
-            // 果身：径向渐变（先把画笔透明度恢复成不透明，否则会沿用光晕的半透明）
-            paint.setColor(Toon.OUTLINE);   // 深色描边：果柄、叶子、果身
-            paint.setStyle(Paint.Style.FILL_AND_STROKE);
-            paint.setStrokeWidth(rad * 0.16f);
-            rect.set(cx - rad * 0.07f, cy - rad * 1.25f, cx + rad * 0.07f, cy - rad * 0.75f);
-            c.drawRoundRect(rect, rad * 0.07f, rad * 0.07f, paint);
-            rect.set(cx + rad * 0.02f, cy - rad * 1.3f, cx + rad * 0.7f, cy - rad * 0.9f);
-            c.drawOval(rect, paint);
-            c.drawCircle(cx, cy + rad * 0.05f, rad, paint);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Color.WHITE);
-            paint.setShader(new RadialGradient(cx - rad * 0.3f, cy - rad * 0.3f, rad * 1.5f,
-                    Color.rgb(255, 138, 128), Color.rgb(229, 57, 53), Shader.TileMode.CLAMP));
-            c.drawCircle(cx, cy + rad * 0.05f, rad, paint);
-            paint.setShader(null);
-            // 高光
-            paint.setColor(Color.argb(170, 255, 255, 255));
-            c.drawCircle(cx - rad * 0.38f, cy - rad * 0.32f, rad * 0.18f, paint);
-            // 果柄和叶子
-            paint.setColor(Color.rgb(109, 76, 65));
-            rect.set(cx - rad * 0.07f, cy - rad * 1.25f, cx + rad * 0.07f, cy - rad * 0.75f);
-            c.drawRoundRect(rect, rad * 0.07f, rad * 0.07f, paint);
-            paint.setColor(Color.rgb(124, 179, 66));
-            rect.set(cx + rad * 0.02f, cy - rad * 1.3f, cx + rad * 0.7f, cy - rad * 0.9f);
-            c.drawOval(rect, paint);
+            float x = ui.X(BX + (gx + 0.5f) * CELL), y = ui.Y(BY + (gy + 0.5f) * CELL);
+            float bob = (0.5f + 0.5f * (float) Math.sin(clock * 3.2f + gx));   // 0..1
+            float lift = cellPx * (0.06f + 0.1f * bob);
+            fill.setColor(withAlpha(0x40305020, k));
+            float sw = cellPx * 0.36f * (1.05f - 0.25f * bob) * Math.min(1, k);
+            rect.set(x - sw, y + cellPx * 0.26f, x + sw, y + cellPx * 0.42f);
+            c.drawOval(rect, fill);
+            drawFruit(c, kind, x, y - lift, cellPx * 1.0f * k, (float) Math.sin(clock * 2.1f + gy) * 6);
         }
 
-        private void drawRings(Canvas c, float ox, float oy, float cell) {
-            paint.setStyle(Paint.Style.STROKE);
-            for (Ring r : rings) {
-                if (r.age < 0) continue;
-                float t = r.age / r.life;
-                paint.setStrokeWidth(cell * 0.1f * (1 - t) + 1);
-                paint.setColor(withAlpha(r.color, 0.85f * (1 - t)));
-                c.drawCircle(ox + r.x * cell, oy + r.y * cell, cell * (0.3f + 0.75f * easeOutCubic(t)), paint);
+        /** 画一个水果：size 是外接直径（像素），rot 轻轻摆动的角度。 */
+        private void drawFruit(Canvas c, int kind, float x, float y, float size, float rot) {
+            c.save();
+            c.translate(x, y);
+            c.rotate(rot);
+            float sc = size / 190f;
+            c.scale(sc, sc);
+            line.setStrokeWidth(15);
+            line.setColor(OL);
+            switch (kind) {
+                case APPLE:
+                    stem(c, 0, -50, 8, -92);
+                    shape(c, pLeaf, 0xFF7CCB4A, false);
+                    shape(c, pApple, 0xFFFF5B5B, true);
+                    hi(c, -62, -42, -34, -12);
+                    break;
+                case BERRY:
+                    shape(c, pBerry, 0xFFFF4D6A, true);
+                    fill.setColor(0xFFFFF0A8);
+                    for (int i = 0; i < BERRY_SEEDS.length; i += 2) {
+                        rect.set(BERRY_SEEDS[i] - 4, BERRY_SEEDS[i + 1] - 6, BERRY_SEEDS[i] + 4, BERRY_SEEDS[i + 1] + 6);
+                        c.drawOval(rect, fill);
+                    }
+                    stem(c, 0, -60, 6, -92);
+                    shape(c, pCalyx, 0xFF66BB4A, false);
+                    hi(c, -58, -30, -34, -4);
+                    break;
+                case BANANA:
+                    c.rotate(-10);
+                    shape(c, pBanana, 0xFFFFD84D, true);
+                    fill.setColor(0xFF8D6E3F);
+                    c.drawCircle(-62, -64, 10, fill);
+                    c.drawCircle(86, 0, 7, fill);
+                    line.setColor(0x99FFFFFF);
+                    line.setStrokeWidth(10);
+                    c.drawPath(pBananaHi, line);
+                    break;
+                case GRAPE:
+                    stem(c, 0, -50, 8, -88);
+                    shape(c, pLeaf, 0xFF7CCB4A, false);
+                    line.setColor(OL);
+                    line.setStrokeWidth(15);
+                    for (int i = 0; i < GRAPES.length; i += 2) c.drawCircle(GRAPES[i], GRAPES[i + 1], 29, line);
+                    for (int i = 0; i < GRAPES.length; i += 2) {
+                        fill.setColor(0xFFA66BE0);
+                        c.drawCircle(GRAPES[i], GRAPES[i + 1], 29, fill);
+                        fill.setColor(0xFF8E54CC);
+                        c.drawCircle(GRAPES[i] + 4, GRAPES[i + 1] + 5, 22, fill);
+                        fill.setColor(0xFFB585EA);
+                        c.drawCircle(GRAPES[i] - 3, GRAPES[i + 1] - 3, 21, fill);
+                        fill.setColor(0xCCFFFFFF);
+                        c.drawCircle(GRAPES[i] - 11, GRAPES[i + 1] - 11, 7, fill);
+                    }
+                    break;
+                default:   // MELON
+                    c.rotate(-14);
+                    c.translate(0, 16);
+                    shape(c, pMelon, 0xFF5CBF5A, false);
+                    fill.setColor(0xFFF3F9DC);
+                    c.drawPath(pMelonW, fill);
+                    fill.setColor(0xFFFF6B6B);
+                    c.drawPath(pMelonR, fill);
+                    fill.setColor(Color.WHITE);
+                    fill.setShader(shadeFruit);
+                    c.drawPath(pMelon, fill);
+                    fill.setShader(null);
+                    fill.setColor(OL);
+                    for (int i = 0; i < MELON_SEEDS.length; i += 2) {
+                        rect.set(MELON_SEEDS[i] - 5, MELON_SEEDS[i + 1] - 8, MELON_SEEDS[i] + 5, MELON_SEEDS[i + 1] + 8);
+                        c.drawOval(rect, fill);
+                    }
+                    hi(c, -50, -18, -24, -6);
+                    break;
             }
-            paint.setStyle(Paint.Style.FILL);
+            c.restore();
         }
 
-        /** 掉下来的尾巴：先鼓一下（easeOutBack），再缩小淡出（easeInCubic），同时往下掉一点。 */
-        private void drawLost(Canvas c, float ox, float oy, float cell) {
-            for (Lost l : lost) {
+        /** 描边 + 填色（+ 左上光的明暗）。 */
+        private void shape(Canvas c, Path p, int col, boolean shade) {
+            line.setColor(OL);
+            line.setStrokeWidth(15);
+            c.drawPath(p, line);
+            fill.setColor(col);
+            c.drawPath(p, fill);
+            if (shade) {
+                fill.setColor(Color.WHITE);
+                fill.setShader(shadeFruit);
+                c.drawPath(p, fill);
+                fill.setShader(null);
+            }
+        }
+
+        private void stem(Canvas c, float x0, float y0, float x1, float y1) {
+            line.setColor(OL);
+            line.setStrokeWidth(22);
+            c.drawLine(x0, y0, x1, y1, line);
+            line.setColor(0xFF8D5A3B);
+            line.setStrokeWidth(9);
+            c.drawLine(x0, y0, x1, y1, line);
+        }
+
+        private void hi(Canvas c, float l, float t, float r, float b) {
+            fill.setColor(0xDDFFFFFF);
+            rect.set(l, t, r, b);
+            c.drawOval(rect, fill);
+        }
+
+        // ---- 宝宝模式掉下来的尾巴：先鼓一下（easeOutBack），再缩小淡出，同时往下掉一点 ----
+
+        private void drawLost(Canvas c, float cellPx) {
+            for (int i = 0; i < lost.size(); i++) {
+                Lost l = lost.get(i);
                 if (l.age < 0) continue;
                 float k, a = 1;
                 if (l.age < 0.18f) k = 1 + 0.3f * easeOutBack(l.age / 0.18f);
-                else { float t = clamp01((l.age - 0.18f) / 0.37f); k = 1.3f * (1 - easeInCubic(t)); a = 1 - easeInCubic(t); }
-                float drop = 0.35f * easeInCubic(clamp01(l.age / 0.55f));
-                paint.setColor(withAlpha(Toon.OUTLINE, a));
-                c.drawCircle(ox + (l.x + 0.5f) * cell, oy + (l.y + 0.5f + drop) * cell, cell * 0.3f * k + cell * 0.06f, paint);
-                paint.setColor(withAlpha(TAIL, a));
-                c.drawCircle(ox + (l.x + 0.5f) * cell, oy + (l.y + 0.5f + drop) * cell, cell * 0.3f * k, paint);
+                else { float t = clamp01((l.age - 0.18f) / 0.42f); k = 1.3f * (1 - easeInCubic(t)); a = 1 - easeInCubic(t); }
+                float drop = 0.4f * easeInCubic(clamp01(l.age / 0.6f));
+                float x = ui.X(BX + (l.x + 0.5f) * CELL), y = ui.Y(BY + (l.y + 0.5f + drop) * CELL);
+                float r = cellPx * 0.22f * k;
+                fill.setColor(withAlpha(OL, a));
+                c.drawCircle(x, y, r + cellPx * 0.05f, fill);
+                fill.setColor(withAlpha(Toon.dark(TAIL, 0.8f), a));
+                c.drawCircle(x, y, r, fill);
+                fill.setColor(withAlpha(TAIL, a));
+                c.drawCircle(x - r * 0.06f, y - r * 0.14f, r * 0.8f, fill);
+                fill.setColor(withAlpha(0xAAFFFFFF, a));
+                c.drawCircle(x - r * 0.35f, y - r * 0.4f, r * 0.2f, fill);
             }
         }
 
-        private void drawSparks(Canvas c, float ox, float oy, float cell) {
-            for (Spark s : sparks) {
-                if (s.age < 0) continue;
-                float t = s.age / s.life;
-                paint.setColor(withAlpha(s.color, 1 - easeInCubic(t)));
-                c.drawCircle(ox + s.x * cell, oy + s.y * cell, cell * s.r * (1 - 0.5f * t), paint);
+        // ---- 蛇 ----
+
+        /**
+         * 把蛇的关节（格子坐标，已经按穿墙展开）连成一条圆滑的中心线：
+         * 转弯处换成四分之一圆弧，沿线每隔一小段采一个点，cd 是离蛇头的距离（格）。
+         */
+        private void buildCurve(int jn) {
+            // 去掉重合的关节
+            int m = 1;
+            for (int i = 1; i < jn; i++) {
+                if (Math.abs(jx[i] - jx[m - 1]) + Math.abs(jy[i] - jy[m - 1]) < 1e-4f) continue;
+                jx[m] = jx[i]; jy[m] = jy[i]; m++;
+            }
+            cm = 0;
+            emit(jx[0], jy[0]);
+            for (int i = 1; i < m; i++) {
+                if (i < m - 1) {
+                    float ax = jx[i] - jx[i - 1], ay = jy[i] - jy[i - 1];
+                    float bx = jx[i + 1] - jx[i], by = jy[i + 1] - jy[i];
+                    float lin = (float) Math.sqrt(ax * ax + ay * ay), lout = (float) Math.sqrt(bx * bx + by * by);
+                    ax /= lin; ay /= lin; bx /= lout; by /= lout;
+                    float rr = Math.min(0.5f, Math.min(lin, lout));
+                    if (Math.abs(ax * by - ay * bx) > 0.5f && rr > 0.02f) {
+                        lineTo(jx[i] - ax * rr, jy[i] - ay * rr);
+                        float ccx = jx[i] - ax * rr + bx * rr, ccy = jy[i] - ay * rr + by * rr;
+                        for (int k = 1; k <= 4; k++) {
+                            double th = k * Math.PI / 8;
+                            float co = (float) Math.cos(th), si = (float) Math.sin(th);
+                            emit(ccx + rr * (-bx * co + ax * si), ccy + rr * (-by * co + ay * si));
+                        }
+                        continue;
+                    }
+                }
+                lineTo(jx[i], jy[i]);
             }
         }
 
-        private void drawPops(Canvas c, float ox, float oy, float cell) {
-            text.setTextAlign(Paint.Align.CENTER);
-            for (Pop p : pops) {   // 飘字：弹出 → 减速上浮 → 淡出
-                if (p.age < 0) continue;
-                float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
-                float x = ox + p.x * cell, y = oy + (p.y - 1.0f * easeOutCubic(t)) * cell;
-                float a = t < 0.6f ? 1 : 1 - (t - 0.6f) / 0.4f;
-                text.setTextSize(cell * 0.75f);
-                text.setColor(withAlpha(p.color, a));
-                c.save();
-                c.scale(k, k, x, y);
-                c.drawText(p.s, x, y, text);
-                c.restore();
+        private void emit(float x, float y) {
+            if (cm >= MAXS) return;
+            if (cm == 0) cd[0] = 0;
+            else {
+                float dx = x - cx[cm - 1], dy = y - cy[cm - 1];
+                float d = (float) Math.sqrt(dx * dx + dy * dy);
+                if (d < 1e-4f) return;
+                cd[cm] = cd[cm - 1] + d;
             }
+            cx[cm] = x; cy[cm] = y; cm++;
         }
 
-        /** 画一段身体（格子坐标）；长度为 0 时画一个圆点当关节。 */
-        private void seg(Canvas c, float ox, float oy, float cell, float x1, float y1, float x2, float y2) {
-            float ax = ox + (x1 + 0.5f) * cell, ay = oy + (y1 + 0.5f) * cell;
-            float bx = ox + (x2 + 0.5f) * cell, by = oy + (y2 + 0.5f) * cell;
-            if (Math.abs(ax - bx) + Math.abs(ay - by) < 0.5f) {
-                paint.setStyle(Paint.Style.FILL);
-                c.drawCircle(ax, ay, paint.getStrokeWidth() / 2, paint);
-                paint.setStyle(Paint.Style.STROKE);
-            } else {
-                c.drawLine(ax, ay, bx, by, paint);
-            }
+        private void lineTo(float x, float y) {
+            if (cm == 0) { emit(x, y); return; }
+            float sx = cx[cm - 1], sy = cy[cm - 1];
+            float len = (float) Math.sqrt((x - sx) * (x - sx) + (y - sy) * (y - sy));
+            int steps = Math.max(1, (int) Math.ceil(len / 0.3f));
+            for (int k = 1; k <= steps; k++) emit(sx + (x - sx) * k / steps, sy + (y - sy) * k / steps);
         }
 
-        private void drawSnake(Canvas c, float ox, float oy, float cell) {
+        /** 身体半径（格）：脖子最粗，越往尾巴越细。 */
+        private static float bodyR(float d, float total) {
+            float q = total < 0.01f ? 0 : clamp01(d / total);
+            float r = 0.43f - 0.17f * q;
+            float end = total - d;
+            if (end < 0.5f) r *= 0.8f + 0.2f * end / 0.5f;
+            return r;
+        }
+
+        private void drawSnake(Canvas c, float cellPx) {
             int n = toPts.length;
             if (n == 0) return;
             float t = moveT();
-            // 关节点：0 = 蛇头（在上一格和这一格之间滑），1..n-1 = 身体各节的格子中心，n = 尾巴末端（往前收）
+            // 关节：0 = 蛇头（在上一格和这一格之间滑），1..n-1 = 各节格子中心，n = 尾巴末端（往前收）
             jx[0] = fromPts[0][0] + wrapD(toPts[0][0] - fromPts[0][0], COLS) * t;
             jy[0] = fromPts[0][1] + wrapD(toPts[0][1] - fromPts[0][1], ROWS) * t;
-            for (int i = 1; i < n; i++) { jx[i] = toPts[i][0]; jy[i] = toPts[i][1]; }
-            jx[n] = toPts[n - 1][0] + wrapD(fromPts[n - 1][0] - toPts[n - 1][0], COLS) * (1 - t);
-            jy[n] = toPts[n - 1][1] + wrapD(fromPts[n - 1][1] - toPts[n - 1][1], ROWS) * (1 - t);
-
-            float body = cell * 0.36f;           // 身体半径
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            // 三遍：深色描边 → 身体颜色 → 上面一道亮光（和角色库同一个风格）
-            for (int pass = 0; pass < 3; pass++)
-            // 从尾到头画，头压在最上面；颜色按连续位置渐变，滑动时不会一格一跳
-            for (int k = n - 1; k >= 0; k--) {
-                float u = Math.min(1, (k + t) / n);
-                float s = segScale(k, n) * bulge(k);
-                if (s <= 0.01f) continue;
-                float sw = 2 * body * (1f - 0.25f * u) * s;   // 尾巴渐细
-                float lift = 0;
-                if (pass == 0) { paint.setColor(withAlpha(Toon.OUTLINE, segAlpha(k, n))); sw += cell * 0.12f; }
-                else if (pass == 1) paint.setColor(withAlpha(blend(HEAD, TAIL, u), segAlpha(k, n)));
-                else { paint.setColor(withAlpha(Color.argb(70, 255, 255, 255), segAlpha(k, n))); sw *= 0.32f; lift = -0.12f * s; }
-                paint.setStrokeWidth(sw);
-                float x1 = jx[k], y1 = jy[k] + lift, x2 = jx[k + 1], y2 = jy[k + 1] + lift;
-                float dx = wrapD(x2 - x1, COLS), dy = wrapD(y2 - y1, ROWS);
-                float ex = x1 + dx, ey = y1 + dy;
-                seg(c, ox, oy, cell, x1, y1, ex, ey);
-                // 穿墙的那一段：伸出棋盘的部分在另一边也画一截，看起来像从边上钻过去（多余的被裁掉）
-                if (Math.min(x1, ex) < -0.001f) seg(c, ox, oy, cell, x1 + COLS, y1, ex + COLS, ey);
-                if (Math.max(x1, ex) > COLS - 1 + 0.001f) seg(c, ox, oy, cell, x1 - COLS, y1, ex - COLS, ey);
-                if (Math.min(y1, ey) < -0.001f) seg(c, ox, oy, cell, x1, y1 + ROWS, ex, ey + ROWS);
-                if (Math.max(y1, ey) > ROWS - 1 + 0.001f) seg(c, ox, oy, cell, x1, y1 - ROWS, ex, ey - ROWS);
+            float px = jx[0], py = jy[0];
+            for (int i = 1; i < n; i++) {
+                jx[i] = jx[i - 1] + wrapD(toPts[i][0] - px, COLS);
+                jy[i] = jy[i - 1] + wrapD(toPts[i][1] - py, ROWS);
+                px = toPts[i][0]; py = toPts[i][1];
             }
-            paint.setStyle(Paint.Style.FILL);
+            jx[n] = jx[n - 1] + wrapD(fromPts[n - 1][0] - toPts[n - 1][0], COLS) * (1 - t);
+            jy[n] = jy[n - 1] + wrapD(fromPts[n - 1][1] - toPts[n - 1][1], ROWS) * (1 - t);
+            buildCurve(n + 1);
+            if (cm < 2) return;
+            float total = cd[cm - 1];
 
-            // 蛇头 + 眼睛（穿墙时两边各画一个，被棋盘裁掉多余部分）
-            float hs = segScale(0, n), ha = segAlpha(0, n);
-            if (hs <= 0.01f) return;
-            float hx = jx[0], hy = jy[0];
-            drawHead(c, ox + (hx + 0.5f) * cell, oy + (hy + 0.5f) * cell, cell, hs, ha);
-            if (hx < -0.001f) drawHead(c, ox + (hx + COLS + 0.5f) * cell, oy + (hy + 0.5f) * cell, cell, hs, ha);
-            if (hx > COLS - 1 + 0.001f) drawHead(c, ox + (hx - COLS + 0.5f) * cell, oy + (hy + 0.5f) * cell, cell, hs, ha);
-            if (hy < -0.001f) drawHead(c, ox + (hx + 0.5f) * cell, oy + (hy + ROWS + 0.5f) * cell, cell, hs, ha);
-            if (hy > ROWS - 1 + 0.001f) drawHead(c, ox + (hx + 0.5f) * cell, oy + (hy - ROWS + 0.5f) * cell, cell, hs, ha);
+            float minX = 1e9f, maxX = -1e9f, minY = 1e9f, maxY = -1e9f;
+            for (int i = 0; i < cm; i++) {
+                if (cx[i] < minX) minX = cx[i];
+                if (cx[i] > maxX) maxX = cx[i];
+                if (cy[i] < minY) minY = cy[i];
+                if (cy[i] > maxY) maxY = cy[i];
+            }
+            float dz = dizzyLevel();
+            // 穿墙：伸出棋盘的部分在对面再画一次（多余的被裁掉）
+            for (int oxi = -1; oxi <= 1; oxi++) {
+                float offX = oxi * COLS;
+                if (maxX + offX < -1.2f || minX + offX > COLS + 0.2f) continue;
+                for (int oyi = -1; oyi <= 1; oyi++) {
+                    float offY = oyi * ROWS;
+                    if (maxY + offY < -1.2f || minY + offY > ROWS + 0.2f) continue;
+                    for (int i = 0; i < cm; i++) {
+                        float d = cd[i];
+                        float k = appearAge < 3 ? Math.max(0, easeOutBack(clamp01((appearAge - d * 0.03f) / 0.32f))) : 1;
+                        tx[i] = ui.X(BX + (cx[i] + offX + 0.5f) * CELL);
+                        ty[i] = ui.Y(BY + (cy[i] + offY + 0.5f) * CELL);
+                        tr[i] = bodyR(d, total) * cellPx * k * bulge(d, n);
+                        tu[i] = total < 0.01f ? 0 : d / total;
+                    }
+                    drawTube(c, cm, cellPx * 0.055f, true);
+                    // 节与节之间一道浅浅的缝，看得出一节一节
+                    int sb = 1;
+                    line.setStrokeWidth(cellPx * 0.05f);
+                    for (int i = 1; i < cm && sb < n; i++) {
+                        float b = sb + 0.5f;
+                        if (cd[i] < b) continue;
+                        float f = (b - cd[i - 1]) / (cd[i] - cd[i - 1]);
+                        float sx = tx[i - 1] + (tx[i] - tx[i - 1]) * f, sy = ty[i - 1] + (ty[i] - ty[i - 1]) * f;
+                        float ddx = tx[i] - tx[i - 1], ddy = ty[i] - ty[i - 1];
+                        float dl = (float) Math.sqrt(ddx * ddx + ddy * ddy);
+                        float r = tr[i] * 0.62f, nx = -ddy / dl * r, ny = ddx / dl * r;
+                        line.setColor(Toon.dark(blend(NECK, TAIL, tu[i]), 0.86f));
+                        c.drawLine(sx + nx - tr[i] * 0.05f, sy + ny - tr[i] * 0.1f, sx - nx - tr[i] * 0.05f, sy - ny - tr[i] * 0.1f, line);
+                        sb++;
+                        i--;
+                    }
+                    // 背上的小圆点：每节一个，跟着身体滑
+                    int seg = 1;
+                    for (int i = 1; i < cm && seg < n; i++) {
+                        if (cd[i] < seg) continue;
+                        float f = (seg - cd[i - 1]) / (cd[i] - cd[i - 1]);
+                        float sx = tx[i - 1] + (tx[i] - tx[i - 1]) * f, sy = ty[i - 1] + (ty[i] - ty[i - 1]) * f;
+                        float r = tr[i] * (seg % 2 == 0 ? 0.36f : 0.28f);
+                        fill.setColor(withAlpha(SPOT, 0.85f));
+                        c.drawCircle(sx - tr[i] * 0.05f, sy - tr[i] * 0.12f, r, fill);
+                        seg++;
+                        i--;   // 一段里可能有好几个点
+                    }
+                    // 蛇头
+                    float hk = appearAge < 3 ? Math.max(0, easeOutBack(clamp01(appearAge / 0.32f))) : 1;
+                    if (hk > 0.01f) {
+                        float ang = visAngle + dz * 16 * (float) Math.sin(clock * 16);
+                        float tongue = 0;
+                        if (mouth < 0.05f && dz < 0.05f && state != OVER) {
+                            float ph = clock % 2.6f;
+                            if (ph < 0.4f) tongue = (float) Math.sin(Math.PI * ph / 0.4f);
+                        }
+                        drawHead(c, tx[0], ty[0], cellPx * 0.58f * hk, ang, dz > 0.05f ? EYE_DIZZY : EYE_OPEN,
+                                mouth, tongue, cellPx * 0.055f, sq, dz);
+                    }
+                }
+            }
         }
 
-        private void drawHead(Canvas c, float hx, float hy, float cell, float s, float a) {
-            c.save();
-            c.translate(hx, hy);
-            float dz = dizzyLevel();
-            c.rotate(visAngle + dz * 14 * (float) Math.sin(dizzyAge * 18));   // 本地 +x 就是前进方向；晕的时候左右晃
-            c.scale(s * (1 - 0.5f * sq), s * (1 + sq));      // 吃到东西：横向鼓起、纵向压扁
-            paint.setColor(withAlpha(Toon.OUTLINE, a));
-            c.drawCircle(0, 0, cell * 0.52f, paint);
-            paint.setColor(withAlpha(HEAD, a));
-            c.drawCircle(0, 0, cell * 0.46f, paint);
-
-            for (int side = -1; side <= 1; side += 2) {
-                float ex = cell * 0.14f, ey = cell * 0.19f * side;
-                if (state == OVER) {   // 撞晕了：X 眼睛
-                    paint.setColor(withAlpha(Color.rgb(33, 33, 33), a));
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeCap(Paint.Cap.ROUND);
-                    paint.setStrokeWidth(cell * 0.06f);
-                    float d = cell * 0.08f;
-                    c.drawLine(ex - d, ey - d, ex + d, ey + d, paint);
-                    c.drawLine(ex - d, ey + d, ex + d, ey - d, paint);
-                    paint.setStyle(Paint.Style.FILL);
-                } else if (dz > 0.05f) {   // 晕乎乎：眼珠绕圈转
-                    paint.setColor(withAlpha(Color.WHITE, a));
-                    c.drawCircle(ex, ey, cell * 0.13f, paint);
-                    double ang = dizzyAge * 14 * side;
-                    paint.setColor(withAlpha(Color.rgb(33, 33, 33), a));
-                    c.drawCircle(ex + (float) Math.cos(ang) * cell * 0.05f, ey + (float) Math.sin(ang) * cell * 0.05f, cell * 0.06f, paint);
-                } else {
-                    paint.setColor(withAlpha(Color.WHITE, a));
-                    c.drawCircle(ex, ey, cell * 0.13f, paint);
-                    paint.setColor(withAlpha(Color.rgb(33, 33, 33), a));
-                    c.drawCircle(ex + cell * 0.04f, ey, cell * 0.07f, paint);
+        /**
+         * 画一条管子（蛇身）：tx/ty 屏幕坐标，tr 半径，tu 0（头）→1（尾）渐变。
+         * 五遍：地上的影子 → 深色描边 → 下半边暗色 → 主色（往左上偏）→ 一条白色高光。从尾到头画。
+         */
+        private void drawTube(Canvas c, int m, float ow, boolean shadow) {
+            Paint p = line;
+            for (int pass = shadow ? 0 : 1; pass < 5; pass++) {
+                for (int i = m - 2; i >= 0; i--) {
+                    float r = (tr[i] + tr[i + 1]) * 0.5f;
+                    if (r < 0.6f) continue;
+                    float u = (tu[i] + tu[i + 1]) * 0.5f;
+                    float dx = 0, dy = 0, wdt;
+                    int col = blend(NECK, TAIL, u);
+                    // 影子用不透明的「草地暗色」：半透明的线段在接缝处会叠出深一块浅一块
+                    if (pass == 0) { p.setColor(SHADOW); wdt = 2 * r + 2 * ow; dx = r * 0.15f; dy = r * 0.5f; }
+                    else if (pass == 1) { p.setColor(OL); wdt = 2 * r + 2 * ow; }
+                    else if (pass == 2) { p.setColor(Toon.dark(col, 0.8f)); wdt = 2 * r; }
+                    else if (pass == 3) { p.setColor(col); wdt = 2 * r * 0.78f; dx = -r * 0.05f; dy = -r * 0.16f; }
+                    else {
+                        if (u > 0.92f) continue;
+                        p.setColor(blend(col, Color.WHITE, 0.72f - u * 0.4f));
+                        wdt = r * 0.3f; dx = -r * 0.2f; dy = -r * 0.46f;
+                    }
+                    p.setStrokeWidth(wdt);
+                    c.drawLine(tx[i + 1] + dx, ty[i + 1] + dy, tx[i] + dx, ty[i] + dy, p);
                 }
+            }
+        }
+
+        private static final int EYE_OPEN = 0, EYE_DIZZY = 1, EYE_SLEEP = 2, EYE_HAPPY = 3;
+
+        /**
+         * 蛇头（屏幕像素）：ang 前进方向（度），mouth 张嘴 0..1，tongue 吐舌头 0..1，sqz 弹簧（>0 横向鼓起），
+         * dz 晕的程度（头上转小星星）。明暗、高光固定在左上，眼珠朝前看。
+         */
+        private void drawHead(Canvas c, float x, float y, float R, float ang, int eyes, float mouthOpen,
+                              float tongue, float ow, float sqz, float dz) {
+            drawHead(c, x, y, R, ang, eyes, mouthOpen, tongue, ow, sqz, dz, false);
+        }
+
+        private void drawHead(Canvas c, float x, float y, float R, float ang, int eyes, float mouthOpen,
+                              float tongue, float ow, float sqz, float dz, boolean front) {
+            double ra = Math.toRadians(ang);
+            float fx = (float) Math.cos(ra), fy = (float) Math.sin(ra);
+            float sxk = 1.06f * (1 - 0.4f * sqz), syk = 0.97f * (1 + sqz);
+            if (front) { drawFrontHead(c, x, y, R, fx, fy, eyes, mouthOpen, tongue, ow); return; }
+            // 舌头（先画，从头底下伸出来）
+            if (tongue > 0.01f) {
+                c.save();
+                c.translate(x, y);
+                c.rotate(ang);
+                float L = R * (0.8f + 0.6f * tongue);
+                for (int pass = 0; pass < 2; pass++) {
+                    line.setColor(pass == 0 ? OL : 0xFFFF6F91);
+                    line.setStrokeWidth(pass == 0 ? R * 0.2f : R * 0.09f);
+                    c.drawLine(R * 0.6f, 0, L, 0, line);
+                    c.drawLine(L, 0, L + R * 0.2f * tongue, -R * 0.13f * tongue, line);
+                    c.drawLine(L, 0, L + R * 0.2f * tongue, R * 0.13f * tongue, line);
+                }
+                c.restore();
+            }
+            // 头：沿前进方向略长的圆，弹簧压扁
+            c.save();
+            c.translate(x, y);
+            c.rotate(ang);
+            c.scale(sxk, syk);
+            c.rotate(-ang);
+            headBase(c, 0, 0, R, ow);
+            c.restore();
+
+            // 腮红 + 嘴（跟着头转）
+            c.save();
+            c.translate(x, y);
+            c.rotate(ang);
+            c.scale(sxk, syk);
+            fill.setColor(BLUSH);
+            c.drawCircle(-R * 0.08f, -R * 0.66f, R * 0.17f, fill);
+            c.drawCircle(-R * 0.08f, R * 0.66f, R * 0.17f, fill);
+            if (mouthOpen > 0.03f) {
+                float mx = R * 0.66f, rx = R * (0.08f + 0.2f * mouthOpen), ry = R * (0.1f + 0.3f * mouthOpen);
+                fill.setColor(OL);
+                rect.set(mx - rx - ow, -ry - ow, mx + rx + ow, ry + ow);
+                c.drawOval(rect, fill);
+                fill.setColor(0xFFB23A48);
+                rect.set(mx - rx, -ry, mx + rx, ry);
+                c.drawOval(rect, fill);
+                fill.setColor(0xFFFF8FA3);
+                rect.set(mx - rx * 0.7f, -ry * 0.1f, mx + rx * 0.5f, ry * 0.8f);
+                c.drawOval(rect, fill);
+            } else {
+                line.setColor(OL);
+                line.setStrokeWidth(R * 0.08f);
+                rect.set(R * 0.28f, -R * 0.3f, R * 0.84f, R * 0.3f);
+                c.drawArc(rect, -38, 76, false, line);
             }
             c.restore();
-            if (dz > 0.01f) {   // 头上转圈的小星星，弹出来再收回去
-                text.setTextAlign(Paint.Align.CENTER);
-                text.setTextSize(cell * 0.5f * dz);
-                text.setColor(withAlpha(ACCENT, a * Math.min(1, dz * 1.5f)));
+
+            // 眼睛（屏幕方向画：高光一直在左上）
+            for (int side = -1; side <= 1; side += 2) {
+                float lx = R * 0.2f * sxk, ly = R * 0.42f * side * syk;
+                float ex = x + lx * fx - ly * fy, ey = y + lx * fy + ly * fx;
+                float er = R * 0.3f;
+                if (eyes == EYE_SLEEP || eyes == EYE_HAPPY) {
+                    line.setColor(OL);
+                    line.setStrokeWidth(R * 0.09f);
+                    rect.set(ex - er * 0.75f, ey - er * 0.6f, ex + er * 0.75f, ey + er * 0.6f);
+                    if (eyes == EYE_SLEEP) c.drawArc(rect, 20, 140, false, line);   // ︶ 闭着眼
+                    else c.drawArc(rect, 200, 140, false, line);                    // ︵ 笑眯眯
+                    continue;
+                }
+                fill.setColor(OL);
+                c.drawCircle(ex, ey, er + ow * 0.8f, fill);
+                fill.setColor(Color.WHITE);
+                c.drawCircle(ex, ey, er, fill);
+                if (eyes == EYE_DIZZY) {   // 蚊香眼，一直转
+                    c.save();
+                    c.translate(ex, ey);
+                    c.rotate(clock * 360 * side);
+                    float k = er * 0.85f / 100f;
+                    c.scale(k, k);
+                    line.setColor(PUPIL);
+                    line.setStrokeWidth(R * 0.07f / k);
+                    c.drawPath(pSpiral, line);
+                    c.restore();
+                } else {
+                    float pxx = ex + fx * er * 0.32f, pyy = ey + fy * er * 0.32f;
+                    fill.setColor(PUPIL);
+                    c.drawCircle(pxx, pyy, er * 0.58f, fill);
+                    fill.setColor(Color.WHITE);
+                    c.drawCircle(pxx - er * 0.2f, pyy - er * 0.24f, er * 0.22f, fill);
+                    c.drawCircle(pxx + er * 0.16f, pyy + er * 0.18f, er * 0.09f, fill);
+                }
+            }
+
+            // 头上转圈的小星星
+            if (dz > 0.01f) {
                 for (int i = 0; i < 3; i++) {
-                    double ang = dizzyAge * 6 + i * Math.PI * 2 / 3;
-                    float px = hx + (float) Math.cos(ang) * cell * 0.6f, py = hy - cell * 0.55f + (float) Math.sin(ang) * cell * 0.18f;
-                    c.drawText("★", px, py + cell * 0.17f * dz, text);
+                    double a = clock * 5 + i * Math.PI * 2 / 3;
+                    float sx = x + (float) Math.cos(a) * R * 0.95f, sy = y - R * 1.1f + (float) Math.sin(a) * R * 0.3f;
+                    float sr = R * 0.34f * dz;
+                    line.setColor(OL);
+                    line.setStrokeWidth(R * 0.1f);
+                    ui.starRaw(c, sx, sy, sr, clock * 200, line);
+                    fill.setColor(ACCENT);
+                    ui.starRaw(c, sx, sy, sr, clock * 200, fill);
                 }
             }
         }
 
-        /** 晕的程度 0→1：开头 easeOutBack 弹出来，最后 0.3 秒 easeInCubic 收回去。 */
-        private float dizzyLevel() {
-            float d = DIZZY_MS / 1000f;
-            if (dizzyAge >= d) return 0;
-            if (dizzyAge < 0.25f) return Math.max(0, easeOutBack(dizzyAge / 0.25f));
-            if (dizzyAge > d - 0.3f) return 1 - easeInCubic((dizzyAge - (d - 0.3f)) / 0.3f);
-            return 1;
+        /** 头的底子：描边 → 下半暗色 → 主色（往左上偏）→ 白色高光。 */
+        private void headBase(Canvas c, float x, float y, float R, float ow) {
+            fill.setColor(OL);
+            c.drawCircle(x, y, R + ow, fill);
+            fill.setColor(Toon.dark(HEAD, 0.8f));
+            c.drawCircle(x, y, R, fill);
+            fill.setColor(HEAD);
+            c.drawCircle(x - R * 0.05f, y - R * 0.1f, R * 0.85f, fill);
+            fill.setColor(0xD8FFFFFF);
+            rect.set(x - R * 0.62f, y - R * 0.66f, x - R * 0.2f, y - R * 0.4f);
+            c.drawOval(rect, fill);
         }
 
-        /** HUD 胶囊宽度：按最长的样子算（数字等宽），分数变化时不晃。 */
+        /** 正脸的蛇头（卡片上的小蛇抬起头看着小朋友）：(fx, fy) 是眼珠看的方向。 */
+        private void drawFrontHead(Canvas c, float x, float y, float R, float fx, float fy, int eyes,
+                                   float mouthOpen, float tongue, float ow) {
+            float my = y + R * 0.4f;
+            if (tongue > 0.01f) {   // 舌头从嘴里往下吐
+                float L = my + R * (0.2f + 0.5f * tongue);
+                for (int pass = 0; pass < 2; pass++) {
+                    line.setColor(pass == 0 ? OL : 0xFFFF6F91);
+                    line.setStrokeWidth(pass == 0 ? R * 0.2f : R * 0.09f);
+                    c.drawLine(x, my, x, L, line);
+                    c.drawLine(x, L, x - R * 0.13f * tongue, L + R * 0.18f * tongue, line);
+                    c.drawLine(x, L, x + R * 0.13f * tongue, L + R * 0.18f * tongue, line);
+                }
+            }
+            headBase(c, x, y, R, ow);
+            fill.setColor(BLUSH);
+            c.drawCircle(x - R * 0.6f, y + R * 0.24f, R * 0.17f, fill);
+            c.drawCircle(x + R * 0.6f, y + R * 0.24f, R * 0.17f, fill);
+            if (mouthOpen > 0.03f) {
+                float rx = R * (0.12f + 0.12f * mouthOpen), ry = R * (0.08f + 0.16f * mouthOpen);
+                fill.setColor(OL);
+                rect.set(x - rx - ow, my - ry - ow, x + rx + ow, my + ry + ow);
+                c.drawOval(rect, fill);
+                fill.setColor(0xFFB23A48);
+                rect.set(x - rx, my - ry, x + rx, my + ry);
+                c.drawOval(rect, fill);
+                fill.setColor(0xFFFF8FA3);
+                rect.set(x - rx * 0.6f, my, x + rx * 0.6f, my + ry * 0.9f);
+                c.drawOval(rect, fill);
+            } else {
+                line.setColor(OL);
+                line.setStrokeWidth(R * 0.08f);
+                rect.set(x - R * 0.2f, my - R * 0.26f, x + R * 0.2f, my + R * 0.06f);
+                c.drawArc(rect, 25, 130, false, line);
+            }
+            for (int side = -1; side <= 1; side += 2) {
+                float ex = x + side * R * 0.36f, ey = y - R * 0.1f, er = R * 0.3f;
+                if (eyes == EYE_SLEEP || eyes == EYE_HAPPY) {
+                    line.setColor(OL);
+                    line.setStrokeWidth(R * 0.09f);
+                    rect.set(ex - er * 0.75f, ey - er * 0.6f, ex + er * 0.75f, ey + er * 0.6f);
+                    if (eyes == EYE_SLEEP) c.drawArc(rect, 20, 140, false, line);
+                    else c.drawArc(rect, 200, 140, false, line);
+                    continue;
+                }
+                fill.setColor(OL);
+                c.drawCircle(ex, ey, er + ow * 0.8f, fill);
+                fill.setColor(Color.WHITE);
+                c.drawCircle(ex, ey, er, fill);
+                float pxx = ex + fx * er * 0.3f, pyy = ey + fy * er * 0.3f;
+                fill.setColor(PUPIL);
+                c.drawCircle(pxx, pyy, er * 0.58f, fill);
+                fill.setColor(Color.WHITE);
+                c.drawCircle(pxx - er * 0.2f, pyy - er * 0.24f, er * 0.22f, fill);
+                c.drawCircle(pxx + er * 0.16f, pyy + er * 0.18f, er * 0.09f, fill);
+            }
+        }
+
+        /** 卡片上的小蛇（虚拟坐标）：身体轻轻扭，expr 表情。 */
+        private void drawMascot(Canvas c, float mx, float my, float sc, int expr) {
+            int m = 34;
+            float wig = expr == EYE_SLEEP ? 0.35f : 1;
+            for (int i = 0; i < m; i++) {
+                float s = 1 - i / (float) (m - 1);   // 0 尾巴 → 1 头
+                float vx = mx + (-190 + 330 * s) * sc;
+                float vy = my + ((float) Math.sin(s * 5.6f - clock * 2.4f * wig) * 30 * (1.1f - 0.7f * s) - 40 * s * s + 20) * sc;
+                tx[i] = ui.X(vx);
+                ty[i] = ui.Y(vy);
+                tr[i] = (11 + 17 * (float) Math.pow(s, 0.7f)) * sc * ui.s;
+                tu[i] = 1 - s;
+            }
+            drawTube(c, m, 3.4f * sc * ui.s, false);
+            for (int i = 3; i < m - 3; i += 4) {
+                fill.setColor(withAlpha(SPOT, 0.85f));
+                c.drawCircle(tx[i] - tr[i] * 0.05f, ty[i] - tr[i] * 0.12f, tr[i] * (i % 8 == 3 ? 0.36f : 0.28f), fill);
+            }
+            float ang = (float) Math.toDegrees(Math.atan2(ty[0] - ty[3], tx[0] - tx[3]));
+            float tongue = 0, mo = 0;
+            if (expr == EYE_OPEN) {
+                float ph = clock % 2.2f;
+                if (ph < 0.45f) tongue = (float) Math.sin(Math.PI * ph / 0.45f);
+            } else if (expr == EYE_HAPPY) mo = 0.55f + 0.15f * (float) Math.sin(clock * 6);
+            float bob = (float) Math.sin(clock * 2.4f * wig) * 4 * sc * ui.s;
+            drawHead(c, tx[0], ty[0] - 6 * sc * ui.s + bob, 44 * sc * ui.s, ang, expr, mo, tongue, 3.4f * sc * ui.s, 0, 0, true);
+            if (expr == EYE_SLEEP) {   // Zzz 慢慢飘上去
+                for (int i = 0; i < 3; i++) {
+                    float ph = (clock * 0.5f + i / 3f) % 1;
+                    float a = ph < 0.2f ? ph / 0.2f : 1 - easeInCubic((ph - 0.2f) / 0.8f);
+                    float zx = (tx[0] - ui.X(0)) / ui.s + 50 + ph * 60, zy = (ty[0] - ui.Y(0)) / ui.s - 30 - easeOutCubic(ph) * 50;
+                    ui.label(c, "z", zx, zy, (26 + 14 * i) * (0.7f + 0.3f * ph), withAlpha(0xFF7E8CE0, a), withAlpha(Color.WHITE, a), Paint.Align.CENTER);
+                }
+            }
+        }
+
+        // ---- HUD ----
+
         private float pw(String longest) {
             ui.text.setTextSize(36);
             return ui.text.measureText(longest) + 64 + 4 + 30;
         }
 
         private void drawHud(Canvas c) {
-            float y = 20;
-            float wa = pw("得分 88888"), wb = pw("最高 88888");
-            ui.pill(c, 48, y, wa, "🍎", "得分 " + Math.round(shownScore), 0xFFFF7043, scorePulse);
-            ui.pill(c, 1552 - wb, y, wb, "🏆", "最高 " + best[mode], 0xFFFFB300, bestPulse);
-            if (baby) ui.pill(c, 48 + wa + 12, y, pw("宝宝模式"), "👶", "宝宝模式", 0xFFFF7FAA, 0);
-            // 模式名：切换时弹一下
-            float k = 0.7f + 0.3f * easeOutBack(modeT);
-            c.save();
-            c.scale(k, k, ui.X(800), ui.Y(y + 32));
-            ui.label(c, MODE_NAMES[mode], 800, y + 46, 38, withAlpha(Color.WHITE, Math.min(1, modeT * 2)),
-                    withAlpha(Toon.OUTLINE, Math.min(1, modeT * 2)), Paint.Align.CENTER);
-            c.restore();
+            float y = 18;
+            int sn = Math.round(shownScore);
+            if (sn != hudScoreN) { hudScoreN = sn; hudScore = "得分 " + sn; }
+            if (best != hudBestN) { hudBestN = best; hudBest = "最高 " + best; }
+            float wa = pw("得分 8888"), wb = pw("最高 8888");
+            ui.pill(c, 60, y, wa, "🍎", hudScore, 0xFFFF7043, scorePulse);
+            ui.pill(c, 1540 - wb, y, wb, "🏆", hudBest, 0xFFFFB300, bestPulse);
+            if (baby) ui.pill(c, 60 + wa + 14, y, pw("宝宝模式"), "👶", "宝宝模式", 0xFFFF7FAA, 0);
         }
+
+        // ---- 卡片 ----
 
         private static final int CARD_INK = 0xFF6D5A63;
 
@@ -1075,52 +1531,54 @@ public class SnakeActivity extends Activity {
                 c.translate(0, o * h * 0.05f);
                 c.scale(1 - 0.12f * o, 1 - 0.12f * o, w / 2f, h / 2f);
             }
-            float cw = kind == PAUSED ? 720 : 860, ch = kind == PAUSED ? 360 : 580;
+            float cw = kind == PAUSED ? 760 : 880, ch = kind == PAUSED ? 500 : kind == OVER ? 560 : 600;
             ui.beginCard(c, Math.max(0, t) * CARD_IN, cw, ch, kind == OVER ? 0xFFFF9F43 : 0xFF8BC34A);
-            float top = H / 2 - ch / 2, cx = W / 2;
+            float top = H / 2 - ch / 2, mid = W / 2;
             float hk = 1 + 0.03f * (float) Math.sin(cardAge * 4);
             if (kind == PAUSED) {
-                ui.title(c, "暂停", cx, top + 110, 84, 0xFF43A047);
-                pal.draw(c, ui.X(cx - 250), ui.Y(top + 150), 100 * ui.s);
+                ui.title(c, "休息一下", mid, top + 98, 72, 0xFF43A047);
+                drawMascot(c, mid - 40, top + 228, 0.85f, EYE_SLEEP);
                 c.save();
-                c.scale(hk, hk, ui.X(cx), ui.Y(top + 250));
-                ui.button(c, cx, top + 250, 320, 80, "按 OK 键继续", 0xFF4CAF50, 1);
+                c.scale(hk, hk, ui.X(mid), ui.Y(top + 352));
+                ui.button(c, mid, top + 352, 340, 80, "按 OK 键继续", 0xFF4CAF50, 1);
                 c.restore();
+                ui.hints(c, top + ch - 48, "返回键 退出", hintMusic, hintSound);
+            } else if (kind == READY) {
+                ui.title(c, "贪吃蛇", mid, top + 104, 88, 0xFF43A047);
+                drawMascot(c, mid - 70, top + 245, 1, EYE_OPEN);
+                // 小蛇面前的苹果，轻轻跳
+                float ab = Math.abs((float) Math.sin(clock * 3)) * 12;
+                fill.setColor(0x30305020);
+                rect.set(ui.X(mid + 205), ui.Y(top + 276), ui.X(mid + 265), ui.Y(top + 290));
+                c.drawOval(rect, fill);
+                drawFruit(c, APPLE, ui.X(mid + 235), ui.Y(top + 238 - ab), 78 * ui.s, (float) Math.sin(clock * 2) * 6);
+                c.save();
+                c.scale(hk, hk, ui.X(mid), ui.Y(top + 385));
+                ui.button(c, mid, top + 385, 340, 80, "按 OK 键开始", 0xFF4CAF50, 1);
+                c.restore();
+                ui.center(c, baby ? "方向键转弯 · 吃水果，长长长！" : "方向键转弯 · 吃水果 · 别咬到自己", mid, top + 470, 30, CARD_INK);
+                ui.hints(c, top + ch - 48, hintMusic, hintSound);
             } else {
-                if (kind == READY) {
-                    ui.title(c, "贪吃蛇", cx, top + 105, 88, 0xFF43A047);
-                } else {
-                    ui.center(c, "差一点点！", cx, top + 78, 50, Toon.OUTLINE);
-                    ui.title(c, overScore + " 分", cx, top + 150, 76, 0xFFFF7043);
-                    if (overRecord) {   // 「新纪录」晚一点弹出来
-                        float rk = easeOutBack(clamp01((cardAge - 0.3f) / 0.35f));
-                        if (rk > 0.01f) {
-                            float px = cx + 250, py = top + 70;
-                            c.save();
-                            c.rotate(-8 * rk, ui.X(px), ui.Y(py));
-                            c.scale(rk, rk, ui.X(px), ui.Y(py));
-                            ui.text.setTextSize(36);
-                            float rw = ui.text.measureText("新纪录！") + 44;
-                            ui.pill(c, px - rw / 2, py - 32, rw, null, "新纪录！", 0xFFFF5722, 0);
-                            c.restore();
-                        }
+                String head = overRecord ? "新纪录！太棒啦！" : overScore >= 15 ? "好厉害！" : "差一点点！";
+                ui.center(c, head, mid, top + 88, 48, Toon.OUTLINE);
+                ui.title(c, overScore + " 分", mid, top + 172, 84, 0xFFFF7043);
+                if (overRecord) {   // 「新纪录」小牌子晚一点弹出来
+                    float rk = easeOutBack(clamp01((cardAge - 0.3f) / 0.35f));
+                    if (rk > 0.01f) {
+                        float px = mid + 250, py = top + 160;
+                        c.save();
+                        c.rotate(-8 * rk, ui.X(px), ui.Y(py));
+                        c.scale(rk, rk, ui.X(px), ui.Y(py));
+                        ui.pill(c, px - 80, py - 32, 160, "🏆", "纪录", 0xFFFF5722, 0);
+                        c.restore();
                     }
                 }
-                pal.draw(c, ui.X(cx - 330), ui.Y(top + 165), 120 * ui.s);
-                // 模式选择：两个按钮，聚焦跟着 selAnim 平滑滑过去
-                float sel = easeInOutCubic(clamp01(selAnim));
-                for (int m = 0; m < 2; m++) {
-                    float near = clamp01(1 - Math.abs(sel - m));
-                    ui.button(c, cx + (m == 0 ? -160 : 160), top + 245, 260, 72, MODE_NAMES[m], 0xFF8BC34A, near);
-                }
+                drawMascot(c, mid - 40, top + 275, 0.9f, EYE_HAPPY);
                 c.save();
-                c.scale(hk, hk, ui.X(cx), ui.Y(top + 352));
-                ui.button(c, cx, top + 352, kind == READY ? 340 : 440, 80, kind == READY ? "按 OK 键开始" : "按 OK 键再玩一次吧", 0xFF4CAF50, 1);
+                c.scale(hk, hk, ui.X(mid), ui.Y(top + 405));
+                ui.button(c, mid, top + 405, 460, 80, "按 OK 键再玩一次吧", 0xFF4CAF50, 1);
                 c.restore();
-                ui.center(c, mode == OBSTACLE ? (baby ? "小心石头！每吃 10 个苹果会多一块石头" : "别撞石头！每吃 5 个苹果会多一块石头")
-                                : baby ? "方向键转弯 · 撞到边会从另一边出来" : "方向键转弯 · 撞到边会从另一边出来 · 别咬到自己",
-                        cx, top + 438, 28, CARD_INK);
-                ui.hints(c, top + ch - 50, "◀ ▶ 切换模式", "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
+                ui.hints(c, top + ch - 48, hintMusic, hintSound);
             }
             ui.endCard(c);
             c.restoreToCount(save);
