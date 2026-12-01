@@ -24,11 +24,15 @@ import android.view.WindowManager;
 import java.util.Random;
 
 /**
- * 字母乐园：认识英文字母 A～Z。开始卡片上 ◀ ▶ 选四种玩法：
+ * 字母乐园：认识英文字母 A～Z。开始卡片上 ◀ ▶ 选七种玩法：
  * 1. 认字母：◀ ▶ 翻字母卡（大写 + 小写 + 一样东西），OK 听这个字母的节奏小哔声，学会一个得一颗星。
  * 2. 大小写：气球上是大写字母，◀ ▶ 选下面对应的小写字母，OK 确定。
  * 3. 小火车：车厢按字母顺序排，缺了几节；◀ ▶ 选下面的车厢，OK 拿起，再 ◀ ▶ 选空位，OK 放下（▼ 放回去）。
  * 4. 戳泡泡：上面显示要找的字母，按住 ◀ ▶ 移动小刺猬，OK 往上射小星星戳破对的泡泡。
+ * 5. 首字母：左边一样东西，右边它的英文单词（首字母淡淡的放在框里）和中文，◀ ▶ 选下面哪个是开头字母，答对首字母变色、变大。
+ * 6. 字母影子：一个字母变成歪歪的黑影子，◀ ▶ 选下面哪个彩色字母是它的影子（干扰项挑形状差得远的），答对彩色字母弹出来站在影子前。
+ * 7. 字母躲猫猫：字母藏在草丛 / 云朵后面只露出一部分，◀ ▶ 选是哪个字母，答对字母蹦出来。
+ * 5～7 每轮 8 题，和大小写共用选项逻辑。
  * 答错不扣分，只是轻轻晃一下。一轮结束按第一次就答对的比例给 1～3 颗星。
  * 返回 / B / Start 暂停，暂停时再按返回退出。宝宝模式（KidCare.baby()）：只学 A～J、两个选项、泡泡更慢、火车只缺一节。
  */
@@ -100,15 +104,20 @@ public class AbcActivity extends Activity {
     static class GameView extends View implements Choreographer.FrameCallback {
         private static final float W = 1600, H = 900;
         private static final int TITLE = 0, PLAY = 1, PAUSE = 2, DONE = 3;
-        private static final int LEARN = 0, MATCH = 1, TRAIN = 2, POP = 3;
-        private static final String[] MODE_NAME = {"认字母", "大小写", "小火车", "戳泡泡"};
+        private static final int LEARN = 0, MATCH = 1, TRAIN = 2, POP = 3, FIRST = 4, SHADOW = 5, PEEK = 6, NM = 7;
+        private static final String[] MODE_NAME = {"认字母", "大小写", "小火车", "戳泡泡", "首字母", "字母影子", "字母躲猫猫"};
+        /** 大写字母的形状大类：0 圆弧、1 直线、2 斜线、3 鼓包。影子和躲猫猫的干扰项挑不同大类的，形状差得远。 */
+        private static final int[] SHAPE = {2, 3, 0, 0, 1, 1, 0, 1, 1, 0, 2, 1, 2, 2, 0, 3, 0, 3, 0, 1, 1, 2, 2, 2, 2, 2};
+        private static final float BIG = 360;   // 影子 / 躲猫猫里大字母的字号
         private static final int[] PAL = {0xFFE53935, 0xFF1E88E5, 0xFF43A047, 0xFFFB8C00, 0xFF8E24AA, 0xFF00ACC1, 0xFFD81B60, 0xFF7CB342};
-        private static final String[] UP = new String[26], LO = new String[26], WL = new String[26];
+        private static final String[] UP = new String[26], LO = new String[26], WL = new String[26], WF = new String[26], WR = new String[26];
         static {
             for (int i = 0; i < 26; i++) {
                 UP[i] = String.valueOf((char) ('A' + i));
                 LO[i] = String.valueOf((char) ('a' + i));
                 WL[i] = Objs.WORDS[i] + "  " + Objs.CN[i];
+                WF[i] = Objs.WORDS[i].substring(0, 1);
+                WR[i] = Objs.WORDS[i].substring(1);
             }
         }
 
@@ -143,8 +152,8 @@ public class AbcActivity extends Activity {
         private float time, cardT, starPulse, shownStars;
         private int stars, shownStarsInt = -1;
         private String starStr = "";
-        private final float[] tileK = {1, 1, 1, 1};
-        private final int[] bestRating = new int[4];
+        private final float[] tileK = {1, 1, 1, 1, 1, 1, 1};
+        private final int[] bestRating = new int[NM];
 
         // 一轮
         private int q, qTotal, firstOk, wrongTotal, rating, lastRating;
@@ -162,6 +171,10 @@ public class AbcActivity extends Activity {
         private final float[] mWob = new float[3], mSel = {1, 1, 1};
         private float mCurX = W / 2, mInT, mFlyT;
         private boolean mWrong;
+
+        // 首字母 / 字母影子 / 字母躲猫猫：和大小写共用上面的选项状态（mUp 是答案）
+        private final android.graphics.Rect glyph = new android.graphics.Rect();
+        private int pkVar;          // 躲猫猫藏在哪：0 草丛后（露出上面）、1 云朵在右（露出左边）、2 云朵在左（露出右边）
 
         // 小火车
         private static final float TRACK_Y = 455, LOOSE_Y = 770, HELD_Y = 262;
@@ -194,7 +207,7 @@ public class AbcActivity extends Activity {
             stars = prefs.getInt("stars" + suf, 0);
             shownStars = stars;
             learned = prefs.getInt("learned" + suf, 0);
-            for (int m = 0; m < 4; m++) bestRating[m] = prefs.getInt("best" + m + suf, 0);
+            for (int m = 0; m < NM; m++) bestRating[m] = prefs.getInt("best" + m + suf, 0);
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             text.setFontFeatureSettings("tnum");   // 等宽数字，星星数变化时不晃
             text.setTextAlign(Paint.Align.CENTER);
@@ -326,25 +339,28 @@ public class AbcActivity extends Activity {
                     for (int i = 0; i < nL; i++) if ((learned & (1 << i)) == 0) { idx = i; break; }
                     pos = idx; dropT = 0; bounceT = 9; beatT = 9; qTotal = 0;
                     break;
-                case MATCH: qTotal = 8; mUp = -1; newMatch(); break;
                 case TRAIN: qTotal = 6; newTrain(); break;
-                default: qTotal = 8; initPop(); break;
+                case POP: qTotal = 8; initPop(); break;
+                default: qTotal = 8; mUp = -1; newMatch(); break;   // 大小写、首字母、影子、躲猫猫
             }
             sound(Sfx.START);
             if (musicOn && music != null) { music.restart(); music.setSpeed(1f); }
         }
 
+        /** 大小写和三种新玩法都是「从下面几个里选一个」。 */
+        private static boolean isQuiz(int m) { return m == MATCH || m >= FIRST; }
+
         private void nextQuestion() {
             q++;
             if (q >= qTotal) { finishRound(); return; }
-            if (mode == MATCH) newMatch();
+            if (isQuiz(mode)) newMatch();
             else if (mode == TRAIN) newTrain();
             else newTarget();
         }
 
         private void finishRound() {
             if (mode == POP) rating = wrongTotal <= 1 ? 3 : wrongTotal <= 4 ? 2 : 1;
-            else if (mode == MATCH) rating = firstOk >= 7 ? 3 : firstOk >= 4 ? 2 : 1;
+            else if (isQuiz(mode)) rating = firstOk >= 7 ? 3 : firstOk >= 4 ? 2 : 1;
             else rating = firstOk >= 5 ? 3 : firstOk >= 3 ? 2 : 1;
             newBest = rating > bestRating[mode];
             if (newBest) { bestRating[mode] = rating; prefs.edit().putInt("best" + mode + suf, rating).apply(); }
@@ -424,11 +440,11 @@ public class AbcActivity extends Activity {
                 case KeyEvent.KEYCODE_DPAD_DOWN:
                     soundOn = !soundOn; prefs.edit().putBoolean("sound", soundOn).apply(); sound(Sfx.CLICK); return true;
                 case KeyEvent.KEYCODE_DPAD_LEFT:
-                    if (state == TITLE) { sel = (sel + 3) % 4; sound(Sfx.MOVE); }
+                    if (state == TITLE) { sel = (sel + NM - 1) % NM; sound(Sfx.MOVE); }
                     else { toTitle(); sound(Sfx.CLICK); }
                     return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
-                    if (state == TITLE) { sel = (sel + 1) % 4; sound(Sfx.MOVE); }
+                    if (state == TITLE) { sel = (sel + 1) % NM; sound(Sfx.MOVE); }
                     return true;
             }
             return false;
@@ -445,7 +461,7 @@ public class AbcActivity extends Activity {
                         if (ni != idx) { idx = ni; dropT = 0; bounceT = 9; beatT = 9; sound(Sfx.MOVE); }
                     } else if (ok && repeat == 0) learnOk();
                     return true;
-                case MATCH:
+                case MATCH: case FIRST: case SHADOW: case PEEK:
                     if ((left || right) && mChosen < 0) {
                         int nc = Math.max(0, Math.min(mN - 1, mCur + (right ? 1 : -1)));
                         if (nc != mCur) { mCur = nc; sound(Sfx.MOVE); }
@@ -493,16 +509,27 @@ public class AbcActivity extends Activity {
             mN = baby ? 2 : 3;
             mUp = randLetter(mUp);
             int at = random.nextInt(mN);
+            boolean byShape = mode == SHADOW || mode == PEEK;
             for (int i = 0; i < mN; i++) {
                 if (i == at) { mCh[i] = mUp; continue; }
-                int l;
+                int l, tries = 0;
                 boolean dup;
                 do {
                     l = randLetter(mUp);
                     dup = false;
                     for (int j = 0; j < i; j++) if (mCh[j] == l) dup = true;
+                    if (byShape && !dup && tries < 80) {   // 和答案不同大类；尽量和别的干扰项也不同
+                        if (SHAPE[l] == SHAPE[mUp]) dup = true;
+                        else if (tries < 40) for (int j = 0; j < i; j++) if (SHAPE[mCh[j]] == SHAPE[l]) dup = true;
+                    }
+                    tries++;
                 } while (dup);
                 mCh[i] = l;
+            }
+            if (byShape) {   // 大字母的外框（相对基线、左对齐原点），每题量一次
+                text.setTextSize(BIG);
+                text.getTextBounds(UP[mUp], 0, 1, glyph);
+                pkVar = random.nextInt(3);
             }
             for (int i = 0; i < 3; i++) { mOff[i] = false; mWob[i] = 0; }
             mCur = mN / 2; mChosen = -1; mInT = 0; mFlyT = 0; mWrong = false;
@@ -519,7 +546,7 @@ public class AbcActivity extends Activity {
                 addStar();
                 sound(Sfx.GOOD);
                 burst(choiceX(mCur), 680, 16, PAL[mUp % 8], true);
-                nextT = 1.5f;
+                nextT = mode == MATCH ? 1.5f : 1.9f;
             } else {
                 mOff[mCur] = true; mWob[mCur] = 1; mWrong = true; wrongTotal++;
                 sound(Sfx.TRY);
@@ -709,7 +736,7 @@ public class AbcActivity extends Activity {
             starPulse = Math.max(0, starPulse - dt * 3);
             shownStars += (stars - shownStars) * Math.min(1, dt * 8);
             if (Math.abs(stars - shownStars) < 0.5f) shownStars = stars;
-            for (int i = 0; i < 4; i++) tileK[i] += ((state == TITLE && i == sel ? 1.12f : 1f) - tileK[i]) * Math.min(1, dt * 12);
+            for (int i = 0; i < NM; i++) tileK[i] += ((state == TITLE && i == sel ? 1.12f : 1f) - tileK[i]) * Math.min(1, dt * 12);
             for (Bit b : bits) {
                 if (!b.on) continue;
                 b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += b.grav * dt; b.vx *= 1 - dt * 1.5f;
@@ -725,9 +752,9 @@ public class AbcActivity extends Activity {
                     if (Math.abs(idx - pos) < 0.001f) pos = idx;
                     bounceT += dt; beatT += dt; dropT += dt; allT += dt;
                     break;
-                case MATCH: updateMatch(dt); break;
                 case TRAIN: updateTrain(dt); break;
-                default: updatePop(dt); break;
+                case POP: updatePop(dt); break;
+                default: updateMatch(dt); break;
             }
         }
 
@@ -888,7 +915,10 @@ public class AbcActivity extends Activity {
                     case LEARN: drawLearn(c); break;
                     case MATCH: drawMatch(c); break;
                     case TRAIN: drawTrain(c); break;
-                    default: drawPop(c); break;
+                    case POP: drawPop(c); break;
+                    case FIRST: drawFirst(c); break;
+                    case SHADOW: drawShadow(c); break;
+                    default: drawPeek(c); break;
                 }
             }
             drawBits(c);
@@ -1081,7 +1111,11 @@ public class AbcActivity extends Activity {
             c.drawCircle(1150, 300, 140, paint);
             obj(c, mUp, 1150, 300, 105);
             c.restore();
-            // 选项
+            drawChoices(c);
+        }
+
+        /** 下面的几个选项 + 选择箭头（大小写和三种新玩法共用）。 */
+        private void drawChoices(Canvas c) {
             for (int i = 0; i < mN; i++) {
                 float t = Math.max(0, Math.min(1, (mInT - 0.2f - i * 0.08f) / 0.45f));
                 if (t <= 0) continue;
@@ -1091,7 +1125,14 @@ public class AbcActivity extends Activity {
                 float rot = 0;
                 if (mWob[i] > 0) rot = (float) Math.sin(mWob[i] * 22) * 10 * mWob[i];
                 if (mChosen >= 0) {
-                    if (i == mChosen) {   // 飞到气球旁边，凑成 “Aa”
+                    if (i == mChosen && mode != MATCH) {   // 原地挤压回弹一下
+                        float sq = squash(mFlyT / 0.6f);
+                        c.save();
+                        c.scale(1 + sq, 1 - sq, cx, cy + 125);
+                        drawChoice(c, i, cx, cy, 1.1f, 0, true);
+                        c.restore();
+                        continue;
+                    } else if (i == mChosen) {   // 飞到气球旁边，凑成 “Aa”
                         float f = easeInOutCubic(Math.min(1, mFlyT / 0.6f));
                         cx += (850 - cx) * f; cy += (300 - cy) * f;
                         float sq = squash((mFlyT - 0.6f) / 0.5f);
@@ -1117,6 +1158,227 @@ public class AbcActivity extends Activity {
             }
         }
 
+        // ---- 首字母
+
+        private void drawFirst(Canvas c) {
+            if (mUp < 0) return;
+            int col = PAL[mUp % 8];
+            // 左边：一样东西
+            float ik = easeOutBack(Math.min(1, mInT / 0.45f));
+            float ocx = 480, ocy = 300 + (float) Math.sin(time * 2) * 8;
+            c.save();
+            c.scale(ik, ik, ocx, ocy);
+            paint.setColor(Color.argb(170, 255, 255, 255));
+            c.drawCircle(ocx, ocy, 170, paint);
+            obj(c, mUp, ocx, ocy, 120);
+            c.restore();
+            // 右边：英文单词 + 中文，首字母淡淡的放在框里，答对后变色、变大
+            float wk = easeOutBack(Math.max(0, Math.min(1, (mInT - 0.12f) / 0.45f)));
+            float size = 124;
+            text.setTextSize(size);
+            float fw = text.measureText(WF[mUp]), rw = text.measureText(WR[mUp]);
+            float fit = Math.min(1, 700 / (fw + rw + 40));
+            size *= fit; fw *= fit; rw *= fit;
+            text.setTextSize(size);
+            float wcx = 1090, base = 310, mid = base - size * 0.36f;
+            float g = mChosen >= 0 ? easeOutBack(Math.min(1, mFlyT / 0.5f)) : 0;
+            float gap = 18 + fw * 0.28f * g;
+            float x0 = wcx - (fw + gap + rw) / 2, fcx = x0 + fw / 2;
+            c.save();
+            c.scale(wk, wk, wcx, mid);
+            ui.panel(c, wcx - 390, base - size - 40, wcx + 390, base + 130, 40, Color.argb(235, 255, 255, 255));
+            if (mChosen < 0) {   // 首字母的框：一闪一闪
+                float pulse = (float) Math.sin(time * 5) * 0.5f + 0.5f;
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(7);
+                paint.setColor(Color.argb((int) (140 + 110 * pulse), 255, 152, 0));
+                rect.set(fcx - fw / 2 - 16, base - size * 0.84f, fcx + fw / 2 + 16, base + size * 0.12f);
+                c.drawRoundRect(rect, 22, 22, paint);
+                paint.setStyle(Paint.Style.FILL);
+            } else {             // 答对：后面冒出一圈黄色光
+                paint.setColor(Color.argb(160, 255, 224, 130));
+                c.drawCircle(fcx, mid, size * 0.78f * g, paint);
+            }
+            float fk = 1 + 0.5f * g;
+            c.save();
+            c.scale(fk, fk, fcx, mid);
+            text.setTextAlign(Paint.Align.CENTER);
+            if (mChosen >= 0) {
+                text.setColor(Color.argb(60, 0, 0, 0));
+                c.drawText(WF[mUp], fcx + 4, base + 4, text);
+            }
+            text.setColor(mChosen >= 0 ? col : (col & 0x00FFFFFF) | 0x50000000);
+            c.drawText(WF[mUp], fcx, base, text);
+            c.restore();
+            text.setTextAlign(Paint.Align.LEFT);
+            text.setColor(Color.rgb(69, 90, 100));
+            c.drawText(WR[mUp], x0 + fw + gap, base, text);
+            text.setTextAlign(Paint.Align.CENTER);
+            text.setTextSize(64);
+            text.setColor(Color.rgb(120, 144, 156));
+            c.drawText(Objs.CN[mUp], wcx, base + 95, text);
+            c.restore();
+            drawChoices(c);
+        }
+
+        // ---- 字母影子
+
+        private void drawShadow(Canvas c) {
+            if (mUp < 0) return;
+            int col = PAL[mUp % 8];
+            float ik = easeOutBack(Math.min(1, mInT / 0.45f));
+            float cx = W / 2, cy = 310;
+            float base = cy - (glyph.top + glyph.bottom) / 2f, lx = cx - (glyph.left + glyph.right) / 2f;
+            c.save();
+            c.scale(ik, ik, cx, cy);
+            ui.panel(c, cx - 340, 110, cx + 340, 520, 44, Color.rgb(255, 243, 205));
+            paint.setColor(Color.argb(170, 255, 255, 255));   // 一圈亮光，影子投在里面
+            c.drawCircle(cx, cy, 185, paint);
+            text.setTextAlign(Paint.Align.LEFT);
+            text.setTextSize(BIG);
+            // 黑影子：同一个字形，深色，往右歪一点
+            float g = mChosen >= 0 ? Math.min(1, mFlyT / 0.5f) : 0;
+            c.save();
+            c.translate(lx + 16 - 0.1f * glyph.height(), base + 4);   // 歪过去以后整体还在中间
+            c.skew(-0.2f, 0);
+            text.setColor(Color.argb((int) (235 - 120 * easeOutCubic(g)), 55, 46, 66));
+            c.drawText(UP[mUp], 0, 0, text);
+            c.restore();
+            if (mChosen < 0) {   // 一个小问号在旁边晃
+                text.setTextAlign(Paint.Align.CENTER);
+                text.setTextSize(90);
+                text.setColor(Color.rgb(255, 152, 0));
+                c.save();
+                c.rotate((float) Math.sin(time * 3) * 12, cx + 260, 200);
+                c.drawText("?", cx + 260, 230, text);
+                c.restore();
+            } else {             // 答对：彩色字母弹出来站在影子前面
+                float e = easeOutBack(g), sq = squash((mFlyT - 0.5f) / 0.5f);
+                c.save();
+                c.translate(lx - 14, base - 6);
+                float gx = (glyph.left + glyph.right) / 2f;
+                c.scale(e * (1 + sq), e * (1 - sq), gx, 0);
+                text.setStyle(Paint.Style.STROKE);
+                text.setStrokeWidth(14);
+                text.setStrokeJoin(Paint.Join.ROUND);
+                text.setColor(Toon.OUTLINE);
+                c.drawText(UP[mUp], 0, 0, text);
+                text.setStyle(Paint.Style.FILL);
+                text.setColor(col);
+                c.drawText(UP[mUp], 0, 0, text);
+                c.restore();
+            }
+            text.setTextAlign(Paint.Align.CENTER);
+            c.restore();
+            drawChoices(c);
+        }
+
+        // ---- 字母躲猫猫
+
+        private void drawPeek(Canvas c) {
+            if (mUp < 0) return;
+            int col = PAL[mUp % 8];
+            float ik = easeOutBack(Math.min(1, mInT / 0.45f));
+            float cx = W / 2, cy = 330;
+            float gw = glyph.width(), gh = glyph.height(), gcx = (glyph.left + glyph.right) / 2f;
+            float vis = (baby ? 0.1f : 0) + (pkVar == 0 ? 0.45f : 0.5f);   // 露出来的比例
+            float lt = mChosen >= 0 ? Math.min(1, mFlyT / 0.55f) : 0;
+            float e = mChosen >= 0 ? easeOutBack(lt) : 0;
+            float sq = mChosen >= 0 ? squash((mFlyT - 0.55f) / 0.5f) : 0;
+            float hop = (float) Math.sin(lt * Math.PI) * 50;
+            float lx = cx - gcx, base, edge = 0;
+            c.save();
+            c.scale(ik, ik, cx, cy);
+            c.save();
+            if (pkVar == 0) {   // 草丛在下面：露出上半截，答对往上蹦出来
+                float top = 370;
+                // 鼓包最高处大约在 top - 40，露出来的部分从那里往上算
+                base = top - 40 - vis * gh - glyph.top - (gh * (1 - vis) + 15) * e;
+                rect.set(-200, -200, W + 200, top + 30);
+            } else {            // 云朵挡住一边：露出另一边，答对往外蹦出来
+                float dir = pkVar == 1 ? 1 : -1;
+                base = cy - (glyph.top + glyph.bottom) / 2f - hop;
+                edge = cx + dir * (vis - 0.5f) * gw;
+                lx -= dir * (gw * (1 - vis) + 60) * e;
+                if (dir > 0) rect.set(-200, -200, edge + 12, H + 200);
+                else rect.set(edge - 12, -200, W + 200, H + 200);
+            }
+            c.clipRect(rect);
+            c.translate(lx, base);
+            c.scale(1 + sq, 1 - sq, gcx, 0);
+            text.setTextAlign(Paint.Align.LEFT);
+            text.setTextSize(BIG);
+            text.setStyle(Paint.Style.STROKE);
+            text.setStrokeWidth(14);
+            text.setStrokeJoin(Paint.Join.ROUND);
+            text.setColor(Toon.OUTLINE);
+            c.drawText(UP[mUp], 0, 0, text);
+            text.setStyle(Paint.Style.FILL);
+            text.setColor(col);
+            c.drawText(UP[mUp], 0, 0, text);
+            text.setTextAlign(Paint.Align.CENTER);
+            c.restore();
+            if (pkVar == 0) drawBush(c, cx, 370, 1);
+            else drawCloudCover(c, edge, cy, pkVar == 1 ? 1 : -1);
+            c.restore();
+            drawChoices(c);
+        }
+
+        /** 一丛圆滚滚的草丛：top 是上沿（鼓包中心那条线），k 缩放。 */
+        private void drawBush(Canvas c, float cx, float top, float k) {
+            c.save();
+            c.translate(cx, top);
+            c.scale(k, k);
+            for (int pass = 0; pass < 2; pass++) {
+                float o = pass == 0 ? 6 : 0;
+                paint.setColor(pass == 0 ? Toon.OUTLINE : Color.rgb(102, 187, 106));
+                rect.set(-330 - o, 20 - o, 330 + o, 190 + o);
+                c.drawRoundRect(rect, 60 + o, 60 + o, paint);
+                for (int i = 0; i < 8; i++) c.drawCircle(-280 + i * 80, 30 + (i % 2) * 6, (i % 2 == 0 ? 72 : 62) + o, paint);
+            }
+            paint.setColor(Color.rgb(67, 160, 71));   // 下面暗一点
+            rect.set(-320, 120, 320, 186);
+            c.drawRoundRect(rect, 40, 40, paint);
+            paint.setColor(Color.argb(90, 255, 255, 255));   // 高光
+            for (int i = 0; i < 8; i += 2) c.drawCircle(-300 + i * 80, 4, 18, paint);
+            paint.setColor(Color.rgb(255, 138, 128));   // 小花
+            for (int i = 0; i < 4; i++) c.drawCircle(-220 + i * 150, 95 + (i % 2) * 30, 12, paint);
+            paint.setColor(Color.rgb(255, 241, 118));
+            for (int i = 0; i < 4; i++) c.drawCircle(-220 + i * 150, 95 + (i % 2) * 30, 5, paint);
+            c.restore();
+        }
+
+        /** 一大朵云，从 edge 往 dir 方向铺开，挡住字母的一边。 */
+        private void drawCloudCover(Canvas c, float edge, float cy, float dir) {
+            float near = edge + dir * 40, far = edge + dir * 540;
+            float l = Math.min(near, far), r = Math.max(near, far);
+            for (int pass = 0; pass < 2; pass++) {
+                float o = pass == 0 ? 6 : 0;
+                paint.setColor(pass == 0 ? Toon.OUTLINE : Color.WHITE);
+                rect.set(l - o, cy - 175 - o, r + o, cy + 175 + o);
+                c.drawRoundRect(rect, 90 + o, 90 + o, paint);
+                for (int i = 0; i < 5; i++) c.drawCircle(edge + dir * 52, cy - 150 + i * 75, (i % 2 == 0 ? 66 : 58) + o, paint);
+                for (int i = 0; i < 4; i++) c.drawCircle(edge + dir * (150 + i * 110), cy - 175, (i % 2 == 0 ? 80 : 64) + o, paint);
+            }
+            paint.setColor(Color.rgb(227, 242, 253));   // 下面一点淡蓝
+            rect.set(l + 30, cy + 110, r - 20, cy + 170);
+            c.drawRoundRect(rect, 30, 30, paint);
+            // 云朵的笑脸：眯眯眼 + 小腮红
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(8);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setColor(Toon.OUTLINE);
+            for (int k = 0; k < 2; k++) {
+                float ex = edge + dir * (220 + k * 130);
+                rect.set(ex - 22, cy - 22, ex + 22, cy + 14);
+                c.drawArc(rect, 200, 140, false, paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.argb(200, 255, 205, 210));
+            c.drawCircle(edge + dir * 190, cy + 40, 22, paint);
+            c.drawCircle(edge + dir * 380, cy + 40, 22, paint);
+        }
+
         private void drawChoice(Canvas c, int i, float cx, float cy, float k, float rot, boolean good) {
             c.save();
             c.translate(cx, cy);
@@ -1134,9 +1396,9 @@ public class AbcActivity extends Activity {
                 paint.setStyle(Paint.Style.FILL);
             }
             text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(190);
-            text.setColor(mOff[i] ? Color.rgb(176, 190, 197) : good ? PAL[mCh[i] % 8] : Color.rgb(55, 71, 79));
-            c.drawText(LO[mCh[i]], 0, 62, text);
+            text.setTextSize(mode == MATCH ? 190 : 170);
+            text.setColor(mOff[i] ? Color.rgb(176, 190, 197) : good || mode != MATCH ? PAL[mCh[i] % 8] : Color.rgb(55, 71, 79));
+            c.drawText(mode == MATCH ? LO[mCh[i]] : UP[mCh[i]], 0, mode == MATCH ? 62 : 60, text);
             c.restore();
         }
 
@@ -1430,7 +1692,7 @@ public class AbcActivity extends Activity {
             float t = Math.max(0, cardT) * 0.38f;
             float cx = W / 2;
             if (state == TITLE) {
-                ui.beginCard(c, t, 1340, 720, 0xFFFB8C00);
+                ui.beginCard(c, t, 1540, 720, 0xFFFB8C00);
                 drawTitleCard(c, cx, H / 2 - 360);
                 ui.endCard(c);
             } else if (state == PAUSE) {
@@ -1473,8 +1735,9 @@ public class AbcActivity extends Activity {
                 text.setTextSize(86);
                 x += cw;
             }
-            ui.label(c, "⭐ " + stars, cx + 620, top + 82, 36, 0xFFFF9800, 0, Paint.Align.RIGHT);
-            for (int i = 0; i < 4; i++) tile(c, cx + (i - 1.5f) * 300, top + 360, tileK[i], i == sel, i);
+            ui.label(c, "⭐ " + stars, cx + 710, top + 82, 36, 0xFFFF9800, 0, Paint.Align.RIGHT);
+            // 7 种玩法排一行：图标块缩到 0.76，间距 214（总宽约 1475，卡片 1540 放得下）
+            for (int i = 0; i < NM; i++) tile(c, cx + (i - 3) * 214, top + 350, tileK[i] * 0.76f, i == sel, i);
             ui.center(c, "◀ ▶ 选一个　　OK 开始", cx, top + 590, 34, 0xFF6D5A63);
             if (baby) ui.hints(c, top + 655, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"), "👶 A～J");
             else ui.hints(c, top + 655, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"));
@@ -1499,7 +1762,7 @@ public class AbcActivity extends Activity {
                     c.drawText("A", -40, -10, text);
                     text.setColor(PAL[1]); text.setTextSize(90);
                     c.drawText("a", 42, -10, text);
-                    obj(c, 0, 0, 50, 36);
+                    obj(c, 0, 82, -100, 26);
                     break;
                 case MATCH:
                     paint.setColor(Toon.OUTLINE);
@@ -1522,6 +1785,28 @@ public class AbcActivity extends Activity {
                     drawMiniWagon(c, 190, 0, 1);
                     c.restore();
                     break;
+                case FIRST:
+                    obj(c, 0, -52, -48, 40);
+                    text.setTextSize(110); text.setColor(PAL[0]);
+                    c.drawText("A", 52, -8, text);
+                    break;
+                case SHADOW:
+                    c.save(); c.translate(-38, -10); c.skew(-0.2f, 0);
+                    text.setTextSize(120); text.setColor(Color.rgb(55, 46, 66));
+                    c.drawText("B", 0, 0, text);
+                    c.restore();
+                    text.setTextSize(84); text.setColor(PAL[4]);
+                    c.drawText("B", 60, -22, text);
+                    break;
+                case PEEK:
+                    c.save();
+                    rect.set(-120, -150, 120, -30);
+                    c.clipRect(rect);
+                    text.setTextSize(130); text.setColor(PAL[5]);
+                    c.drawText("C", 0, -2, text);
+                    c.restore();
+                    drawBush(c, 0, -26, 0.32f);
+                    break;
                 default:
                     for (int b = 0; b < 3; b++) {
                         float bx = -55 + b * 55, by = -30 + (b == 1 ? -35 : 10) + (float) Math.sin(time * 2 + b) * (on ? 6 : 0);
@@ -1532,9 +1817,9 @@ public class AbcActivity extends Activity {
                     }
                     break;
             }
-            text.setTextSize(38);
+            text.setTextSize(MODE_NAME[m].length() > 4 ? 38 : 42);
             text.setColor(Color.rgb(55, 71, 79));
-            c.drawText(MODE_NAME[m], 0, 100, text);
+            c.drawText(MODE_NAME[m], 0, 102, text);
             if (m != LEARN) {
                 for (int i = 0; i < 3; i++) ui.star(c, (i - 1) * 36, 130, 15, i < bestRating[m], 0);
             } else {

@@ -348,6 +348,19 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
             c.restore();
         }
         c.restore();
+        // 一排小圆点：一共几关、现在选的是第几关（关多了也看得到全部）
+        if (levelCount > 1) {
+            float gap = 26 * scale, dy = cy + 126 * scale, x0 = 800 - (levelCount - 1) * gap / 2;
+            for (int i = 0; i < levelCount; i++) {
+                float near = Math.max(0, 1 - Math.abs(i - lvShown));
+                float r = (6 + 4 * near) * scale;
+                boolean locked = i > unlocked;
+                paint.setColor(Toon.OUTLINE);
+                c.drawCircle(X(x0 + i * gap), Y(dy), (r + 2.5f) * s, paint);
+                paint.setColor(locked ? Color.rgb(190, 175, 170) : near > 0.5f ? Color.rgb(255, 202, 40) : accent());
+                c.drawCircle(X(x0 + i * gap), Y(dy), r * s, paint);
+            }
+        }
         ui.label(c, "◀", 360 - (lvNudge < 0 ? -lvNudge * 10 : 0), cy + 20, 56 * scale,
                 selLevel > 0 ? Ui.INK : Color.argb(50, 59, 42, 47), 0, Paint.Align.CENTER);
         ui.label(c, "▶", 1240 + (lvNudge > 0 ? lvNudge * 10 : 0), cy + 20, 56 * scale,
@@ -361,7 +374,7 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
             ui.beginCard(c, cardT * 0.4f, 1000, 640, accent);
             ui.title(c, gameTitle(), 800, 250, 76, titleCol);
             drawLevelPicker(c, 415, 1);
-            ui.center(c, "⭐ " + totalStars, 800, 582, 40, ink);
+            ui.center(c, "⭐ " + totalStars, 800, 594, 40, ink);
             ui.button(c, 800, 660, 300, 74, "OK 开始", 0xFF4CAF50, 0.5f + 0.5f * (float) Math.sin(time * 4));
             ui.hints(c, 740, mus, snd);
             ui.endCard(c);

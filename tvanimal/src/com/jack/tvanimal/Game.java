@@ -11,10 +11,13 @@ import android.graphics.RectF;
 import android.view.KeyEvent;
 
 /**
- * 动物朋友：6 个小关。
+ * 动物朋友：10 个小关。
  * 前 4 关「送回家」：用方向键带着小动物走，走到对的家（池塘 / 蓝天 / 森林 / 农场 / 草地 / 肉肉……）按 OK 放下。
- * 后 2 关「谁的影子」：黑黑的影子是谁？◀ ▶ 选一张图，OK 确定。
- * 放错了小动物会轻轻弹回来，连错两次对的家会亮起来。宝宝模式：每关 5 题，影子只有两个选项，只有 3 个关。
+ * 「谁的影子」「影子大挑战」：黑黑的影子是谁？◀ ▶ 选一张图，OK 确定。
+ * 「水果蔬菜影子」「家里东西影子」：同样猜影子，换成水果蔬菜和家里的东西。
+ * 「找影子」：反过来，中间是彩色的小动物，下面三个黑影子，选出它的影子。
+ * 「躲猫猫」：小动物躲在草丛 / 大树后面只露出一点点，猜猜是谁，猜对了它会蹦出来。
+ * 放错了小动物会轻轻弹回来，连错两次对的家会亮起来。宝宝模式：每关 5 题，选项只有两个，只有 5 个关。
  */
 final class Game extends Shell {
     private static final int ASK = 0, GOOD = 1, BACK = 2;
@@ -25,9 +28,13 @@ final class Game extends Shell {
     private final int[] list = new int[10], listZone = new int[10];
     private final int[] opt = new int[4];
     private final float[] oShake = new float[4], oFocus = new float[4];
+    private int kind, peekV;
+    private int[] pool, shape;
+    private final Bitmap[] optSil = new Bitmap[4];
+    private final Canvas[] optSilCanvas = new Canvas[4];
     private int lv, nH, n, qIndex, phase, qWrong, mistakes, cur, ansZone, over = -1, hitZone, nOpt, sel, selOld;
     private int[] homes;
-    private boolean shadow, hint;
+    private boolean shadow, items, hint;
     private float ax = HOME_X, ay = HOME_Y, vx, vy, face = 1, phaseT, popT = 9, cheerT = 9, hintK, sayT = 9, sayDur = 2, wob, scaleNow = 1, reveal, selShown;
     private String say = "";
     private Bitmap sil;
@@ -36,7 +43,7 @@ final class Game extends Shell {
     private final RectF dst = new RectF();
 
     Game(Context ctx) {
-        super(ctx, "animal", KidCare.baby() ? 3 : 6);
+        super(ctx, "animal", KidCare.baby() ? Data.BABY_LEVELS.length : Data.LV_NAME.length);
         ColorMatrix cm = new ColorMatrix(new float[]{0, 0, 0, 0, 52, 0, 0, 0, 0, 40, 0, 0, 0, 0, 84, 0, 0, 0, 1, 0});
         silPaint.setColorFilter(new ColorMatrixColorFilter(cm));
         silPaint.setFilterBitmap(true);
@@ -51,7 +58,9 @@ final class Game extends Shell {
 
     @Override
     void levelIcon(Canvas c, int i, float x, float y, float size, int a) {
-        Beasts.draw(c, Data.LV_ICON[real(i)], ui.X(x), ui.Y(y), size * s, time);
+        int r = real(i);
+        if (Data.LV_KIND[r] == Data.K_THING) Things.draw(c, Data.LV_ICON[r], ui.X(x), ui.Y(y), size * s);
+        else Beasts.draw(c, Data.LV_ICON[r], ui.X(x), ui.Y(y), size * s, time);
     }
 
     // ------------------------------------------------------------ 流程
@@ -59,7 +68,9 @@ final class Game extends Shell {
     @Override
     void startRound(int level) {
         lv = real(level);
-        shadow = lv >= 4;
+        kind = Data.LV_KIND[lv];
+        shadow = kind != Data.K_HOME;
+        items = kind == Data.K_THING;
         n = baby ? 5 : 8;
         qIndex = 0; mistakes = 0;
         if (!shadow) {
@@ -68,13 +79,21 @@ final class Game extends Shell {
             layoutZones();
             Data.pickZoned(lv, n, random, list, listZone);
         } else {
-            nOpt = baby ? 2 : lv == 4 ? 3 : 4;
+            nOpt = baby ? 2 : lv == 5 ? 4 : 3;
+            pool = Data.pool(lv);
+            shape = Data.shapes(lv);
             if (sil == null) { sil = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888); silCanvas = new Canvas(sil); }
-            Data.shadowList(n, random, list);
+            if (kind == Data.K_FIND && optSil[0] == null) {
+                for (int i = 0; i < 4; i++) { optSil[i] = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888); optSilCanvas[i] = new Canvas(optSil[i]); }
+            }
+            Data.shadowList(pool, n, random, list);
         }
         for (int i = 0; i < 4; i++) { zFocus[i] = zShake[i] = zBounce[i] = 0; oShake[i] = 0; oFocus[i] = 0; }
         beginQuestion();
-        say(shadow ? "黑黑的影子，是谁呢？" : "送小动物回家！", 3f);
+        if (kind == Data.K_HOME) say("送小动物回家！", 3f);
+        else if (kind == Data.K_SHADOW) say("黑黑的影子，是谁呢？", 3f);
+        else if (kind == Data.K_THING) say(lv == 6 ? "这是什么水果蔬菜的影子呀？" : "这是家里什么东西的影子呀？", 3f);
+        // 找影子、躲猫猫每题都在 beginQuestion 里说
     }
 
     private void layoutZones() {
@@ -94,18 +113,41 @@ final class Game extends Shell {
         ax = HOME_X; ay = HOME_Y; vx = vy = 0; scaleNow = 1;
         over = -1;
         if (shadow) {
-            ansZone = Data.options(cur, nOpt, random, opt);
+            ansZone = Data.options(cur, pool, shape, nOpt, random, opt);
             sel = nOpt / 2; selShown = sel;
             for (int i = 0; i < 4; i++) { oShake[i] = 0; }
-            Beasts.pose(cur, Toon.IDLE);
+            if (!items) Beasts.pose(cur, Toon.IDLE);
             sil.eraseColor(0);
-            Beasts.draw(silCanvas, cur, 150, 150, 270, 0);
+            drawItem(silCanvas, cur, 150, 150, 270, 0);
+            if (kind == Data.K_FIND) {
+                for (int i = 0; i < nOpt; i++) {
+                    Beasts.pose(opt[i], Toon.IDLE);
+                    optSil[i].eraseColor(0);
+                    Beasts.draw(optSilCanvas[i], opt[i], 150, 150, 270, 0);
+                }
+                say("哪个是" + Beasts.CN[cur] + "的影子？", 2.6f);
+            } else if (kind == Data.K_PEEK) {
+                peekV = Data.peekVariant(cur, baby, random);
+                say(peekV == Data.P_TOP ? "谁躲在草丛里呀？" : "谁躲在大树后面呀？", 2.6f);
+            } else if (qIndex > 0 && kind == Data.K_THING) {
+                say("这是什么的影子呀？", 2f);
+            } else if (qIndex > 0) {
+                say("这是谁的影子呀？", 2f);
+            }
         } else {
             ansZone = listZone[qIndex];
         }
     }
 
     private void say(String t, float d) { say = t; sayT = 0; sayDur = d; }
+
+    /** 题目里的东西：物品关画 Things，其余画动物。cx,cy,size 是屏幕像素。 */
+    private void drawItem(Canvas c, int id, float cx, float cy, float size, float t) {
+        if (items) Things.draw(c, id, cx, cy, size);
+        else Beasts.draw(c, id, cx, cy, size, t);
+    }
+
+    private String nameOf(int id) { return items ? Things.CN[id] : Beasts.CN[id]; }
 
     @Override int roundTotal() { return n; }
     @Override int roundDone() { return qIndex + (phase == GOOD ? 1 : 0); }
@@ -136,7 +178,7 @@ final class Game extends Shell {
         if (hint) hintK = Math.min(1, hintK + dt * 3);
         if (!hint && phase == ASK && qWrong >= (baby ? 1 : 2)) {
             hint = true; hintK = 0;
-            say(shadow ? "看看它的样子～" : "试试这个家！", 2.4f);
+            say(!shadow ? "试试这个家！" : kind == Data.K_PEEK ? "它多露出来一点啦～" : kind == Data.K_FIND ? "比比耳朵和尾巴～" : "看看它的样子～", 2.4f);
         }
         if (!shadow) {
             if (phase == ASK) {
@@ -162,9 +204,9 @@ final class Game extends Shell {
                 if (t >= 1) { phase = ASK; phaseT = 0; vx = vy = 0; }
             }
         } else if (phase == GOOD) {
-            reveal = Math.min(1, phaseT / 0.5f);
+            reveal = Math.min(1, phaseT / (kind == Data.K_PEEK ? 0.65f : 0.5f));
         }
-        if (phase == GOOD && phaseT > 1.5f) nextQuestion();
+        if (phase == GOOD && phaseT > (kind == Data.K_PEEK ? 1.9f : 1.5f)) nextQuestion();
     }
 
     private float bx0, by0;
@@ -240,12 +282,14 @@ final class Game extends Shell {
             ui.fx.burst(800, 400, 0xFFFFCA28, 18);
             ui.fx.burst(800, 400, 0xFFFFFFFF, 8, Ui.Fx.CONFETTI);
             sound(Sfx.RIGHT);
-            say("是" + Beasts.CN[cur] + "！", 1.6f);
+            if (kind == Data.K_FIND) say("对啦！是" + Beasts.CN[cur] + "的影子！", 1.6f);
+            else if (kind == Data.K_PEEK) say("是" + Beasts.CN[cur] + "！找到你啦！", 1.8f);
+            else say("是" + nameOf(cur) + "！", 1.6f);
         } else {
             oShake[sel] = 1;
             qWrong++; mistakes++;
             sound(Sfx.OOPS);
-            say("再看看～", 1.4f);
+            say(kind == Data.K_PEEK ? "再猜猜～" : kind == Data.K_FIND ? "再比比看～" : "再看看～", 1.4f);
         }
     }
 
@@ -254,10 +298,16 @@ final class Game extends Shell {
     @Override
     void drawScene(Canvas c) {
         if (state == TITLE) { drawTitleScene(c); return; }
-        boolean day = !shadow;
-        ui.sky(c, day ? 0xFFB3E5FC : 0xFFD1C4E9, day ? 0xFFE8F5E9 : 0xFFF3E5F5);
+        boolean day = !shadow || kind == Data.K_PEEK;
+        ui.sky(c, day ? 0xFFB3E5FC : kind == Data.K_FIND ? 0xFFFFE0B2 : 0xFFD1C4E9, day ? 0xFFE8F5E9 : kind == Data.K_FIND ? 0xFFFFF8E1 : 0xFFF3E5F5);
         ui.cloud(c, 700 + (time * 10) % 1900 - 300, 130, 190, 150);
-        if (shadow) { drawShadowScene(c); drawSay(c); return; }
+        if (shadow) {
+            if (kind == Data.K_FIND) drawFindScene(c);
+            else if (kind == Data.K_PEEK) drawPeekScene(c);
+            else drawShadowScene(c);
+            drawSay(c);
+            return;
+        }
         for (int i = 0; i < nH; i++) drawZone(c, i);
         // 小动物
         if (cur >= 0) {
@@ -300,7 +350,7 @@ final class Game extends Shell {
         paint.setColor(0xFFA5D6A7);
         rect.set(X(-100), Y(700), X(1700), Y(1100));
         c.drawOval(rect, paint);
-        int[] ids = {Beasts.CAT, Beasts.ELEPHANT, Beasts.BIRD, Beasts.PIG, Beasts.FISH};
+        int[] ids = {Beasts.CAT, Beasts.PANDA, Beasts.BIRD, Beasts.TIGER, Beasts.ELEPHANT};
         for (int i = 0; i < ids.length; i++) {
             float x = 200 + i * 300, y = 760 - Math.abs((float) Math.sin(time * 2.2f + i)) * 24;
             Beasts.draw(c, ids[i], X(x), Y(y - 90), 190 * s, time);
@@ -330,13 +380,22 @@ final class Game extends Shell {
         }
         if (reveal > 0) {
             float kk = Ui.outBack(reveal);
-            Beasts.draw(c, cur, X(cx), Y(cy), size * 0.9f * kk * s, time);
+            drawItem(c, cur, X(cx), Y(cy), size * 0.9f * kk * s, time);
         } else {
             // 问号
             float b = (float) Math.sin(time * 4) * 6;
             ui.label(c, "?", cx + 150, cy - 130 + b, 90, 0xFFFFFFFF, 0xFF7E57C2, Paint.Align.CENTER);
         }
-        // 选项
+        drawOptions(c);
+        if (phase == GOOD) {
+            if (items) ui.label(c, Things.CN[cur], 800, 630, 56, 0xFF6D4C41, Color.WHITE, Paint.Align.CENTER);
+            else ui.label(c, Beasts.EN[cur], 800, 630, 56, 0xFF6D4C41, Color.WHITE, Paint.Align.CENTER);
+        }
+        if (state == PLAY && qIndex == 0 && qWrong == 0 && phase == ASK) ui.hints(c, 880, "◀ ▶ 选一个", "OK 确定");
+    }
+
+    /** 下面一排选项卡片（猜影子、物品影子、找影子、躲猫猫共用）。 */
+    private void drawOptions(Canvas c) {
         float gap = nOpt == 2 ? 360 : nOpt == 3 ? 320 : 280;
         for (int i = 0; i < nOpt; i++) {
             float x = 800 + (i - (nOpt - 1) / 2f) * gap;
@@ -362,11 +421,194 @@ final class Game extends Shell {
                 rect.set(X(x - 112), Y(745 - 100), X(x + 112), Y(745 + 100));
                 c.drawRoundRect(rect, 40 * s, 40 * s, ui.stroke);
             }
-            Beasts.draw(c, opt[i], X(x), Y(745 - 6), 170 * s, time);
+            if (kind == Data.K_FIND) {
+                // 黑影子；答对时那张影子慢慢变成彩色的小动物
+                boolean win = phase == GOOD && opt[i] == cur;
+                float rv = win ? reveal : 0;
+                if (rv < 1) {
+                    silPaint.setAlpha((int) (255 * (1 - rv)));
+                    float sz = 190 * s;
+                    dst.set(X(x) - sz / 2, Y(745 - 6) - sz / 2, X(x) + sz / 2, Y(745 - 6) + sz / 2);
+                    c.drawBitmap(optSil[i], null, dst, silPaint);
+                }
+                if (rv > 0) Beasts.draw(c, opt[i], X(x), Y(745 - 6), 170 * Ui.outBack(rv) * s, time);
+            } else {
+                drawItem(c, opt[i], X(x), Y(745 - 6), 170 * s, time);
+            }
             c.restore();
         }
-        if (phase == GOOD) ui.label(c, Beasts.EN[cur], 800, 630, 56, 0xFF6D4C41, Color.WHITE, Paint.Align.CENTER);
-        if (state == PLAY && qIndex == 0 && qWrong == 0 && phase == ASK) ui.hints(c, 880, "◀ ▶ 选一个", "OK 确定");
+    }
+
+    // ---------- 找影子：中间彩色小动物，下面三个黑影子
+
+    private void drawFindScene(Canvas c) {
+        paint.setColor(0xFFFFE082);
+        rect.set(X(-100), Y(640), X(1700), Y(1100));
+        c.drawOval(rect, paint);
+        float cx = 800, cy = 390;
+        // 小台子
+        paint.setColor(Color.argb(60, 0, 0, 0));
+        rect.set(X(cx - 180), Y(cy + 160), X(cx + 180), Y(cy + 196));
+        c.drawOval(rect, paint);
+        float k = Ui.outBack(Ui.clamp(popT / 0.4f));
+        // 答对：挤压回弹地跳一下
+        float hop = 0, sx = 1, sy = 1;
+        if (phase == GOOD) {
+            float u = Ui.clamp(phaseT / 0.7f);
+            hop = (float) Math.sin(Math.PI * u) * 70;
+            float sq = (float) Math.sin(Math.PI * Ui.clamp(phaseT / 0.25f)) * (1 - u);
+            sx = 1 + 0.12f * sq; sy = 1 - 0.12f * sq;
+        }
+        c.save();
+        c.scale(sx * k, sy * k, X(cx), Y(cy + 160));
+        c.rotate((float) Math.sin(time * 2.4f) * 3, X(cx), Y(cy + 160));
+        Beasts.draw(c, cur, X(cx), Y(cy - hop), 320 * s, time);
+        c.restore();
+        ui.label(c, Beasts.CN[cur], cx, cy + 200 - (phase == GOOD ? 0 : 0), 50, Ui.INK, Color.WHITE, Paint.Align.CENTER);
+        drawOptions(c);
+        if (state == PLAY && qIndex == 0 && qWrong == 0 && phase == ASK) ui.hints(c, 880, "◀ ▶ 选影子", "OK 确定");
+    }
+
+    // ---------- 躲猫猫：草丛 / 大树后面只露出一点点
+
+    private void drawPeekScene(Canvas c) {
+        paint.setColor(0xFFA5D6A7);
+        rect.set(X(-100), Y(600), X(1700), Y(1100));
+        c.drawOval(rect, paint);
+        final float size = 360, base = 470;
+        float in = Ui.outBack(Ui.clamp(popT / 0.55f));      // 刚出题：从藏好的地方探出来
+        float ex = Ui.outCubic(hintK) * size * 0.14f;         // 提示：多露一点
+        float wig = (float) Math.sin(time * 2.2f) * 6;        // 一探一探的
+        float rv = phase == GOOD ? reveal : 0, jump = Ui.outBack(rv);
+        float hop = phase == GOOD ? (float) Math.sin(Math.PI * Ui.clamp(phaseT / 0.65f)) * 90 : 0;
+        float rustle = phase == GOOD ? (float) Math.sin(phaseT * 30) * 8 * (1 - Ui.clamp(phaseT / 0.8f)) : 0;
+        float ax, ay;
+        if (peekV == Data.P_TOP) {
+            float top = 430;
+            float y0 = base - 0.02f * size - ex + wig;
+            ax = 800;
+            ay = Ui.lerp(base + 0.55f * size, y0, in);
+            if (phase == GOOD) {
+                // 从草丛后面蹦到右边来
+                ax = Ui.lerp(800, 1330, jump);
+                ay = Ui.lerp(y0, base, Ui.outCubic(rv)) - hop * 1.6f;
+            }
+            c.save();
+            if (phase != GOOD) { rect.set(X(470), Y(-100), X(1130), Y(top + 40)); c.clipRect(rect); }
+            Beasts.draw(c, cur, X(ax), Y(ay), size * s, time);
+            c.restore();
+            drawBush(c, 460, top, 1140, 660, rustle);
+            if (phase == ASK) qMark(c, 1090, top - 70);
+        } else {
+            boolean head = peekV == Data.P_HEAD;
+            float tl = head ? 560 : 800, tr = head ? 800 : 1040;
+            float x0 = head ? tr - 0.08f * size + ex + wig : tl + 0.08f * size - ex - wig;
+            float hide = head ? tr - 0.55f * size : tl + 0.55f * size;
+            ax = Ui.lerp(hide, x0, in);
+            ay = base;
+            if (phase == GOOD) {
+                float out = head ? tr + 0.5f * size + 30 : tl - 0.5f * size - 30;
+                ax = Ui.lerp(x0, out, jump);
+                ay = base - hop;
+            }
+            c.save();
+            if (phase != GOOD) {
+                if (head) rect.set(X(tr - 40), Y(-100), X(1700), Y(1000));
+                else rect.set(X(-100), Y(-100), X(tl + 40), Y(1000));
+                c.clipRect(rect);
+            }
+            Beasts.draw(c, cur, X(ax), Y(ay), size * s, time);
+            c.restore();
+            drawTree(c, tl, tr, rustle);
+            if (phase == ASK) qMark(c, head ? tl - 70 : tr + 70, 300);
+        }
+        drawOptions(c);
+        if (state == PLAY && qIndex == 0 && qWrong == 0 && phase == ASK) ui.hints(c, 880, "◀ ▶ 猜是谁", "OK 确定");
+    }
+
+    private void qMark(Canvas c, float x, float y) {
+        float b = (float) Math.sin(time * 4) * 6;
+        ui.label(c, "?", x, y + b, 90, 0xFFFFFFFF, 0xFF43A047, Paint.Align.CENTER);
+    }
+
+    /** 带描边的圆（虚拟坐标）。 */
+    private void ring(Canvas c, float x, float y, float r, int col) {
+        paint.setColor(col);
+        c.drawCircle(X(x), Y(y), r * s, paint);
+    }
+
+    private void drawBush(Canvas c, float l, float top, float r, float bottom, float shake) {
+        c.save();
+        c.translate(shake * s, 0);
+        int nB = 7;
+        float step = (r - l - 100) / (nB - 1);
+        float o = 5;
+        // 先画一圈描边，再填色，连成一整团
+        for (int pass = 0; pass < 2; pass++) {
+            int col = pass == 0 ? Toon.OUTLINE : 0xFF4CAF50;
+            float g = pass == 0 ? o : 0;
+            for (int i = 0; i < nB; i++) {
+                float x = l + 50 + i * step, y = top + 34 + (i % 2) * 14;
+                ring(c, x, y, 62 + g, i % 2 == 0 ? col : (pass == 0 ? col : 0xFF43A047));
+            }
+            paint.setColor(col);
+            rect.set(X(l - g), Y(top + 40 - g), X(r + g), Y(bottom + g));
+            c.drawRoundRect(rect, 50 * s, 50 * s, paint);
+        }
+        paint.setColor(Color.argb(60, 0, 40, 0));
+        rect.set(X(l + 6), Y(bottom - 70), X(r - 6), Y(bottom - 4));
+        c.drawRoundRect(rect, 40 * s, 40 * s, paint);
+        for (int i = 0; i < nB; i += 2) {
+            float x = l + 50 + i * step;
+            paint.setColor(Color.argb(80, 255, 255, 255));
+            rect.set(X(x - 34), Y(top + 4), X(x + 4), Y(top + 22));
+            c.drawOval(rect, paint);
+        }
+        // 小花
+        for (int i = 0; i < 4; i++) {
+            float x = l + 110 + i * (r - l - 220) / 3, y = top + 110 + (i % 2) * 70;
+            ring(c, x, y, 13, 0xFFFFFFFF);
+            ring(c, x, y, 6, i % 2 == 0 ? 0xFFFFCA28 : 0xFFF06292);
+        }
+        c.restore();
+    }
+
+    private void drawTree(Canvas c, float tl, float tr, float shake) {
+        float cx = (tl + tr) / 2;
+        c.save();
+        c.translate(shake * s, 0);
+        // 树干
+        float o = 5 * s;
+        paint.setColor(Toon.OUTLINE);
+        rect.set(X(tl) - o, Y(200) - o, X(tr) + o, Y(650) + o);
+        c.drawRoundRect(rect, 40 * s, 40 * s, paint);
+        paint.setColor(0xFF8D6E63);
+        rect.set(X(tl), Y(200), X(tr), Y(650));
+        c.drawRoundRect(rect, 40 * s, 40 * s, paint);
+        paint.setColor(Color.argb(50, 0, 0, 0));
+        rect.set(X(tr - 60), Y(210), X(tr - 8), Y(640));
+        c.drawRoundRect(rect, 26 * s, 26 * s, paint);
+        ui.stroke.setStyle(Paint.Style.STROKE);
+        ui.stroke.setStrokeWidth(6 * s);
+        ui.stroke.setColor(0xFF6D4C41);
+        c.drawLine(X(cx - 50), Y(300), X(cx - 40), Y(380), ui.stroke);
+        c.drawLine(X(cx + 30), Y(440), X(cx + 44), Y(530), ui.stroke);
+        c.drawLine(X(cx - 20), Y(560), X(cx - 30), Y(610), ui.stroke);
+        rect.set(X(cx - 34), Y(470), X(cx + 6), Y(520));
+        c.drawOval(rect, ui.stroke);
+        // 树冠（在小动物头顶上面，不挡它）
+        float[] bx = {cx - 150, cx - 60, cx + 60, cx + 150, cx};
+        float[] by = {150, 100, 100, 150, 60};
+        float[] br = {90, 100, 100, 90, 100};
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < bx.length; i++) ring(c, bx[i], by[i], br[i] + (pass == 0 ? 5 : 0), pass == 0 ? Toon.OUTLINE : (i % 2 == 0 ? 0xFF43A047 : 0xFF4CAF50));
+        }
+        paint.setColor(Color.argb(80, 255, 255, 255));
+        rect.set(X(cx - 90), Y(30), X(cx - 30), Y(56));
+        c.drawOval(rect, paint);
+        ring(c, cx + 110, 130, 12, 0xFFE53935);
+        ring(c, cx - 120, 170, 12, 0xFFE53935);
+        c.restore();
     }
 
     // ---------- 家

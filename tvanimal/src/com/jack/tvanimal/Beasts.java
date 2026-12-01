@@ -5,17 +5,20 @@ import android.graphics.Color;
 import android.graphics.Path;
 
 /**
- * 26 种小动物：前 8 种用共享角色库 Critter，后 18 种用 Art 画的描边造型（都是代码画的，朝右）。
+ * 32 种小动物：前 8 种用共享角色库 Critter，后 24 种用 Art 画的描边造型（都是代码画的，朝右）。
  */
 final class Beasts {
     static final int CAT = 0, DOG = 1, RABBIT = 2, BEAR = 3, FOX = 4, MOUSE = 5, CHICK = 6, FROG = 7, FISH = 8, BIRD = 9,
             DUCK = 10, PIG = 11, COW = 12, SHEEP = 13, HORSE = 14, ELEPHANT = 15, GIRAFFE = 16, MONKEY = 17, LION = 18,
-            TURTLE = 19, SNAKE = 20, BUTTERFLY = 21, BEE = 22, WHALE = 23, PENGUIN = 24, OWL = 25;
-    static final int N = 26;
+            TURTLE = 19, SNAKE = 20, BUTTERFLY = 21, BEE = 22, WHALE = 23, PENGUIN = 24, OWL = 25,
+            PANDA = 26, TIGER = 27, ZEBRA = 28, HIPPO = 29, CROC = 30, HEDGEHOG = 31;
+    static final int N = 32;
     static final String[] CN = {"小猫", "小狗", "兔子", "小熊", "狐狸", "老鼠", "小鸡", "青蛙", "小鱼", "小鸟", "鸭子", "小猪", "奶牛",
-            "绵羊", "马", "大象", "长颈鹿", "猴子", "狮子", "乌龟", "蛇", "蝴蝶", "蜜蜂", "鲸鱼", "企鹅", "猫头鹰"};
+            "绵羊", "马", "大象", "长颈鹿", "猴子", "狮子", "乌龟", "蛇", "蝴蝶", "蜜蜂", "鲸鱼", "企鹅", "猫头鹰",
+            "熊猫", "老虎", "斑马", "河马", "鳄鱼", "刺猬"};
     static final String[] EN = {"cat", "dog", "rabbit", "bear", "fox", "mouse", "chick", "frog", "fish", "bird", "duck", "pig", "cow",
-            "sheep", "horse", "elephant", "giraffe", "monkey", "lion", "turtle", "snake", "butterfly", "bee", "whale", "penguin", "owl"};
+            "sheep", "horse", "elephant", "giraffe", "monkey", "lion", "turtle", "snake", "butterfly", "bee", "whale", "penguin", "owl",
+            "panda", "tiger", "zebra", "hippo", "crocodile", "hedgehog"};
 
     private static final Critter[] CR = new Critter[8];
     private static final Path clip = new Path();
@@ -68,6 +71,12 @@ final class Beasts {
             case BEE: bee(c, t); break;
             case WHALE: whale(c, t); break;
             case PENGUIN: penguin(c, t); break;
+            case PANDA: panda(c, t); break;
+            case TIGER: tiger(c, t); break;
+            case ZEBRA: zebra(c, t); break;
+            case HIPPO: hippo(c, t); break;
+            case CROC: croc(c, t); break;
+            case HEDGEHOG: hedgehog(c, t); break;
             default: owl(c, t); break;
         }
         Art.end(c);
@@ -411,5 +420,283 @@ final class Beasts {
         Art.fc(c, -18, -30, 4, Color.WHITE);
         Art.fc(c, 26, -30, 4, Color.WHITE);
         Art.tri(c, -8, -10, 8, -10, 0, 8, 0xFFFFA726);
+    }
+
+    // ---------------------------------------------------------------- 新朋友：熊猫、老虎、斑马、河马、鳄鱼、刺猬
+
+    /** 把 P 当裁剪区，后面画的东西只留在 P 里面；用完调 c.restore()。 */
+    private static void clipToP(Canvas c) {
+        c.save();
+        clip.set(Art.P);
+        c.clipPath(clip);
+    }
+
+    /** 只描 P 的边（给裁剪过的花纹补一圈描边）。 */
+    private static void outlineP(Canvas c) {
+        Art.F.setStyle(android.graphics.Paint.Style.STROKE);
+        Art.F.setStrokeWidth(Art.OL);
+        Art.F.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+        Art.F.setColor(Art.INK);
+        c.drawPath(Art.P, Art.F);
+        Art.F.setStyle(android.graphics.Paint.Style.FILL);
+    }
+
+    private static void ovalP(float l, float t, float r, float b) {
+        Art.P.reset();
+        Art.R.set(l, t, r, b);
+        Art.P.addOval(Art.R, Path.Direction.CW);
+    }
+
+    private static void panda(Canvas c, float t) {
+        final int W = 0xFFFAFAFA, K = 0xFF263238;
+        float bob = sn(t, 2.2f, 2);
+        // 黑黑的四条腿
+        Art.ln(c, -54, 34, -54, 74, 22, K);
+        Art.ln(c, -22, 34, -22, 74, 22, K);
+        Art.ln(c, 22, 34, 24, 74, 22, K);
+        Art.ln(c, 50, 34, 52, 74, 22, K);
+        Art.circ(c, -86, -8, 11, W);
+        // 白白胖胖的身子，肩膀一圈黑
+        Art.oval(c, -90, -40, 62, 52, W);
+        ovalP(-90, -40, 62, 52);
+        clipToP(c);
+        Art.fr(c, 4, -50, 40, 60, 0, K);
+        c.restore();
+        outlineP(c);
+        // 头：黑耳朵、黑眼圈
+        c.save();
+        c.translate(0, bob);
+        Art.circ(c, 32, -78, 16, K);
+        Art.circ(c, 80, -72, 15, K);
+        Art.circ(c, 58, -38, 44, W);
+        c.save(); c.rotate(-28, 42, -44);
+        Art.fo(c, 30, -58, 54, -32, K);
+        c.restore();
+        c.save(); c.rotate(24, 78, -44);
+        Art.fo(c, 68, -58, 90, -32, K);
+        c.restore();
+        Art.fc(c, 44, -44, 5.5f, Color.WHITE);
+        Art.fc(c, 45, -44, 3, Art.INK);
+        Art.fc(c, 78, -44, 5.5f, Color.WHITE);
+        Art.fc(c, 79, -44, 3, Art.INK);
+        Art.fo(c, 54, -28, 72, -18, K);
+        Art.arc(c, 52, -24, 64, -10, 20, 140, 3.5f, Art.INK);
+        Art.arc(c, 62, -24, 74, -10, 20, 140, 3.5f, Art.INK);
+        Art.cheek(c, 30, -22, 8);
+        Art.cheek(c, 88, -22, 7);
+        c.restore();
+        // 抱着一根小竹子
+        float sw = sn(t, 2.4f, 3);
+        Art.ln(c, 82, 40, 96 + sw, -6, 8, 0xFF8BC34A);
+        Art.thin(c, 86, 26, 92, 26, 3, 0xFF558B2F);
+        Art.leaf(c, 94 + sw, -2, 74 + sw, -18, 7, 0xFF66BB6A);
+        Art.circ(c, 76, 30, 11, K);
+    }
+
+    private static void tiger(Canvas c, float t) {
+        final int O = 0xFFFFA040, K = 0xFF3E2723, CR = 0xFFFFF3E0;
+        // 长尾巴往上翘，尾巴尖是黑的
+        Art.P.reset(); Art.P.moveTo(-78, -4); Art.P.cubicTo(-110, -14, -104, -60 + sn(t, 3, 5), -86, -78);
+        Art.strokeP(c, 10, O);
+        Art.fc(c, -86, -78, 6, K);
+        Art.thin(c, -104, -40, -94, -36, 5, K);
+        Art.thin(c, -100, -58, -90, -56, 5, K);
+        Art.ln(c, -60, 30, -60, 78, 16, O);
+        Art.ln(c, -32, 30, -32, 78, 16, O);
+        Art.ln(c, 4, 30, 4, 78, 16, O);
+        Art.ln(c, 28, 30, 28, 78, 16, O);
+        Art.oval(c, -86, -34, 40, 46, O);
+        // 身上的条纹（裁在身子里）
+        ovalP(-86, -34, 40, 46);
+        clipToP(c);
+        Art.fo(c, -66, 18, 30, 52, CR);
+        for (int i = 0; i < 5; i++) {
+            float x = -68 + i * 22;
+            Art.P.reset(); Art.P.moveTo(x - 5, -40); Art.P.lineTo(x + 6, -40); Art.P.lineTo(x + 2, -2); Art.P.close();
+            Art.F.setColor(K); c.drawPath(Art.P, Art.F);
+        }
+        c.restore();
+        ovalP(-86, -34, 40, 46);
+        outlineP(c);
+        // 头
+        Art.circ(c, 14, -70, 13, O);
+        Art.circ(c, 66, -70, 13, O);
+        Art.fc(c, 14, -70, 6, CR);
+        Art.fc(c, 66, -70, 6, CR);
+        Art.circ(c, 40, -34, 42, O);
+        Art.thin(c, 40, -74, 40, -60, 6, K);
+        Art.thin(c, 28, -72, 30, -60, 5, K);
+        Art.thin(c, 52, -72, 50, -60, 5, K);
+        Art.thin(c, 0, -38, 12, -34, 5, K);
+        Art.thin(c, 0, -26, 12, -26, 5, K);
+        Art.thin(c, 80, -38, 68, -34, 5, K);
+        Art.thin(c, 80, -26, 68, -26, 5, K);
+        Art.fo(c, 20, -28, 60, -2, CR);
+        Art.eye(c, 26, -44, 7);
+        Art.eye(c, 54, -44, 7);
+        Art.tri(c, 34, -26, 46, -26, 40, -18, 0xFFF06292);
+        Art.arc(c, 28, -20, 40, -6, 20, 140, 3.5f, Art.INK);
+        Art.arc(c, 40, -20, 52, -6, 20, 140, 3.5f, Art.INK);
+    }
+
+    private static void zebra(Canvas c, float t) {
+        final int W = 0xFFFAFAFA, K = 0xFF263238;
+        c.translate(-4, 10); c.scale(0.9f, 0.9f);
+        // 短尾巴 + 一撮黑毛
+        Art.ln(c, -80, -16, -92, 22 + sn(t, 3, 3), 6, W);
+        Art.oval(c, -100, 18 + sn(t, 3, 3), -84, 44 + sn(t, 3, 3), K);
+        Art.ln(c, -56, 36, -56, 82, 13, W);
+        Art.ln(c, -26, 36, -26, 82, 13, W);
+        Art.ln(c, 28, 36, 28, 82, 13, W);
+        Art.ln(c, 54, 36, 54, 82, 13, W);
+        for (int i = 0; i < 4; i++) {
+            float x = i == 0 ? -56 : i == 1 ? -26 : i == 2 ? 28 : 54;
+            Art.thin(c, x - 6, 52, x + 6, 50, 4, K);
+            Art.thin(c, x - 6, 66, x + 6, 64, 4, K);
+            Art.thin(c, x, 84, x, 80, 13, K);
+        }
+        Art.oval(c, -80, -32, 68, 48, W);
+        ovalP(-80, -32, 68, 48);
+        clipToP(c);
+        for (int i = 0; i < 8; i++) {
+            float x = -70 + i * 18;
+            Art.P.reset(); Art.P.moveTo(x - 4, -40); Art.P.lineTo(x + 5, -40); Art.P.lineTo(x - 2, 30); Art.P.close();
+            Art.F.setColor(K); c.drawPath(Art.P, Art.F);
+        }
+        c.restore();
+        ovalP(-80, -32, 68, 48);
+        outlineP(c);
+        // 脖子（带横条纹）
+        Art.quad(c, 30, -20, 52, -78, 84, -68, 66, -2, W);
+        clipToP(c);
+        for (int i = 0; i < 4; i++) Art.thin(c, 30, -16 - i * 16, 90, -26 - i * 16, 7, K);
+        c.restore();
+        outlineP(c);
+        // 竖起来的黑鬃毛（锯齿）
+        Art.P.reset();
+        Art.P.moveTo(30, -18);
+        for (int i = 0; i <= 6; i++) {
+            float u = i / 6f;
+            float bx = 30 + 22 * u, by = -18 - 62 * u;
+            Art.P.lineTo(bx - 14, by - 4);
+            Art.P.lineTo(bx + 3 * (1 - u) + 2, by - 9);
+        }
+        Art.P.lineTo(58, -82);
+        Art.P.close();
+        Art.fillP(c, K);
+        // 头
+        c.save(); c.rotate(22, 70, -76);
+        Art.oval(c, 52, -102, 106, -62, W);
+        Art.fo(c, 88, -98, 108, -66, K);
+        Art.thin(c, 62, -98, 66, -66, 5, K);
+        Art.thin(c, 74, -100, 78, -64, 5, K);
+        c.restore();
+        c.save(); c.rotate(-12, 58, -96);
+        Art.oval(c, 50, -116, 64, -90, W);
+        Art.fo(c, 54, -110, 60, -96, 0xFF90A4AE);
+        c.restore();
+        Art.eye(c, 76, -84, 7);
+        Art.fo(c, 96, -72, 102, -64, Color.WHITE);
+    }
+
+    private static void hippo(Canvas c, float t) {
+        final int B = 0xFFB39DDB, BD = 0xFF9575CD, BL = 0xFFD1C4E9;
+        float chew = sn(t, 2.5f, 2);
+        Art.ln(c, -58, 40, -58, 74, 24, BD);
+        Art.ln(c, -24, 40, -24, 74, 24, BD);
+        Art.ln(c, 14, 40, 14, 74, 24, BD);
+        Art.ln(c, 42, 40, 42, 74, 24, BD);
+        Art.ln(c, -88, -6, -98, 10 + sn(t, 4, 3), 5, BD);
+        Art.oval(c, -94, -46, 52, 56, B);
+        Art.fo(c, -70, 20, 30, 50, BL);
+        // 大脑袋：小耳朵、凸起的眼睛、宽宽的嘴巴
+        Art.circ(c, 26, -66, 10, BD);
+        Art.fc(c, 26, -66, 5, 0xFFF8BBD0);
+        Art.oval(c, 10, -62, 76, 14, B);
+        Art.rr(c, 36, -40 + chew * 0.3f, 100, 26 + chew, 30, B);
+        Art.fo(c, 46, -16, 94, 20 + chew, BL);
+        Art.circ(c, 44, -58, 13, B);
+        Art.eye(c, 46, -60, 7);
+        Art.fo(c, 78, -30, 85, -21, Art.INK);
+        Art.fo(c, 90, -30, 97, -21, Art.INK);
+        Art.arc(c, 52, -4, 98, 16 + chew, 30, 120, 4, Art.INK);
+        Art.rr(c, 84, 12 + chew * 0.5f, 92, 24 + chew * 0.5f, 3, Color.WHITE);
+        Art.cheek(c, 50, -6, 9);
+    }
+
+    private static void croc(Canvas c, float t) {
+        final int G = 0xFF66BB6A, GD = 0xFF388E3C, GL = 0xFFC5E1A5;
+        float w = sn(t, 3, 6);
+        // 后面的腿
+        Art.ln(c, -46, 18, -52, 46, 14, GD);
+        Art.ln(c, 12, 18, 8, 46, 14, GD);
+        // 背上的尖尖（先画，底部会被身子盖住）
+        for (int i = 0; i < 9; i++) {
+            float x = -88 + i * 14;
+            float y = x < -40 ? -2 + (x + 40) * -0.25f + w * (-40 - x) / 50f : -16 - (float) Math.sqrt(Math.max(0, 1 - ((x + 8) / 50f) * ((x + 8) / 50f))) * 6;
+            Art.tri(c, x - 7, y + 8, x, y - 9, x + 7, y + 8, GD);
+        }
+        // 长尾巴
+        Art.P.reset(); Art.P.moveTo(-40, -14);
+        Art.P.quadTo(-80, -10 + w * 0.5f, -102, 12 + w);
+        Art.P.quadTo(-76, 26, -40, 26);
+        Art.P.close();
+        Art.fillP(c, G);
+        Art.oval(c, -58, -22, 42, 32, G);
+        Art.fo(c, -44, 12, 30, 30, GL);
+        // 前腿
+        Art.ln(c, -30, 22, -34, 50, 14, G);
+        Art.ln(c, 26, 22, 28, 50, 14, G);
+        // 长长的嘴，一排小白牙
+        c.save(); c.rotate(4 + sn(t, 2, 3), 28, 4);
+        Art.rr(c, 22, 0, 96, 16, 8, GL);
+        c.restore();
+        Art.rr(c, 18, -20, 100, 3, 11, G);
+        for (int i = 0; i < 5; i++) {
+            float x = 40 + i * 11;
+            Art.P.reset(); Art.P.moveTo(x, 1); Art.P.lineTo(x + 4.5f, 12); Art.P.lineTo(x + 9, 1); Art.P.close();
+            Art.F.setColor(Color.WHITE); c.drawPath(Art.P, Art.F);
+            Art.F.setStyle(android.graphics.Paint.Style.STROKE); Art.F.setStrokeWidth(2); Art.F.setColor(Art.INK);
+            c.drawPath(Art.P, Art.F);
+            Art.F.setStyle(android.graphics.Paint.Style.FILL);
+        }
+        Art.fc(c, 92, -14, 3, Art.INK);
+        Art.circ(c, 38, -26, 13, G);
+        Art.eye(c, 40, -28, 7);
+        Art.fc(c, 60, -12, 3, GD);
+        Art.fc(c, 72, -10, 3, GD);
+    }
+
+    private static void hedgehog(Canvas c, float t) {
+        final int SP = 0xFF6D4C41, BR = 0xFF8D6E63, CR = 0xFFFFE0B2;
+        float br = 1 + sn(t, 3, 0.025f);
+        Art.ln(c, -40, 46, -40, 62, 10, 0xFF5D4037);
+        Art.ln(c, 14, 46, 14, 62, 10, 0xFF5D4037);
+        // 一圈刺：锯齿形的大半圆
+        float cx = -18, cy = 22;
+        Art.P.reset();
+        Art.P.moveTo(-92, 50);
+        int n = 17;
+        for (int k = 0; k <= n; k++) {
+            double a = Math.PI + Math.PI * 1.05 * k / n;
+            float rad = (k % 2 == 0 ? 60 : 84) * br;
+            Art.P.lineTo(cx + (float) Math.cos(a) * rad * 1.12f, cy + (float) Math.sin(a) * rad);
+        }
+        Art.P.lineTo(48, 40);
+        Art.P.close();
+        Art.fillP(c, SP);
+        Art.oval(c, -80, -26, 34, 50, BR);
+        for (int k = 0; k < 6; k++) {
+            float x = -64 + k * 17;
+            Art.thin(c, x, -10 + (k % 2) * 10, x + 9, -22 + (k % 2) * 10, 4, SP);
+        }
+        // 尖尖的小脸朝右
+        Art.circ(c, 22, -6, 10, CR);
+        Art.P.reset(); Art.P.moveTo(6, -14); Art.P.quadTo(64, -12, 90, 18); Art.P.quadTo(60, 46, 4, 48); Art.P.close();
+        Art.fillP(c, CR);
+        Art.fc(c, 90, 18, 7, Art.INK);
+        Art.eye(c, 50, 8, 7);
+        Art.cheek(c, 52, 26, 8);
+        Art.arc(c, 62, 22, 80, 36, 30, 120, 3.5f, Art.INK);
     }
 }

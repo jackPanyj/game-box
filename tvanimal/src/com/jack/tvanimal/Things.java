@@ -18,6 +18,15 @@ final class Things {
             EYE = 42, EAR = 43, NOSE = 44, MOUTH = 45, HAND = 46, FOOT = 47, HEAD = 48, HAIR = 49, TOOTH = 50, LEG = 51, ARM = 52,
             BED = 53, CHAIR = 54, TABLE = 55, DOOR = 56, WINDOW = 57, LAMP = 58, CUP = 59, BOOK = 60, CLOCK = 61, SOFA = 62, BOWL = 63, KEY = 64;
     static final int N = 65;
+    /** 中文名（出题、夸奖时用）。 */
+    static final String[] CN = {
+            "苹果", "香蕉", "橙子", "葡萄", "草莓", "西瓜", "梨", "樱桃", "柠檬", "桃子", "菠萝",
+            "胡萝卜", "西兰花", "黄瓜", "茄子", "南瓜", "蘑菇", "白菜", "洋葱",
+            "鸡蛋", "牛奶", "奶酪", "鱼", "鸡腿", "牛排", "虾", "酸奶",
+            "米饭", "面条", "面包", "饺子", "包子", "玉米",
+            "糖果", "棒棒糖", "蛋糕", "冰淇淋", "甜甜圈", "巧克力", "饼干", "汽水", "薯片",
+            "眼睛", "耳朵", "鼻子", "嘴巴", "手", "脚", "头", "头发", "牙齿", "腿", "胳膊",
+            "床", "椅子", "桌子", "门", "窗户", "台灯", "杯子", "书", "钟", "沙发", "碗", "钥匙"};
 
     private static final int RED = 0xFFEF5350, GREEN = 0xFF66BB6A, GREEN_D = 0xFF388E3C, BROWN = 0xFF8D6E63, BROWN_D = 0xFF5D4037,
             YELLOW = 0xFFFFD54F, ORANGE_C = 0xFFFFA726, SKIN = 0xFFFFCCA0, SKIN_D = 0xFFF0A88A, WHITE = Color.WHITE, PINK = 0xFFF48FB1, BLUE = 0xFF42A5F5;
