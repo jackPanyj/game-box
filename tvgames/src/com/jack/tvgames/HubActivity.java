@@ -430,7 +430,7 @@ public class HubActivity extends Activity {
             float tx = Math.max(0, Math.min(Math.max(0, rowW - view), col * (CW + GAP) + CW / 2 - view / 2));
             sx[row] += (tx - sx[row]) * Math.min(1, dt * 9);
             float total = rows.length * ROWH, viewH = BOTTOM - TOP;
-            float ty = Math.max(0, Math.min(Math.max(0, total - viewH), row * ROWH + ROWH / 2 - viewH / 2));
+            float ty = Math.max(0, Math.min(Math.max(0, total - viewH + OFF - 46), row * ROWH + ROWH / 2 - viewH / 2));
             sy += (ty - sy) * Math.min(1, dt * 9);
             for (int r = 0; r < rows.length; r++)
                 for (int c = 0; c < rows[r].length; c++) {
@@ -458,7 +458,8 @@ public class HubActivity extends Activity {
 
         private static final float GAP = 28, CW = 232, CH = 130, ROWH = 252, LEFT = 70, TOP = 138, BOTTOM = 830;
         private float cardX(int r, int c) { return LEFT + c * (CW + GAP) - sx[r]; }
-        private float cardY(int r) { return TOP + 46 + r * ROWH - sy; }
+        private static final float OFF = 70;   // 卡片区顶到第一行卡片的距离，留出分类标题（34 号字）的位置，别被裁剪框切掉
+        private float cardY(int r) { return TOP + OFF + r * ROWH - sy; }
 
         @Override
         protected void onDraw(Canvas c) {
@@ -506,7 +507,8 @@ public class HubActivity extends Activity {
                 if (cardY(r) > BOTTOM + 40 || cardY(r) + CH < TOP - 60) continue;
                 text.setTextAlign(Paint.Align.LEFT);
                 text.setTextSize(34 * s);
-                text.setColor(Color.argb((int) ((r == row ? 255 : 150) * head), 255, 255, 255));
+                float edge = Math.max(0, Math.min(1, (cardY(r) - 30 - 34 - TOP + 12) / 18));   // 滚到上沿时渐隐，不被切成半截
+                text.setColor(Color.argb((int) ((r == row ? 255 : 150) * head * edge), 255, 255, 255));
                 c.drawText(rowNames[r] + "  " + rows[r].length, X(LEFT), Y(cardY(r) - 30), text);
                 float rowW = rows[r].length * (CW + GAP) - GAP;   // 两边还有没露出来的卡片：画个小箭头
                 text.setTextSize(40 * s);
