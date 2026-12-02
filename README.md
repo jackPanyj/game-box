@@ -1,76 +1,78 @@
-# 电视小游戏合集
+# TV Mini Games
 
-给家里小朋友在安卓电视上玩的64 个小游戏。全部用 Canvas 手绘：图案、音效、背景音乐都由代码生成，没有图片和音频素材，每个游戏的安装包只有二三十 KB。界面是中文，用遥控器或手柄操作，动画都带缓动效果。
+English | [简体中文](README.zh-CN.md)
 
-## 手机当手柄
+64 small games for kids, made for Android TV. Everything is drawn with Canvas, and all graphics, sound effects and background music are generated in code. There are no image or audio assets, so each game's APK is only 20–30 KB. The in-game text is in Chinese. You play with the TV remote or a gamepad, and every animation is eased.
 
-手机和电视连同一个 Wi-Fi，在游戏盒子顶部选「📱 手机手柄」按 OK，用手机扫二维码（或在浏览器输入网址），就是一个手柄：方向键、OK、返回，所有游戏都能用，不用装 App。
+## Phone as a gamepad
 
-## 归档的游戏
+Put the phone on the same Wi-Fi as the TV. At the top of the game box, pick "📱 手机手柄" (phone gamepad) and press OK. Scan the QR code with the phone, or type the URL shown into a browser. The phone becomes a gamepad with a D-pad, OK and Back, and it works in every game. No app to install. A tablet such as an iPad works the same way.
 
-2026-11-29 精简：59 个玩法重复、不太适合或太难的游戏挪进了 `archive/`，不再编译、不在盒子里显示，代码保留。想恢复就 `git mv archive/tv<id> .`，再把它加回 `tvgames` 的游戏列表。
+## Archived games
 
-## 游戏盒子
+On 2026-11-29 the collection was trimmed: 59 games that repeated other games, didn't suit kids or were too hard were moved to `archive/`. They are no longer built and don't appear in the game box, but their code is kept. To bring one back, run `git mv archive/tv<id> .` and add it back to the game list in `tvgames`.
 
-`tvgames`（小游戏）是唯一会出现在电视桌面上的入口。其他 64 个游戏都不在桌面上显示，从盒子里分 9 类进入：
+## Game box
 
-| 分类 | 数量 | 游戏 |
+`tvgames` (小游戏) is the only entry shown on the TV home screen. The other 64 games are hidden from the launcher and are opened from the box, grouped into 9 categories:
+
+| Category | Count | Games |
 | --- | --- | --- |
-| 🏃 跑跳冒险 | 7 | 小恐龙快跑 `tvdino`、跳跳冒险 `tvhop`、雪球小勇士 `tvsnow`、扑扑小鸟 `tvflap`、三道快跑 `tvlane`、小鸭过马路 `tvcross`、迷宫吃豆豆 `tvmaze` |
-| 👫 两个人玩 | 11 | 新做的抢答小擂台 `tvquiz`、拔萝卜比赛 `tvcarrot`，以及能两人一起玩的点球大战、投篮高手、打地鼠、跳跳冒险、泡泡突击队、雪球小勇士、小坦克保卫战、五子棋、飞行棋（这几个在各自分类里也有） |
-| 🎯 瞄准射击 | 7 | 泡泡突击队 `tvrungun`、星空战机 `tvshooter`、小坦克保卫战 `tvtank`、花园保卫战 `tvgarden`、打地鼠 `tvmole`、点球大战 `tvpenalty`、投篮高手 `tvhoop` |
-| 🧩 消除益智 | 4 | 消消乐 `tvmatch`、泡泡射击 `tvbubble`、落方块 `tvblocks`、贪吃蛇 `tvsnake` |
-| 🧠 动脑解谜 | 7 | 滚滚球闯关 `tvroll`、小机器人编程 `tvrobot`、七巧板 `tvtangram`、一笔画 `tvoneline`、颜色排排队 `tvsort`、跟我学 `tvsimon`、记忆翻牌 `tvmemory` |
-| ♟ 棋牌 | 2 | 五子棋 `tvgomoku`、飞行棋 `tvludo` |
-| 🏡 经营养成 | 5 | 我的小宠物 `tvpet`、开心小农场 `tvfarm`、小小餐厅 `tvcafe`、蛋糕小屋 `tvbakery`、梦幻水族箱 `tvaquarium` |
-| 📚 学习启蒙 | 25 | 口算小达人 `tvmath`、数一数 `tvcount`、认识时钟 `tvclock`、认字卡片 `tvhanzi`、字母乐园 `tvabc`、形状颜色 `tvshapes`、找不同 `tvdiff`、拼拼图 `tvjigsaw`、拼音拼读 `tvpinyin`、笔画笔顺 `tvstroke`、古诗填空 `tvpoem`、乘法口诀 `tvtimes`、凑十和加减 `tvten`、单词乐园 `tvword`、动物朋友 `tvanimal`、交通工具 `tvvehicle`、四季天气 `tvseason`、认识身体 `tvbody`、认识钱币 `tvcoin`、日历星期 `tvcalendar`、安全小卫士 `tvsafe`、认识音符 `tvnote`、认识国旗 `tvflag`、太阳系 `tvspace`、成语小课堂 `tvidiom` |
-| 🎵 音乐和创意 | 5 | 小熊换装 `tvdressup`、我的小房间 `tvroom`、小小钢琴 `tvpiano`、架子鼓 `tvdrum`、放烟花 `tvfirework` |
+| 🏃 Run & jump | 7 | Dino run `tvdino`, Hop adventure `tvhop`, Snowball hero `tvsnow`, Flappy bird `tvflap`, Three-lane runner `tvlane`, Duck crossing `tvcross`, Maze muncher `tvmaze` |
+| 👫 Two players | 11 | The new Quiz arena `tvquiz` and Carrot pulling race `tvcarrot`, plus the two-player modes of penalty kicks, basketball, whack-a-mole, hop adventure, bubble squad, snowball hero, tank defense, gomoku and ludo (these also appear in their own categories) |
+| 🎯 Aim & shoot | 7 | Bubble squad `tvrungun`, Star fighter `tvshooter`, Tank defense `tvtank`, Garden defense `tvgarden`, Whack-a-mole `tvmole`, Penalty kicks `tvpenalty`, Basketball `tvhoop` |
+| 🧩 Match & puzzle | 4 | Match three `tvmatch`, Bubble shooter `tvbubble`, Falling blocks `tvblocks`, Snake `tvsnake` |
+| 🧠 Brain teasers | 7 | Rolling ball `tvroll`, Robot coding `tvrobot`, Tangram `tvtangram`, One-stroke drawing `tvoneline`, Color sort `tvsort`, Simon says `tvsimon`, Memory cards `tvmemory` |
+| ♟ Board games | 2 | Gomoku `tvgomoku`, Ludo `tvludo` |
+| 🏡 Simulation | 5 | My pet `tvpet`, Happy farm `tvfarm`, Little café `tvcafe`, Cake shop `tvbakery`, Dream aquarium `tvaquarium` |
+| 📚 Learning | 25 | Mental math `tvmath`, Counting `tvcount`, Telling time `tvclock`, Chinese characters `tvhanzi`, Alphabet park `tvabc`, Shapes & colors `tvshapes`, Spot the difference `tvdiff`, Jigsaw `tvjigsaw`, Pinyin `tvpinyin`, Stroke order `tvstroke`, Poem fill-in `tvpoem`, Times tables `tvtimes`, Make ten `tvten`, Word park `tvword`, Animal friends `tvanimal`, Vehicles `tvvehicle`, Seasons & weather `tvseason`, My body `tvbody`, Coins `tvcoin`, Calendar `tvcalendar`, Safety guard `tvsafe`, Music notes `tvnote`, Flags `tvflag`, Solar system `tvspace`, Idioms `tvidiom` |
+| 🎵 Music & creativity | 5 | Bear dress-up `tvdressup`, My room `tvroom`, Little piano `tvpiano`, Drum kit `tvdrum`, Fireworks `tvfirework` |
 
-## 操作约定
+## Controls
 
-- 方向键移动，OK 确认或动作。
-- 返回键：游戏中打开暂停菜单，在菜单里再按一次就退出。
-- 菜单里按 ▲ 开关音乐，按 ▼ 开关音效。
-- 手柄的十字键和左摇杆当方向键用，A 等于 OK，B 和 Start 等于返回。
-- 最高分、关卡进度、涂色作品都保存在本机。
+- Arrow keys move. OK confirms or does the main action.
+- Back opens the pause menu during a game. Press it again in the menu to quit.
+- In the menu, ▲ toggles music and ▼ toggles sound effects.
+- On a gamepad, the D-pad and left stick act as arrow keys, A is OK, and B or Start is Back.
+- High scores, level progress and drawings are saved on the device.
 
-## 编译
+## Build
 
-不用 Gradle，每个游戏目录里的 `build.sh` 直接调用 Android SDK 工具：aapt2、javac、d8、zipalign、apksigner。
+No Gradle. Each game's `build.sh` calls the Android SDK tools directly: aapt2, javac, d8, zipalign and apksigner.
 
-需要准备：
+You need:
 
-- Android SDK，放在 `~/Library/Android/sdk`
-- `build-tools/36.0.0` 和 `platforms/android-34`
-- JDK 17 或更高版本
-- 本机调试证书 `~/.android/debug.keystore`（口令 `android`），用来签名
-
-```bash
-sh tvdino/build.sh      # 编译单个游戏，输出 tvdino/tvdino.apk
-sh build-all.sh         # 编译全部游戏
-```
-
-## 安装到电视
-
-先在电视上打开 ADB 调试，然后：
+- The Android SDK at `~/Library/Android/sdk`
+- `build-tools/36.0.0` and `platforms/android-34`
+- JDK 17 or newer
+- The local debug keystore `~/.android/debug.keystore` (password `android`) for signing
 
 ```bash
-adb connect <电视IP>:5555
-sh install-all.sh <电视IP>:5555
+sh tvdino/build.sh      # build one game, output tvdino/tvdino.apk
+sh build-all.sh         # build all games
 ```
 
-最低支持 Android 5.0（minSdk 21），目标版本 Android 9（targetSdk 28），32 位电视也能运行。
+## Install on the TV
 
-## 目录结构
+Turn on ADB debugging on the TV, then:
 
-每个游戏一个目录：
+```bash
+adb connect <TV-IP>:5555
+sh install-all.sh <TV-IP>:5555
+```
+
+Minimum Android 5.0 (minSdk 21), target Android 9 (targetSdk 28). Runs on 32-bit TVs too.
+
+## Layout
+
+One directory per game:
 
 - `AndroidManifest.xml`
 - `build.sh`
-- `res/`：横幅、图标（矢量图）和名字
-- `src/`：
-  - `XxxActivity.java`：游戏本身
-  - `Sfx.java`：合成音效
-  - `Music.java`：合成背景音乐
+- `res/`: banner, icon (vector drawable) and name
+- `src/`:
+  - `XxxActivity.java`: the game itself
+  - `Sfx.java`: synthesized sound effects
+  - `Music.java`: synthesized background music
 
-像素画的图案定义在 `tvpixel/templates.py`。运行这个脚本会校验图案并生成 `Templates.java`。
+Pixel-art patterns are defined in `archive/tvpixel/templates.py` (that game is archived). Running the script validates the patterns and generates `Templates.java`.
