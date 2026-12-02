@@ -2,7 +2,7 @@
 # 一批游戏上线：编译 → 装到电视（跳过正在前台运行的）→ git 提交并推送
 # 用法：MSG="提交说明" sh common/ship.sh tvaaa tvbbb ...
 cd "$(dirname "$0")/.."
-DEV=${DEV:-192.168.2.7:5555}
+DEV=${DEV:-192.168.2.5:5555}
 A() { ~/Library/Android/sdk/platform-tools/adb -s "$DEV" "$@"; }
 FG=$(A shell dumpsys activity activities | grep -m1 mResumedActivity)
 ok=0
