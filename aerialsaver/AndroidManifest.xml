@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 屏保转接：小米电视闲置时要弹自带屏保，我们改成打开 Aerial Views 的航拍风景。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.jack.aerialsaver"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application android:allowBackup="false" android:label="航拍屏保">
+        <!-- 装完要先打开一次（安卓规定没打开过的应用收不到广播）；打开就是预览一次屏保 -->
+        <activity
+            android:name=".PreviewActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <receiver android:name=".SaverReceiver" android:exported="true">
+            <intent-filter android:priority="999">
+                <action android:name="com.duokan.intent.action.show.screensaver" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
