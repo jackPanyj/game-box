@@ -54,12 +54,28 @@ sh build-all.sh         # 编译全部游戏
 
 ## 安装到电视
 
-先在电视上打开 ADB 调试，然后：
+先在电视上打开 ADB 调试，然后连上电视：
 
 ```bash
 adb connect <电视IP>:5555
+```
+
+**推荐：合集版，一个 APK 装全部。** `build-bundle.sh` 把游戏盒子和所有游戏打成一个 APK（约 8 MB，包名还是 `com.jack.tvgames`），装一次，盒子里所有游戏都能玩：
+
+```bash
+sh build-bundle.sh                                   # 输出 bundle/game-box.apk
+adb -s <电视IP>:5555 install -r bundle/game-box.apk
+```
+
+合集版里每个游戏的存档各自独立（存档文件名前面加了游戏名）。之前单独安装的游戏，存档不会带过来。
+
+**另一种：每个游戏一个 APK。** 用 `build-all.sh` 编译后全部安装：
+
+```bash
 sh install-all.sh <电视IP>:5555
 ```
+
+两种都装了的话，盒子优先打开合集版里的游戏。
 
 最低支持 Android 5.0（minSdk 21），目标版本 Android 9（targetSdk 28），32 位电视也能运行。
 

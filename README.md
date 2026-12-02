@@ -54,12 +54,28 @@ sh build-all.sh         # build all games
 
 ## Install on the TV
 
-Turn on ADB debugging on the TV, then:
+Turn on ADB debugging on the TV and connect to it:
 
 ```bash
 adb connect <TV-IP>:5555
+```
+
+**Recommended: one APK with everything.** `build-bundle.sh` packs the game box and all games into a single APK (about 8 MB, still package `com.jack.tvgames`). Install it once and every game works from the box:
+
+```bash
+sh build-bundle.sh                                   # → bundle/game-box.apk
+adb -s <TV-IP>:5555 install -r bundle/game-box.apk
+```
+
+Each game keeps its own save data inside the bundle (preference files are prefixed with the game name). Save data from separately installed games is not carried over.
+
+**Alternative: one APK per game.** Build with `build-all.sh`, then install them all:
+
+```bash
 sh install-all.sh <TV-IP>:5555
 ```
+
+If both are installed, the box opens the games inside the bundle.
 
 Minimum Android 5.0 (minSdk 21), target Android 9 (targetSdk 28). Runs on 32-bit TVs too.
 
