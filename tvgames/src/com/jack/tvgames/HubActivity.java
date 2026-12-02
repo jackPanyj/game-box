@@ -540,6 +540,8 @@ public class HubActivity extends Activity {
             text.setColor(Color.argb((int) (230 * head), 255, 255, 255));
             c.drawText(sel.installed ? sel.desc : "这个游戏还没装", X(W / 2), Y(882), text);
 
+            drawClock(c, head);
+
             if (phoneCard) drawPhoneCard(c, w, h);
 
             if (pressT >= 0) {   // 打开游戏：屏幕渐暗
@@ -547,6 +549,39 @@ public class HubActivity extends Activity {
                 paint.setColor(Color.argb((int) (255 * t * t), 10, 10, 30));
                 c.drawRect(0, 0, w, h, paint);
             }
+        }
+
+        private final java.util.Calendar cal = java.util.Calendar.getInstance();
+        private static final String[] WEEK = {"日", "一", "二", "三", "四", "五", "六"};
+
+        /** 右下角的时钟：大字时:分（冒号每秒闪一下），左边小字日期和星期。 */
+        private void drawClock(Canvas c, float head) {
+            long now = System.currentTimeMillis();
+            cal.setTimeInMillis(now);
+            String hh = String.format(java.util.Locale.US, "%d", cal.get(java.util.Calendar.HOUR_OF_DAY));
+            String mm = String.format(java.util.Locale.US, "%02d", cal.get(java.util.Calendar.MINUTE));
+            String date = (cal.get(java.util.Calendar.MONTH) + 1) + "月" + cal.get(java.util.Calendar.DAY_OF_MONTH) + "日 周"
+                    + WEEK[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1];
+            float ms = now % 1000;
+            float colon = 0.35f + 0.65f * (float) Math.pow(Math.cos(ms / 1000.0 * Math.PI), 2);   // 冒号缓缓明暗
+
+            float y = Y(884 + 30 * (1 - head));
+            float right = X(W - 64);
+            text.setTextAlign(Paint.Align.RIGHT);
+            text.setTextSize(48 * s);
+            int a = (int) (235 * head);
+            text.setColor(Color.argb(a, 255, 255, 255));
+            c.drawText(mm, right, y, text);
+            float x = right - text.measureText(mm);
+            text.setColor(Color.argb((int) (a * colon), 255, 255, 255));
+            c.drawText(":", x, y - 4 * s, text);
+            x -= text.measureText(":") + 2 * s;
+            text.setColor(Color.argb(a, 255, 255, 255));
+            c.drawText(hh, x, y, text);
+            x -= text.measureText(hh) + 18 * s;
+            text.setTextSize(24 * s);
+            text.setColor(Color.argb((int) (170 * head), 255, 255, 255));
+            c.drawText(date, x, y - 2 * s, text);
         }
 
         /** 顶部右边的两个家长开关，选中时放大、发光；改设置时弹一下。 */
