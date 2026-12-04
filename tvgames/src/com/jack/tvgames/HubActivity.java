@@ -32,6 +32,7 @@ public class HubActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        AdbKeeper.ensure(this);   // 开机广播万一被系统拦了，打开盒子时也补一次
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         hub = new HubView(this);
         setContentView(hub);

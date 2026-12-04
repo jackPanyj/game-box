@@ -77,6 +77,14 @@ sh install-all.sh <电视IP>:5555
 
 两种都装了的话，盒子优先打开合集版里的游戏。
 
+**让 ADB 一直开着（可选）。** 有些电视（比如小米）重启后会关掉 ADB 调试。给盒子授一个权限，它就会在开机时和每次打开盒子时把 ADB 重新打开：
+
+```bash
+adb -s <电视IP>:5555 shell pm grant com.jack.tvgames android.permission.WRITE_SECURE_SETTINGS
+```
+
+用 `install -r` 更新后授权仍然有效。注意 ADB 一直开着，同一个 Wi-Fi 下的任何设备都能控制这台电视。
+
 最低支持 Android 5.0（minSdk 21），目标版本 Android 9（targetSdk 28），32 位电视也能运行。
 
 ## 目录结构

@@ -77,6 +77,14 @@ sh install-all.sh <TV-IP>:5555
 
 If both are installed, the box opens the games inside the bundle.
 
+**Keep ADB on (optional).** Some TVs (Xiaomi, for one) switch ADB debugging off after a reboot. Grant the box one permission and it turns ADB back on at boot and whenever the box opens:
+
+```bash
+adb -s <TV-IP>:5555 shell pm grant com.jack.tvgames android.permission.WRITE_SECURE_SETTINGS
+```
+
+The grant survives `install -r` updates. Note that with ADB always on, any device on the same Wi-Fi can control the TV.
+
 Minimum Android 5.0 (minSdk 21), target Android 9 (targetSdk 28). Runs on 32-bit TVs too.
 
 ## Layout
