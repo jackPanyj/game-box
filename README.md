@@ -77,7 +77,7 @@ sh install-all.sh <TV-IP>:5555
 
 If both are installed, the box opens the games inside the bundle.
 
-**Keep ADB on (optional).** Some TVs (Xiaomi, for one) switch ADB debugging off after a reboot. Grant the box one permission and it turns ADB back on at boot and whenever the box opens:
+**Keep ADB on (optional).** Some TVs (Xiaomi, for one) switch ADB debugging off about half a minute after a reboot. Grant the box one permission and opening the box turns ADB back on (it also re-checks a few times during the first 15 minutes after boot). It also listens for the boot broadcast, but Xiaomi force-stops the box on shutdown, so that broadcast never arrives there and ADB stays off until someone opens the box.
 
 ```bash
 adb -s <TV-IP>:5555 shell pm grant com.jack.tvgames android.permission.WRITE_SECURE_SETTINGS
