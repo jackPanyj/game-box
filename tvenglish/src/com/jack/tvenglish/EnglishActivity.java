@@ -21,7 +21,7 @@ import java.util.Random;
 
 /**
  * 英语课本：单元卡片 → 玩法卡片 → 一轮 → 结算卡片，加暂停卡片。
- * 玩法：听音选图、看图选词、磨耳朵（拼单词、小对话由 Task 10 接入：实现一个 Play 子类，放进 plays[] 即可）。
+ * 玩法：听音选图、看图选词、拼单词、小对话、磨耳朵（每种是一个 Play 子类，放在 plays[] 里）。
  * 返回键逐级后退：答题 → 暂停卡片 → 玩法卡片 → 单元卡片 → 退出。读音在返回、离开答题、onPause 时立即停。
  * 存档 getSharedPreferences("english")：unit（单元号）、mode（玩法）、star_<单元号>_<玩法>[_baby]（最好成绩）。
  */
@@ -184,7 +184,8 @@ public class EnglishActivity extends Activity {
             plays[Quiz.LISTEN] = new ChoicePlay(this, true);
             plays[Quiz.PICK_WORD] = new ChoicePlay(this, false);
             plays[Quiz.EAR] = new EarPlay(this);
-            // Task 10：plays[Quiz.SPELL] = new SpellPlay(this); plays[Quiz.TALK] = new TalkPlay(this);
+            plays[Quiz.SPELL] = new SpellPlay(this);
+            plays[Quiz.TALK] = new TalkPlay(this);
             advanceDelay();
             earGap();
             mascot.pose = Toon.HAPPY;
@@ -227,6 +228,9 @@ public class EnglishActivity extends Activity {
             unit = units.get(unitIdx);
             prefs.edit().putInt("unit", unit.no).apply();
             if (loaded != unit && speech != null) { speech.loadUnit(unit); loaded = unit; }
+            // 标题卡 30 帧后的预热可能被很快按 OK 跳过：这里补一次（已做过就是空操作）
+            Pics.warm();
+            Scenes.warm();
             modeSel = mode;
             state = MODE_CARD; cardT = 0;
             sound(Sfx.START);
@@ -400,7 +404,7 @@ public class EnglishActivity extends Activity {
             toastT = Math.min(9, toastT + dt);
             pageT = Math.min(1, pageT + dt / 0.35f);
             // 单元卡片出来后预热图片（Toon / Critter 懒建约 130 ms，只做一次；卡片升起动画结束后再做，免得卡一下）
-            if (!gallery && state == UNIT_CARD && warmFrames < 30 && ++warmFrames == 30) Pics.warm();
+            if (!gallery && state == UNIT_CARD && warmFrames < 30 && ++warmFrames == 30) { Pics.warm(); Scenes.warm(); }
             for (int i = 0; i < unitK.length; i++) unitK[i] = Ui.approach(unitK[i], state == UNIT_CARD && i == unitSel ? 1 : 0, 12, dt);
             for (int i = 0; i < NMODE; i++) modeK[i] = Ui.approach(modeK[i], state == MODE_CARD && i == modeSel ? 1 : 0, 12, dt);
             if (state == PLAY && play != null && dt > 0) play.update(dt);
@@ -738,7 +742,10 @@ public class EnglishActivity extends Activity {
         @Override
         boolean key(int k) {
             int n = Math.min(4, q.options.length);
-            if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            // 选项还没弹出来时不理 ◀▶ / OK（免得连按把下一题直接答掉）
+            boolean lr = k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT;
+            if ((lr || GameView.isOk(k)) && qT < (pictures ? 0.35f : 0.55f)) return true;
+            if (lr) {
                 if (answered >= 0) return true;
                 int d = k == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1;
                 sel = sel < 0 ? (d > 0 ? 0 : n - 1) : (sel + d + n) % n;
@@ -939,11 +946,7 @@ public class EnglishActivity extends Activity {
 
         @Override
         void start() {
-            qs = Quiz.round(g.unit, Quiz.EAR, g.baby, g.rnd);
-            // 既是图词又是短句的（Good morning!）只放一次
-            for (int i = qs.size() - 1; i > 0; i--) {
-                for (int j = 0; j < i; j++) if (qs.get(j).target == qs.get(i).target) { qs.remove(i); break; }
-            }
+            qs = Quiz.round(g.unit, Quiz.EAR, g.baby, g.rnd);   // 既是图词又是短句的（Good morning!）Quiz 只给一次
             paused = false;
             show(0, 0);
         }
@@ -971,6 +974,7 @@ public class EnglishActivity extends Activity {
             if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
                 int d = k == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1;
                 if (g.speech != null) g.speech.stop();
+                paused = false;   // 翻页就接着自动放（会读新的一张），暂停胶囊也收起来
                 int ni = idx + d;
                 if (ni >= qs.size()) { g.finishEar(); return true; }
                 if (ni < 0) { enBounce = 0; g.sound(Sfx.POP); show(0, 0); slideT = 1; return true; }
@@ -1076,6 +1080,432 @@ public class EnglishActivity extends Activity {
             } else {
                 ui.label(c, "◀ ▶ 翻页　OK 暂停　▲ 再听", 800, 868, 32, GameView.SOFT, Color.WHITE, Paint.Align.CENTER);
             }
+        }
+    }
+
+    /**
+     * 拼单词：上面是图（进题先读单词），中间一排空格，下面一排字母块（单词的字母打乱 + 2 个干扰字母）。
+     * ◀▶ 选字母块（用过的藏起来、光标跳过），OK 放进下一个空格：对了字母块飞进去（easeOutCubic），错了晃一下留在原地。
+     * 同一个字母出现两次（doll、apple）时哪块都算对。拼完读整词、冒星星、图挤压回弹，再进下一题。▲ 再听。
+     * 宝宝模式第一个字母已经填好。一题里按错过一次就不算“第一次就答对”。字母一律小写（和课本一样）。
+     */
+    static final class SpellPlay extends Play {
+        private static final String[] ABC = new String[26];
+        static { for (int i = 0; i < 26; i++) ABC[i] = String.valueOf((char) ('a' + i)); }
+        private static final float FLY = 0.35f, SLOT_Y = 520, TILE_Y = 735, CELL = 118, CELL_H = 132;
+
+        private List<Question> qs = new ArrayList<Question>();
+        private Question q;
+        private int qi, firstRight, n, filled, sel;
+        private String word = "", path = "";
+        private char[] letters = new char[0];
+        private boolean[] used = new boolean[0];
+        private int[] slotTile = new int[0];
+        private float[] flyT = new float[0], shakeT = new float[0], focus = new float[0];
+        private final boolean[] gold = new boolean[Quiz.ROUND + 4];
+        private boolean firstTry, done, pendingSay, celebrated;
+        private float qT, doneT, pokeT = 9;
+        private final float[] pt = new float[2];
+
+        SpellPlay(GameView g) { super(g); }
+
+        @Override
+        void start() {
+            qs = Quiz.round(g.unit, Quiz.SPELL, g.baby, g.rnd);
+            qi = 0; firstRight = 0;
+            for (int i = 0; i < gold.length; i++) gold[i] = false;
+            show(0);
+        }
+
+        private void show(int i) {
+            qi = i;
+            q = qs.get(i);
+            word = q.target.en.toLowerCase();
+            n = word.length();
+            letters = q.letters;
+            int m = letters.length;
+            used = new boolean[m];
+            flyT = new float[m]; shakeT = new float[m]; focus = new float[m];
+            for (int k = 0; k < m; k++) { flyT[k] = 9; shakeT[k] = 9; }
+            slotTile = new int[n];
+            for (int k = 0; k < n; k++) slotTile[k] = -1;
+            filled = 0;
+            // 宝宝模式：首字母已经放好（随便拿一块同样字母的）
+            for (int k = 0; k < q.prefilled && k < n; k++) {
+                int t = findTile(word.charAt(k));
+                if (t >= 0) { used[t] = true; slotTile[k] = t; filled++; }
+            }
+            sel = nextFree(-1, 1);
+            firstTry = true; done = false; celebrated = false;
+            qT = 0; doneT = 0; pokeT = 9;
+            path = "en/" + q.target.id;
+            pendingSay = true;   // 图弹出来后读单词
+            android.util.Log.d("EnglishActivity", "spell " + (i + 1) + " word=" + word + " letters=" + new String(letters) + " prefilled=" + filled);
+        }
+
+        private int findTile(char ch) {
+            for (int k = 0; k < letters.length; k++) if (!used[k] && letters[k] == ch) return k;
+            return -1;
+        }
+
+        /** 从 from 往 d 方向找下一个还没用的字母块（绕回），没有返回 -1。 */
+        private int nextFree(int from, int d) {
+            int m = letters.length;
+            for (int step = 1; step <= m; step++) {
+                int k = ((from + d * step) % m + m) % m;
+                if (!used[k]) return k;
+            }
+            return -1;
+        }
+
+        @Override
+        void resume() { if (!done) g.speak(path); }
+
+        @Override
+        void stop() { pendingSay = false; }
+
+        @Override
+        boolean key(int k) {
+            boolean lr = k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT;
+            if ((lr || GameView.isOk(k)) && qT < 0.5f) return true;   // 字母块还没弹出来
+            if (lr) {
+                if (done) return true;
+                int d = k == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1;
+                int ns = nextFree(sel < 0 ? (d > 0 ? -1 : 0) : sel, d);
+                if (ns >= 0) { sel = ns; g.sound(Sfx.MOVE); }
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_UP) {
+                if (!done) { pendingSay = false; g.speak(path); }
+                return true;
+            }
+            if (GameView.isOk(k)) {
+                if (done || sel < 0) return true;
+                place(sel);
+                return true;
+            }
+            return k == KeyEvent.KEYCODE_DPAD_DOWN;
+        }
+
+        private void place(int i) {
+            if (letters[i] == word.charAt(filled)) {
+                used[i] = true; flyT[i] = 0;
+                slotTile[filled] = i;
+                filled++;
+                g.sound(Sfx.POP);
+                if (filled >= n) { done = true; doneT = 0; }
+                else sel = nextFree(i, 1);
+            } else {
+                shakeT[i] = 0;
+                firstTry = false;
+                g.sound(Sfx.MISS);
+            }
+        }
+
+        @Override
+        void update(float dt) {
+            qT += dt; pokeT += dt;
+            for (int k = 0; k < letters.length; k++) {
+                flyT[k] += dt; shakeT[k] += dt;
+                focus[k] = Ui.approach(focus[k], k == sel && !used[k] && !done ? 1 : 0, 14, dt);
+            }
+            if (pendingSay && qT >= 0.45f) { pendingSay = false; g.speak(path); }
+            if (done) {
+                doneT += dt;
+                if (!celebrated && doneT >= FLY) {   // 最后一块落进空格后再庆祝
+                    celebrated = true;
+                    if (firstTry) { firstRight++; gold[qi] = true; }
+                    g.sound(Sfx.GOLD);
+                    pokeT = 0;
+                    g.ui.fx.burst(800, 250, 0xFFFFCA28, 14);
+                    for (int s = 0; s < n; s++) { slotCenter(s); g.ui.fx.burst(pt[0], pt[1], 0xFFFFCA28, 3); }
+                    g.speak(path);
+                }
+                if (celebrated && doneT >= FLY + Math.max(1.0f, g.advanceDelay()) && !g.speaking()) {
+                    if (qi + 1 >= qs.size()) g.finishRound(firstRight, qs.size());
+                    else show(qi + 1);
+                }
+            }
+        }
+
+        private float gap() { return n >= 7 ? 12 : 18; }
+
+        private float[] slotCenter(int s) {
+            float gp = gap();
+            pt[0] = 800 + (s - (n - 1) / 2f) * (CELL + gp);
+            pt[1] = SLOT_Y;
+            return pt;
+        }
+
+        private float[] tileCenter(int k) {
+            int m = letters.length;
+            float gp = m >= 9 ? 18 : 26;
+            pt[0] = 800 + (k - (m - 1) / 2f) * (CELL + gp);
+            pt[1] = TILE_Y;
+            return pt;
+        }
+
+        @Override
+        void draw(Canvas c) {
+            Ui ui = g.ui;
+            float s = g.s;
+            g.drawProgress(c, qs.size(), qi, gold, celebrated);
+            // 上面：图（拼完挤压回弹）
+            float bx = 800, by = 250, bs = 300;
+            float k0 = Ui.outBack(qT / 0.4f);
+            float sq = GameView.squash(pokeT);
+            c.save();
+            c.scale(k0 * (1 + sq), k0 * (1 - sq), ui.X(bx), ui.Y(by + bs / 2));
+            ui.panel(c, bx - bs / 2, by - bs / 2, bx + bs / 2, by + bs / 2, 40, Color.WHITE);
+            Pics.draw(c, q.target.id, ui.X(bx), ui.Y(by), (bs - 50) * s);
+            c.restore();
+            ui.label(c, "▲ 再听", bx + bs / 2 + 30, by + 14, 36, GameView.SOFT, Color.WHITE, Paint.Align.LEFT);
+            // 中间：空格
+            for (int sl = 0; sl < n; sl++) {
+                float[] p = slotCenter(sl);
+                float x = p[0], y = p[1];
+                float pop = Ui.outBack((qT - 0.1f - 0.04f * sl) / 0.35f);
+                if (pop <= 0.01f) continue;
+                c.save();
+                c.scale(pop, pop, ui.X(x), ui.Y(y));
+                boolean next = sl == filled && !done;
+                ui.p.setColor(next ? 0x99FFFFFF : 0x66FFFFFF);
+                ui.rf.set(ui.X(x - CELL / 2), ui.Y(y - CELL_H / 2), ui.X(x + CELL / 2), ui.Y(y + CELL_H / 2));
+                c.drawRoundRect(ui.rf, 24 * s, 24 * s, ui.p);
+                // 下划线；下一个要填的空格一闪一闪
+                float ul = next ? 0.6f + 0.4f * (float) Math.sin(g.time * 6) : 0.35f;
+                ui.p.setColor(Color.argb((int) (255 * ul), 92, 107, 192));
+                ui.rf.set(ui.X(x - CELL / 2 + 12), ui.Y(y + CELL_H / 2 - 16), ui.X(x + CELL / 2 - 12), ui.Y(y + CELL_H / 2 - 6));
+                c.drawRoundRect(ui.rf, 5 * s, 5 * s, ui.p);
+                c.restore();
+                int t = slotTile[sl];
+                if (t >= 0 && flyT[t] >= FLY) {
+                    float bounce = celebrated ? GameView.squash(doneT - FLY - 0.06f * sl) : 0;
+                    drawTile(c, x, y, letters[t], done && celebrated ? 0xFF66BB6A : 0xFF42A5F5, 1, bounce, 0);
+                }
+            }
+            // 下面：字母块
+            for (int t = 0; t < letters.length; t++) {
+                float pop = Ui.outBack((qT - 0.15f - 0.035f * t) / 0.35f);
+                if (pop <= 0.01f) continue;
+                if (used[t]) {
+                    if (flyT[t] < FLY) {   // 飞向空格
+                        int sl = -1;
+                        for (int x = 0; x < n; x++) if (slotTile[x] == t) sl = x;
+                        if (sl < 0) continue;
+                        float[] a = tileCenter(t);
+                        float ax = a[0], ay = a[1];
+                        float[] b = slotCenter(sl);
+                        float e = Ui.outCubic(flyT[t] / FLY);
+                        drawTile(c, Ui.lerp(ax, b[0], e), Ui.lerp(ay, b[1], e) - 60 * (float) Math.sin(Math.PI * e), letters[t], 0xFF42A5F5, 1 + 0.12f * (1 - e), 0, 0);
+                    }
+                    continue;
+                }
+                float[] p = tileCenter(t);
+                float f = focus[t];
+                float x = p[0] + GameView.shake(shakeT[t]), y = p[1] - 14 * Ui.outCubic(f);
+                if (f > 0.02f) {
+                    ui.p.setColor(Color.argb((int) (150 * f), 255, 152, 0));
+                    ui.rf.set(ui.X(x - CELL / 2 - 12), ui.Y(y - CELL_H / 2 - 12), ui.X(x + CELL / 2 + 12), ui.Y(y + CELL_H / 2 + 12));
+                    c.drawRoundRect(ui.rf, 34 * s, 34 * s, ui.p);
+                }
+                int col = shakeT[t] < 0.9f ? 0xFFEF9A9A : f > 0.5f ? 0xFFFF9800 : 0xFF7986CB;
+                float gone = done ? 1 - Ui.inCubic(doneT / 0.3f) : 1;   // 拼完了，剩下的干扰字母缩走
+                if (gone <= 0.01f) continue;
+                drawTile(c, x, y, letters[t], col, pop * gone * (1 + 0.08f * Ui.outBack(f)), 0, 0);
+            }
+            ui.label(c, "◀ ▶ 选字母　OK 放进去　▲ 再听", 800, 872, 32, GameView.SOFT, Color.WHITE, Paint.Align.CENTER);
+        }
+
+        private void drawTile(Canvas c, float x, float y, char ch, int col, float k, float sq, float rot) {
+            Ui ui = g.ui;
+            c.save();
+            c.scale(k * (1 + sq), k * (1 - sq), ui.X(x), ui.Y(y + CELL_H / 2));
+            ui.panel(c, x - CELL / 2, y - CELL_H / 2, x + CELL / 2, y + CELL_H / 2, 26, col);
+            int li = ch - 'a';
+            String str = li >= 0 && li < 26 ? ABC[li] : "?";
+            ui.label(c, str, x, y + 30, 92, Color.WHITE, Toon.dark(col, 0.55f), Paint.Align.CENTER);
+            c.restore();
+        }
+    }
+
+    /**
+     * 小对话：上面一句中文情境（也读出来），中间一个小场景（Scenes），下面 2～3 句英文（宝宝模式 2 句）。
+     * 进题读中文情境，再按显示顺序读每个选项，正在读的选项亮起来（Speech.current()）。▲ 整段再听。
+     * ◀▶（或 ▼）选，OK 确定：对了场景播放动作、读这句话、冒星星；错了晃一下，读正确的那句。
+     */
+    static final class TalkPlay extends Play {
+        private static final float SCENE_T = 165, SCENE_B = 560, OPT_Y = 585;
+        private List<Question> qs = new ArrayList<Question>();
+        private Question q;
+        private int qi, sel, answered, firstRight, nOpt, speakingIdx = -1;
+        private boolean firstTry, pendingSay;
+        private final boolean[] gold = new boolean[Quiz.ROUND + 4];
+        private final float[] focus = new float[4], shakeT = new float[4], lit = new float[4];
+        private float qT, doneT;
+        private String[] paths = new String[0];
+        private String answerPath = "", action = "", prop = "-", zh = "";
+
+        TalkPlay(GameView g) { super(g); }
+
+        @Override
+        void start() {
+            qs = Quiz.round(g.unit, Quiz.TALK, g.baby, g.rnd);
+            qi = 0; firstRight = 0;
+            for (int i = 0; i < gold.length; i++) gold[i] = false;
+            show(0);
+        }
+
+        private void show(int i) {
+            qi = i;
+            q = qs.get(i);
+            nOpt = Math.min(4, q.options.length);
+            sel = -1; answered = -1; firstTry = true; speakingIdx = -1;
+            qT = 0; doneT = 0;
+            for (int k = 0; k < 4; k++) { focus[k] = 0; shakeT[k] = 9; lit[k] = 0; }
+            paths = new String[nOpt + 1];
+            paths[0] = "zh/" + q.dialog.id;
+            int ans = 0;
+            for (int k = 0; k < nOpt; k++) { paths[k + 1] = "en/" + q.options[k].id; if (q.options[k] == q.target) ans = k; }
+            answerPath = "en/" + q.target.id;
+            action = q.dialog.action; prop = q.dialog.prop; zh = q.dialog.zh;
+            Scenes.reset(action, prop);
+            pendingSay = true;   // 选项弹出来后读
+            android.util.Log.d("EnglishActivity", "talk " + (i + 1) + " dialog=" + q.dialog.id + " scene=" + action + ":" + prop + " answer=" + ans + " of " + nOpt);
+        }
+
+        private void sayAll() { pendingSay = false; g.speak(paths); }
+
+        @Override
+        void resume() { if (answered < 0) sayAll(); }
+
+        @Override
+        void stop() { pendingSay = false; }
+
+        @Override
+        boolean key(int k) {
+            boolean move = k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_DPAD_DOWN;
+            if ((move || GameView.isOk(k)) && qT < 0.55f) return true;   // 选项还没弹出来
+            if (move) {
+                if (answered >= 0) return true;
+                int d = k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
+                sel = sel < 0 ? (d > 0 ? 0 : nOpt - 1) : (sel + d + nOpt) % nOpt;
+                g.sound(Sfx.MOVE);
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_UP) {
+                if (answered < 0) sayAll();
+                return true;
+            }
+            if (GameView.isOk(k)) {
+                if (answered >= 0) return true;
+                if (sel < 0) sayAll(); else answer(sel);
+                return true;
+            }
+            return false;
+        }
+
+        private void answer(int i) {
+            pendingSay = false;
+            if (q.options[i] == q.target) {
+                answered = i; doneT = 0;
+                if (firstTry) { firstRight++; gold[qi] = true; }
+                g.sound(Sfx.GOLD);
+                g.ui.fx.burst(800, optY(i), 0xFFFFCA28, 14);
+                g.ui.fx.burst(800, SCENE_T + 120, 0xFFFFCA28, 10);
+            } else {
+                firstTry = false;
+                shakeT[i] = 0;
+                g.sound(Sfx.MISS);
+            }
+            g.speak(answerPath);
+        }
+
+        @Override
+        void update(float dt) {
+            qT += dt;
+            Scenes.update(dt);
+            String cur = g.speech != null ? g.speech.current() : null;
+            speakingIdx = -1;
+            if (cur != null) for (int k = 0; k < nOpt; k++) if (cur.equals(paths[k + 1])) speakingIdx = k;
+            for (int k = 0; k < nOpt; k++) {
+                focus[k] = Ui.approach(focus[k], k == sel || k == answered ? 1 : 0, 14, dt);
+                lit[k] = Ui.approach(lit[k], k == speakingIdx ? 1 : 0, 12, dt);
+                shakeT[k] += dt;
+            }
+            if (pendingSay && qT >= 0.6f) sayAll();
+            if (answered >= 0) {
+                doneT += dt;
+                if (doneT >= Math.max(2.2f, g.advanceDelay()) && !g.speaking()) {
+                    if (qi + 1 >= qs.size()) g.finishRound(firstRight, qs.size());
+                    else show(qi + 1);
+                }
+            }
+        }
+
+        private float optH() { return nOpt <= 2 ? 104 : 84; }
+
+        private float optY(int i) { return OPT_Y + optH() / 2 + i * (optH() + (nOpt <= 2 ? 26 : 14)); }
+
+        @Override
+        void draw(Canvas c) {
+            Ui ui = g.ui;
+            float s = g.s;
+            g.drawProgress(c, qs.size(), qi, gold, answered >= 0);
+            // 上面：中文情境（读中文时变橙色）
+            boolean zhOn = speakingIdx < 0 && g.speech != null && paths.length > 0 && paths[0].equals(g.speech.current());
+            float zs = g.fit(zh, 52, 980);
+            ui.label(c, zh, 800, 128, zs, zhOn ? 0xFFFF7043 : GameView.ACCENT_DARK, Color.WHITE, Paint.Align.CENTER);
+            // 中间：小场景
+            float k0 = Ui.outBack(qT / 0.4f);
+            float sw = 1000, sh = SCENE_B - SCENE_T, scy = (SCENE_T + SCENE_B) / 2;
+            c.save();
+            c.scale(k0, k0, ui.X(800), ui.Y(scy));
+            ui.panel(c, 800 - sw / 2 - 8, SCENE_T - 8, 800 + sw / 2 + 8, SCENE_B + 8, 42, Color.WHITE);
+            Scenes.draw(c, action, prop, answered >= 0 ? doneT : -1, ui.X(800), ui.Y(scy), sw * s, sh * s);
+            c.restore();
+            ui.label(c, "▲ 再听", 800 + sw / 2 + 28, SCENE_T + 40, 34, GameView.SOFT, Color.WHITE, Paint.Align.LEFT);
+            // 下面：英文选项
+            for (int i = 0; i < nOpt; i++) drawOption(c, i, optY(i));
+        }
+
+        private void drawOption(Canvas c, int i, float cy) {
+            Ui ui = g.ui;
+            float s = g.s;
+            float pop = Ui.outBack((qT - 0.15f - 0.08f * i) / 0.35f);
+            if (pop <= 0.01f) return;
+            float bw = 1160, bh = optH(), cx = 800;
+            float f = focus[i], l = lit[i];
+            float k = pop * (1 + 0.04f * Ui.outBack(f) + 0.03f * l);
+            float sq = i == answered ? GameView.squash(doneT) : 0;
+            float dx = GameView.shake(shakeT[i]);
+            c.save();
+            c.translate(dx * s, 0);
+            c.scale(k * (1 + sq * 0.5f), k * (1 - sq), ui.X(cx), ui.Y(cy + bh / 2));
+            if (f > 0.02f) {
+                ui.p.setColor(i == answered ? Color.argb((int) (170 * f), 129, 199, 132) : Color.argb((int) (150 * f), 255, 152, 0));
+                ui.rf.set(ui.X(cx - bw / 2 - 12), ui.Y(cy - bh / 2 - 12), ui.X(cx + bw / 2 + 12), ui.Y(cy + bh / 2 + 12));
+                c.drawRoundRect(ui.rf, (bh / 2 + 12) * s, (bh / 2 + 12) * s, ui.p);
+            }
+            int col = i == answered ? 0xFF66BB6A : shakeT[i] < 1.2f ? 0xFFEF9A9A : f > 0.5f ? 0xFFFF9800 : 0xFF7986CB;
+            if (l > 0.02f && i != answered && shakeT[i] >= 1.2f && f <= 0.5f) col = blend(col, 0xFFFFB300, l);   // 正在读：变成金黄
+            ui.panel(c, cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2, bh / 2, col);
+            // 正在读的那句：左边一个小喇叭
+            if (l > 0.02f) {
+                c.save();
+                float ek = Ui.outBack(l);
+                c.scale(ek, ek, ui.X(cx - bw / 2 + 58), ui.Y(cy));
+                g.emoji(c, "🔊", cx - bw / 2 + 58, cy - 2, bh * 0.5f);
+                c.restore();
+            }
+            String w = q.options[i].en;
+            float fs = g.fit(w, bh * 0.6f, bw - 200);
+            ui.label(c, w, cx, cy + fs * 0.36f, fs, Color.WHITE, Toon.dark(col, 0.55f), Paint.Align.CENTER);
+            c.restore();
+        }
+
+        private static int blend(int a, int b, float t) {
+            return Color.rgb((int) Ui.lerp(Color.red(a), Color.red(b), t), (int) Ui.lerp(Color.green(a), Color.green(b), t), (int) Ui.lerp(Color.blue(a), Color.blue(b), t));
         }
     }
 }

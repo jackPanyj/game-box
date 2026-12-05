@@ -99,7 +99,7 @@ public class QuizTest {
             // EAR: pics then phrases, file order, no shuffle
             List<Question> ear = Quiz.round(u, Quiz.EAR, false, new Random(1));
             List<Item> exp = new ArrayList<Item>(u.pics());
-            for (Item i : u.items) if (i.phrase) exp.add(i);
+            for (Item i : u.items) if (i.phrase && !i.pic) exp.add(i);
             ok(ear.size() == exp.size(), "unit " + u.no + " ear size");
             for (int i = 0; i < exp.size(); i++) ok(ear.get(i).target == exp.get(i), "unit " + u.no + " ear order " + i);
         }

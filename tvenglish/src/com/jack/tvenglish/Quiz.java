@@ -12,12 +12,12 @@ final class Quiz {
 
     private Quiz() {}
 
-    /** Eight questions for the mode (EAR: every pic word then every phrase, in file order). */
+    /** Eight questions for the mode (EAR: every pic word then every phrase that is not also a pic word, in file order). */
     static List<Question> round(Unit u, int mode, boolean baby, Random r) {
         List<Question> out = new ArrayList<Question>();
         if (mode == EAR) {
             for (Item i : u.pics()) out.add(plain(i));
-            for (Item i : u.items) if (i.phrase) out.add(plain(i));
+            for (Item i : u.items) if (i.phrase && !i.pic) out.add(plain(i));   // 既是图词又是短句的（Good morning!）只放一次
             return out;
         }
         if (mode == TALK) {
