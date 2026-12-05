@@ -89,7 +89,7 @@ W	gift	gift	礼物	pic,spell
 W	for	for	给	func	say=For.
 W	so	so	太	func	say=So.
 W	cute	cute	可爱的	pic,spell
-W	play_with	play with	和…玩	func
+W	play_with	play with	和…玩	func	sayzh=一起玩
 W	good	good	好的	func	say=Good.
 W	friend	friend	朋友	pic,spell
 W	she	she	她	func	say=She.
@@ -192,7 +192,7 @@ W	dinner	dinner	晚饭	func	say=Dinner.
 W	need	need	需要	func	say=Need.
 W	vegetable	vegetable	蔬菜	pic
 W	tomatoes_with_eggs	tomatoes with eggs	西红柿炒鸡蛋	func
-W	what_about	What about ...?	…怎么样？	func
+W	what_about	What about ...?	…怎么样？	func	say=What about?	sayzh=怎么样？
 W	im_hungry	I'm hungry.	我饿了。	phrase
 W	i_want_some_rice	I want some rice.	我想吃点米饭。	phrase
 W	i_like_fish	I like fish.	我喜欢鱼。	phrase
