@@ -12,6 +12,7 @@ Usage: python gen_audio.py [--only id1,id2,...] [--out DIR]
 See README.md for environment setup.
 """
 import argparse
+import hashlib
 import os
 import subprocess
 import sys
@@ -51,6 +52,21 @@ def parse(path):
     return jobs
 
 
+def verify_models():
+    """Check tools/models/* against models.sha256 (pinned HF revision)."""
+    for line in open(os.path.join(HERE, "models.sha256")):
+        digest, rel = line.split()
+        p = os.path.join(HERE, rel)
+        if not os.path.exists(p):
+            sys.exit("missing %s - see README.md (model download)" % rel)
+        h = hashlib.sha256()
+        with open(p, "rb") as f:
+            for blk in iter(lambda: f.read(1 << 20), b""):
+                h.update(blk)
+        if h.hexdigest() != digest:
+            sys.exit("sha256 mismatch for %s (delete it and re-download)" % rel)
+
+
 def trim(a):
     idx = np.where(np.abs(a) > THRESH)[0]
     if len(idx) == 0:
@@ -83,6 +99,7 @@ def main():
             sys.exit("unknown ids: " + ",".join(sorted(miss)))
         jobs = [j for j in jobs if j[1] in only]
 
+    verify_models()
     from kokoro import KPipeline, KModel
     # Model files are kept in tools/models/ (not in git); see README.md.
     md = os.path.join(HERE, "models")
