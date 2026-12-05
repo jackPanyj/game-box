@@ -100,6 +100,7 @@ def main():
         jobs = [j for j in jobs if j[1] in only]
 
     verify_models()
+    os.environ.setdefault("HF_HUB_OFFLINE", "1")
     from kokoro import KPipeline, KModel
     # Model files are kept in tools/models/ (not in git); see README.md.
     md = os.path.join(HERE, "models")
