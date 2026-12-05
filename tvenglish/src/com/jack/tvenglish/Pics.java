@@ -352,7 +352,7 @@ final class Pics {
     }
 
     /** 进入 Toon 头部的局部坐标（眼睛在 y=72，x=84/116；脸 61..139 × 32..100）。 */
-    private static void headSpace(Canvas c, float x, float y, float h, float face) {
+    static void headSpace(Canvas c, float x, float y, float h, float face) {
         toonSpace(c, x, y, h);
         c.translate(100, 110);
         c.scale(1.15f * (face < 0 ? -1 : 1), 1.15f);
@@ -360,7 +360,7 @@ final class Pics {
     }
 
     /** 长发：画在小人前面之前（会被头和身体挡住一部分），在头部局部坐标里。 */
-    private static void longHairBack(Canvas c, int col) {
+    static void longHairBack(Canvas c, int col) {
         P.reset();
         P.moveTo(100, 22);
         P.cubicTo(150, 22, 156, 60, 152, 96);

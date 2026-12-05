@@ -22,18 +22,23 @@ final class Scenes {
     private Scenes() { }
 
     private static final float KID = 190, ADULT = 238, FLOOR = 124, HALF_H = 150;
-    private static final int A = 0, B = 1, M = 2;   // 小男孩（"你"）、小女孩、大人
+    /** 演员：A 小男孩（"你"）、B 扎马尾的小女孩、M 老师、MUM 妈妈（长发）、L 黑长发女孩、S 短发男孩、T 高个子男孩。 */
+    private static final int A = 0, B = 1, M = 2, MUM = 3, L = 4, S = 5, T = 6, N = 7;
+    private static final int HAIR_MUM = 0xFF6D3B1E, HAIR_L = 0xFF212121;
 
-    private static Toon kidA, kidB, adult;
+    private static Toon kidA, kidB, mum;
     private static float clock, lastT = -1;
-    private static String curAction = "";
-    private static boolean useAdult;
+    private static String curAction = "", curProp = "";
+    /** 这一幕里和 A 对话的人（B / M / MUM / L / S / T），还有可能出现的第三个人（-1 = 没有）。 */
+    private static int other = B, third = -1;
+    /** 头上要冒星星的人（指着头发、个子说话时），-1 = 没有。 */
+    private static int headTarget = -1;
     /** 每个人朝向那一侧的手：当前位置（相对脚底、Toon 设计单位、未镜像）和目标位置。 */
-    private static final float[] hx = new float[3], hy = new float[3], tx = new float[3], ty = new float[3];
-    private static final float[] px = new float[3];
-    private static final Toon[] actors = new Toon[3];
-    private static final float[] size = {KID, KID, ADULT};
-    private static final float[] lean = new float[3];
+    private static final float[] hx = new float[N], hy = new float[N], tx = new float[N], ty = new float[N];
+    private static final float[] px = new float[N];
+    private static final Toon[] actors = new Toon[N];
+    private static final float[] size = {KID, KID, ADULT, ADULT, KID, KID, KID * 1.32f};
+    private static final float[] lean = new float[N];
 
     // 道具：holder = 拿在谁手里（-1 = 放在场景里的 propX/propY），飞行时从 from 飞到 holder
     private static int holder = -1, flyFrom = -1;
@@ -68,12 +73,38 @@ final class Scenes {
         b.shirt = 0xFFFF8FB3; b.pants = 0xFFAB47BC; b.skirt = true; b.shoes = 0xFFE53970;
         b.hatColor = 0xFFFFC107;   // 生日皇冠
         b.face = -1; b.rebuild(); b.snapFace();
-        Toon m = new Toon();
-        m.hairStyle = Toon.HAIR_BOB; m.hair = 0xFF6D3B1E;
+        Toon m = new Toon();   // 老师：紫色连衣裙、波波头
+        m.hairStyle = Toon.HAIR_BOB; m.hair = 0xFF8D6E63;
         m.shirt = 0xFF9575CD; m.pants = 0xFF7E57C2; m.skirt = true; m.shoes = 0xFF5E35B1;
+        m.glasses = true;
         m.face = -1; m.rebuild(); m.snapFace();
-        kidA = a; kidB = b; adult = m;
-        actors[A] = a; actors[B] = b; actors[M] = m;
+        Toon mm = new Toon();  // 妈妈：和 Pics 的 mum 一样，粉色连衣裙 + 披肩长发
+        mm.hairStyle = Toon.HAIR_BOB; mm.hair = HAIR_MUM;
+        mm.shirt = 0xFFEC407A; mm.pants = 0xFFEC407A; mm.skirt = true; mm.shoes = 0xFFAD1457;
+        mm.face = -1; mm.rebuild(); mm.snapFace();
+        Toon l = new Toon();   // 黑长发女孩（She has long hair.）
+        l.hairStyle = Toon.HAIR_BOB; l.hair = HAIR_L;
+        l.shirt = 0xFFFFB74D; l.pants = 0xFF26A69A; l.skirt = true; l.shoes = 0xFF00897B;
+        l.face = -1; l.rebuild(); l.snapFace();
+        Toon sb = new Toon();  // 短发男孩（He has short hair.）
+        sb.hairStyle = Toon.HAIR_SHORT; sb.hair = 0xFF3E2723;
+        sb.shirt = 0xFF66BB6A; sb.pants = 0xFF455A64; sb.shorts = true; sb.shoes = 0xFF5D4037;
+        sb.face = -1; sb.rebuild(); sb.snapFace();
+        Toon tb = new Toon();  // 高个子男孩（He is tall.）：画成 1.32 倍高
+        tb.hairStyle = Toon.HAIR_CURLY; tb.hair = 0xFF4E342E; tb.skin = 0xFFE0AC80;
+        tb.shirt = 0xFFFF7043; tb.pants = 0xFF37474F; tb.shoes = 0xFF263238;
+        tb.face = -1; tb.rebuild(); tb.snapFace();
+        kidA = a; kidB = b; mum = mm;
+        actors[A] = a; actors[B] = b; actors[M] = m; actors[MUM] = mm; actors[L] = l; actors[S] = sb; actors[T] = tb;
+    }
+
+    /** 长发要画在小人身后（披肩部分），只有妈妈和黑长发女孩有。 */
+    private static int longHair(int i) { return i == MUM ? HAIR_MUM : i == L ? HAIR_L : 0; }
+
+    /** 五官、外貌类的道具：指着人的头说，不把图摆在地上。 */
+    private static boolean bodyProp(String p) {
+        return p.equals("hair") || p.equals("eye") || p.equals("ear") || p.equals("nose") || p.equals("mouth") || p.equals("face")
+                || p.equals("long") || p.equals("short") || p.equals("tall");
     }
 
     /** 换题时调：直接摆好这个场景的静止姿势（不从上一题的动作缓过来）。 */
@@ -81,9 +112,10 @@ final class Scenes {
         warm();
         lastT = -1;
         curAction = action == null ? "" : action;
+        curProp = prop == null ? "" : prop;
         configure(curAction, prop, -1);
         for (int i = 0; i < 20; i++) for (Toon t : actors) t.update(0.05f);
-        for (int i = 0; i < 3; i++) { hx[i] = tx[i]; hy[i] = ty[i]; }
+        for (int i = 0; i < N; i++) { hx[i] = tx[i]; hy[i] = ty[i]; }
     }
 
     /** 每帧推进人物动作和手的位置。 */
@@ -92,7 +124,7 @@ final class Scenes {
         clock += dt;
         for (Toon t : actors) t.update(dt);
         float a = 1 - (float) Math.exp(-11 * dt);   // 和 Toon 关节一样的逼近速度
-        for (int i = 0; i < 3; i++) { hx[i] += (tx[i] - hx[i]) * a; hy[i] += (ty[i] - hy[i]) * a; }
+        for (int i = 0; i < N; i++) { hx[i] += (tx[i] - hx[i]) * a; hy[i] += (ty[i] - hy[i]) * a; }
     }
 
     // ------------------------------------------------------------------ 姿势
@@ -104,10 +136,11 @@ final class Scenes {
     /** 按 action 和 t 摆姿势（每帧调，只改字段；动作过渡由 Toon 缓动）。顺带算出手的目标位置和道具归属。 */
     private static void configure(String a, String prop, float t) {
         boolean act = t >= 0;
-        base(kidA, 1); base(kidB, -1); base(adult, -1);
-        for (int i = 0; i < 3; i++) lean[i] = 0;
-        useAdult = false;
-        px[A] = -110; px[B] = 110; px[M] = 125;
+        base(kidA, 1);
+        for (int i = 1; i < N; i++) base(actors[i], -1);
+        for (int i = 0; i < N; i++) lean[i] = 0;
+        other = B; third = -1; headTarget = -1;
+        px[A] = -110; px[B] = 110; px[M] = 125; px[MUM] = 125; px[L] = 110; px[S] = 110; px[T] = 120;
         boolean hasProp = prop != null && !prop.equals("-") && Pics.has(prop);
         propKey = hasProp ? prop : null;
         holder = -1; flyFrom = -1; propSize = 72; propK = 1; propRot = 0; propPop = 1;
@@ -140,13 +173,13 @@ final class Scenes {
                 break;
             case "greet_morning":
             case "greet_night":
-                useAdult = true;
-                px[A] = -170; px[M] = 160;   // 中间留给升起来的太阳
                 boolean night = a.equals("greet_night");
+                other = night ? MUM : M;   // 早上见老师，睡前对妈妈
+                px[A] = -170; px[other] = 160;   // 中间留给升起来的太阳 / 月亮
                 if (act) {
                     if (night && t < 1.1f) { kidA.pose = Toon.SLEEP; kidA.mood = Toon.DOZE; }   // 打个哈欠
                     else kidA.pose = Toon.WAVE;
-                    if (t > 0.4f) { adult.pose = Toon.WAVE; adult.mood = Toon.JOY; }
+                    if (t > 0.4f) { actors[other].pose = Toon.WAVE; actors[other].mood = Toon.JOY; }
                 }
                 break;
             case "birthday":
@@ -160,20 +193,53 @@ final class Scenes {
                 }
                 break;
             case "intro":
-                if (act) {
-                    if (t < 1.1f) { kidA.pose = Toon.THINK; kidA.mood = Toon.JOY; }   // 手放胸口：我（笑着，不冒问号）
-                    else { kidA.holding = true; kidA.aim = 6; }   // 再指对方
+                propSize = 64;
+                if ("mum".equals(propKey)) {
+                    // This is my mum.：A 指着妈妈，妈妈挥手
+                    other = MUM; px[A] = -150; px[MUM] = 150;
+                    propKey = null;
+                    if (act) {
+                        kidA.holding = true; kidA.aim = 22;
+                        if (t > 0.5f) { mum.pose = Toon.WAVE; mum.mood = Toon.JOY; }
+                    }
+                } else if ("friend".equals(propKey)) {
+                    // This is my friend.（介绍给妈妈）：A 指着身边的朋友，妈妈在一旁挥手
+                    other = B; third = MUM; px[A] = -215; px[B] = -20; px[MUM] = 205;
+                    kidB.face = 1;   // 朋友面向妈妈
+                    propKey = null;
+                    if (act) {
+                        kidA.holding = true; kidA.aim = 4;
+                        if (t > 0.5f) { mum.pose = Toon.WAVE; mum.mood = Toon.JOY; }
+                        if (t > 0.9f) kidB.pose = Toon.WAVE;
+                    }
+                } else if (act) {
+                    // 说自己（I'm Mike. / I have big eyes. / I have a pencil box.）：手放胸口，没有道具的再挥挥手
+                    if (propKey != null || t < 1.1f) { kidA.pose = Toon.THINK; kidA.mood = Toon.JOY; }   // 笑着，不冒问号
+                    else kidA.pose = Toon.WAVE;
                     if (t > 1.3f) kidB.pose = Toon.WAVE;
                 }
-                propSize = 64;
                 break;
             case "point":
-                px[A] = -185; px[B] = 185;
-                propX = 0; propY = FLOOR - 62; propSize = 128;
-                if (act) {
-                    kidA.holding = true; kidA.aim = propKey != null ? -22 : 4;
-                    if (propKey != null) propK = 1 + squash(t - 0.35f);
-                    if (t > 0.6f) kidB.pose = Toon.HAPPY;
+                px[A] = -185;
+                if (propKey != null && bodyProp(propKey)) {
+                    // 外貌：指着对方的头（长头发的女孩 / 短头发的男孩 / 高个子男孩），头上冒星星；图不摆在地上
+                    other = propKey.equals("long") ? L : propKey.equals("short") ? S : propKey.equals("tall") ? T : B;
+                    px[other] = 150;
+                    headTarget = other;
+                    propKey = null;
+                    if (act) {
+                        kidA.holding = true; kidA.aim = other == T ? 34 : 18;
+                        if (t > 0.6f) { actors[other].pose = Toon.WAVE; actors[other].mood = Toon.JOY; }
+                    }
+                } else {
+                    // 东西：放在对方脚边（同学的笔、小猫、球……），A 指着它
+                    px[B] = 185;
+                    propX = 70; propY = FLOOR - 62; propSize = 128;
+                    if (act) {
+                        kidA.holding = true; kidA.aim = propKey != null ? -16 : 4;
+                        if (propKey != null) propK = 1 + squash(t - 0.35f);
+                        if (t > 0.6f) kidB.pose = Toon.HAPPY;
+                    }
                 }
                 break;
             case "eat":
@@ -211,8 +277,7 @@ final class Scenes {
             default:
                 if (act) kidA.pose = Toon.WAVE;
         }
-        if (useAdult) { kidB.pose = Toon.IDLE; }
-        for (int i = 0; i < 3; i++) handTarget(i);
+        for (int i = 0; i < N; i++) handTarget(i);
     }
 
     /** 从 start 开始、持续 dur 秒的一下起伏（0 → 1 → 0，两头缓）。 */
@@ -250,7 +315,7 @@ final class Scenes {
     static void draw(Canvas c, String action, String prop, float t, float cx, float cy, float w, float h) {
         warm();
         if (action == null) action = "";
-        if (!action.equals(curAction)) reset(action, prop);
+        if (!action.equals(curAction) || !curProp.equals(prop == null ? "" : prop)) reset(action, prop);
         configure(action, prop, t);
         // 一次性的小动作（落地压扁、跳一下）在 t 越过某个时刻时触发
         if (t >= 0) {
@@ -259,7 +324,7 @@ final class Scenes {
             } else if (action.equals("birthday")) {
                 if (lastT < 0.5f && t >= 0.5f) kidB.jump(0.6f);
             } else if (action.equals("point") && propKey == null) {
-                if (lastT < 0.45f && t >= 0.45f) kidB.jump(1);
+                if (lastT < 0.45f && t >= 0.45f) actors[other].jump(1);
             } else if (action.equals("give") || action.equals("thank")) {
                 int to = action.equals("give") ? B : A;
                 if (lastT < 1.0f && t >= 1.0f) actors[to].land(0.5f);
@@ -284,7 +349,8 @@ final class Scenes {
         if (holder < 0 && propKey != null && !action.equals("intro")) drawProp(c, propX, propY, propSize * propK, propRot);
         // 人
         drawActor(c, A, t);
-        drawActor(c, useAdult ? M : B, t);
+        drawActor(c, other, t);
+        if (third >= 0) drawActor(c, third, t);
         // 飞在两人之间的道具
         if (holder >= 0 && flyFrom >= 0 && propKey != null && t < flyStart + flyDur) {
             float p = Ui.outCubic((t - flyStart) / flyDur);
@@ -305,6 +371,12 @@ final class Scenes {
         Toon toon = actors[i];
         c.save();
         if (lean[i] != 0) c.rotate(lean[i] * toon.face, px[i], FLOOR);
+        int lh = longHair(i);
+        if (lh != 0) {   // 披肩长发在身后（同 Pics 的 mum / miss）
+            Pics.headSpace(c, px[i], FLOOR, size[i], toon.face);
+            Pics.longHairBack(c, lh);
+            c.restore();
+        }
         toon.draw(c, px[i], FLOOR, size[i]);
         boolean inHand = holder == i && propKey != null && (flyFrom < 0 || t >= flyStart + flyDur);
         if (inHand && propPop > 0.01f) {
@@ -449,6 +521,19 @@ final class Scenes {
         if (t < 0) {
             if ((a.equals("eat")) && kidA.pose == Toon.SAD) rumble(c, px[A] + 34, FLOOR - 82);
             return;
+        }
+        if (headTarget >= 0) {
+            // 指着谁的头发 / 个子：那个人头顶一圈星星闪一下
+            float p = Ui.clamp((t - 0.3f) / 0.8f);
+            if (p > 0 && p < 1) {
+                int al = (int) (255 * (1 - p));
+                float hcx = px[headTarget], hcy = FLOOR - size[headTarget] * 0.78f;
+                float rr = size[headTarget] * (0.26f + 0.12f * Ui.outCubic(p));
+                for (int i = 0; i < 5; i++) {
+                    float ang = (float) (Math.PI * (1.05 + i * 0.225));
+                    Pics.star(c, hcx + (float) Math.cos(ang) * rr, hcy + (float) Math.sin(ang) * rr, 10, (al << 24) | 0xFFD54F);
+                }
+            }
         }
         if (a.equals("like")) hearts(c, 0, FLOOR - 140, t, 6);
         else if (a.equals("eat") || a.equals("drink")) { if (t > 1.5f) hearts(c, px[A] + 20, FLOOR - 190, t - 1.5f, 3); }

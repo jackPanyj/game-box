@@ -102,6 +102,15 @@ public class QuizTest {
             for (Item i : u.items) if (i.phrase && !i.pic) exp.add(i);
             ok(ear.size() == exp.size(), "unit " + u.no + " ear size");
             for (int i = 0; i < exp.size(); i++) ok(ear.get(i).target == exp.get(i), "unit " + u.no + " ear order " + i);
+            // EAR 一轮里同一个词不能出现两次（独立于上面按实现写出的期望列表）：每个单元、几个种子、普通 / 宝宝模式
+            for (int seed = 0; seed < 5; seed++) {
+                for (boolean baby : new boolean[]{false, true}) {
+                    List<Question> er = Quiz.round(u, Quiz.EAR, baby, new Random(seed));
+                    java.util.Set<String> seen = new java.util.HashSet<String>();
+                    for (Question q : er) ok(seen.add(q.target.id), "unit " + u.no + " seed " + seed + " baby " + baby + " ear repeats " + q.target.id);
+                    ok(!er.isEmpty(), "unit " + u.no + " ear empty");
+                }
+            }
         }
         // Different seeds should (very likely) differ somewhere.
         Unit u3 = L.units.get(2);

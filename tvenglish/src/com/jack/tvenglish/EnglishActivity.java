@@ -1140,7 +1140,6 @@ public class EnglishActivity extends Activity {
             qT = 0; doneT = 0; pokeT = 9;
             path = "en/" + q.target.id;
             pendingSay = true;   // 图弹出来后读单词
-            android.util.Log.d("EnglishActivity", "spell " + (i + 1) + " word=" + word + " letters=" + new String(letters) + " prefilled=" + filled);
         }
 
         private int findTile(char ch) {
@@ -1365,13 +1364,11 @@ public class EnglishActivity extends Activity {
             for (int k = 0; k < 4; k++) { focus[k] = 0; shakeT[k] = 9; lit[k] = 0; }
             paths = new String[nOpt + 1];
             paths[0] = "zh/" + q.dialog.id;
-            int ans = 0;
-            for (int k = 0; k < nOpt; k++) { paths[k + 1] = "en/" + q.options[k].id; if (q.options[k] == q.target) ans = k; }
+            for (int k = 0; k < nOpt; k++) paths[k + 1] = "en/" + q.options[k].id;
             answerPath = "en/" + q.target.id;
             action = q.dialog.action; prop = q.dialog.prop; zh = q.dialog.zh;
             Scenes.reset(action, prop);
             pendingSay = true;   // 选项弹出来后读
-            android.util.Log.d("EnglishActivity", "talk " + (i + 1) + " dialog=" + q.dialog.id + " scene=" + action + ":" + prop + " answer=" + ans + " of " + nOpt);
         }
 
         private void sayAll() { pendingSay = false; g.speak(paths); }

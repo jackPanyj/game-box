@@ -35,7 +35,7 @@ D	d1_1	早上见到老师，你说什么？	good_morning	good_night	goodbye	gree
 D	d1_2	睡觉前，你对妈妈说什么？	good_night	good_morning	hello	greet_night:-
 D	d1_3	朋友要回家了，你说什么？	goodbye	hello	good_morning	wave:-
 D	d1_4	遇到一个新同学，你先说什么？	hello	goodbye	good_night	wave:-
-D	d1_5	你想知道新同学叫什么，你问？	whats_your_name	goodbye	good_night	intro:-
+D	d1_5	你想知道新同学叫什么，你问？	whats_your_name	goodbye	good_night	point:-
 D	d1_6	新同学问你叫什么名字，你回答？	im_mike	whats_your_name	good_night	intro:-
 U	2	School things	文具	✏️
 W	pencil	pencil	铅笔	pic,spell
@@ -71,7 +71,7 @@ D	d2_1	同学把铅笔递给你，你说什么？	thank_you	youre_welcome	sorry_
 D	d2_2	同学想借你的铅笔，你把铅笔递过去，说什么？	here_you_are	thank_you	youre_welcome	give:pencil
 D	d2_3	同学对你说“谢谢”，你回答什么？	youre_welcome	here_you_are	sorry_phrase	wave:-
 D	d2_4	你想借同学的钢笔用一下，你问？	can_i_use_your_pen	here_you_are	youre_welcome	point:pen
-D	d2_5	你有了一个新文具盒，想告诉同学，你说？	i_have_a_pencil_box	sorry_phrase	thank_you	point:pencil_box
+D	d2_5	你有了一个新文具盒，想告诉同学，你说？	i_have_a_pencil_box	sorry_phrase	thank_you	intro:pencil_box
 D	d2_6	你不小心碰掉了同学的橡皮，你说什么？	sorry_phrase	youre_welcome	here_you_are	give:eraser
 U	3	Toys	玩具	🪁
 W	ball	ball	球	pic,spell
@@ -105,8 +105,8 @@ W	play_with_me	Play with me!	和我一起玩吧！	phrase
 D	d3_1	今天是朋友的生日，你对他说什么？	happy_birthday	so_cute	this_is_my_mum	birthday:gift
 D	d3_2	你要送一份礼物给朋友，你说什么？	a_gift_for_you	so_cute	this_is_my_friend	give:gift
 D	d3_3	你看到一只小猫，太可爱了，你说什么？	so_cute	happy_birthday	a_gift_for_you	point:cat
-D	d3_4	你想向朋友介绍你的妈妈，你说什么？	this_is_my_mum	so_cute	happy_birthday	intro:-
-D	d3_5	你想把好朋友介绍给妈妈，你说什么？	this_is_my_friend	a_gift_for_you	so_cute	intro:-
+D	d3_4	你想向朋友介绍你的妈妈，你说什么？	this_is_my_mum	so_cute	happy_birthday	intro:mum
+D	d3_5	你想把好朋友介绍给妈妈，你说什么？	this_is_my_friend	a_gift_for_you	so_cute	intro:friend
 D	d3_6	你想请朋友一起玩球，你说什么？	play_with_me	happy_birthday	so_cute	point:ball
 U	4	Friends	朋友	🧑‍🤝‍🧑
 W	face	face	脸	pic,spell
@@ -132,11 +132,11 @@ W	he_has_short_hair	He has short hair.	他的头发很短。	phrase
 W	he_is_tall	He is tall.	他很高。	phrase
 W	i_have_big_eyes	I have big eyes.	我有一双大眼睛。	phrase
 W	lets_play	Let's play!	我们一起玩吧！	phrase
-D	d4_1	同学的头发又黑又长，你怎么说？	she_has_long_hair	he_is_tall	i_have_big_eyes	point:hair
-D	d4_2	有个男孩比所有人都高，你怎么说？	he_is_tall	she_has_long_hair	i_have_big_eyes	point:-
+D	d4_1	同学的头发又黑又长，你怎么说？	she_has_long_hair	he_is_tall	i_have_big_eyes	point:long
+D	d4_2	有个男孩比所有人都高，你怎么说？	he_is_tall	she_has_long_hair	i_have_big_eyes	point:tall
 D	d4_3	你想告诉大家，你的眼睛很大，你怎么说？	i_have_big_eyes	he_is_tall	lets_play	intro:eye
 D	d4_4	你想邀请朋友一起玩，你怎么说？	lets_play	he_is_tall	she_has_long_hair	wave:-
-D	d4_5	你指着一个男孩，他的头发很短，你怎么说？	he_has_short_hair	she_has_long_hair	i_have_big_eyes	point:hair
+D	d4_5	你指着一个男孩，他的头发很短，你怎么说？	he_has_short_hair	she_has_long_hair	i_have_big_eyes	point:short
 U	5	Drinks and fruits	饮料和水果	🍎
 W	milk	milk	牛奶	pic,spell
 W	water	water	水	pic,spell
