@@ -26,7 +26,7 @@ import java.util.Iterator;
 import java.util.Random;
 
 /**
- * 小熊换装：给小熊（还有小兔、小猫）穿衣打扮。
+ * 小熊换装：给小熊（还有小兔、小猫、小牛）穿衣打扮。
  * ▲▼ 换分类（朋友、帽子、上衣、裤裙、鞋子、眼镜、配饰、背景、拍照），◀ ▶ 挑东西，OK 穿上；
  * 对已经穿上的东西再按 OK 就换个颜色。穿上时会“啵”地弹一下、冒星星，小家伙还会挥手。
  * 「拍照」分类里：📷 拍照存进相册，📒 看相册（相册里按 OK 可以再穿上那一身），🎲 随便搭一身。
@@ -95,7 +95,7 @@ public class DressUpActivity extends Activity {
         private static final int FRIEND = 0, HAT = 1, TOP = 2, BOTTOM = 3, SHOES = 4, GLASSES = 5, ACC = 6, BG = 7, CAM = 8, NCAT = 9;
         private static final String[] CAT_ICONS = {"🐻", "👒", "👕", "👖", "👟", "👓", "🎀", "🏞️", "📷"};
         private static final String[] CAT_NAMES = {"朋友", "帽子", "上衣", "裤裙", "鞋子", "眼镜", "配饰", "背景", "拍照"};
-        private static final int[] COUNTS = {3, 9, 8, 8, 7, 7, 9, 8, 3};
+        private static final int[] COUNTS = {4, 9, 8, 8, 7, 7, 9, 8, 3};
         private static final int DRESS = 0, MENU = 1, ALBUM = 2, VIEW = 3;
         private static final int MAXALBUM = 24;
         private static final int[] CLOTH = {
@@ -104,7 +104,8 @@ public class DressUpActivity extends Activity {
         private static final int[][] FUR = {
                 {Color.rgb(176, 122, 79), Color.rgb(217, 160, 102), Color.rgb(150, 144, 140)},     // 小熊：棕、蜂蜜、灰
                 {Color.rgb(247, 242, 236), Color.rgb(201, 194, 188), Color.rgb(246, 201, 214)},    // 小兔：白、灰、粉
-                {Color.rgb(243, 165, 90), Color.rgb(158, 158, 158), Color.rgb(84, 80, 84)}};       // 小猫：橘、灰、黑
+                {Color.rgb(243, 165, 90), Color.rgb(158, 158, 158), Color.rgb(84, 80, 84)},        // 小猫：橘、灰、黑
+                {Color.rgb(250, 246, 240), Color.rgb(196, 136, 92), Color.rgb(241, 216, 164)}};  // 小牛：黑白奶牛、棕、奶油
         private static final int INK = Color.rgb(62, 39, 35);
         private static final int ACCENT = Color.rgb(173, 20, 87);
 
@@ -912,6 +913,23 @@ public class DressUpActivity extends Activity {
                     rect.set(side * 44 - 13, -590, side * 44 + 13, -460); c.drawOval(rect, paint);
                     c.restore();
                 }
+            } else if (sp == 3) {   // 小牛：先画牛角，再画往两边伸的耳朵
+                for (int side = -1; side <= 1; side += 2) {
+                    p1.rewind();
+                    p1.moveTo(side * 30, -470);
+                    p1.quadTo(side * 34, -526, side * 74, -538);
+                    p1.quadTo(side * 64, -506, side * 70, -466);
+                    p1.close();
+                    paint.setColor(Color.rgb(246, 230, 194));
+                    c.drawPath(p1, paint);
+                    c.save();
+                    c.rotate(side * 22, side * 124, -428);
+                    paint.setColor(fur);
+                    rect.set(side * 124 - 40, -448, side * 124 + 40, -408); c.drawOval(rect, paint);
+                    paint.setColor(Color.rgb(248, 187, 208));
+                    rect.set(side * 124 - 24, -438, side * 124 + 24, -418); c.drawOval(rect, paint);
+                    c.restore();
+                }
             } else {
                 for (int side = -1; side <= 1; side += 2) {
                     p1.rewind();
@@ -932,6 +950,12 @@ public class DressUpActivity extends Activity {
                 c.drawCircle(hx, hy, 118, shade);
                 paint.setColor(Color.argb(80, 255, 255, 255));
                 rect.set(-74, -462, -30, -444); c.drawOval(rect, paint);
+            }
+            if (sp == 3) {   // 小牛脸上的花斑：浅色毛配深色斑，棕色毛配深棕斑
+                paint.setColor(Color.red(fur) > 235 ? Color.rgb(74, 64, 62) : dk);
+                rect.set(8, -430, 86, -356); c.drawOval(rect, paint);
+                c.drawCircle(-74, -430, 19, paint);
+                c.drawCircle(-50, -462, 11, paint);
             }
             if (sp == 2) {   // 小猫额头上的花纹
                 line.setStrokeWidth(9);
@@ -959,6 +983,12 @@ public class DressUpActivity extends Activity {
                     paint.setColor(Color.WHITE);
                     rect.set(-7, -324, 7, -310); c.drawRoundRect(rect, 3, 3, paint);
                 }
+            } else if (sp == 3) {   // 小牛：粉色大鼻头，两个鼻孔
+                paint.setColor(Color.rgb(246, 196, 186));
+                rect.set(-76, -352, 76, -282); c.drawOval(rect, paint);
+                paint.setColor(Color.rgb(172, 104, 100));
+                rect.set(-50, -328, -38, -312); c.drawOval(rect, paint);
+                rect.set(38, -328, 50, -312); c.drawOval(rect, paint);
             } else {
                 paint.setColor(lt);
                 rect.set(-38, -360, 38, -308); c.drawOval(rect, paint);
