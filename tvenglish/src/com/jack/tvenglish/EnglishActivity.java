@@ -13,6 +13,10 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 英语课本：空壳。画一个主题背景，加开始 / 暂停卡片（带缓动）；▲ 开关音乐，▼ 开关音效。
  * 返回 / B / Start 打开暂停卡片，卡片上再按一次返回就退出。课文内容和读音在后续任务里加。
@@ -25,7 +29,7 @@ public class EnglishActivity extends Activity {
         super.onCreate(savedInstanceState);
         KidCare.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        game = new GameView(this);
+        game = new GameView(this, getIntent().getBooleanExtra("gallery", false), getIntent().getIntExtra("page", 0));
         setContentView(game);
     }
 
@@ -92,8 +96,28 @@ public class EnglishActivity extends Activity {
         private int state = TITLE;
         private float cardT, time, s = 1;
 
-        GameView(Context context) {
+        // 画廊调试模式（intent 带 gallery=true，可选 page=N 从第 N 页开始，0 起）：网格显示全部 pic 图和 key，◀▶ 翻页
+        private static final int G_COLS = 6, G_ROWS = 3, G_PER = G_COLS * G_ROWS;
+        private final boolean gallery;
+        private final List<Item> galleryItems = new ArrayList<Item>();
+        private int page;
+        private float pageT = 1, pageDir;
+
+        GameView(Context context, boolean gallery, int startPage) {
             super(context);
+            this.gallery = gallery;
+            if (gallery) {
+                state = PLAY;
+                try {
+                    InputStream in = context.getAssets().open("tvenglish/content.txt");
+                    Lessons L = Lessons.parse(in);
+                    in.close();
+                    for (Unit u : L.units) for (Item i : u.items) if (i.pic) galleryItems.add(i);
+                    page = Math.max(0, Math.min(startPage, (galleryItems.size() - 1) / G_PER));
+                } catch (Exception e) {
+                    android.util.Log.e("EnglishActivity", "gallery: cannot load content", e);
+                }
+            }
             prefs = context.getSharedPreferences("english", Context.MODE_PRIVATE);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
@@ -124,6 +148,13 @@ public class EnglishActivity extends Activity {
         }
 
         boolean keyDown(int keyCode) {
+            if (gallery && (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                int pages = Math.max(1, (galleryItems.size() + G_PER - 1) / G_PER);
+                int d = keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1;
+                page = (page + d + pages) % pages;
+                pageT = 0; pageDir = d;
+                return true;
+            }
             switch (keyCode) {
                 case KeyEvent.KEYCODE_DPAD_UP:
                     musicOn = !musicOn; prefs.edit().putBoolean("music", musicOn).apply(); sound(Sfx.CLICK);
@@ -174,6 +205,7 @@ public class EnglishActivity extends Activity {
             lastFrame = nanos;
             time += dt;
             cardT = Math.min(5, cardT + dt);
+            pageT = Math.min(1, pageT + dt / 0.35f);
             ui.fx.update(dt);
             invalidate();
             kick();
@@ -195,8 +227,25 @@ public class EnglishActivity extends Activity {
             ui.cloud(c, 300 + 40 * (float) Math.sin(time * 0.4f), 170, 260, 230);
             ui.cloud(c, 1200 - 50 * (float) Math.sin(time * 0.3f), 260, 320, 200);
             ui.fx.draw(c);
+            if (gallery) drawGallery(c);
             if (state != PLAY && cardT > 0) drawCard(c);
             Tune.draw(c, w, h);
+        }
+
+        private void drawGallery(Canvas c) {
+            int pages = Math.max(1, (galleryItems.size() + G_PER - 1) / G_PER);
+            ui.center(c, "画廊 " + (page + 1) + "/" + pages + "   ◀▶ 翻页", W / 2, 52, 36, Color.rgb(57, 73, 171));
+            float e = Ui.outCubic(pageT);
+            float dx = (1 - e) * 120 * pageDir;
+            for (int n = 0; n < G_PER; n++) {
+                int idx = page * G_PER + n;
+                if (idx >= galleryItems.size()) break;
+                Item it = galleryItems.get(idx);
+                float cx = 50 + 125 + (n % G_COLS) * 250 + dx, cy = 200 + (n / G_COLS) * 268;
+                ui.panel(c, cx - 115, cy - 112, cx + 115, cy + 140, 22, Color.argb(200, 255, 255, 255));
+                Pics.draw(c, it.id, ui.X(cx), ui.Y(cy), 200 * s);
+                ui.center(c, it.id, cx, cy + 130, 26, Pics.has(it.id) ? Color.rgb(66, 66, 66) : Color.rgb(229, 57, 53));
+            }
         }
 
         private void drawCard(Canvas c) {
