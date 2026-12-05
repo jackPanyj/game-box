@@ -5,5 +5,5 @@ out/
 __pycache__/
 bundle/
 tvenglish/tools/.venv/
-.cache/
+tvenglish/tools/.cache/
 tvenglish/tools/models/

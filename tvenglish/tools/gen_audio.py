@@ -27,6 +27,7 @@ SPEED = 0.88
 SR_IN = 24000
 SR_OUT = 22050
 THRESH = 0.004   # ~ -48 dBFS
+MIN_MS = 200     # shorter clips are treated as failures
 PAD_MS = 40      # kept silence at each end (<= 50)
 
 
@@ -77,18 +78,22 @@ def trim(a):
 
 def encode(a, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".part"
     p = subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR_IN), "-ac", "1", "-i", "-",
-         "-ar", str(SR_OUT), "-ac", "1", "-c:a", "libvorbis", "-b:a", "32k", path],
+         "-ar", str(SR_OUT), "-ac", "1", "-c:a", "libvorbis", "-b:a", "32k", "-f", "ogg", tmp],
         input=a.astype("<f4").tobytes())
     if p.returncode:
+        if os.path.exists(tmp):
+            os.remove(tmp)
         sys.exit("ffmpeg failed for " + path)
+    os.replace(tmp, path)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", help="comma separated ids")
-    ap.add_argument("--out", default=os.path.join(HERE, "..", "assets", "tvenglish", "audio"))
+    ap.add_argument("--out", default=os.path.join(HERE, "..", "assets", "tvenglish"))
     args = ap.parse_args()
     only = set(args.only.split(",")) if args.only else None
     jobs = parse(CONTENT)
@@ -114,11 +119,24 @@ def main():
     for kind, id_, text in jobs:
         parts = [np.asarray(au, dtype=np.float32)
                  for _, _, au in pipes[kind](text, voice=voices[kind], speed=SPEED)]
-        a = trim(np.concatenate(parts))
         rel = "%s/%s.ogg" % (kind, id_)
+        if not parts:
+            sys.exit("no audio produced for %s (%s)" % (id_, rel))
+        a = trim(np.concatenate(parts))
+        if len(a) == 0 or float(np.max(np.abs(a))) <= THRESH or len(a) * 1000 / SR_IN < MIN_MS:
+            sys.exit("empty/silent/too short clip (<%d ms) for id %s (%s)" % (MIN_MS, id_, rel))
         encode(a, os.path.join(args.out, rel))
         lens[rel] = int(round(len(a) * 1000 / SR_IN))
         print("%-28s %5d ms  %s" % (rel, lens[rel], text))
+    if not only:  # full run: drop clips whose id is no longer in content.txt
+        keep = set(lens)
+        for sub in ("en", "zh"):
+            d = os.path.join(args.out, sub)
+            if os.path.isdir(d):
+                for fn in os.listdir(d):
+                    if fn.endswith((".ogg", ".part")) and "%s/%s" % (sub, fn) not in keep:
+                        os.remove(os.path.join(d, fn))
+                        print("removed stale %s/%s" % (sub, fn))
     lp = os.path.join(args.out, "len.txt")
     old = {}
     if only and os.path.exists(lp):  # partial run: keep other entries

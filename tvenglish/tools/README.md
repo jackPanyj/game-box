@@ -36,7 +36,7 @@ Use `curl -C -` (resumable; this worked reliably here - aria2c failed the TLS ha
 ## Run
 
     cd tvenglish/tools
-    HF_HUB_OFFLINE=1 .venv/bin/python gen_audio.py                  # everything -> ../assets/tvenglish/audio
+    HF_HUB_OFFLINE=1 .venv/bin/python gen_audio.py                  # everything -> ../assets/tvenglish
     HF_HUB_OFFLINE=1 .venv/bin/python gen_audio.py --only hello,mr --out /some/dir
 
 The script sets `HF_HUB_OFFLINE=1` by default (`setdefault`), so huggingface_hub never touches the network once the model is local; the explicit variable is optional.
