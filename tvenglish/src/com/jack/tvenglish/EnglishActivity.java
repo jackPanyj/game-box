@@ -86,6 +86,7 @@ public class EnglishActivity extends Activity {
         private final Ui ui = new Ui();
         private Sfx sfx = new Sfx();
         private Music music = new Music();
+        private Speech speech;   // 读音，课文界面接入时创建
         private boolean soundOn, musicOn, hidden, frameScheduled;
         private long lastFrame;
         private int state = TITLE;
@@ -100,6 +101,7 @@ public class EnglishActivity extends Activity {
 
         void onLeave() {
             hidden = true;
+            if (speech != null) speech.stop();
             if (state == PLAY) { state = PAUSE; cardT = 0; }
             if (music != null) music.pause();
         }
@@ -160,6 +162,7 @@ public class EnglishActivity extends Activity {
             frameScheduled = false;
             if (sfx != null) { sfx.release(); sfx = null; }
             if (music != null) { music.release(); music = null; }
+            if (speech != null) { speech.release(); speech = null; }
             super.onDetachedFromWindow();
         }
 

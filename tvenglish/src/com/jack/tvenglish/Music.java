@@ -4,6 +4,9 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 
 /**
  * 用代码合成的原创背景音乐：安静的学习氛围，旋律 + 低音两个声部，C - Am - Dm - G - Em - Am - F - G 走向，
@@ -33,6 +36,35 @@ final class Music {
             E3, B2, G3, B2,  A2, E3, A3, E3,  F3, C3, A3, C3,  G2, D3, G2, B2,
     };
 
+    private static final float DUCK_LEVEL = 0.25f;
+    private static final long DUCK_MS = 200;
+    private static final Handler UI = new Handler(Looper.getMainLooper());
+    private static Music live;
+    private static float volume = 1f, volFrom = 1f, volTo = 1f;
+    private static long volStart;
+    private static final Runnable TICK = new Runnable() {
+        @Override public void run() {
+            float t = Math.min(1f, (SystemClock.uptimeMillis() - volStart) / (float) DUCK_MS);
+            float e = t * t * (3 - 2 * t);   // smoothstep 缓动
+            volume = volFrom + (volTo - volFrom) * e;
+            if (live != null) live.applyVolume();
+            if (t < 1f) UI.postDelayed(this, 16);
+        }
+    };
+
+    /** 读音期间压低音乐（音量 x0.25），0.2 秒缓动过渡。主线程调用。 */
+    static void duck(boolean on) {
+        volFrom = volume; volTo = on ? DUCK_LEVEL : 1f; volStart = SystemClock.uptimeMillis();
+        UI.removeCallbacks(TICK);
+        TICK.run();
+        android.util.Log.d("Speech", "music volume -> " + volTo);
+    }
+
+    private void applyVolume() {
+        if (track == null) return;
+        try { track.setVolume(volume); } catch (IllegalStateException ignored) { }
+    }
+
     private AudioTrack track;
     private final int frames;
 
@@ -53,6 +85,8 @@ final class Music {
                     pcm.length * 2, AudioTrack.MODE_STATIC, AudioManager.AUDIO_SESSION_ID_GENERATE);
             track.write(pcm, 0, pcm.length);
             track.setLoopPoints(0, frames, -1);
+            live = this;
+            applyVolume();
         } catch (Exception e) {
             track = null;   // 拿不到音频资源时不放音乐
         }
@@ -86,6 +120,7 @@ final class Music {
     }
 
     void release() {
+        if (live == this) live = null;
         if (track != null) { track.release(); track = null; }
     }
 
