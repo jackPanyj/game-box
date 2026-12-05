@@ -1,0 +1,205 @@
+# English textbook content for tvenglish (人教精通版三年级上册). UTF-8, tab separated.
+#   U  no  en  zh  icon
+#   W  id  en  zh  flags(pic,spell,phrase,func or -)  [say=TTS English]  [sayzh=TTS Chinese]
+#   D  id  zh-context  answerId  wrongId  [wrongId]  action:prop(pic id or -)
+# ids: [a-z0-9_]+, unique across W and D; id = picture key = audio file name.
+# actions: wave give thank greet_morning greet_night birthday intro point eat drink like
+U	1	Greetings	打招呼	👋
+W	hello	hello	你好	func	say=Hello.
+W	hi	hi	嗨	func	say=Hi.
+W	i	I	我	func	say=I.
+W	am	am	是	func	say=Am.
+W	im	I'm	我是	func	say=I'm.
+W	miss	Miss	小姐	pic	say=Miss.
+W	what	what	什么	func	say=What.
+W	is	is	是	func	say=Is.
+W	whats	what's	是什么	func	say=What's.
+W	your	your	你的	func	say=Your.
+W	name	name	名字	func	say=Name.
+W	stand_up	stand up	起立	func
+W	sit_down	sit down	坐下	func
+W	boy	boy	男孩	pic,spell	say=Boy.
+W	and	and	和	func	say=And.
+W	girl	girl	女孩	pic,spell	say=Girl.
+W	mr	Mr	先生	pic	say=Mister.
+W	dad	dad	爸爸	pic,spell	say=Dad.
+W	good_morning	Good morning!	早上好！	pic,phrase
+W	good_afternoon	Good afternoon!	下午好！	phrase
+W	good_evening	Good evening!	晚上好！	phrase
+W	goodbye	Goodbye!	再见！	phrase
+W	good_night	Good night!	晚安！	pic,phrase
+W	bye	Bye!	拜拜！	phrase
+W	whats_your_name	What's your name?	你叫什么名字？	phrase
+W	im_mike	I'm Mike.	我是迈克。	phrase
+D	d1_1	早上见到老师，你说什么？	good_morning	good_night	goodbye	greet_morning:-
+D	d1_2	睡觉前，你对妈妈说什么？	good_night	good_morning	hello	greet_night:-
+D	d1_3	朋友要回家了，你说什么？	goodbye	hello	good_morning	wave:-
+D	d1_4	遇到一个新同学，你先说什么？	hello	goodbye	good_night	wave:-
+D	d1_5	你想知道新同学叫什么，你问？	whats_your_name	goodbye	good_night	intro:-
+D	d1_6	新同学问你叫什么名字，你回答？	im_mike	whats_your_name	good_night	intro:-
+U	2	School things	文具	✏️
+W	pencil	pencil	铅笔	pic,spell
+W	sharpener	sharpener	卷笔刀	pic
+W	pencil_box	pencil box	文具盒	pic
+W	schoolbag	schoolbag	书包	pic
+W	eraser	eraser	橡皮	pic,spell
+W	crayon	crayon	蜡笔	pic,spell
+W	pen	pen	钢笔	pic,spell
+W	ruler	ruler	尺子	pic,spell
+W	look	look	看	func	say=Look.
+W	have	have	有	func	say=Have.
+W	a	a	一个	func	say=A.
+W	new	new	新的	func	say=New.
+W	it	it	它	func	say=It.
+W	its	it's	它是	func	say=It's.
+W	nice	nice	好看的	func	say=Nice.
+W	can	can	能	func	say=Can.
+W	use	use	用	func	say=Use.
+W	find	find	找到	func	say=Find.
+W	my	my	我的	func	say=My.
+W	sure	sure	当然	func	say=Sure.
+W	you	you	你	func	say=You.
+W	sorry	sorry	对不起	func	say=Sorry.
+W	dont	don't	不要	func	say=Don't.
+W	here_you_are	Here you are.	给你。	phrase
+W	thank_you	Thank you!	谢谢你！	phrase
+W	youre_welcome	You're welcome.	不客气。	phrase
+W	can_i_use_your_pen	Can I use your pen?	我能用一下你的钢笔吗？	phrase
+W	i_have_a_pencil_box	I have a new pencil box.	我有一个新文具盒。	phrase
+W	sorry_phrase	Sorry!	对不起！	phrase
+D	d2_1	同学把铅笔递给你，你说什么？	thank_you	youre_welcome	sorry_phrase	thank:pencil
+D	d2_2	同学想借你的铅笔，你把铅笔递过去，说什么？	here_you_are	thank_you	youre_welcome	give:pencil
+D	d2_3	同学对你说“谢谢”，你回答什么？	youre_welcome	here_you_are	sorry_phrase	wave:-
+D	d2_4	你想借同学的钢笔用一下，你问？	can_i_use_your_pen	here_you_are	youre_welcome	point:pen
+D	d2_5	你有了一个新文具盒，想告诉同学，你说？	i_have_a_pencil_box	sorry_phrase	thank_you	point:pencil_box
+D	d2_6	你不小心碰掉了同学的橡皮，你说什么？	sorry_phrase	youre_welcome	here_you_are	give:eraser
+U	3	Toys	玩具	🪁
+W	ball	ball	球	pic,spell
+W	doll	doll	玩偶	pic,spell
+W	kite	kite	风筝	pic,spell
+W	jigsaw	jigsaw	拼图	pic,spell
+W	toy	toy	玩具	func	say=Toy.
+W	cat	cat	猫	pic,spell	say=Cat.
+W	dog	dog	狗	pic,spell	say=Dog.
+W	bike	bike	自行车	pic,spell
+W	bus	bus	公共汽车	pic,spell	say=Bus.
+W	this	this	这个	func	say=This.
+W	mum	mum	妈妈	pic,spell	say=Mum.
+W	gift	gift	礼物	pic,spell
+W	for	for	给	func	say=For.
+W	so	so	太	func	say=So.
+W	cute	cute	可爱的	pic,spell
+W	play_with	play with	和…玩	func
+W	good	good	好的	func	say=Good.
+W	friend	friend	朋友	pic,spell
+W	she	she	她	func	say=She.
+W	has	has	有	func	say=Has.
+W	often	often	经常	func	say=Often.
+W	share	share	分享	func	say=Share.
+W	happy_birthday	Happy birthday!	生日快乐！	phrase
+W	a_gift_for_you	A gift for you.	送给你的礼物。	phrase
+W	so_cute	So cute!	太可爱了！	phrase
+W	this_is_my_mum	This is my mum.	这是我妈妈。	phrase
+W	this_is_my_friend	This is my friend.	这是我的朋友。	phrase
+W	play_with_me	Play with me!	和我一起玩吧！	phrase
+D	d3_1	今天是朋友的生日，你对他说什么？	happy_birthday	so_cute	this_is_my_mum	birthday:gift
+D	d3_2	你要送一份礼物给朋友，你说什么？	a_gift_for_you	so_cute	this_is_my_friend	give:gift
+D	d3_3	你看到一只小猫，太可爱了，你说什么？	so_cute	happy_birthday	a_gift_for_you	point:cat
+D	d3_4	你想向朋友介绍你的妈妈，你说什么？	this_is_my_mum	so_cute	happy_birthday	intro:-
+D	d3_5	你想把好朋友介绍给妈妈，你说什么？	this_is_my_friend	a_gift_for_you	so_cute	intro:-
+D	d3_6	你想请朋友一起玩球，你说什么？	play_with_me	happy_birthday	so_cute	point:ball
+U	4	Friends	朋友	🧑‍🤝‍🧑
+W	face	face	脸	pic,spell
+W	hair	hair	头发	pic,spell
+W	eye	eye	眼睛	pic,spell	say=Eye.
+W	ear	ear	耳朵	pic,spell	say=Ear.
+W	nose	nose	鼻子	pic,spell
+W	mouth	mouth	嘴巴	pic,spell
+W	long	long	长	pic,spell	say=Long.	sayzh=长长的
+W	short	short	短	pic,spell
+W	big	big	大	pic,spell	say=Big.
+W	small	small	小	pic,spell
+W	tall	tall	高	pic,spell
+W	lets	let's	让我们	func	say=Let's.
+W	ok	OK	好的	func	say=Okay.
+W	his	his	他的	func	say=His.
+W	he	he	他	func	say=He.
+W	or	or	或者	func	say=Or.
+W	her	her	她的	func	say=Her.
+W	are	are	是	func	say=Are.
+W	she_has_long_hair	She has long hair.	她有一头长发。	phrase	sayzh=她有一头长头发。
+W	he_has_short_hair	He has short hair.	他的头发很短。	phrase
+W	he_is_tall	He is tall.	他很高。	phrase
+W	i_have_big_eyes	I have big eyes.	我有一双大眼睛。	phrase
+W	lets_play	Let's play!	我们一起玩吧！	phrase
+D	d4_1	同学的头发又黑又长，你怎么说？	she_has_long_hair	he_is_tall	i_have_big_eyes	point:hair
+D	d4_2	有个男孩比所有人都高，你怎么说？	he_is_tall	she_has_long_hair	i_have_big_eyes	point:-
+D	d4_3	你想告诉大家，你的眼睛很大，你怎么说？	i_have_big_eyes	he_is_tall	lets_play	intro:eye
+D	d4_4	你想邀请朋友一起玩，你怎么说？	lets_play	he_is_tall	she_has_long_hair	wave:-
+D	d4_5	你指着一个男孩，他的头发很短，你怎么说？	he_has_short_hair	she_has_long_hair	i_have_big_eyes	point:hair
+U	5	Drinks and fruits	饮料和水果	🍎
+W	milk	milk	牛奶	pic,spell
+W	water	water	水	pic,spell
+W	tea	tea	茶	pic,spell
+W	juice	juice	果汁	pic,spell
+W	cola	cola	可乐	pic,spell	say=Cola.
+W	apple	apple	苹果	pic,spell
+W	banana	banana	香蕉	pic,spell
+W	orange	orange	橙子	pic,spell
+W	grape	grape	葡萄	pic,spell
+W	lemon	lemon	柠檬	pic,spell
+W	drink	drink	喝	func	say=Drink.
+W	fruit	fruit	水果	func	say=Fruit.
+W	buy	buy	买	func	say=Buy.
+W	some	some	一些	func	say=Some.
+W	too	too	也	func	say=Too.
+W	tomorrow	tomorrow	明天	func	say=Tomorrow.
+W	like	like	喜欢	func	say=Like.
+W	yes	yes	是的	func	say=Yes.
+W	no	no	不	func	say=No.
+W	want	want	想要	func	say=Want.
+W	make	make	做	func	say=Make.
+W	say	say	说	func	say=Say.
+W	ice_cream	ice cream	冰淇淋	pic	say=Ice cream.
+W	candy	candy	糖果	pic,spell
+W	they	they	他们	func	say=They.
+W	bad	bad	坏的	func	say=Bad.
+W	i_want_some_water	I want some water.	我想喝点水。	phrase
+W	i_want_some_milk	I want some milk.	我想喝点牛奶。	phrase
+W	i_want_some_ice_cream	I want some ice cream.	我想吃点冰淇淋。	phrase
+W	i_like_bananas	I like bananas.	我喜欢香蕉。	phrase
+W	i_like_oranges	I like oranges.	我喜欢橙子。	phrase
+D	d5_1	你口渴了，想喝点水，你怎么说？	i_want_some_water	i_want_some_ice_cream	i_like_bananas	drink:water
+D	d5_2	妈妈问你喜欢什么水果，你最爱香蕉，你怎么说？	i_like_bananas	i_want_some_water	i_want_some_milk	like:banana
+D	d5_3	天气很热，你想吃冰淇淋，你怎么说？	i_want_some_ice_cream	i_like_bananas	i_want_some_milk	eat:ice_cream
+D	d5_4	早餐时你想喝牛奶，你怎么说？	i_want_some_milk	i_like_oranges	i_want_some_ice_cream	drink:milk
+D	d5_5	你最爱吃橙子，你怎么说？	i_like_oranges	i_want_some_water	i_want_some_milk	like:orange
+U	6	Food	食物	🍚
+W	cake	cake	蛋糕	pic,spell
+W	bread	bread	面包	pic,spell
+W	rice	rice	米饭	pic,spell
+W	noodles	noodles	面条	pic,spell
+W	soup	soup	汤	pic,spell
+W	egg	egg	鸡蛋	pic,spell	say=Egg.
+W	chicken	chicken	鸡肉	pic,spell
+W	fish	fish	鱼	pic,spell	say=Fish.
+W	tomato	tomato	西红柿	pic,spell
+W	potato	potato	土豆	pic,spell
+W	food	food	食物	func	say=Food.
+W	but	but	但是	func	say=But.
+W	hungry	hungry	饿的	func	say=Hungry.
+W	dinner	dinner	晚饭	func	say=Dinner.
+W	need	need	需要	func	say=Need.
+W	vegetable	vegetable	蔬菜	pic
+W	tomatoes_with_eggs	tomatoes with eggs	西红柿炒鸡蛋	func
+W	what_about	What about ...?	…怎么样？	func
+W	im_hungry	I'm hungry.	我饿了。	phrase
+W	i_want_some_rice	I want some rice.	我想吃点米饭。	phrase
+W	i_like_fish	I like fish.	我喜欢鱼。	phrase
+W	what_about_you	What about you?	你呢？	phrase
+W	dinner_time	Dinner time!	开饭啦！	phrase
+D	d6_1	你的肚子咕咕叫，你饿了，你怎么说？	im_hungry	i_like_fish	what_about_you	eat:-
+D	d6_2	你想吃一碗米饭，你怎么说？	i_want_some_rice	what_about_you	i_like_fish	eat:rice
+D	d6_3	同学说他喜欢吃鱼，你想问问他，你怎么说？	what_about_you	im_hungry	dinner_time	point:fish
+D	d6_4	饭菜做好了，你想叫大家来吃饭，你怎么说？	dinner_time	i_like_fish	what_about_you	wave:-
+D	d6_5	你最喜欢吃鱼，你怎么说？	i_like_fish	dinner_time	i_want_some_rice	like:fish
