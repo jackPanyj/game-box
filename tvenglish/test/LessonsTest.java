@@ -86,6 +86,8 @@ public class LessonsTest {
             "U\t1\tA\t甲\t*\nW\ta1\tA\t啊\tpic\nW\tb1\tB\t比\t-\nD\td1_1\t情境\ta1\tb1\twave:b1\n", ":4");
         expectFail("cross-unit wrong",
             "U\t1\tA\t甲\t*\nW\ta1\tA\t啊\tpic\nU\t2\tB\t乙\t*\nW\tb1\tB\t比\tpic\nD\td2_1\t情境\tb1\ta1\twave:-\n", ":5");
+        expectFail("cross-unit prop",
+            "U\t1\tA\t甲\t*\nW\ta1\tA\t啊\tpic\nU\t2\tB\t乙\t*\nW\tb1\tB\t比\tpic\nW\tb2\tC\t西\tpic\nD\td2_1\t情境\tb1\tb2\tpoint:a1\n", ":6", "prop");
         expectFail("unknown record", "X\t1\n", ":1");
 
         System.out.println("LessonsTest OK (" + checks + " checks)");

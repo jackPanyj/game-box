@@ -200,6 +200,6 @@ W	what_about_you	What about you?	你呢？	phrase
 W	dinner_time	Dinner time!	开饭啦！	phrase
 D	d6_1	你的肚子咕咕叫，你饿了，你怎么说？	im_hungry	i_like_fish	what_about_you	eat:-
 D	d6_2	你想吃一碗米饭，你怎么说？	i_want_some_rice	what_about_you	i_like_fish	eat:rice
-D	d6_3	同学说他喜欢吃鱼，你想问问他，你怎么说？	what_about_you	im_hungry	dinner_time	point:fish
+D	d6_3	你刚说完你喜欢吃鱼，想听听同学喜欢吃什么，你接着问？	what_about_you	im_hungry	dinner_time	point:fish
 D	d6_4	饭菜做好了，你想叫大家来吃饭，你怎么说？	dinner_time	i_like_fish	what_about_you	wave:-
 D	d6_5	你最喜欢吃鱼，你怎么说？	i_like_fish	dinner_time	i_want_some_rice	like:fish

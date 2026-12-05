@@ -123,6 +123,7 @@ final class Lessons {
                     Item p = L.item(d.prop);
                     if (p == null) throw err(ln, d.id + ": unknown prop '" + d.prop + "'");
                     if (!p.pic) throw err(ln, d.id + ": prop '" + d.prop + "' is not a pic item");
+                    if (!u.items.contains(p)) throw err(ln, d.id + ": prop '" + d.prop + "' is not in unit " + u.no);
                 }
             }
         }
