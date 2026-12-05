@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-64 small games for kids, made for Android TV. Everything is drawn with Canvas, and all graphics, sound effects and background music are generated in code. There are no image or audio assets, so each game's APK is only 20–30 KB. The in-game text is in Chinese. You play with the TV remote or a gamepad, and every animation is eased.
+65 small games for kids, made for Android TV. Everything is drawn with Canvas, and all graphics, sound effects and background music are generated in code. There are no image assets, so each game's APK is only 20–30 KB. The one exception is English textbook `tvenglish`, which ships offline voice recordings (about 3 MB, see below). The in-game text is in Chinese. You play with the TV remote or a gamepad, and every animation is eased.
 
 ## Phone as a gamepad
 
@@ -14,7 +14,7 @@ On 2026-11-29 the collection was trimmed: 59 games that repeated other games, di
 
 ## Game box
 
-`tvgames` (小游戏) is the only entry shown on the TV home screen. The other 64 games are hidden from the launcher and are opened from the box. The box has a menu on the left, Apple TV style: ⭐ Recommended, the 9 categories, 📱 Phone gamepad and ⚙️ Parent settings. The right side shows the selected group as a 4-column grid. The categories are:
+`tvgames` (小游戏) is the only entry shown on the TV home screen. The other 65 games are hidden from the launcher and are opened from the box. The box has a menu on the left, Apple TV style: ⭐ Recommended, the 9 categories, 📱 Phone gamepad and ⚙️ Parent settings. The right side shows the selected group as a 4-column grid. The categories are:
 
 | Category | Count | Games |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ On 2026-11-29 the collection was trimmed: 59 games that repeated other games, di
 | 🧠 Brain teasers | 7 | Rolling ball `tvroll`, Robot coding `tvrobot`, Tangram `tvtangram`, One-stroke drawing `tvoneline`, Color sort `tvsort`, Simon says `tvsimon`, Memory cards `tvmemory` |
 | ♟ Board games | 2 | Gomoku `tvgomoku`, Ludo `tvludo` |
 | 🏡 Simulation | 5 | My pet `tvpet`, Happy farm `tvfarm`, Little café `tvcafe`, Cake shop `tvbakery`, Dream aquarium `tvaquarium` |
-| 📚 Learning | 25 | Mental math `tvmath`, Counting `tvcount`, Telling time `tvclock`, Chinese characters `tvhanzi`, Alphabet park `tvabc`, Shapes & colors `tvshapes`, Spot the difference `tvdiff`, Jigsaw `tvjigsaw`, Pinyin `tvpinyin`, Stroke order `tvstroke`, Poem fill-in `tvpoem`, Times tables `tvtimes`, Make ten `tvten`, Word park `tvword`, Animal friends `tvanimal`, Vehicles `tvvehicle`, Seasons & weather `tvseason`, My body `tvbody`, Coins `tvcoin`, Calendar `tvcalendar`, Safety guard `tvsafe`, Music notes `tvnote`, Flags `tvflag`, Solar system `tvspace`, Idioms `tvidiom` |
+| 📚 Learning | 26 | Mental math `tvmath`, Counting `tvcount`, Telling time `tvclock`, Chinese characters `tvhanzi`, Alphabet park `tvabc`, Shapes & colors `tvshapes`, Spot the difference `tvdiff`, Jigsaw `tvjigsaw`, Pinyin `tvpinyin`, Stroke order `tvstroke`, Poem fill-in `tvpoem`, Times tables `tvtimes`, Make ten `tvten`, Word park `tvword`, English textbook `tvenglish`, Animal friends `tvanimal`, Vehicles `tvvehicle`, Seasons & weather `tvseason`, My body `tvbody`, Coins `tvcoin`, Calendar `tvcalendar`, Safety guard `tvsafe`, Music notes `tvnote`, Flags `tvflag`, Solar system `tvspace`, Idioms `tvidiom` |
 | 🎵 Music & creativity | 5 | Bear dress-up `tvdressup`, My room `tvroom`, Little piano `tvpiano`, Drum kit `tvdrum`, Fireworks `tvfirework` |
 
 Recommended and grades: in Parent settings, pick a grade (全部年级 (all) / 小班 / 中班 / 大班 / 一年级 / 二年级 / 三年级+). ⭐ Recommended then shows only the games that suit that grade, with no repeats; the categories always show every game. Parent settings also holds baby mode (easier games) and the break reminder. Back returns from the grid to the menu, and Back on the menu leaves the box. The grade ranges are in `docs/grade-filter-design.md`; the layout is described in `docs/hub-redesign/design.md`.
@@ -64,14 +64,16 @@ Turn on ADB debugging on the TV and connect to it:
 adb connect <TV-IP>:5555
 ```
 
-**Recommended: one APK with everything.** `build-bundle.sh` packs the game box and all games into a single APK (about 8 MB, still package `com.jack.tvgames`). Install it once and every game works from the box:
+**Recommended: one APK with everything.** `build-bundle.sh` packs the game box and all games into a single APK (about 11 MB, still package `com.jack.tvgames`). Install it once and every game works from the box:
 
 ```bash
 sh build-bundle.sh                                   # → bundle/game-box.apk
 adb -s <TV-IP>:5555 install -r bundle/game-box.apk
 ```
 
-Each game keeps its own save data inside the bundle (preference files are prefixed with the game name). Save data from separately installed games is not carried over.
+Each game keeps its own save data inside the bundle (preference files are prefixed with the game name). A game's `assets/` folder (only `assets/tv<id>/` is allowed) is packed into the bundle as-is, so the same paths work in the bundle and in the single-game APK.
+
+**Offline voice in English textbook.** `tvenglish` plays recorded words, sentences and their Mandarin meanings with no network. The audio (American English + Mandarin, Ogg) was generated offline with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0, output free to redistribute) and lives in `tvenglish/assets/tvenglish/`. To regenerate it, see `tvenglish/tools/README.md`. Save data from separately installed games is not carried over.
 
 **Alternative: one APK per game.** Build with `build-all.sh`, then install them all:
 

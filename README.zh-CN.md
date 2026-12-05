@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-给家里小朋友在安卓电视上玩的64 个小游戏。全部用 Canvas 手绘：图案、音效、背景音乐都由代码生成，没有图片和音频素材，每个游戏的安装包只有二三十 KB。界面是中文，用遥控器或手柄操作，动画都带缓动效果。
+给家里小朋友在安卓电视上玩的65 个小游戏。全部用 Canvas 手绘：图案、音效、背景音乐都由代码生成，没有图片素材，每个游戏的安装包只有二三十 KB。唯一的例外是英语课本 `tvenglish`，它带了离线读音（约 3 MB，见下文）。界面是中文，用遥控器或手柄操作，动画都带缓动效果。
 
 ## 手机当手柄
 
@@ -14,7 +14,7 @@
 
 ## 游戏盒子
 
-`tvgames`（小游戏）是唯一会出现在电视桌面上的入口。其他 64 个游戏都不在桌面上显示，从盒子里进入。盒子是 Apple TV 风格的左侧菜单：⭐ 为你推荐、9 个分类、📱 手机手柄、⚙️ 家长设置，右边按 4 列网格显示选中的那一组。分类如下：
+`tvgames`（小游戏）是唯一会出现在电视桌面上的入口。其他 65 个游戏都不在桌面上显示，从盒子里进入。盒子是 Apple TV 风格的左侧菜单：⭐ 为你推荐、9 个分类、📱 手机手柄、⚙️ 家长设置，右边按 4 列网格显示选中的那一组。分类如下：
 
 | 分类 | 数量 | 游戏 |
 | --- | --- | --- |
@@ -25,7 +25,7 @@
 | 🧠 动脑解谜 | 7 | 滚滚球闯关 `tvroll`、小机器人编程 `tvrobot`、七巧板 `tvtangram`、一笔画 `tvoneline`、颜色排排队 `tvsort`、跟我学 `tvsimon`、记忆翻牌 `tvmemory` |
 | ♟ 棋牌 | 2 | 五子棋 `tvgomoku`、飞行棋 `tvludo` |
 | 🏡 经营养成 | 5 | 我的小宠物 `tvpet`、开心小农场 `tvfarm`、小小餐厅 `tvcafe`、蛋糕小屋 `tvbakery`、梦幻水族箱 `tvaquarium` |
-| 📚 学习启蒙 | 25 | 口算小达人 `tvmath`、数一数 `tvcount`、认识时钟 `tvclock`、认字卡片 `tvhanzi`、字母乐园 `tvabc`、形状颜色 `tvshapes`、找不同 `tvdiff`、拼拼图 `tvjigsaw`、拼音拼读 `tvpinyin`、笔画笔顺 `tvstroke`、古诗填空 `tvpoem`、乘法口诀 `tvtimes`、凑十和加减 `tvten`、单词乐园 `tvword`、动物朋友 `tvanimal`、交通工具 `tvvehicle`、四季天气 `tvseason`、认识身体 `tvbody`、认识钱币 `tvcoin`、日历星期 `tvcalendar`、安全小卫士 `tvsafe`、认识音符 `tvnote`、认识国旗 `tvflag`、太阳系 `tvspace`、成语小课堂 `tvidiom` |
+| 📚 学习启蒙 | 26 | 口算小达人 `tvmath`、数一数 `tvcount`、认识时钟 `tvclock`、认字卡片 `tvhanzi`、字母乐园 `tvabc`、形状颜色 `tvshapes`、找不同 `tvdiff`、拼拼图 `tvjigsaw`、拼音拼读 `tvpinyin`、笔画笔顺 `tvstroke`、古诗填空 `tvpoem`、乘法口诀 `tvtimes`、凑十和加减 `tvten`、单词乐园 `tvword`、英语课本 `tvenglish`、动物朋友 `tvanimal`、交通工具 `tvvehicle`、四季天气 `tvseason`、认识身体 `tvbody`、认识钱币 `tvcoin`、日历星期 `tvcalendar`、安全小卫士 `tvsafe`、认识音符 `tvnote`、认识国旗 `tvflag`、太阳系 `tvspace`、成语小课堂 `tvidiom` |
 | 🎵 音乐和创意 | 5 | 小熊换装 `tvdressup`、我的小房间 `tvroom`、小小钢琴 `tvpiano`、架子鼓 `tvdrum`、放烟花 `tvfirework` |
 
 为你推荐和年级：在“家长设置”里选年级（全部年级 / 小班 / 中班 / 大班 / 一年级 / 二年级 / 三年级+），“为你推荐”就只显示适合这个年级的游戏（去掉重复）；分类里照常显示全部游戏。家长设置里还有宝宝模式（游戏变简单）和休息提醒。在右边网格里按返回先回到左侧菜单，在菜单上再按返回才退出盒子。各游戏的年级范围见 `docs/grade-filter-design.md`，布局设计见 `docs/hub-redesign/design.md`。
@@ -64,14 +64,16 @@ sh build-all.sh         # 编译全部游戏
 adb connect <电视IP>:5555
 ```
 
-**推荐：合集版，一个 APK 装全部。** `build-bundle.sh` 把游戏盒子和所有游戏打成一个 APK（约 8 MB，包名还是 `com.jack.tvgames`），装一次，盒子里所有游戏都能玩：
+**推荐：合集版，一个 APK 装全部。** `build-bundle.sh` 把游戏盒子和所有游戏打成一个 APK（约 11 MB，包名还是 `com.jack.tvgames`），装一次，盒子里所有游戏都能玩：
 
 ```bash
 sh build-bundle.sh                                   # 输出 bundle/game-box.apk
 adb -s <电视IP>:5555 install -r bundle/game-box.apk
 ```
 
-合集版里每个游戏的存档各自独立（存档文件名前面加了游戏名）。之前单独安装的游戏，存档不会带过来。
+合集版里每个游戏的存档各自独立（存档文件名前面加了游戏名）。游戏的 `assets/` 文件夹（只允许 `assets/tv<id>/` 一个子文件夹）原样打进合集，合集版和单独安装用同一个路径读取。
+
+**英语课本的离线读音。** `tvenglish` 的单词、句子和中文意思都有录好的读音，不用联网。音频（美式英语 + 普通话，Ogg 格式）用 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M)（Apache-2.0，生成的音频可以自由分发）离线生成，放在 `tvenglish/assets/tvenglish/`。重新生成的方法见 `tvenglish/tools/README.md`。之前单独安装的游戏，存档不会带过来。
 
 **另一种：每个游戏一个 APK。** 用 `build-all.sh` 编译后全部安装：
 

@@ -98,7 +98,7 @@ public class HubActivity extends Activity {
             + "memory 0-5,simon 0-4,sort 1-5,tangram 1-5,roll 2-5,oneline 2-5,robot 2-5,"
             + "pet 0-3,aquarium 0-5,bakery 0-4,cafe 1-5,farm 0-5,"
             + "shapes 0-1,count 0-2,animal 0-2,vehicle 0-2,body 0-2,diff 0-5,jigsaw 0-5,season 0-2,safe 0-3,"
-            + "abc 1-3,hanzi 1-3,note 1-4,word 2-5,flag 2-5,space 2-5,ten 2-3,clock 2-4,calendar 2-4,coin 3-5,"
+            + "abc 1-3,hanzi 1-3,note 1-4,word 2-5,english 3-5,flag 2-5,space 2-5,ten 2-3,clock 2-4,calendar 2-4,coin 3-5,"
             + "pinyin 2-3,stroke 3-4,math 3-5,times 4-5,poem 3-5,idiom 3-5,"
             + "firework 0-5,drum 0-5,piano 0-5,dressup 0-3,room 1-5";
     private static final java.util.HashMap<String, int[]> GRADE_RANGE = new java.util.HashMap<>();
@@ -207,6 +207,7 @@ public class HubActivity extends Activity {
                         new Game("com.jack.tvhanzi", ".HanziActivity", "认字卡片", "看图认汉字"),
                         new Game("com.jack.tvnote", ".NoteActivity", "认识音符", "do re mi，在钢琴上弹出来"),
                         new Game("com.jack.tvword", ".WordActivity", "单词乐园", "戳破气球，认识英语单词"),
+                        new Game("com.jack.tvenglish", ".EnglishActivity", "英语课本", "跟着课本学英语，单词和对话都会读"),
                         new Game("com.jack.tvflag", ".FlagActivity", "认识国旗", "升起国旗，认识世界各国"),
                         new Game("com.jack.tvspace", ".SpaceActivity", "太阳系", "驾驶小火箭，拜访八大行星"),
                         new Game("com.jack.tvten", ".TenActivity", "凑十和加减", "用跷跷板凑十，学加减法"),
