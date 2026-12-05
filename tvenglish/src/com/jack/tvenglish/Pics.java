@@ -1,5 +1,6 @@
 package com.jack.tvenglish;
 
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -17,26 +18,28 @@ import java.util.HashSet;
  * 统一风格：深色描边 Toon.OUTLINE（约为尺寸的 2%）+ 上亮下暗 + 一小块白色高光；人物用 Toon，猫狗用 Critter。
  * 坐标是 200×200 的“小图空间”，中心 (0,0)，y 向下，图都画在 ±95 以内。
  * 每帧调用不 new 对象：画笔、路径、渐变都是静态复用；人物和小动物按 key 缓存，建好后一次摆好姿势，之后只画不更新。
+ * Unit 4 的五官、形容词在 PicsBody，Unit 5～6 的饮料、水果、食物在 PicsFood，都从这里的 draw / has 进。
+ * 只在 UI 线程用（静态画笔、路径、缓存都不加锁）。第一次画人物/小动物会建对象，标题卡时先调 warm() 预热。
  */
 final class Pics {
     private static final String TAG = "Pics";
     static final int INK = Toon.OUTLINE;
-    private static final float OL = 4.2f;   // 描边线宽（200 空间里约 2%）
+    static final float OL = 4.2f;   // 描边线宽（200 空间里约 2%）
 
-    private static final int RED = 0xFFEF5350, RED_D = 0xFFC62828, YELLOW = 0xFFFFCA28, YELLOW_L = 0xFFFFE082,
+    static final int RED = 0xFFEF5350, RED_D = 0xFFC62828, YELLOW = 0xFFFFCA28, YELLOW_L = 0xFFFFE082,
             BLUE = 0xFF42A5F5, BLUE_D = 0xFF1E88E5, NAVY = 0xFF3949AB, GREEN = 0xFF66BB6A, GREEN_D = 0xFF388E3C,
             PINK = 0xFFF48FB1, PINK_L = 0xFFFCE4EC, PURPLE = 0xFF9575CD, ORANGE = 0xFFFFA726, WOOD = 0xFFF5D6A8,
             BROWN = 0xFF8D6E63, BROWN_D = 0xFF5D4037, SILVER = 0xFFB0BEC5, GRAY_D = 0xFF455A64, WHITE = Color.WHITE,
             TEAL = 0xFF26A69A, TEAL_L = 0xFF80CBC4, TEAL_D = 0xFF00796B, GOLD = 0xFFFFC107, SKIN = 0xFFF9D3B4;
 
-    private static final Paint F = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private static final Paint O = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private static final Paint SH = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private static final Paint TX = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private static final Paint G = new Paint(Paint.ANTI_ALIAS_FLAG);   // 渐变
-    private static final RectF R = new RectF();
-    private static final Path P = new Path();
-    private static final Path FRAME = new Path();    // 场景图的圆角框
+    static final Paint F = new Paint(Paint.ANTI_ALIAS_FLAG);
+    static final Paint O = new Paint(Paint.ANTI_ALIAS_FLAG);
+    static final Paint SH = new Paint(Paint.ANTI_ALIAS_FLAG);
+    static final Paint TX = new Paint(Paint.ANTI_ALIAS_FLAG);
+    static final Paint G = new Paint(Paint.ANTI_ALIAS_FLAG);   // 渐变
+    static final RectF R = new RectF();
+    static final Path P = new Path();
+    static final Path FRAME = new Path();    // 场景图的圆角框
     private static final Path MOON = new Path();     // 月牙
     private static final Shader SKY_DAY, SKY_NIGHT;
     private static final String[] NUMS = {"0", "1", "2", "3", "4", "5", "6", "7", "8"};
@@ -68,6 +71,7 @@ final class Pics {
 
     /** 在中心 (cx, cy)、边长 size 的方框里画出这个词。 */
     static void draw(Canvas c, String key, float cx, float cy, float size) {
+        if (key == null) key = "";
         c.save();
         c.translate(cx, cy);
         float k = size / 200f;
@@ -100,13 +104,16 @@ final class Pics {
             case "gift": gift(c); break;
             case "cute": cute(c); break;
             case "friend": friend(c); break;
-            default: unknown(c, key); break;
+            default:
+                if (!PicsBody.draw(c, key) && !PicsFood.draw(c, key)) unknown(c, key);
+                break;
         }
         c.restore();
     }
 
     /** 这个 key 有没有画好的图。 */
     static boolean has(String key) {
+        if (key == null) return false;
         switch (key) {
             case "miss": case "boy": case "girl": case "mr": case "dad": case "mum": case "good_morning": case "good_night":
             case "pencil": case "sharpener": case "pencil_box": case "schoolbag": case "eraser": case "crayon": case "pen":
@@ -114,14 +121,34 @@ final class Pics {
             case "gift": case "cute": case "friend":
                 return true;
             default:
+                for (String k : PicsBody.KEYS) if (k.equals(key)) return true;
+                for (String k : PicsFood.KEYS) if (k.equals(key)) return true;
                 return false;
         }
+    }
+
+    /** Unit 1～3 的 key（Unit 4～6 的在 PicsBody.KEYS / PicsFood.KEYS）。 */
+    static final String[] KEYS = {"miss", "boy", "girl", "mr", "dad", "mum", "good_morning", "good_night", "pencil", "sharpener",
+            "pencil_box", "schoolbag", "eraser", "crayon", "pen", "ruler", "ball", "doll", "kite", "jigsaw", "cat", "dog", "bike",
+            "bus", "gift", "cute", "friend"};
+
+    /**
+     * 预热：把每个 key 往一张丢弃的小 Bitmap 上画一次，让懒建的 Toon / Critter 都先建好、摆好姿势，
+     * 顺带让各种 Path / Shader 第一次用的开销提前花掉。标题卡显示时调一次（UI 线程，约几十毫秒）。
+     */
+    static void warm() {
+        Bitmap b = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        for (String k : KEYS) draw(c, k, 32, 32, 64);
+        for (String k : PicsBody.KEYS) draw(c, k, 32, 32, 64);
+        for (String k : PicsFood.KEYS) draw(c, k, 32, 32, 64);
+        b.recycle();
     }
 
     // =====================================================================
     // 基础笔
     // =====================================================================
-    private static void oval(Canvas c, float l, float t, float r, float b, int col) {
+    static void oval(Canvas c, float l, float t, float r, float b, int col) {
         R.set(l, t, r, b);
         c.drawOval(R, O);
         F.setStyle(Paint.Style.FILL);
@@ -138,9 +165,9 @@ final class Pics {
         }
     }
 
-    private static void circ(Canvas c, float x, float y, float r, int col) { oval(c, x - r, y - r, x + r, y + r, col); }
+    static void circ(Canvas c, float x, float y, float r, int col) { oval(c, x - r, y - r, x + r, y + r, col); }
 
-    private static void rr(Canvas c, float l, float t, float r, float b, float rad, int col) {
+    static void rr(Canvas c, float l, float t, float r, float b, float rad, int col) {
         R.set(l, t, r, b);
         c.drawRoundRect(R, rad, rad, O);
         F.setStyle(Paint.Style.FILL);
@@ -157,20 +184,20 @@ final class Pics {
         }
     }
 
-    private static void tri(Canvas c, float x1, float y1, float x2, float y2, float x3, float y3, int col) {
+    static void tri(Canvas c, float x1, float y1, float x2, float y2, float x3, float y3, int col) {
         P.reset();
         P.moveTo(x1, y1); P.lineTo(x2, y2); P.lineTo(x3, y3); P.close();
         fillP(c, col);
     }
 
-    private static void quad(Canvas c, float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, int col) {
+    static void quad(Canvas c, float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, int col) {
         P.reset();
         P.moveTo(x1, y1); P.lineTo(x2, y2); P.lineTo(x3, y3); P.lineTo(x4, y4); P.close();
         fillP(c, col);
     }
 
     /** 把 P 描边 + 填色。 */
-    private static void fillP(Canvas c, int col) {
+    static void fillP(Canvas c, int col) {
         c.drawPath(P, O);
         F.setStyle(Paint.Style.FILL);
         F.setColor(col);
@@ -178,14 +205,14 @@ final class Pics {
     }
 
     /** 只填色，不描边。 */
-    private static void fillOnly(Canvas c, int col) {
+    static void fillOnly(Canvas c, int col) {
         F.setStyle(Paint.Style.FILL);
         F.setColor(col);
         c.drawPath(P, F);
     }
 
     /** 粗线（圆头，带描边）。 */
-    private static void ln(Canvas c, float x1, float y1, float x2, float y2, float w, int col) {
+    static void ln(Canvas c, float x1, float y1, float x2, float y2, float w, int col) {
         O.setStyle(Paint.Style.STROKE);
         O.setStrokeWidth(w + OL * 1.6f);
         c.drawLine(x1, y1, x2, y2, O);
@@ -199,7 +226,7 @@ final class Pics {
     }
 
     /** 把 P 当粗线画（带描边）。 */
-    private static void strokeP(Canvas c, float w, int col) {
+    static void strokeP(Canvas c, float w, int col) {
         O.setStyle(Paint.Style.STROKE);
         O.setStrokeWidth(w + OL * 1.6f);
         c.drawPath(P, O);
@@ -213,7 +240,7 @@ final class Pics {
     }
 
     /** 只描一圈深色轮廓（不填色）。 */
-    private static void outline(Canvas c, Path p, float w) {
+    static void outline(Canvas c, Path p, float w) {
         O.setStyle(Paint.Style.STROKE);
         O.setStrokeWidth(w);
         c.drawPath(p, O);
@@ -221,23 +248,23 @@ final class Pics {
         O.setStrokeWidth(OL);
     }
 
-    private static void fo(Canvas c, float l, float t, float r, float b, int col) {
+    static void fo(Canvas c, float l, float t, float r, float b, int col) {
         R.set(l, t, r, b);
         F.setStyle(Paint.Style.FILL);
         F.setColor(col);
         c.drawOval(R, F);
     }
 
-    private static void fc(Canvas c, float x, float y, float r, int col) { fo(c, x - r, y - r, x + r, y + r, col); }
+    static void fc(Canvas c, float x, float y, float r, int col) { fo(c, x - r, y - r, x + r, y + r, col); }
 
-    private static void fr(Canvas c, float l, float t, float r, float b, float rad, int col) {
+    static void fr(Canvas c, float l, float t, float r, float b, float rad, int col) {
         R.set(l, t, r, b);
         F.setStyle(Paint.Style.FILL);
         F.setColor(col);
         c.drawRoundRect(R, rad, rad, F);
     }
 
-    private static void thin(Canvas c, float x1, float y1, float x2, float y2, float w, int col) {
+    static void thin(Canvas c, float x1, float y1, float x2, float y2, float w, int col) {
         F.setStyle(Paint.Style.STROKE);
         F.setStrokeWidth(w);
         F.setColor(col);
@@ -245,7 +272,7 @@ final class Pics {
         F.setStyle(Paint.Style.FILL);
     }
 
-    private static void arc(Canvas c, float l, float t, float r, float b, float from, float sweep, float w, int col) {
+    static void arc(Canvas c, float l, float t, float r, float b, float from, float sweep, float w, int col) {
         R.set(l, t, r, b);
         F.setStyle(Paint.Style.STROKE);
         F.setStrokeWidth(w);
@@ -255,11 +282,11 @@ final class Pics {
     }
 
     /** 高光小椭圆。 */
-    private static void shine(Canvas c, float l, float t, float r, float b) { fo(c, l, t, r, b, 0x80FFFFFF); }
+    static void shine(Canvas c, float l, float t, float r, float b) { fo(c, l, t, r, b, 0x80FFFFFF); }
 
-    private static void cheek(Canvas c, float x, float y, float r) { fo(c, x - r, y - r * 0.7f, x + r, y + r * 0.7f, 0x78FF7890); }
+    static void cheek(Canvas c, float x, float y, float r) { fo(c, x - r, y - r * 0.7f, x + r, y + r * 0.7f, 0x78FF7890); }
 
-    private static void starP(float x, float y, float r) {
+    static void starP(float x, float y, float r) {
         P.reset();
         for (int k = 0; k < 10; k++) {
             double a = Math.PI * k / 5 - Math.PI / 2;
@@ -270,9 +297,9 @@ final class Pics {
         P.close();
     }
 
-    private static void star(Canvas c, float x, float y, float r, int col) { starP(x, y, r); fillP(c, col); }
+    static void star(Canvas c, float x, float y, float r, int col) { starP(x, y, r); fillP(c, col); }
 
-    private static void heartP(float x, float y, float r) {
+    static void heartP(float x, float y, float r) {
         P.reset();
         P.moveTo(x, y + r * 0.95f);
         P.cubicTo(x - r * 1.5f, y - r * 0.05f, x - r * 0.7f, y - r * 1.15f, x, y - r * 0.38f);
@@ -280,13 +307,13 @@ final class Pics {
         P.close();
     }
 
-    private static void heart(Canvas c, float x, float y, float r, int col) {
+    static void heart(Canvas c, float x, float y, float r, int col) {
         heartP(x, y, r);
         fillP(c, col);
         shine(c, x - r * 0.62f, y - r * 0.55f, x - r * 0.22f, y - r * 0.25f);
     }
 
-    private static void text(Canvas c, String s, float x, float y, float size, int col) {
+    static void text(Canvas c, String s, float x, float y, float size, int col) {
         TX.setTextSize(size);
         TX.setColor(col);
         c.drawText(s, x, y, TX);
@@ -477,7 +504,7 @@ final class Pics {
             t.hairStyle = Toon.HAIR_BOB; t.hair = 0xFFE0A050;
             t.shirt = 0xFF9575CD; t.pants = 0xFF7E57C2; t.skirt = true; t.shoes = 0xFF5E35B1;
             t.pose = Toon.IDLE; t.mood = Toon.JOY; t.face = -1;
-            t.holding = true; t.aim = 35;
+            t.holding = true; t.aim = 18;
             t.hand = new Toon.Hand() {
                 @Override
                 public void draw(Canvas cv, Paint p) {
@@ -497,7 +524,7 @@ final class Pics {
             };
             tMiss = settle(t);
         }
-        blackboard(c, -94, -84, -2, -10);
+        blackboard(c, -98, -84, -6, -6);
         float x = 46, y = 92, h = 186;
         headSpace(c, x, y, h, -1);
         longHairBack(c, 0xFFE0A050);
