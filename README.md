@@ -71,9 +71,9 @@ sh build-bundle.sh                                   # → bundle/game-box.apk
 adb -s <TV-IP>:5555 install -r bundle/game-box.apk
 ```
 
-Each game keeps its own save data inside the bundle (preference files are prefixed with the game name). A game's `assets/` folder (only `assets/tv<id>/` is allowed) is packed into the bundle as-is, so the same paths work in the bundle and in the single-game APK.
+Each game keeps its own save data inside the bundle (preference files are prefixed with the game name). A game's `assets/` folder (only `assets/tv<id>/` is allowed) is packed into the bundle as-is, so the same paths work in the bundle and in the single-game APK. Save data from separately installed games is not carried over.
 
-**Offline voice in English textbook.** `tvenglish` plays recorded words, sentences and their Mandarin meanings with no network. The audio (American English + Mandarin, Ogg) was generated offline with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0, output free to redistribute) and lives in `tvenglish/assets/tvenglish/`. To regenerate it, see `tvenglish/tools/README.md`. Save data from separately installed games is not carried over.
+**Offline voice in English textbook.** `tvenglish` plays recorded words, sentences and their Mandarin meanings with no network. The audio (American English + Mandarin, Ogg) was generated offline with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0, output free to redistribute) and lives in `tvenglish/assets/tvenglish/`. To regenerate it, see `tvenglish/tools/README.md`.
 
 **Alternative: one APK per game.** Build with `build-all.sh`, then install them all:
 

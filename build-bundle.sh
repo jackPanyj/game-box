@@ -33,6 +33,7 @@ for d in tv*/; do
   if [ -d "$d/assets" ]; then
     for f in "$d/assets"/* "$d/assets"/.[!.]*; do
       [ -e "$f" ] || continue
+      case "$f" in */.DS_Store) continue;; esac
       [ "$f" = "$d/assets/$d" ] || { echo "错误：$f 不合规，$d/assets/ 下只能有 $d/ 一个文件夹" >&2; exit 1; }
     done
     [ -d "$d/assets/$d" ] && cp -R "$d/assets/." "$B/assets/"

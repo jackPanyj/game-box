@@ -71,9 +71,9 @@ sh build-bundle.sh                                   # 输出 bundle/game-box.ap
 adb -s <电视IP>:5555 install -r bundle/game-box.apk
 ```
 
-合集版里每个游戏的存档各自独立（存档文件名前面加了游戏名）。游戏的 `assets/` 文件夹（只允许 `assets/tv<id>/` 一个子文件夹）原样打进合集，合集版和单独安装用同一个路径读取。
+合集版里每个游戏的存档各自独立（存档文件名前面加了游戏名）。游戏的 `assets/` 文件夹（只允许 `assets/tv<id>/` 一个子文件夹）原样打进合集，合集版和单独安装用同一个路径读取。之前单独安装的游戏，存档不会带过来。
 
-**英语课本的离线读音。** `tvenglish` 的单词、句子和中文意思都有录好的读音，不用联网。音频（美式英语 + 普通话，Ogg 格式）用 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M)（Apache-2.0，生成的音频可以自由分发）离线生成，放在 `tvenglish/assets/tvenglish/`。重新生成的方法见 `tvenglish/tools/README.md`。之前单独安装的游戏，存档不会带过来。
+**英语课本的离线读音。** `tvenglish` 的单词、句子和中文意思都有录好的读音，不用联网。音频（美式英语 + 普通话，Ogg 格式）用 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M)（Apache-2.0，生成的音频可以自由分发）离线生成，放在 `tvenglish/assets/tvenglish/`。重新生成的方法见 `tvenglish/tools/README.md`。
 
 **另一种：每个游戏一个 APK。** 用 `build-all.sh` 编译后全部安装：
 

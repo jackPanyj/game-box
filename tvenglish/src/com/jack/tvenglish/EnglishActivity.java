@@ -500,7 +500,8 @@ public class EnglishActivity extends Activity {
                 ui.title(c, "英语课本", cx, top + 118, 92, ACCENT_DARK);
                 int n = units.size();
                 for (int i = 0; i < n; i++) drawUnitTile(c, cx + (i - (n - 1) / 2f) * 244, top + 405, i);
-                ui.center(c, "◀ ▶ 选单元　　OK 进入", cx, top + 652, 36, SOFT);
+                if (n == 0) ui.center(c, "内容加载失败", cx, top + 405, 56, SOFT);
+                else ui.center(c, "◀ ▶ 选单元　　OK 进入", cx, top + 652, 36, SOFT);
                 ui.hints(c, top + 720, hints(baby ? "👶 宝宝模式" : null));
                 ui.endCard(c);
             } else if (state == MODE_CARD) {
