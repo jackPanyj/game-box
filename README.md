@@ -28,6 +28,8 @@ On 2026-11-29 the collection was trimmed: 59 games that repeated other games, di
 | 📚 Learning | 25 | Mental math `tvmath`, Counting `tvcount`, Telling time `tvclock`, Chinese characters `tvhanzi`, Alphabet park `tvabc`, Shapes & colors `tvshapes`, Spot the difference `tvdiff`, Jigsaw `tvjigsaw`, Pinyin `tvpinyin`, Stroke order `tvstroke`, Poem fill-in `tvpoem`, Times tables `tvtimes`, Make ten `tvten`, Word park `tvword`, Animal friends `tvanimal`, Vehicles `tvvehicle`, Seasons & weather `tvseason`, My body `tvbody`, Coins `tvcoin`, Calendar `tvcalendar`, Safety guard `tvsafe`, Music notes `tvnote`, Flags `tvflag`, Solar system `tvspace`, Idioms `tvidiom` |
 | 🎵 Music & creativity | 5 | Bear dress-up `tvdressup`, My room `tvroom`, Little piano `tvpiano`, Drum kit `tvdrum`, Fireworks `tvfirework` |
 
+Grade picker: on the top bar, "🎒" cycles through 全部年级 (all) / 小班 / 中班 / 大班 / 一年级 / 二年级 / 三年级+. With a grade picked, each row puts the games that suit that grade first and dims the rest (they can still be played), and the description says which grade a dimmed game is for. The grade ranges are in `docs/grade-filter-design.md`.
+
 ## Controls
 
 - Arrow keys move. OK confirms or does the main action.

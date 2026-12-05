@@ -28,6 +28,8 @@
 | 📚 学习启蒙 | 25 | 口算小达人 `tvmath`、数一数 `tvcount`、认识时钟 `tvclock`、认字卡片 `tvhanzi`、字母乐园 `tvabc`、形状颜色 `tvshapes`、找不同 `tvdiff`、拼拼图 `tvjigsaw`、拼音拼读 `tvpinyin`、笔画笔顺 `tvstroke`、古诗填空 `tvpoem`、乘法口诀 `tvtimes`、凑十和加减 `tvten`、单词乐园 `tvword`、动物朋友 `tvanimal`、交通工具 `tvvehicle`、四季天气 `tvseason`、认识身体 `tvbody`、认识钱币 `tvcoin`、日历星期 `tvcalendar`、安全小卫士 `tvsafe`、认识音符 `tvnote`、认识国旗 `tvflag`、太阳系 `tvspace`、成语小课堂 `tvidiom` |
 | 🎵 音乐和创意 | 5 | 小熊换装 `tvdressup`、我的小房间 `tvroom`、小小钢琴 `tvpiano`、架子鼓 `tvdrum`、放烟花 `tvfirework` |
 
+按年级推荐：顶部的“🎒”按 OK 依次切换 全部年级 / 小班 / 中班 / 大班 / 一年级 / 二年级 / 三年级+。选了年级后，每一行里适合的游戏排在前面，不适合的排到后面并变暗（照样能玩），底部说明会写上适合几年级。各游戏的年级范围见 `docs/grade-filter-design.md`。
+
 ## 操作约定
 
 - 方向键移动，OK 确认或动作。

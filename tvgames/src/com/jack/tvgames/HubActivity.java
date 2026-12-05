@@ -88,13 +88,46 @@ public class HubActivity extends Activity {
         return super.dispatchGenericMotionEvent(e);
     }
 
+    // 年级：0 小班 1 中班 2 大班 3 一年级 4 二年级 5 三年级及以上；-1 = 全部（不按年级排）
+    static final String[] GRADES = {"小班", "中班", "大班", "一年级", "二年级", "三年级+"};
+    // 每个游戏适合的年级范围（最小-最大），见 docs/grade-filter-design.md
+    private static final String GRADE_TABLE =
+            "dino 0-5,cross 1-5,hop 1-5,maze 1-5,lane 2-5,snow 2-5,flap 2-5,"
+            + "carrot 0-5,mole 0-5,ludo 1-5,hoop 1-5,penalty 1-5,quiz 3-5,rungun 2-5,tank 2-5,gomoku 2-5,"
+            + "shooter 2-5,garden 3-5,match 2-5,bubble 2-5,snake 2-5,blocks 3-5,"
+            + "memory 0-5,simon 0-4,sort 1-5,tangram 1-5,roll 2-5,oneline 2-5,robot 2-5,"
+            + "pet 0-3,aquarium 0-5,bakery 0-4,cafe 1-5,farm 0-5,"
+            + "shapes 0-1,count 0-2,animal 0-2,vehicle 0-2,body 0-2,diff 0-5,jigsaw 0-5,season 0-2,safe 0-3,"
+            + "abc 1-3,hanzi 1-3,note 1-4,word 2-5,flag 2-5,space 2-5,ten 2-3,clock 2-4,calendar 2-4,coin 3-5,"
+            + "pinyin 2-3,stroke 3-4,math 3-5,times 4-5,poem 3-5,idiom 3-5,"
+            + "firework 0-5,drum 0-5,piano 0-5,dressup 0-3,room 1-5";
+    private static final java.util.HashMap<String, int[]> GRADE_RANGE = new java.util.HashMap<>();
+    static {
+        for (String item : GRADE_TABLE.split(",")) {
+            String[] kv = item.trim().split(" "), mm = kv[1].split("-");
+            GRADE_RANGE.put("com.jack.tv" + kv[0], new int[]{Integer.parseInt(mm[0]), Integer.parseInt(mm[1])});
+        }
+    }
+
     static final class Game {
         final String pkg, cls, name, desc;
+        final int minGrade, maxGrade;
         Drawable banner;
         boolean installed;
         boolean inside;   // 合集版：游戏就在盒子这个 APK 里面
         float k = 1, appear;   // 当前缩放、出场进度
-        Game(String pkg, String cls, String name, String desc) { this.pkg = pkg; this.cls = cls; this.name = name; this.desc = desc; }
+        Game(String pkg, String cls, String name, String desc) {
+            this.pkg = pkg; this.cls = cls; this.name = name; this.desc = desc;
+            int[] g = GRADE_RANGE.get(pkg);
+            minGrade = g != null ? g[0] : 0;
+            maxGrade = g != null ? g[1] : GRADES.length - 1;
+        }
+        boolean fits(int grade) { return grade < 0 || (minGrade <= grade && grade <= maxGrade); }
+        /** 不适合当前年级时的提示，比如“适合大班起”“适合中班及以下”。 */
+        String gradeHint(int grade) {
+            if (fits(grade)) return "";
+            return grade < minGrade ? "适合" + GRADES[minGrade] + "起" : "适合" + GRADES[maxGrade] + "及以下";
+        }
     }
 
     static class HubView extends View implements Choreographer.FrameCallback {
@@ -210,7 +243,10 @@ public class HubActivity extends Activity {
         private static final int[] REST_MIN = {0, 15, 20, 30};
         private boolean baby;
         private int restIdx, topSel = -1;
-        private float topK0 = 1, topK1 = 1, topK2 = 1, topPop0, topPop1;
+        private int grade = -1;          // 首页按年级推荐：适合的排前面，其余排后面并变暗
+        private int[] fitCount = new int[0];
+        private float cardT0;            // 卡片出场动画的起点（切年级时重新播一遍）
+        private float topK0 = 1, topK1 = 1, topK2 = 1, topK3 = 1, topPop0, topPop1, topPop3;
         // 手机手柄二维码卡片
         private boolean phoneCard;
         private float phoneT;
@@ -230,6 +266,7 @@ public class HubActivity extends Activity {
             row = Math.min(rows.length - 1, prefs.getInt("row", 0));
             baby = prefs.getBoolean("baby", false);
             restIdx = Math.max(0, Math.min(REST_MIN.length - 1, prefs.getInt("rest", 2)));
+            grade = Math.max(-1, Math.min(GRADES.length - 1, prefs.getInt("grade", -1)));
             col = Math.min(rows[row].length - 1, prefs.getInt("col", 0));
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             setFocusable(true);
@@ -262,16 +299,21 @@ public class HubActivity extends Activity {
             filterInstalled();
         }
 
-        /** 只留下装了的游戏；某一类一个都没装就整行不显示。 */
+        /** 只留下装了的游戏；某一类一个都没装就整行不显示。选了年级时，每行里适合的排前面（各自保持原顺序）。 */
         private void filterInstalled() {
             java.util.ArrayList<Game[]> keep = new java.util.ArrayList<>();
             java.util.ArrayList<String> names = new java.util.ArrayList<>();
+            java.util.ArrayList<Integer> fits = new java.util.ArrayList<>();
             for (int r = 0; r < ROW_NAMES.length; r++) {
-                java.util.ArrayList<Game> gs = new java.util.ArrayList<>();
-                for (Game g : ALL[r]) if (g.installed) gs.add(g);
-                if (!gs.isEmpty()) { keep.add(gs.toArray(new Game[0])); names.add(ROW_NAMES[r]); }
+                java.util.ArrayList<Game> gs = new java.util.ArrayList<>(), later = new java.util.ArrayList<>();
+                for (Game g : ALL[r]) if (g.installed) (g.fits(grade) ? gs : later).add(g);
+                int n = gs.size();
+                gs.addAll(later);
+                if (!gs.isEmpty()) { keep.add(gs.toArray(new Game[0])); names.add(ROW_NAMES[r]); fits.add(n); }
             }
-            if (keep.isEmpty()) { keep.add(ALL[0]); names.add(ROW_NAMES[0]); }
+            if (keep.isEmpty()) { keep.add(ALL[0]); names.add(ROW_NAMES[0]); fits.add(ALL[0].length); }
+            fitCount = new int[fits.size()];
+            for (int i = 0; i < fitCount.length; i++) fitCount[i] = fits.get(i);
             rows = keep.toArray(new Game[0][]);
             rowNames = names.toArray(new String[0]);
             sx = new float[rows.length];
@@ -284,6 +326,7 @@ public class HubActivity extends Activity {
             pressT = -1;
             loadBanners();
             time = 0;   // 每次回来都重新播放出场动画
+            cardT0 = 0;
             for (Game[] r : rows) for (Game g : r) { g.appear = 0; g.k = 1; }
             lastFrame = 0;
             kick();
@@ -341,7 +384,7 @@ public class HubActivity extends Activity {
 
         void closePhoneCard() { phoneCard = false; sound(Sfx.ROW); kick(); }
 
-        private static final int[] TOP_ORDER = {2, 0, 1};   // 顶部三个按钮从左到右
+        private static final int[] TOP_ORDER = {2, 3, 0, 1};   // 顶部四个按钮从左到右：手机手柄、年级、宝宝模式、休息提醒
 
         /** 顶部开关：◀ ▶ 切换，OK 改设置，▼ 回到卡片。 */
         private boolean topKey(int k, int repeat) {
@@ -361,6 +404,7 @@ public class HubActivity extends Activity {
                 case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_SPACE:
                     if (repeat > 0) return true;
                     if (topSel == 2) { phoneCard = true; phoneT = time; }
+                    else if (topSel == 3) changeGrade();
                     else if (topSel == 0) { baby = !baby; topPop0 = 1; prefs.edit().putBoolean("baby", baby).apply(); }
                     else { restIdx = (restIdx + 1) % REST_MIN.length; topPop1 = 1; prefs.edit().putInt("rest", restIdx).apply(); }
                     sound(Sfx.OPEN);
@@ -370,6 +414,19 @@ public class HubActivity extends Activity {
             }
             kick();
             return true;
+        }
+
+        /** 年级按 全部 → 小班 → … → 三年级+ → 全部 轮换；重新排序后焦点回到当前行第一张，卡片重新弹出来。 */
+        private void changeGrade() {
+            grade = grade + 1 >= GRADES.length ? -1 : grade + 1;
+            topPop3 = 1;
+            Game cur = rows[row][col];
+            filterInstalled();
+            col = 0;
+            for (Game[] r : rows) for (Game g : r) { g.appear = 0; g.k = 1; }
+            cardT0 = time;
+            java.util.Arrays.fill(sx, 0);
+            prefs.edit().putInt("grade", grade).putInt("row", row).putInt("col", col).apply();
         }
 
         private void launch(Game g) {
@@ -436,7 +493,7 @@ public class HubActivity extends Activity {
             for (int r = 0; r < rows.length; r++)
                 for (int c = 0; c < rows[r].length; c++) {
                     Game g = rows[r][c];
-                    g.appear = Math.max(0, Math.min(1, (time - 0.06f * (r * 2 + Math.min(c, 7))) / 0.5f));   // 一张接一张弹出来
+                    g.appear = Math.max(0, Math.min(1, (time - cardT0 - 0.06f * (r * 2 + Math.min(c, 7))) / 0.5f));   // 一张接一张弹出来
                     float target = r == row && c == col && topSel < 0 ? 1.12f : 1f;
                     g.k += (target - g.k) * Math.min(1, dt * 12);                     // 放大缩小都是缓出
                 }
@@ -492,7 +549,7 @@ public class HubActivity extends Activity {
             c.drawText("小游戏", X(80), Y(95 - 30 * (1 - head)), text);
             text.setTextSize(28 * s);
             text.setColor(Color.argb((int) (170 * head), 255, 255, 255));
-            c.drawText("OK 开始 · 返回 回桌面", X(300), Y(90 - 30 * (1 - head)), text);
+            c.drawText("OK 开始", X(300), Y(90 - 30 * (1 - head)), text);
             drawTop(c, head);
 
             // 选框目标位置；hx/hy 缓动跟随
@@ -510,7 +567,8 @@ public class HubActivity extends Activity {
                 text.setTextSize(34 * s);
                 float edge = Math.max(0, Math.min(1, (cardY(r) - 30 - 34 - TOP + 12) / 18));   // 滚到上沿时渐隐，不被切成半截
                 text.setColor(Color.argb((int) ((r == row ? 255 : 150) * head * edge), 255, 255, 255));
-                c.drawText(rowNames[r] + "  " + rows[r].length, X(LEFT), Y(cardY(r) - 30), text);
+                c.drawText(rowNames[r] + "  " + (grade < 0 ? String.valueOf(rows[r].length)
+                        : "适合 " + fitCount[r] + " / " + rows[r].length), X(LEFT), Y(cardY(r) - 30), text);
                 float rowW = rows[r].length * (CW + GAP) - GAP;   // 两边还有没露出来的卡片：画个小箭头
                 text.setTextSize(40 * s);
                 text.setColor(Color.argb((int) (150 + 80 * Math.sin(time * 4)), 255, 255, 255));
@@ -539,7 +597,11 @@ public class HubActivity extends Activity {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(36 * s);
             text.setColor(Color.argb((int) (230 * head), 255, 255, 255));
-            c.drawText(sel.installed ? sel.desc : "这个游戏还没装", X(W / 2), Y(882), text);
+            String hint = sel.gradeHint(grade);
+            String line = !sel.installed ? "这个游戏还没装" : hint.isEmpty() ? sel.desc : sel.desc + "（" + hint + "）";
+            float fit = text.measureText(line) / s;   // 太长就缩小字号，别压到右下角的时钟
+            if (fit > 860) text.setTextSize(Math.max(26, 36 * 860 / fit) * s);
+            c.drawText(line, X(W / 2), Y(882), text);
 
             drawClock(c, head);
 
@@ -590,7 +652,8 @@ public class HubActivity extends Activity {
             topK0 += ((topSel == 0 ? 1.1f : 1f) - topK0) * 0.2f;
             topK1 += ((topSel == 1 ? 1.1f : 1f) - topK1) * 0.2f;
             topK2 += ((topSel == 2 ? 1.1f : 1f) - topK2) * 0.2f;
-            topPop0 = Math.max(0, topPop0 - 0.06f); topPop1 = Math.max(0, topPop1 - 0.06f);
+            topK3 += ((topSel == 3 ? 1.1f : 1f) - topK3) * 0.2f;
+            topPop0 = Math.max(0, topPop0 - 0.06f); topPop1 = Math.max(0, topPop1 - 0.06f); topPop3 = Math.max(0, topPop3 - 0.06f);
             String a = "👶 宝宝模式：" + (baby ? "开" : "关");
             String b = "⏰ 休息提醒：" + (REST_MIN[restIdx] == 0 ? "关" : REST_MIN[restIdx] + " 分钟");
             text.setTextAlign(Paint.Align.CENTER);
@@ -601,15 +664,20 @@ public class HubActivity extends Activity {
             int nph = PhonePad.clients();
             String ph = "📱 手机手柄" + (nph > 0 ? " · " + nph : "");
             float wp = Math.max(text.measureText("📱 手机手柄 · 4"), text.measureText(ph)) / s + 40;
-            float xp = xa - wa / 2 - 20 - wp / 2;
+            String gs = "🎒 " + (grade < 0 ? "全部年级" : GRADES[grade]);
+            float wg = text.measureText("🎒 全部年级") / s + 40;
+            float xg = xa - wa / 2 - 20 - wg / 2;
+            float xp = xg - wg / 2 - 20 - wp / 2;
             pillTop(c, xp, y, wp, ph, topSel == 2, nph > 0, topK2, head);
+            pillTop(c, xg, y, wg, gs, topSel == 3, grade >= 0, topK3 * (1 + 0.15f * (float) Math.sin(topPop3 * Math.PI)), head);
             pillTop(c, xa, y, wa, a, topSel == 0, baby, topK0 * (1 + 0.15f * (float) Math.sin(topPop0 * Math.PI)), head);
             pillTop(c, xb, y, wb, b, topSel == 1, restIdx > 0, topK1 * (1 + 0.15f * (float) Math.sin(topPop1 * Math.PI)), head);
             if (topSel >= 0) {
                 text.setTextSize(22 * s);
                 text.setColor(Color.argb((int) (190 * head), 255, 255, 255));
-                c.drawText(topSel == 2 ? "手机当手柄 · OK 显示二维码 · ▼ 回去选游戏" : "家长设置 · OK 切换 · ▼ 回去选游戏",
-                        X(1555 - (wa + wb + wp + 40) / 2), Y(y + 52), text);
+                c.drawText(topSel == 2 ? "手机当手柄 · OK 显示二维码 · ▼ 回去选游戏"
+                                : topSel == 3 ? "按年级推荐游戏 · OK 切换 · ▼ 回去选游戏" : "家长设置 · OK 切换 · ▼ 回去选游戏",
+                        X(1555 - (wa + wb + wp + wg + 60) / 2), Y(y + 52), text);
             }
         }
 
@@ -725,15 +793,16 @@ public class HubActivity extends Activity {
                 paint.setColor(Color.argb(80, 255, 255, 255));
                 c.drawRect(rect, paint);
             }
-            if (!selected) {   // 没选中的稍微暗一点
-                paint.setColor(Color.argb(70, 0, 0, 20));
+            boolean fit = g.fits(grade);
+            if (!selected) {   // 没选中的稍微暗一点；不适合当前年级的更暗
+                paint.setColor(Color.argb(fit ? 70 : 165, 0, 0, 20));
                 c.drawRect(rect, paint);
             }
             c.restore();
             // 名字
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize((selected ? 30 : 26) * s);
-            text.setColor(selected ? Color.WHITE : Color.argb(190, 255, 255, 255));
+            text.setColor(selected ? Color.WHITE : Color.argb(fit ? 190 : 95, 255, 255, 255));
             c.drawText(g.name, X(cx), Y(y + CH + 40), text);
             c.restore();
         }
