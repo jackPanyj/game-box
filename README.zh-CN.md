@@ -54,6 +54,8 @@ sh build-all.sh         # 编译全部游戏
 
 ## 安装到电视
 
+**现成的 APK。** 每次推送到 `main`，GitHub Actions（`.github/workflows/release.yml`）都会打一个合集版，发布到 [Releases](https://github.com/jackPanyj/game-box/releases) 页面，下载最新一个里的 `game-box.apk` 即可。它和本地编译用的是同一个调试证书（仓库密钥 `DEBUG_KEYSTORE_B64`），可以直接覆盖安装，存档不丢。
+
 先在电视上打开 ADB 调试，然后连上电视：
 
 ```bash

@@ -54,6 +54,8 @@ sh build-all.sh         # build all games
 
 ## Install on the TV
 
+**Prebuilt APK.** Every push to `main` builds the bundle in GitHub Actions (`.github/workflows/release.yml`) and publishes it on the [Releases](https://github.com/jackPanyj/game-box/releases) page. Download `game-box.apk` from the latest release. It is signed with the same debug key as local builds (repository secret `DEBUG_KEYSTORE_B64`), so it installs over an existing copy and keeps save data.
+
 Turn on ADB debugging on the TV and connect to it:
 
 ```bash

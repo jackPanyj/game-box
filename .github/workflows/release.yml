@@ -1,0 +1,63 @@
+# Every push to main builds the bundle APK and publishes it as a GitHub Release.
+# macOS runner: the build scripts use the macOS SDK path and BSD `sed -i ''`.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK packages
+        run: |
+          SDK="$HOME/Library/Android/sdk"
+          if [ ! -d "$SDK" ]; then mkdir -p "$(dirname "$SDK")"; ln -s "$ANDROID_HOME" "$SDK"; fi
+          SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "build-tools;36.0.0" "platforms;android-34" > /dev/null
+
+      - name: Signing key
+        # Same debug keystore as the local builds, so `adb install -r` upgrades in place on the TV.
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$DEBUG_KEYSTORE_B64" ]; then
+            echo "::error::Secret DEBUG_KEYSTORE_B64 is missing; refusing to release an APK with a different signature."
+            exit 1
+          fi
+          mkdir -p ~/.android
+          echo "$DEBUG_KEYSTORE_B64" | base64 -D > ~/.android/debug.keystore
+
+      - name: Build bundle
+        run: sh build-bundle.sh
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHORT=$(git rev-parse --short HEAD)
+          TAG="build-$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}"
+          git log -1 --format='%B' > notes.md
+          printf '\nCommit: %s\n\nInstall: `adb install -r game-box.apk`\n' "$GITHUB_SHA" >> notes.md
+          gh release create "$TAG" bundle/game-box.apk \
+            --target "$GITHUB_SHA" \
+            --title "Game box $(date -u +%Y-%m-%d) ($SHORT)" \
+            --notes-file notes.md \
+            --latest
