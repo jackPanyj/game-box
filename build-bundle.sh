@@ -6,6 +6,7 @@
 # - 资源只用游戏盒子自己的，再把每个游戏的封面放进来，叫 banner_<游戏目录名>.jpg；盒子发现这个封面就直接打开包里的游戏。
 # - 所有游戏的 Java 源码一起编译（每个游戏有自己的包名，不会冲突）。游戏代码不引用 R，所以不需要它们各自的资源。
 # - 各游戏的存档文件名前面加上游戏名（getSharedPreferences("x") → "tvhop_x"），免得在同一个 APK 里互相覆盖。
+# - 游戏的 assets/（只允许 assets/tv<id>/ 一个文件夹）原样放进 APK 的 assets/；ogg 不压缩，SoundPool 才能 openFd。
 # - Manifest 里给每个游戏登记一个 Activity（不对外开放，只从盒子进）。
 set -e
 cd "$(dirname "$0")"
@@ -13,7 +14,7 @@ SDK="$HOME/Library/Android/sdk"
 BT="$SDK/build-tools/36.0.0"
 JAR="$SDK/platforms/android-34/android.jar"
 B=bundle/out
-rm -rf "$B" && mkdir -p "$B/res" "$B/src" "$B/gen" "$B/classes" "$B/dex"
+rm -rf "$B" && mkdir -p "$B/res" "$B/src" "$B/gen" "$B/classes" "$B/dex" "$B/assets"
 
 # 资源：盒子的 res + 每个游戏的封面
 cp -R tvgames/res/. "$B/res/"
@@ -28,6 +29,14 @@ for d in tv*/; do
   mkdir -p "$B/src/$d"
   cp -R "$d/src/." "$B/src/$d/"
   find "$B/src/$d" -name '*.java' -exec sed -i '' "s/getSharedPreferences(/getSharedPreferences(\"${d}_\" + /g" {} +
+  # 资源文件：tv<id>/assets/ 下只能有一个文件夹 tv<id>/，合集和单装用同一个路径读
+  if [ -d "$d/assets" ]; then
+    for f in "$d/assets"/* "$d/assets"/.[!.]*; do
+      [ -e "$f" ] || continue
+      [ "$f" = "$d/assets/$d" ] || { echo "错误：$f 不合规，$d/assets/ 下只能有 $d/ 一个文件夹" >&2; exit 1; }
+    done
+    [ -d "$d/assets/$d" ] && cp -R "$d/assets/." "$B/assets/"
+  fi
   act=$(grep -o 'android:name="\.[A-Za-z0-9]*Activity"' "$d/AndroidManifest.xml" | head -1 | sed 's/android:name="\.\(.*\)"/\1/')
   ACTS="$ACTS
         <activity android:name=\"com.jack.$d.$act\" android:exported=\"false\" android:screenOrientation=\"landscape\" android:theme=\"@android:style/Theme.NoTitleBar.Fullscreen\" />"
@@ -46,6 +55,7 @@ PY
 "$BT/aapt2" compile --dir "$B/res" -o "$B/res.zip"
 "$BT/aapt2" link -I "$JAR" --manifest "$B/AndroidManifest.xml" \
   --min-sdk-version 21 --target-sdk-version 28 \
+  -A "$B/assets" -0 ogg \
   --java "$B/gen" -o "$B/base.apk" "$B/res.zip"
 
 javac --release 8 -nowarn -encoding UTF-8 -cp "$JAR" -d "$B/classes" $(find "$B/src" "$B/gen" -name '*.java')
