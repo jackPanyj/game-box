@@ -7,7 +7,7 @@ OUT=out
 rm -rf "$OUT"; mkdir -p "$OUT"
 PURE=""
 for f in Lessons Quiz; do
-  [ -f "$SRC/$f.java" ] && PURE="$PURE $SRC/$f.java"
+  if [ -f "$SRC/$f.java" ]; then PURE="$PURE $SRC/$f.java"; fi
 done
 javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -d "$OUT" $PURE ./*Test.java
 for t in ./*Test.java; do
