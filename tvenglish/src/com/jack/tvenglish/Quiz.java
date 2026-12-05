@@ -67,6 +67,13 @@ final class Quiz {
         List<Item> others = new ArrayList<Item>(u.pics());
         others.remove(t);
         Collections.shuffle(others, r);
+        // 反义词的图是同一对（只差高光框），别拿来当干扰项：挪到最后，选项不够时才用
+        String partner = antonym(t.id);
+        if (partner != null) {
+            for (int i = 0; i < others.size(); i++) {
+                if (others.get(i).id.equals(partner)) { others.add(others.remove(i)); break; }
+            }
+        }
         int n = Math.min(baby ? 2 : 4, others.size() + 1);
         List<Item> opts = new ArrayList<Item>(others.subList(0, n - 1));
         opts.add(t);
@@ -75,6 +82,18 @@ final class Quiz {
         q.target = t;
         q.options = opts.toArray(new Item[0]);
         return q;
+    }
+
+    /** Picture pairs that share one drawing (only the highlight frame differs). */
+    private static final String[][] ANTONYMS = {{"long", "short"}, {"big", "small"}};
+
+    /** The partner whose picture is the same pair as this id, or null. */
+    static String antonym(String id) {
+        for (String[] p : ANTONYMS) {
+            if (p[0].equals(id)) return p[1];
+            if (p[1].equals(id)) return p[0];
+        }
+        return null;
     }
 
     private static Question talk(Unit u, Dialog d, boolean baby, Random r) {

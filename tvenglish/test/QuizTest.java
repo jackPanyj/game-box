@@ -106,6 +106,26 @@ public class QuizTest {
         // Different seeds should (very likely) differ somewhere.
         Unit u3 = L.units.get(2);
         ok(!dump(Quiz.round(u3, Quiz.LISTEN, false, new Random(1))).equals(dump(Quiz.round(u3, Quiz.LISTEN, false, new Random(2)))), "seeds differ");
+        // 反义词（long/short、big/small）的图是同一对，不能同时出现在一题的选项里
+        ok("short".equals(Quiz.antonym("long")) && "long".equals(Quiz.antonym("short"))
+                && "small".equals(Quiz.antonym("big")) && "big".equals(Quiz.antonym("small")) && Quiz.antonym("tall") == null, "antonym map");
+        Unit u4 = null;
+        for (Unit u : L.units) if (u.no == 4) u4 = u;
+        ok(u4 != null, "unit 4 exists");
+        int antoTargets = 0;
+        for (int mode : new int[] {Quiz.LISTEN, Quiz.PICK_WORD}) {
+            for (int b = 0; b < 2; b++) {
+                for (long seed = 1; seed <= 200; seed++) {
+                    for (Question q : Quiz.round(u4, mode, b == 1, new Random(seed))) {
+                        String partner = Quiz.antonym(q.target.id);
+                        if (partner == null) continue;
+                        antoTargets++;
+                        for (Item o : q.options) ok(!o.id.equals(partner), "unit 4 mode " + mode + " baby " + (b == 1) + " seed " + seed + ": " + q.target.id + " offered with " + partner);
+                    }
+                }
+            }
+        }
+        ok(antoTargets > 100, "antonym targets exercised: " + antoTargets);
         System.out.println("QuizTest OK (" + checks + " checks)");
     }
 }

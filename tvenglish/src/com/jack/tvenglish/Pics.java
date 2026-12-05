@@ -134,9 +134,13 @@ final class Pics {
 
     /**
      * 预热：把每个 key 往一张丢弃的小 Bitmap 上画一次，让懒建的 Toon / Critter 都先建好、摆好姿势，
-     * 顺带让各种 Path / Shader 第一次用的开销提前花掉。标题卡显示时调一次（UI 线程，约几十毫秒）。
+     * 顺带让各种 Path / Shader 第一次用的开销提前花掉。标题卡显示时调一次（UI 线程，约几十毫秒）；再调是空操作。
      */
+    private static boolean warmed;
+
     static void warm() {
+        if (warmed) return;
+        warmed = true;
         Bitmap b = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         for (String k : KEYS) draw(c, k, 32, 32, 64);
