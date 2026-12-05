@@ -71,6 +71,8 @@ final class Speech {
         pool.setOnLoadCompleteListener(new SoundPool.OnLoadCompleteListener() {
             @Override
             public void onLoadComplete(SoundPool sp, int soundId, int status) {
+                // 过期回调：池子已释放 / 换了单元（byId 里没有这个 id 了）就忽略
+                if (sp != pool || !byId.containsKey(soundId)) { Log.d(TAG, "stale load " + soundId); return; }
                 String p = byId.get(soundId);
                 if (status == 0) ready.add(soundId); else { failed.add(soundId); Log.w(TAG, "load failed " + p); }
                 if (p != null && p.equals(waiting)) { waiting = null; playCurrent(gen); }
@@ -81,6 +83,7 @@ final class Speech {
     /** 预加载这个单元的全部 en / zh / 对话音频，释放上一个单元的。 */
     void loadUnit(Unit u) {
         stop();
+        if (pool == null) newPool();
         for (Integer id : ids.values()) pool.unload(id);
         ids.clear(); byId.clear(); ready.clear(); failed.clear();
         for (Item i : u.items) { load("en/" + i.id); load("zh/" + i.id); }
@@ -104,8 +107,10 @@ final class Speech {
     /** 停掉当前读音和队列，按顺序播放 paths。 */
     void say(String... paths) {
         stopStream();
+        h.removeCallbacksAndMessages(null);
         gen++;
-        queue = paths; pos = 0; waiting = null;
+        queue = paths; pos = 0; waiting = null; current = null;
+        if (pool == null) { Log.w(TAG, "say after release"); finish(); return; }
         if (!busy) { busy = true; Music.duck(true); Log.d(TAG, "duck on"); }
         playCurrent(gen);
     }
@@ -124,6 +129,7 @@ final class Speech {
             if (!ready.contains(id)) { waiting = p; Log.d(TAG, "waiting for load " + p); return; }
             current = p;
             streamId = pool.play(id, 1f, 1f, 1, 0, 1f);
+            if (streamId == 0) Log.w(TAG, "play() returned 0 for " + p);
             Log.d(TAG, "play " + p + " streamId=" + streamId + " len=" + len);
             pos++;
             h.postDelayed(new Runnable() {
@@ -140,7 +146,7 @@ final class Speech {
     }
 
     private void stopStream() {
-        if (streamId != 0) { pool.stop(streamId); Log.d(TAG, "stop stream " + streamId); streamId = 0; }
+        if (streamId != 0 && pool != null) { pool.stop(streamId); Log.d(TAG, "stop stream " + streamId); streamId = 0; }
     }
 
     void stop() {
@@ -160,5 +166,6 @@ final class Speech {
     void release() {
         stop();
         if (pool != null) { pool.release(); pool = null; }
+        ids.clear(); byId.clear(); ready.clear(); failed.clear();
     }
 }
