@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>游戏盒子首页新布局示意</title>
+<style>
+  body{margin:0;background:#1a1a1e;font-family:-apple-system,"PingFang SC",sans-serif;color:#F5F5F7;padding:24px}
+  h2{font-weight:600;font-size:18px;margin:28px 0 10px;color:#ccc}
+  .frame{width:1600px;height:900px;transform:scale(.6);transform-origin:0 0;position:relative;overflow:hidden;border-radius:18px;
+    background:radial-gradient(1200px 700px at 75% 10%,#2a2350 0%,#121226 55%,#08080f 100%)}
+  .wrap{width:960px;height:540px;margin-bottom:8px}
+  .side{position:absolute;left:0;top:0;bottom:0;width:320px;background:linear-gradient(#1c1c2a,#11111b);border-right:1px solid rgba(255,255,255,.06);padding:34px 24px 30px;box-sizing:border-box;display:flex;flex-direction:column}
+  .logo{font-size:40px;font-weight:800;margin:0 0 22px 14px}
+  .item{height:50px;flex:none;border-radius:25px;display:flex;align-items:center;padding:0 22px;font-size:26px;color:rgba(235,235,245,.62);margin-bottom:4px}
+  .item .n{margin-left:auto;font-size:20px;color:rgba(235,235,245,.36)}
+  .item.sel{background:rgba(255,255,255,.12);color:#F5F5F7}
+  .item.focus{background:#fff;color:#111;transform:scale(1.04);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+  .item.focus .n{color:rgba(0,0,0,.45)}
+  .sep{height:1px;flex:none;background:rgba(84,84,88,.45);margin:10px 12px}
+  .bottom{margin-top:auto}
+  .chip{margin-left:auto;font-size:20px;padding:4px 14px;border-radius:16px;background:#FF8A3D;color:#fff}
+  .main{position:absolute;left:360px;right:40px;top:40px;bottom:0}
+  .title{font-size:44px;font-weight:800}
+  .sub{font-size:24px;color:rgba(235,235,245,.62);margin-top:8px}
+  .clock{position:absolute;right:0;top:4px;font-size:40px;font-weight:700}
+  .clock small{font-size:20px;color:rgba(235,235,245,.62);margin-right:12px;font-weight:500}
+  .grid{display:grid;grid-template-columns:repeat(4,276px);gap:34px 34px;margin-top:34px}
+  .card img{width:276px;height:155px;border-radius:16px;display:block;object-fit:cover;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+  .card .nm{font-size:23px;text-align:center;margin-top:12px;color:rgba(235,235,245,.8)}
+  .card.focus{transform:scale(1.1);z-index:2;position:relative}
+  .card.focus img{outline:4px solid #fff;outline-offset:0;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+  .card.focus .nm{color:#fff;font-weight:700}
+  .desc{position:absolute;left:0;right:0;bottom:30px;font-size:28px;color:#F5F5F7;background:linear-gradient(transparent,rgba(8,8,15,.9) 40%);padding:40px 0 0}
+  .fade{position:absolute;left:0;right:0;bottom:0;height:200px;background:linear-gradient(transparent,#0a0a14)}
+  .tag{display:inline-block;font-size:20px;padding:4px 14px;border-radius:14px;background:rgba(255,255,255,.1);color:rgba(235,235,245,.62);margin-left:14px;vertical-align:middle}
+  /* 家长设置 */
+  .group{background:rgba(255,255,255,.075);border-radius:20px;margin-top:14px;overflow:hidden;width:900px}
+  .gt{font-size:20px;color:rgba(235,235,245,.36);margin:34px 0 0 22px}
+  .row{height:72px;display:flex;align-items:center;padding:0 26px;font-size:27px;position:relative}
+  .row+.row::before{content:"";position:absolute;left:26px;right:0;top:0;height:1px;background:rgba(84,84,88,.45)}
+  .row .v{margin-left:auto;color:rgba(235,235,245,.62)}
+  .row .v::after{content:"  ›";color:rgba(235,235,245,.36)}
+  .row.focus{background:#fff;color:#111;transform:scale(1.02);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+  .row.focus::before,.row.focus+.row::before{display:none}
+  .row.focus .v{color:rgba(0,0,0,.55)}
+  .sw{margin-left:auto;width:64px;height:38px;border-radius:19px;background:rgba(120,120,128,.5);position:relative}
+  .sw::after{content:"";position:absolute;left:3px;top:3px;width:32px;height:32px;border-radius:16px;background:#fff}
+  .sw.on{background:#30D158}.sw.on::after{left:29px}
+  .foot{font-size:19px;color:rgba(235,235,245,.36);margin:10px 0 0 22px;width:880px}
+  .note{max-width:960px;font-size:14px;color:#aaa;line-height:1.6}
+</style></head><body>
+
+<h2>① 为你推荐（焦点在游戏卡片上）</h2>
+<div class="wrap"><div class="frame">
+  <div class="side">
+    <div class="logo">🎮 小游戏</div>
+    <div class="item sel">⭐ 为你推荐 <span class="n">38</span></div>
+    <div class="sep"></div>
+    <div class="item">🏃 跑跳冒险 <span class="n">7</span></div>
+    <div class="item">👫 两个人玩 <span class="n">11</span></div>
+    <div class="item">🎯 瞄准射击 <span class="n">7</span></div>
+    <div class="item">🧩 消除益智 <span class="n">4</span></div>
+    <div class="item">🧠 动脑解谜 <span class="n">7</span></div>
+    <div class="item">♟ 棋牌 <span class="n">2</span></div>
+    <div class="item">🏡 经营养成 <span class="n">5</span></div>
+    <div class="item">📚 学习启蒙 <span class="n">25</span></div>
+    <div class="item">🎵 音乐和创意 <span class="n">5</span></div>
+    <div class="bottom">
+      <div class="item">📱 手机手柄</div>
+      <div class="item">⚙️ 家长设置 <span class="chip">大班</span></div>
+    </div>
+  </div>
+  <div class="main">
+    <div class="title">为你推荐 <span class="tag">🎒 大班</span></div>
+    <div class="sub">适合大班的 38 个游戏</div>
+    <div class="clock"><small>12月5日 周六</small>11:58</div>
+    <div class="grid">
+      <div class="card"><img src="../../tvdino/res/drawable-nodpi/banner.jpg"><div class="nm">小恐龙快跑</div></div>
+      <div class="card focus"><img src="../../tvlane/res/drawable-nodpi/banner.jpg"><div class="nm">三道快跑</div></div>
+      <div class="card"><img src="../../tvgomoku/res/drawable-nodpi/banner.jpg"><div class="nm">五子棋</div></div>
+      <div class="card"><img src="../../tvtangram/res/drawable-nodpi/banner.jpg"><div class="nm">七巧板</div></div>
+      <div class="card"><img src="../../tvpinyin/res/drawable-nodpi/banner.jpg"><div class="nm">拼音拼读</div></div>
+      <div class="card"><img src="../../tvten/res/drawable-nodpi/banner.jpg"><div class="nm">凑十和加减</div></div>
+      <div class="card"><img src="../../tvclock/res/drawable-nodpi/banner.jpg"><div class="nm">认识时钟</div></div>
+      <div class="card"><img src="../../tvrobot/res/drawable-nodpi/banner.jpg"><div class="nm">小机器人编程</div></div>
+      <div class="card"><img src="../../tvmatch/res/drawable-nodpi/banner.jpg"><div class="nm">消消乐</div></div>
+      <div class="card"><img src="../../tvfarm/res/drawable-nodpi/banner.jpg"><div class="nm">开心小农场</div></div>
+      <div class="card"><img src="../../tvpiano/res/drawable-nodpi/banner.jpg"><div class="nm">小小钢琴</div></div>
+      <div class="card"><img src="../../tvspace/res/drawable-nodpi/banner.jpg"><div class="nm">太阳系</div></div>
+    </div>
+    <div class="fade"></div>
+    <div class="desc">换道、跳跃、滑铲，一直往前跑</div>
+  </div>
+</div></div>
+
+<h2>② 分类页（焦点在左侧菜单上，右边跟着换）</h2>
+<div class="wrap"><div class="frame">
+  <div class="side">
+    <div class="logo">🎮 小游戏</div>
+    <div class="item">⭐ 为你推荐 <span class="n">38</span></div>
+    <div class="sep"></div>
+    <div class="item">🏃 跑跳冒险 <span class="n">7</span></div>
+    <div class="item focus">👫 两个人玩 <span class="n">11</span></div>
+    <div class="item">🎯 瞄准射击 <span class="n">7</span></div>
+    <div class="item">🧩 消除益智 <span class="n">4</span></div>
+    <div class="item">🧠 动脑解谜 <span class="n">7</span></div>
+    <div class="item">♟ 棋牌 <span class="n">2</span></div>
+    <div class="item">🏡 经营养成 <span class="n">5</span></div>
+    <div class="item">📚 学习启蒙 <span class="n">25</span></div>
+    <div class="item">🎵 音乐和创意 <span class="n">5</span></div>
+    <div class="bottom">
+      <div class="item">📱 手机手柄</div>
+      <div class="item">⚙️ 家长设置 <span class="chip">大班</span></div>
+    </div>
+  </div>
+  <div class="main">
+    <div class="title">两个人玩</div>
+    <div class="sub">11 个游戏 · 两个人一起玩或者比赛</div>
+    <div class="clock"><small>12月5日 周六</small>11:58</div>
+    <div class="grid">
+      <div class="card"><img src="../../tvcarrot/res/drawable-nodpi/banner.jpg"><div class="nm">拔萝卜比赛</div></div>
+      <div class="card"><img src="../../tvmole/res/drawable-nodpi/banner.jpg"><div class="nm">打地鼠</div></div>
+      <div class="card"><img src="../../tvludo/res/drawable-nodpi/banner.jpg"><div class="nm">飞行棋</div></div>
+      <div class="card"><img src="../../tvhoop/res/drawable-nodpi/banner.jpg"><div class="nm">投篮高手</div></div>
+      <div class="card"><img src="../../tvpenalty/res/drawable-nodpi/banner.jpg"><div class="nm">点球大战</div></div>
+      <div class="card"><img src="../../tvhop/res/drawable-nodpi/banner.jpg"><div class="nm">跳跳冒险</div></div>
+      <div class="card"><img src="../../tvquiz/res/drawable-nodpi/banner.jpg"><div class="nm">抢答小擂台</div></div>
+      <div class="card"><img src="../../tvsnow/res/drawable-nodpi/banner.jpg"><div class="nm">雪球小勇士</div></div>
+      <div class="card"><img src="../../tvrungun/res/drawable-nodpi/banner.jpg"><div class="nm">泡泡突击队</div></div>
+      <div class="card"><img src="../../tvtank/res/drawable-nodpi/banner.jpg"><div class="nm">小坦克保卫战</div></div>
+      <div class="card"><img src="../../tvgomoku/res/drawable-nodpi/banner.jpg"><div class="nm">五子棋</div></div>
+    </div>
+    <div class="fade"></div>
+  </div>
+</div></div>
+
+<h2>③ 家长设置（iOS 风格分组列表）</h2>
+<div class="wrap"><div class="frame">
+  <div class="side">
+    <div class="logo">🎮 小游戏</div>
+    <div class="item">⭐ 为你推荐 <span class="n">38</span></div>
+    <div class="sep"></div>
+    <div class="item">🏃 跑跳冒险 <span class="n">7</span></div>
+    <div class="item">👫 两个人玩 <span class="n">11</span></div>
+    <div class="item">🎯 瞄准射击 <span class="n">7</span></div>
+    <div class="item">🧩 消除益智 <span class="n">4</span></div>
+    <div class="item">🧠 动脑解谜 <span class="n">7</span></div>
+    <div class="item">♟ 棋牌 <span class="n">2</span></div>
+    <div class="item">🏡 经营养成 <span class="n">5</span></div>
+    <div class="item">📚 学习启蒙 <span class="n">25</span></div>
+    <div class="item">🎵 音乐和创意 <span class="n">5</span></div>
+    <div class="bottom">
+      <div class="item">📱 手机手柄</div>
+      <div class="item sel">⚙️ 家长设置 <span class="chip">大班</span></div>
+    </div>
+  </div>
+  <div class="main">
+    <div class="title">家长设置</div>
+    <div class="clock"><small>12月5日 周六</small>11:58</div>
+    <div class="gt">孩子</div>
+    <div class="group">
+      <div class="row focus">年级 <span class="v">大班</span></div>
+      <div class="row">宝宝模式 <span class="sw"></span></div>
+    </div>
+    <div class="foot">"为你推荐"只显示适合这个年级的游戏；分类里照常显示全部游戏。宝宝模式：游戏更慢、命更多。</div>
+    <div class="gt">时间</div>
+    <div class="group">
+      <div class="row">休息提醒 <span class="v">20 分钟</span></div>
+    </div>
+    <div class="foot">连续玩到这个时间，游戏会暂停并提醒休息。</div>
+  </div>
+</div></div>
+
+<p class="note">说明：深色、半透明面板、大圆角、胶囊；焦点 = 白底黑字 + 轻微放大 + 阴影（游戏卡片保留图片，加白边放大）。背景保留一点蓝紫色调，不是纯黑，免得对小朋友太冷。</p>
+</body></html>

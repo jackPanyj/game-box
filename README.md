@@ -14,7 +14,7 @@ On 2026-11-29 the collection was trimmed: 59 games that repeated other games, di
 
 ## Game box
 
-`tvgames` (小游戏) is the only entry shown on the TV home screen. The other 64 games are hidden from the launcher and are opened from the box, grouped into 9 categories:
+`tvgames` (小游戏) is the only entry shown on the TV home screen. The other 64 games are hidden from the launcher and are opened from the box. The box has a menu on the left, Apple TV style: ⭐ Recommended, the 9 categories, 📱 Phone gamepad and ⚙️ Parent settings. The right side shows the selected group as a 4-column grid. The categories are:
 
 | Category | Count | Games |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ On 2026-11-29 the collection was trimmed: 59 games that repeated other games, di
 | 📚 Learning | 25 | Mental math `tvmath`, Counting `tvcount`, Telling time `tvclock`, Chinese characters `tvhanzi`, Alphabet park `tvabc`, Shapes & colors `tvshapes`, Spot the difference `tvdiff`, Jigsaw `tvjigsaw`, Pinyin `tvpinyin`, Stroke order `tvstroke`, Poem fill-in `tvpoem`, Times tables `tvtimes`, Make ten `tvten`, Word park `tvword`, Animal friends `tvanimal`, Vehicles `tvvehicle`, Seasons & weather `tvseason`, My body `tvbody`, Coins `tvcoin`, Calendar `tvcalendar`, Safety guard `tvsafe`, Music notes `tvnote`, Flags `tvflag`, Solar system `tvspace`, Idioms `tvidiom` |
 | 🎵 Music & creativity | 5 | Bear dress-up `tvdressup`, My room `tvroom`, Little piano `tvpiano`, Drum kit `tvdrum`, Fireworks `tvfirework` |
 
-Grade picker: on the top bar, "🎒" cycles through 全部年级 (all) / 小班 / 中班 / 大班 / 一年级 / 二年级 / 三年级+. With a grade picked, each row puts the games that suit that grade first and dims the rest (they can still be played), and the description says which grade a dimmed game is for. The grade ranges are in `docs/grade-filter-design.md`.
+Recommended and grades: in Parent settings, pick a grade (全部年级 (all) / 小班 / 中班 / 大班 / 一年级 / 二年级 / 三年级+). ⭐ Recommended then shows only the games that suit that grade, with no repeats; the categories always show every game. Parent settings also holds baby mode (easier games) and the break reminder. Back returns from the grid to the menu, and Back on the menu leaves the box. The grade ranges are in `docs/grade-filter-design.md`; the layout is described in `docs/hub-redesign/design.md`.
 
 ## Controls
 

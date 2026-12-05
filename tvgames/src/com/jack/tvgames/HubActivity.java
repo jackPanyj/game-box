@@ -23,7 +23,7 @@ import android.view.View;
 import android.view.WindowManager;
 
 /**
- * 小游戏盒子：把自制的小游戏按「动作」「益智」两类排成两行，方向键选、OK 进入。
+ * 小游戏盒子：左侧菜单（为你推荐 / 各分类 / 手机手柄 / 家长设置），右边是游戏网格，方向键选、OK 进入。
  * 各个游戏自己不再出现在桌面上，只从这里进。
  */
 public class HubActivity extends Activity {
@@ -63,7 +63,7 @@ public class HubActivity extends Activity {
             return true;
         }
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_ESCAPE) {
-            finish();
+            if (event.getRepeatCount() == 0 && !hub.back()) finish();   // 在右边内容里：先回左侧菜单
             return true;
         }
         if (hub.key(keyCode, event.getRepeatCount())) return true;
@@ -132,8 +132,9 @@ public class HubActivity extends Activity {
 
     static class HubView extends View implements Choreographer.FrameCallback {
         private static final float W = 1600, H = 900;
-        // 分类（一行一类）；没装的游戏不显示
+        // 分类（左侧菜单一项一类）；没装的游戏不显示
         private static final String[] ROW_NAMES = {"🏃  跑跳冒险", "👫  两个人玩", "🎯  瞄准射击", "🧩  消除益智", "🧠  动脑解谜", "♟  棋牌", "🏡  经营养成", "📚  学习启蒙", "🎵  音乐和创意"};
+        private static final String[] ROW_SUBS = {"跑起来、跳起来，一路闯关", "两个人一起玩或者比赛", "看准了再出手", "凑一样的就消掉", "动动脑筋解谜题", "和家人或者电脑下一盘", "照顾小动物，经营小店", "数学、语文、英语和生活常识", "弹琴、打鼓、换装、放烟花"};
         private final Game[][] ALL = {
                 {
                         new Game("com.jack.tvdino", ".DinoActivity", "小恐龙快跑", "跳过仙人掌和石头，空中还能二段跳"),
@@ -227,10 +228,27 @@ public class HubActivity extends Activity {
                         new Game("com.jack.tvroom", ".RoomActivity", "我的小房间", "摆家具，布置自己的小房间"),
                 },
         };
-        private Game[][] rows = ALL;
-        private String[] rowNames = ROW_NAMES;
-        private float[] sx = new float[ROW_NAMES.length];   // 每一行的横向滚动
-        private float sy;                                    // 整页的纵向滚动
+
+        // ------------------------------------------------------------ 左侧菜单
+        private static final int REC = 0, CAT = 1, PHONE = 2, SET = 3;
+
+        static final class Menu {
+            final int kind, row;
+            final String name;
+            Game[] games = new Game[0];
+            int idx;                 // 网格里焦点在第几个（每一项各记各的）
+            float scroll, scrollT;   // 网格纵向滚动（缓动跟随）
+            float k = 1;             // 菜单项缩放
+            Menu(int kind, int row, String name) { this.kind = kind; this.row = row; this.name = name; }
+            String key() { return kind == CAT ? "cat" + row : kind == REC ? "rec" : kind == PHONE ? "phone" : "set"; }
+            boolean grid() { return kind == REC || kind == CAT; }
+        }
+
+        private final java.util.ArrayList<Menu> menus = new java.util.ArrayList<>();
+        private int menuSel;
+        private boolean menuFocus;   // true：焦点在左侧菜单；false：在右边内容（网格 / 设置列表）
+        private float switchT;       // 切换菜单项的时刻：右边内容淡入
+        private boolean popMode;     // 刚打开 / 回到盒子：卡片一张接一张弹出来
 
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -238,39 +256,38 @@ public class HubActivity extends Activity {
         private final RectF rect = new RectF();
         private final android.graphics.Path clip = new android.graphics.Path();
         private Sfx sfx = new Sfx();
-        private int row, col;
-        // 家长设置：宝宝模式、休息提醒（关 / 15 / 20 / 30 分钟）。topSel：-1 在卡片上，0/1 在顶部两个开关上
+        // 家长设置：年级、宝宝模式、休息提醒（关 / 15 / 20 / 30 分钟）
         private static final int[] REST_MIN = {0, 15, 20, 30};
         private boolean baby;
-        private int restIdx, topSel = -1;
-        private int grade = -1;          // 首页按年级推荐：适合的排前面，其余排后面并变暗
-        private int[] fitCount = new int[0];
-        private float cardT0;            // 卡片出场动画的起点（切年级时重新播一遍）
-        private float topK0 = 1, topK1 = 1, topK2 = 1, topK3 = 1, topPop0, topPop1, topPop3;
+        private int restIdx, grade = -1, setSel;
+        private final float[] setK = {1, 1, 1}, setPop = new float[3];
+        private float babyK;
         // 手机手柄二维码卡片
         private boolean phoneCard;
         private float phoneT;
         private String phoneUrl = "";
         private boolean[][] phoneQr;
-        private float hx, hy, hw = -1;     // 选框位置（缓动跟随）
         private float time, pressT = -1;   // pressT >= 0：正在“按下去”准备打开游戏
         boolean hidden;
         private boolean frameScheduled;
         private long lastFrame;
-        private Shader bg;
-        private int bgH = -1;
+        private Shader bg, side, fade;
+        private int bgW = -1, bgH = -1;
 
         HubView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("hub", Context.MODE_PRIVATE);
-            row = Math.min(rows.length - 1, prefs.getInt("row", 0));
             baby = prefs.getBoolean("baby", false);
+            babyK = baby ? 1 : 0;
             restIdx = Math.max(0, Math.min(REST_MIN.length - 1, prefs.getInt("rest", 2)));
             grade = Math.max(-1, Math.min(GRADES.length - 1, prefs.getInt("grade", -1)));
-            col = Math.min(rows[row].length - 1, prefs.getInt("col", 0));
             text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             setFocusable(true);
             loadBanners();
+            Menu m = menus.get(menuSel);
+            m.idx = Math.max(0, Math.min(m.games.length - 1, prefs.getInt("idx", 0)));
+            menuFocus = !m.grid() || m.games.length == 0;
+            popMode = true;
         }
 
         private void loadBanners() {
@@ -296,29 +313,40 @@ public class HubActivity extends Activity {
                         g.banner = null;
                     }
                 }
-            filterInstalled();
+            rebuild();
         }
 
-        /** 只留下装了的游戏；某一类一个都没装就整行不显示。选了年级时，每行里适合的排前面（各自保持原顺序）。 */
-        private void filterInstalled() {
-            java.util.ArrayList<Game[]> keep = new java.util.ArrayList<>();
-            java.util.ArrayList<String> names = new java.util.ArrayList<>();
-            java.util.ArrayList<Integer> fits = new java.util.ArrayList<>();
+        /**
+         * 重新生成菜单：为你推荐（适合当前年级、去重）、各分类（只放装了的，一个都没装就不出现）、手机手柄、家长设置。
+         * 尽量保住当前选中的菜单项和每一项里的焦点位置。
+         */
+        private void rebuild() {
+            String cur = menus.isEmpty() ? prefs.getString("menu", "rec") : menus.get(menuSel).key();
+            java.util.HashMap<String, Integer> keep = new java.util.HashMap<>();
+            for (Menu m : menus) keep.put(m.key(), m.idx);
+            menus.clear();
+            Menu rec = new Menu(REC, -1, "⭐ 为你推荐");
+            java.util.LinkedHashMap<String, Game> seen = new java.util.LinkedHashMap<>();
+            for (Game[] r : ALL) for (Game g : r) if (g.installed && g.fits(grade) && !seen.containsKey(g.pkg)) seen.put(g.pkg, g);
+            rec.games = seen.values().toArray(new Game[0]);
+            menus.add(rec);
             for (int r = 0; r < ROW_NAMES.length; r++) {
-                java.util.ArrayList<Game> gs = new java.util.ArrayList<>(), later = new java.util.ArrayList<>();
-                for (Game g : ALL[r]) if (g.installed) (g.fits(grade) ? gs : later).add(g);
-                int n = gs.size();
-                gs.addAll(later);
-                if (!gs.isEmpty()) { keep.add(gs.toArray(new Game[0])); names.add(ROW_NAMES[r]); fits.add(n); }
+                java.util.ArrayList<Game> gs = new java.util.ArrayList<>();
+                for (Game g : ALL[r]) if (g.installed) gs.add(g);
+                if (gs.isEmpty()) continue;
+                Menu m = new Menu(CAT, r, ROW_NAMES[r].replace("  ", " "));
+                m.games = gs.toArray(new Game[0]);
+                menus.add(m);
             }
-            if (keep.isEmpty()) { keep.add(ALL[0]); names.add(ROW_NAMES[0]); fits.add(ALL[0].length); }
-            fitCount = new int[fits.size()];
-            for (int i = 0; i < fitCount.length; i++) fitCount[i] = fits.get(i);
-            rows = keep.toArray(new Game[0][]);
-            rowNames = names.toArray(new String[0]);
-            sx = new float[rows.length];
-            row = Math.min(row, rows.length - 1);
-            col = Math.min(col, rows[row].length - 1);
+            menus.add(new Menu(PHONE, -1, "📱 手机手柄"));
+            menus.add(new Menu(SET, -1, "⚙️ 家长设置"));
+            menuSel = 0;
+            for (int i = 0; i < menus.size(); i++) {
+                Menu m = menus.get(i);
+                if (m.key().equals(cur)) menuSel = i;
+                Integer v = keep.get(m.key());
+                m.idx = Math.max(0, Math.min(m.games.length - 1, v != null ? v : 0));
+            }
         }
 
         void onReturn() {
@@ -326,56 +354,119 @@ public class HubActivity extends Activity {
             pressT = -1;
             loadBanners();
             time = 0;   // 每次回来都重新播放出场动画
-            cardT0 = 0;
-            for (Game[] r : rows) for (Game g : r) { g.appear = 0; g.k = 1; }
+            switchT = 0;
+            popMode = true;
+            for (Game[] r : ALL) for (Game g : r) g.k = 1;
             lastFrame = 0;
             kick();
         }
 
+        private void savePos() {
+            Menu m = menus.get(menuSel);
+            prefs.edit().putString("menu", m.key()).putInt("idx", m.idx).apply();
+        }
+
         // ------------------------------------------------------------ 按键
+
+        private static boolean isOk(int k) {
+            return k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_NUMPAD_ENTER
+                    || k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_SPACE;
+        }
 
         boolean key(int k, int repeat) {
             if (pressT >= 0) return true;
-            if (topSel >= 0) return topKey(k, repeat);
-            switch (k) {
-                case KeyEvent.KEYCODE_DPAD_LEFT:
-                    if (col > 0) { col--; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
-                    break;
-                case KeyEvent.KEYCODE_DPAD_RIGHT:
-                    if (col < rows[row].length - 1) { col++; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
-                    break;
-                case KeyEvent.KEYCODE_DPAD_UP:
-                    if (row > 0) { col = nearestCol(row - 1); row--; sound(Sfx.ROW); }
-                    else { topSel = 0; sound(Sfx.ROW); }   // 第一行再往上：到顶部的家长开关
-                    break;
-                case KeyEvent.KEYCODE_DPAD_DOWN:
-                    if (row < rows.length - 1) { col = nearestCol(row + 1); row++; sound(Sfx.ROW); } else sound(Sfx.BUMP);
-                    break;
-                case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
-                case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_SPACE:
-                    if (repeat == 0) {
-                        if (rows[row][col].installed) { pressT = 0; sound(Sfx.OPEN); }
-                        else sound(Sfx.BUMP);
-                    }
-                    break;
-                default:
-                    return false;
-            }
-            prefs.edit().putInt("row", row).putInt("col", col).apply();
+            boolean ok = isOk(k);
+            if (!ok && k != KeyEvent.KEYCODE_DPAD_UP && k != KeyEvent.KEYCODE_DPAD_DOWN
+                    && k != KeyEvent.KEYCODE_DPAD_LEFT && k != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
+            if (ok && repeat > 0) return true;
+            Menu m = menus.get(menuSel);
+            if (menuFocus) menuKey(k, ok, m);
+            else if (m.kind == SET) setKey(k, ok);
+            else gridKey(k, ok, m);
+            savePos();
             kick();
             return true;
         }
 
-        /** 换行时，挑新的一行里在屏幕上离当前卡片最近的那张。 */
-        private int nearestCol(int nr) {
-            float x = cardX(row, col);
-            int best = 0;
-            float bd = Float.MAX_VALUE;
-            for (int c = 0; c < rows[nr].length; c++) {
-                float d = Math.abs(cardX(nr, c) - x);
-                if (d < bd) { bd = d; best = c; }
+        private void menuKey(int k, boolean ok, Menu m) {
+            if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN) {
+                int n = menuSel + (k == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
+                if (n < 0 || n >= menus.size()) { sound(Sfx.BUMP); return; }
+                menuSel = n;
+                switchT = time;      // 右边跟着换：整页淡入
+                popMode = false;
+                sound(Sfx.ROW);
+            } else if (k == KeyEvent.KEYCODE_DPAD_RIGHT || ok) {
+                if (m.kind == PHONE) {
+                    if (ok) { phoneCard = true; phoneT = time; sound(Sfx.OPEN); } else sound(Sfx.BUMP);
+                } else if (m.kind == SET || m.games.length > 0) {
+                    menuFocus = false;
+                    sound(Sfx.ROW);
+                } else sound(Sfx.BUMP);
+            } else sound(Sfx.BUMP);
+        }
+
+        private void gridKey(int k, boolean ok, Menu m) {
+            int n = m.games.length, i = m.idx;
+            if (ok) {
+                if (n > 0 && m.games[i].installed) { pressT = 0; sound(Sfx.OPEN); } else sound(Sfx.BUMP);
+                return;
             }
-            return best;
+            switch (k) {
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                    if (i % COLS == 0) { menuFocus = true; sound(Sfx.ROW); } else { m.idx--; sound(Sfx.MOVE); }
+                    break;
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    if (i % COLS < COLS - 1 && i + 1 < n) { m.idx++; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
+                    break;
+                case KeyEvent.KEYCODE_DPAD_UP:
+                    if (i >= COLS) { m.idx -= COLS; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
+                    break;
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    if (i + COLS < n) { m.idx += COLS; sound(Sfx.MOVE); }
+                    else if (i / COLS < (n - 1) / COLS) { m.idx = n - 1; sound(Sfx.MOVE); }   // 下一行没那么长：落到最后一张
+                    else sound(Sfx.BUMP);
+                    break;
+            }
+        }
+
+        private void setKey(int k, boolean ok) {
+            if (ok) {
+                if (setSel == 0) {
+                    grade = grade + 1 >= GRADES.length ? -1 : grade + 1;
+                    prefs.edit().putInt("grade", grade).apply();
+                    rebuild();   // 为你推荐跟着变
+                } else if (setSel == 1) {
+                    baby = !baby;
+                    prefs.edit().putBoolean("baby", baby).apply();
+                } else {
+                    restIdx = (restIdx + 1) % REST_MIN.length;
+                    prefs.edit().putInt("rest", restIdx).apply();
+                }
+                setPop[setSel] = 1;
+                sound(Sfx.OPEN);
+                return;
+            }
+            switch (k) {
+                case KeyEvent.KEYCODE_DPAD_UP:
+                    if (setSel > 0) { setSel--; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
+                    break;
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    if (setSel < 2) { setSel++; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
+                    break;
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                    menuFocus = true; sound(Sfx.ROW);
+                    break;
+                default:
+                    sound(Sfx.BUMP);
+            }
+        }
+
+        /** 返回键：焦点在右边时先回到左侧菜单；已经在菜单上就交给 Activity 退出。 */
+        boolean back() {
+            if (pressT >= 0) return true;
+            if (!menuFocus) { menuFocus = true; sound(Sfx.ROW); kick(); return true; }
+            return false;
         }
 
         void phoneChanged() { kick(); }
@@ -383,51 +474,6 @@ public class HubActivity extends Activity {
         boolean phoneCardOpen() { return phoneCard; }
 
         void closePhoneCard() { phoneCard = false; sound(Sfx.ROW); kick(); }
-
-        private static final int[] TOP_ORDER = {2, 3, 0, 1};   // 顶部四个按钮从左到右：手机手柄、年级、宝宝模式、休息提醒
-
-        /** 顶部开关：◀ ▶ 切换，OK 改设置，▼ 回到卡片。 */
-        private boolean topKey(int k, int repeat) {
-            switch (k) {
-                case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_DPAD_RIGHT: {
-                    int pos = 0;
-                    for (int i = 0; i < TOP_ORDER.length; i++) if (TOP_ORDER[i] == topSel) pos = i;
-                    int np = Math.max(0, Math.min(TOP_ORDER.length - 1, pos + (k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1)));
-                    if (np != pos) { topSel = TOP_ORDER[np]; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
-                    break;
-                }
-                case KeyEvent.KEYCODE_DPAD_DOWN:
-                    topSel = -1; sound(Sfx.ROW); break;
-                case KeyEvent.KEYCODE_DPAD_UP:
-                    sound(Sfx.BUMP); break;
-                case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
-                case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_SPACE:
-                    if (repeat > 0) return true;
-                    if (topSel == 2) { phoneCard = true; phoneT = time; }
-                    else if (topSel == 3) changeGrade();
-                    else if (topSel == 0) { baby = !baby; topPop0 = 1; prefs.edit().putBoolean("baby", baby).apply(); }
-                    else { restIdx = (restIdx + 1) % REST_MIN.length; topPop1 = 1; prefs.edit().putInt("rest", restIdx).apply(); }
-                    sound(Sfx.OPEN);
-                    break;
-                default:
-                    return false;
-            }
-            kick();
-            return true;
-        }
-
-        /** 年级按 全部 → 小班 → … → 三年级+ → 全部 轮换；重新排序后焦点回到当前行第一张，卡片重新弹出来。 */
-        private void changeGrade() {
-            grade = grade + 1 >= GRADES.length ? -1 : grade + 1;
-            topPop3 = 1;
-            Game cur = rows[row][col];
-            filterInstalled();
-            col = 0;
-            for (Game[] r : rows) for (Game g : r) { g.appear = 0; g.k = 1; }
-            cardT0 = time;
-            java.util.Arrays.fill(sx, 0);
-            prefs.edit().putInt("grade", grade).putInt("row", row).putInt("col", col).apply();
-        }
 
         private void launch(Game g) {
             try {
@@ -458,6 +504,7 @@ public class HubActivity extends Activity {
             }
         }
 
+
         private void sound(int id) { if (sfx != null) sfx.play(id); }
 
         // ------------------------------------------------------------ 动画
@@ -483,126 +530,118 @@ public class HubActivity extends Activity {
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.05f, (nanos - lastFrame) / 1e9f);
             lastFrame = nanos;
             time += dt;
-            // 选中的那行横向滚动，让选中的卡片尽量在中间；整页纵向滚动，让选中的行在可视区里（都是缓出）
-            float rowW = rows[row].length * (CW + GAP) - GAP, view = W - 2 * LEFT;
-            float tx = Math.max(0, Math.min(Math.max(0, rowW - view), col * (CW + GAP) + CW / 2 - view / 2));
-            sx[row] += (tx - sx[row]) * Math.min(1, dt * 9);
-            float total = rows.length * ROWH, viewH = BOTTOM - TOP;
-            float ty = Math.max(0, Math.min(Math.max(0, total - viewH + OFF - 46), row * ROWH + ROWH / 2 - viewH / 2));
-            sy += (ty - sy) * Math.min(1, dt * 9);
-            for (int r = 0; r < rows.length; r++)
-                for (int c = 0; c < rows[r].length; c++) {
-                    Game g = rows[r][c];
-                    g.appear = Math.max(0, Math.min(1, (time - cardT0 - 0.06f * (r * 2 + Math.min(c, 7))) / 0.5f));   // 一张接一张弹出来
-                    float target = r == row && c == col && topSel < 0 ? 1.12f : 1f;
-                    g.k += (target - g.k) * Math.min(1, dt * 12);                     // 放大缩小都是缓出
+            float f = Math.min(1, dt * 12);   // 放大缩小都是缓出
+            for (int i = 0; i < menus.size(); i++) {
+                Menu m = menus.get(i);
+                m.k += ((menuFocus && i == menuSel ? 1.04f : 1f) - m.k) * f;
+            }
+            Menu m = menus.get(menuSel);
+            if (m.grid()) {
+                // 焦点那一行保持在可视区里
+                float rowY = (m.idx / COLS) * PITCH, view = GRID_BOTTOM - GY;
+                if (rowY - m.scrollT < 0) m.scrollT = rowY;
+                if (rowY + PITCH - m.scrollT > view) m.scrollT = rowY + PITCH - view;
+                m.scroll += (m.scrollT - m.scroll) * Math.min(1, dt * 9);
+                for (int i = 0; i < m.games.length; i++) {
+                    Game g = m.games[i];
+                    g.k += ((!menuFocus && i == m.idx ? 1.10f : 1f) - g.k) * f;
                 }
+            }
+            for (int i = 0; i < 3; i++) {
+                setK[i] += ((!menuFocus && m.kind == SET && i == setSel ? 1.02f : 1f) - setK[i]) * f;
+                setPop[i] = Math.max(0, setPop[i] - dt * 3.5f);
+            }
+            babyK += ((baby ? 1 : 0) - babyK) * Math.min(1, dt * 14);
             if (pressT >= 0) {
                 pressT += dt;
-                if (pressT >= 0.32f && pressT - dt < 0.32f) launch(rows[row][col]);
+                if (pressT >= 0.32f && pressT - dt < 0.32f && m.grid() && m.games.length > 0) launch(m.games[m.idx]);
             }
             invalidate();
-            kick();   // 选中卡片有呼吸光，界面显示时一直刷新；切走就停
+            kick();   // 时钟冒号一直在缓慢明暗：界面显示时一直刷新；切走就停
         }
 
         // ------------------------------------------------------------ 绘制
 
         private static float easeOutBack(float t) { float c1 = 1.70158f, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; }
         private static float easeOutCubic(float t) { float u = 1 - t; return 1 - u * u * u; }
+        private static float clamp01(float v) { return Math.max(0, Math.min(1, v)); }
 
-        private float s, ox, oy, targetX, targetY;
+        private float s, ox, oy;
         private float X(float x) { return ox + x * s; }
         private float Y(float y) { return oy + y * s; }
 
-        private static final float GAP = 28, CW = 232, CH = 130, ROWH = 252, LEFT = 70, TOP = 138, BOTTOM = 830;
-        private float cardX(int r, int c) { return LEFT + c * (CW + GAP) - sx[r]; }
-        private static final float OFF = 70;   // 卡片区顶到第一行卡片的距离，留出分类标题（34 号字）的位置，别被裁剪框切掉
-        private float cardY(int r) { return TOP + OFF + r * ROWH - sy; }
+        // 颜色（苹果风格的深色层级）
+        private static final int TEXT = Color.rgb(245, 245, 247);
+        private static int sec(float a) { return Color.argb((int) (158 * a), 235, 235, 245); }   // 次级文字 62%
+        private static int ter(float a) { return Color.argb((int) (92 * a), 235, 235, 245); }    // 三级文字 36%
+        private static int white(float a) { return Color.argb((int) (255 * a), 255, 255, 255); }
+        private static int alpha(int c, float a) { return (c & 0x00FFFFFF) | ((int) (Color.alpha(c) * a) << 24); }
+
+        // 布局（逻辑坐标 1600×900）
+        private static final float SIDE = 320, MX = 24, MW = 272, MH = 50;
+        private static final int COLS = 4;
+        private static final float GX = 360, GY = 178, CW = 276, CH = 155, GAP = 34, PITCH = CH + 72, GRID_BOTTOM = 815;
+
+        private float menuY(int i) {
+            Menu m = menus.get(i);
+            if (m.kind == SET) return H - 30 - MH;
+            if (m.kind == PHONE) return H - 30 - MH * 2 - 4;
+            if (m.kind == REC) return 112;
+            return 112 + MH + 25 + (i - 1) * (MH + 4);   // 分类：在推荐下面隔一条分隔线
+        }
+        private float cardX(int i) { return GX + (i % COLS) * (CW + GAP); }
+        private float cardY(Menu m, int i) { return GY + (i / COLS) * PITCH - m.scroll; }
 
         @Override
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
-            if (bgH != h) {
-                bg = new LinearGradient(0, 0, w, h, new int[]{Color.rgb(40, 53, 147), Color.rgb(74, 20, 140), Color.rgb(25, 30, 70)},
-                        null, Shader.TileMode.CLAMP);
-                bgH = h;
+            s = Math.min(w / W, h / H);
+            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
+            if (bgW != w || bgH != h) {
+                bg = new android.graphics.RadialGradient(X(1200), Y(90), 1300 * s,
+                        new int[]{Color.rgb(42, 35, 80), Color.rgb(18, 18, 38), Color.rgb(8, 8, 15)}, new float[]{0, 0.55f, 1}, Shader.TileMode.CLAMP);
+                side = new LinearGradient(0, 0, 0, h, Color.rgb(28, 28, 42), Color.rgb(17, 17, 27), Shader.TileMode.CLAMP);
+                fade = new LinearGradient(0, Y(740), 0, Y(836), Color.argb(0, 9, 9, 18), Color.argb(235, 9, 9, 18), Shader.TileMode.CLAMP);
+                bgW = w; bgH = h;
             }
-            paint.setColor(Color.WHITE);
             paint.setShader(bg);
             c.drawRect(0, 0, w, h, paint);
             paint.setShader(null);
-            s = Math.min(w / W, h / H);
-            ox = (w - W * s) / 2; oy = (h - H * s) / 2;
 
-            // 背景上慢慢飘的圆点
-            for (int i = 0; i < 18; i++) {
-                float px = (i * 263 % 1600) + (float) Math.sin(time * 0.3 + i) * 30;
+            // 背景上慢慢飘的淡圆点
+            for (int i = 0; i < 14; i++) {
+                float px = 340 + (i * 263 % 1260) + (float) Math.sin(time * 0.3 + i) * 30;
                 float py = (i * 149 % 900) + (float) Math.cos(time * 0.25 + i * 2) * 25;
-                paint.setColor(Color.argb(22, 255, 255, 255));
+                paint.setColor(Color.argb(10, 255, 255, 255));
                 c.drawCircle(X(px), Y(py), (20 + i % 5 * 14) * s, paint);
             }
 
             float head = easeOutCubic(Math.min(1, time / 0.5f));
-            text.setTextAlign(Paint.Align.LEFT);
-            text.setTextSize(64 * s);
-            text.setColor(Color.argb((int) (255 * head), 255, 255, 255));
-            c.drawText("小游戏", X(80), Y(95 - 30 * (1 - head)), text);
-            text.setTextSize(28 * s);
-            text.setColor(Color.argb((int) (170 * head), 255, 255, 255));
-            c.drawText("OK 开始", X(300), Y(90 - 30 * (1 - head)), text);
-            drawTop(c, head);
+            Menu m = menus.get(menuSel);
+            float ca = popMode ? head : easeOutCubic(clamp01((time - switchT) / 0.25f));   // 右边内容淡入
+            float dy = popMode ? 0 : (1 - ca) * 24;
 
-            // 选框目标位置；hx/hy 缓动跟随
-            targetX = cardX(row, col) + CW / 2;
-            targetY = cardY(row) + CH / 2;
-            if (hw < 0) { hx = targetX; hy = targetY; hw = 1; }
-            hx += (targetX - hx) * 0.22f;
-            hy += (targetY - hy) * 0.22f;
+            drawHeader(c, m, ca, dy);
+            if (m.grid()) drawGrid(c, m, ca, dy);
+            else if (m.kind == SET) drawSettings(c, ca, dy);
+            else drawPhoneInfo(c, ca, dy);
 
-            c.save();
-            c.clipRect(0, Y(TOP), getWidth(), Y(BOTTOM));   // 卡片区域：上下滚动时不压到标题和底部介绍
-            for (int r = 0; r < rows.length; r++) {
-                if (cardY(r) > BOTTOM + 40 || cardY(r) + CH < TOP - 60) continue;
+            // 底部渐隐 + 焦点游戏的介绍
+            paint.setShader(fade);
+            c.drawRect(X(SIDE), Y(740), w, h, paint);
+            paint.setShader(null);
+            if (!menuFocus && m.grid() && m.games.length > 0) {
+                Game g = m.games[m.idx];
                 text.setTextAlign(Paint.Align.LEFT);
-                text.setTextSize(34 * s);
-                float edge = Math.max(0, Math.min(1, (cardY(r) - 30 - 34 - TOP + 12) / 18));   // 滚到上沿时渐隐，不被切成半截
-                text.setColor(Color.argb((int) ((r == row ? 255 : 150) * head * edge), 255, 255, 255));
-                c.drawText(rowNames[r] + "  " + (grade < 0 ? String.valueOf(rows[r].length)
-                        : "适合 " + fitCount[r] + " / " + rows[r].length), X(LEFT), Y(cardY(r) - 30), text);
-                float rowW = rows[r].length * (CW + GAP) - GAP;   // 两边还有没露出来的卡片：画个小箭头
-                text.setTextSize(40 * s);
-                text.setColor(Color.argb((int) (150 + 80 * Math.sin(time * 4)), 255, 255, 255));
-                if (sx[r] > 4) c.drawText("‹", X(22), Y(cardY(r) + CH / 2 + 14), text);
-                if (rowW - sx[r] > W - 2 * LEFT + 4) c.drawText("›", X(W - 48), Y(cardY(r) + CH / 2 + 14), text);
+                text.setTextSize(28 * s);
+                String line = g.installed ? g.desc : "这个游戏还没装";
+                float tw = text.measureText(line) / s;   // 太长就缩小字号
+                if (tw > 1180) text.setTextSize(Math.max(22, 28 * 1180 / tw) * s);
+                text.setColor(white(0.92f * head));
+                c.drawText(line, X(GX), Y(870), text);
             }
-            // 选框（在卡片后面发光）
-            float glow = 0.6f + 0.4f * (float) Math.sin(time * 3);
-            Game sel = rows[row][col];
-            float sk = sel.k;
-            paint.setColor(Color.argb((int) (90 + 60 * glow), 255, 213, 79));
-            rect.set(X(hx - CW / 2 * sk - 12), Y(hy - CH / 2 * sk - 12), X(hx + CW / 2 * sk + 12), Y(hy + CH / 2 * sk + 12));
-            if (time > 0.3f && topSel < 0) c.drawRoundRect(rect, 24 * s, 24 * s, paint);
 
-            for (int r = 0; r < rows.length; r++) {
-                if (cardY(r) > BOTTOM + 40 || cardY(r) + CH < TOP - 60) continue;
-                for (int col2 = 0; col2 < rows[r].length; col2++) {
-                    float x = cardX(r, col2);
-                    if (x > W + 20 || x + CW < -20) continue;   // 屏幕外的不画
-                    drawCard(c, r, col2);
-                }
-            }
-            c.restore();
-
-            // 底部：选中游戏的介绍
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(36 * s);
-            text.setColor(Color.argb((int) (230 * head), 255, 255, 255));
-            String hint = sel.gradeHint(grade);
-            String line = !sel.installed ? "这个游戏还没装" : hint.isEmpty() ? sel.desc : sel.desc + "（" + hint + "）";
-            float fit = text.measureText(line) / s;   // 太长就缩小字号，别压到右下角的时钟
-            if (fit > 860) text.setTextSize(Math.max(26, 36 * 860 / fit) * s);
-            c.drawText(line, X(W / 2), Y(882), text);
-
+            drawMenu(c, head);
             drawClock(c, head);
 
             if (phoneCard) drawPhoneCard(c, w, h);
@@ -614,10 +653,281 @@ public class HubActivity extends Activity {
             }
         }
 
+        /** 右边的大标题和副标题。 */
+        private void drawHeader(Canvas c, Menu m, float a, float dy) {
+            String title, sub = null;
+            if (m.kind == REC) {
+                title = "为你推荐";
+                sub = grade >= 0 ? "适合" + GRADES[grade] + "的 " + m.games.length + " 个游戏" : "还没选年级 · 去家长设置选一下";
+            } else if (m.kind == CAT) {
+                title = m.name.substring(m.name.indexOf(' ') + 1);
+                sub = m.games.length + " 个游戏 · " + ROW_SUBS[m.row];
+            } else if (m.kind == PHONE) {
+                title = "手机手柄";
+                sub = "手机当手柄，不用装 App";
+            } else title = "家长设置";
+            text.setTextAlign(Paint.Align.LEFT);
+            text.setTextSize(44 * s);
+            text.setColor(white(a));
+            c.drawText(title, X(GX), Y(94 + dy), text);
+            if (m.kind == REC && grade >= 0) {   // 标题旁的年级小标签
+                float tx = GX + text.measureText(title) / s + 18;
+                text.setTextSize(20 * s);
+                String tag = "🎒 " + GRADES[grade];
+                float tw = text.measureText(tag) / s + 28;
+                paint.setColor(Color.argb((int) (26 * a), 255, 255, 255));
+                rect.set(X(tx), Y(66 + dy), X(tx + tw), Y(98 + dy));
+                c.drawRoundRect(rect, 16 * s, 16 * s, paint);
+                text.setColor(sec(a));
+                c.drawText(tag, X(tx + 14), Y(89 + dy), text);
+            }
+            if (sub != null) {
+                text.setTextSize(24 * s);
+                text.setColor(sec(a));
+                c.drawText(sub, X(GX), Y(136 + dy), text);
+            }
+        }
+
+        private void drawGrid(Canvas c, Menu m, float ca, float dy) {
+            c.save();
+            c.clipRect(X(SIDE + 8), Y(152), getWidth(), Y(836));   // 下面留给介绍文字
+            int sel = menuFocus ? -1 : m.idx;
+            for (int i = 0; i < m.games.length; i++) {
+                if (i == sel) continue;   // 焦点卡片最后画，压在邻居上面
+                drawCard(c, m, i, false, ca, dy);
+            }
+            if (sel >= 0 && sel < m.games.length) drawCard(c, m, sel, true, ca, dy);
+            c.restore();
+        }
+
+        private void drawCard(Canvas c, Menu m, int i, boolean focus, float ca, float dy) {
+            Game g = m.games[i];
+            float x = cardX(i), y = cardY(m, i) + dy;
+            float a = ca;
+            if (popMode) {   // 一张接一张弹出来
+                float t = clamp01((time - 0.035f * Math.min(i, 11)) / 0.45f);
+                if (t <= 0) return;
+                y += (1 - easeOutBack(t)) * 80;
+                a = Math.min(1, t * 2);
+            }
+            if (y > GRID_BOTTOM + 80 || y + CH + 40 < 140) return;   // 屏幕外的不画
+            float k = g.k;
+            if (focus && pressT >= 0) {   // 按下去：先缩一下再弹大
+                float p = Math.min(1, pressT / 0.32f);
+                k *= p < 0.35f ? 1 - 0.1f * (p / 0.35f) : 0.9f + 0.35f * easeOutCubic((p - 0.35f) / 0.65f);
+            }
+            float cx = x + CW / 2, cy = y + CH / 2;
+            c.save();
+            c.scale(k, k, X(cx), Y(cy));
+            // 影子
+            paint.setColor(Color.argb((int) ((focus ? 150 : 70) * a), 0, 0, 0));
+            rect.set(X(x + 4), Y(y + (focus ? 14 : 8)), X(x + CW + 4), Y(y + CH + (focus ? 18 : 10)));
+            c.drawRoundRect(rect, 18 * s, 18 * s, paint);
+            // 横幅图
+            c.save();
+            rect.set(X(x), Y(y), X(x + CW), Y(y + CH));
+            clip.reset();
+            clip.addRoundRect(rect, 16 * s, 16 * s, android.graphics.Path.Direction.CW);
+            c.clipPath(clip);
+            if (g.banner != null) {
+                g.banner.setBounds((int) X(x), (int) Y(y), (int) X(x + CW), (int) Y(y + CH));
+                g.banner.setAlpha((int) (255 * a));
+                g.banner.draw(c);
+            } else {
+                paint.setColor(Color.argb((int) (40 * a), 255, 255, 255));
+                c.drawRect(rect, paint);
+            }
+            c.restore();
+            if (focus) {   // 焦点：白边
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(4 * s);
+                paint.setColor(white(a));
+                rect.set(X(x), Y(y), X(x + CW), Y(y + CH));
+                c.drawRoundRect(rect, 16 * s, 16 * s, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
+            // 名字
+            text.setTextAlign(Paint.Align.CENTER);
+            text.setTextSize((focus ? 25 : 23) * s);
+            text.setColor(focus ? white(a) : Color.argb((int) (205 * a), 235, 235, 245));
+            c.drawText(g.name, X(cx), Y(y + CH + 38), text);
+            c.restore();
+        }
+
+        /** 左侧菜单：胶囊项；当前页 = 白 12%，焦点 = 白底黑字 + 放大 + 阴影。 */
+        private void drawMenu(Canvas c, float head) {
+            paint.setShader(side);
+            c.drawRect(0, 0, X(SIDE), getHeight(), paint);
+            paint.setShader(null);
+            paint.setColor(Color.argb(16, 255, 255, 255));
+            c.drawRect(X(SIDE) - Math.max(1, s), 0, X(SIDE), getHeight(), paint);
+
+            c.save();
+            c.translate(-40 * s * (1 - head), 0);   // 打开时从左边滑进来
+            text.setTextAlign(Paint.Align.LEFT);
+            text.setTextSize(40 * s);
+            text.setColor(white(head));
+            c.drawText("🎮 小游戏", X(38), Y(78), text);
+            // 推荐和分类之间的分隔线
+            paint.setColor(Color.argb((int) (115 * head), 84, 84, 88));
+            float sy = 112 + MH + 12;
+            c.drawRect(X(36), Y(sy), X(SIDE - 36), Y(sy) + Math.max(1, s), paint);
+
+            for (int i = 0; i < menus.size(); i++) {
+                Menu m = menus.get(i);
+                float y = menuY(i), cy = y + MH / 2;
+                boolean focus = menuFocus && i == menuSel, cur = !menuFocus && i == menuSel;
+                c.save();
+                c.scale(m.k, m.k, X(MX + MW / 2), Y(cy));
+                if (focus) {
+                    paint.setColor(Color.argb((int) (110 * head), 0, 0, 0));
+                    rect.set(X(MX + 2), Y(y + 8), X(MX + MW + 2), Y(y + MH + 10));
+                    c.drawRoundRect(rect, MH / 2 * s, MH / 2 * s, paint);
+                }
+                if (focus || cur) {
+                    paint.setColor(focus ? white(head) : Color.argb((int) (31 * head), 255, 255, 255));
+                    rect.set(X(MX), Y(y), X(MX + MW), Y(y + MH));
+                    c.drawRoundRect(rect, MH / 2 * s, MH / 2 * s, paint);
+                }
+                text.setTextAlign(Paint.Align.LEFT);
+                text.setTextSize(25 * s);
+                text.setColor(focus ? Color.argb((int) (255 * head), 17, 17, 17) : cur ? alpha(TEXT, head) : sec(head));
+                c.drawText(m.name, X(MX + 20), Y(cy + 9), text);
+                // 右侧：数量 / 连上的手机数 / 年级小标签
+                String right = null;
+                if (m.grid()) right = String.valueOf(m.games.length);
+                else if (m.kind == PHONE && PhonePad.clients() > 0) right = PhonePad.clients() + " 台";
+                if (m.kind == SET && grade >= 0) {
+                    text.setTextSize(19 * s);
+                    String tag = GRADES[grade];
+                    float tw = text.measureText(tag) / s + 22, rx = MX + MW - 16;
+                    paint.setColor(Color.argb((int) (255 * head), 255, 138, 61));
+                    rect.set(X(rx - tw), Y(cy - 15), X(rx), Y(cy + 15));
+                    c.drawRoundRect(rect, 15 * s, 15 * s, paint);
+                    text.setTextAlign(Paint.Align.CENTER);
+                    text.setColor(white(head));
+                    c.drawText(tag, X(rx - tw / 2), Y(cy + 7), text);
+                } else if (right != null) {
+                    text.setTextAlign(Paint.Align.RIGHT);
+                    text.setTextSize(20 * s);
+                    text.setColor(focus ? Color.argb((int) (115 * head), 0, 0, 0) : ter(head));
+                    c.drawText(right, X(MX + MW - 18), Y(cy + 7), text);
+                }
+                c.restore();
+            }
+            c.restore();
+        }
+
+        /** 家长设置：iOS 风格分组列表。 */
+        private void drawSettings(Canvas c, float a, float dy) {
+            float gw = 900;
+            text.setTextAlign(Paint.Align.LEFT);
+            // 组名
+            text.setTextSize(20 * s);
+            text.setColor(ter(a));
+            c.drawText("孩子", X(GX + 22), Y(196 + dy), text);
+            drawGroup(c, 210 + dy, 0, 2, gw, a);
+            text.setTextAlign(Paint.Align.LEFT);
+            text.setTextSize(19 * s);
+            text.setColor(ter(a));
+            c.drawText("“为你推荐”只显示适合这个年级的游戏；分类里照常显示全部游戏。", X(GX + 22), Y(390 + dy), text);
+            c.drawText("宝宝模式：游戏更慢、命更多，不会一下就输。", X(GX + 22), Y(418 + dy), text);
+            text.setTextSize(20 * s);
+            c.drawText("时间", X(GX + 22), Y(486 + dy), text);
+            drawGroup(c, 500 + dy, 2, 1, gw, a);
+            text.setTextAlign(Paint.Align.LEFT);
+            text.setTextSize(19 * s);
+            text.setColor(ter(a));
+            c.drawText("连续玩到这个时间，游戏会暂停并提醒休息。", X(GX + 22), Y(608 + dy), text);
+        }
+
+        private static final float ROWH = 72;
+
+        private void drawGroup(Canvas c, float y, int first, int count, float gw, float a) {
+            paint.setColor(Color.argb((int) (19 * a), 255, 255, 255));
+            rect.set(X(GX), Y(y), X(GX + gw), Y(y + count * ROWH));
+            c.drawRoundRect(rect, 20 * s, 20 * s, paint);
+            Menu m = menus.get(menuSel);
+            for (int j = 0; j < count; j++) {
+                int r = first + j;
+                float ry = y + j * ROWH, cy = ry + ROWH / 2;
+                boolean focus = !menuFocus && m.kind == SET && setSel == r;
+                boolean prevFocus = !menuFocus && m.kind == SET && setSel == r - 1 && j > 0;
+                if (j > 0 && !focus && !prevFocus) {   // 行间分隔线（左边缩进）；焦点行两边不画
+                    paint.setColor(Color.argb((int) (115 * a), 84, 84, 88));
+                    c.drawRect(X(GX + 26), Y(ry), X(GX + gw), Y(ry) + Math.max(1, s), paint);
+                }
+                c.save();
+                c.scale(setK[r], setK[r], X(GX + gw / 2), Y(cy));
+                if (focus) {
+                    paint.setColor(Color.argb((int) (110 * a), 0, 0, 0));
+                    rect.set(X(GX + 2), Y(ry + 8), X(GX + gw + 2), Y(ry + ROWH + 8));
+                    c.drawRoundRect(rect, 16 * s, 16 * s, paint);
+                    paint.setColor(white(a));
+                    rect.set(X(GX), Y(ry), X(GX + gw), Y(ry + ROWH));
+                    c.drawRoundRect(rect, 16 * s, 16 * s, paint);
+                }
+                String label = r == 0 ? "年级" : r == 1 ? "宝宝模式" : "休息提醒";
+                text.setTextAlign(Paint.Align.LEFT);
+                text.setTextSize(27 * s);
+                text.setColor(focus ? Color.argb((int) (255 * a), 17, 17, 17) : alpha(TEXT, a));
+                c.drawText(label, X(GX + 26), Y(cy + 10), text);
+                float pop = 1 + 0.18f * (float) Math.sin(setPop[r] * Math.PI);   // 改值时弹一下
+                if (r == 1) {   // iOS 开关
+                    float sw = 64, sh = 38, sx = GX + gw - 26 - sw, sy = cy - sh / 2;
+                    int on = Color.rgb(48, 209, 88), off = Color.rgb(120, 120, 128);
+                    paint.setColor(alpha(lerpColor(off, on, babyK), a * (babyK > 0.5f ? 1 : 0.6f)));
+                    rect.set(X(sx), Y(sy), X(sx + sw), Y(sy + sh));
+                    c.drawRoundRect(rect, sh / 2 * s, sh / 2 * s, paint);
+                    paint.setColor(white(a));
+                    c.drawCircle(X(sx + 19 + babyK * 26), Y(cy), 16 * s * pop, paint);
+                } else {
+                    String v = r == 0 ? (grade < 0 ? "全部年级" : GRADES[grade])
+                            : (REST_MIN[restIdx] == 0 ? "关" : REST_MIN[restIdx] + " 分钟");
+                    float rx = GX + gw - 26;
+                    text.setTextAlign(Paint.Align.RIGHT);
+                    text.setColor(focus ? Color.argb((int) (90 * a), 0, 0, 0) : ter(a));
+                    c.drawText("›", X(rx), Y(cy + 10), text);
+                    float vx = rx - text.measureText("›") / s - 12;
+                    c.save();
+                    c.scale(pop, pop, X(vx - 40), Y(cy));
+                    text.setColor(focus ? Color.argb((int) (140 * a), 0, 0, 0) : sec(a));
+                    c.drawText(v, X(vx), Y(cy + 10), text);
+                    c.restore();
+                }
+                c.restore();
+            }
+        }
+
+        private static int lerpColor(int a, int b, float t) {
+            t = clamp01(t);
+            return Color.rgb((int) (Color.red(a) + (Color.red(b) - Color.red(a)) * t),
+                    (int) (Color.green(a) + (Color.green(b) - Color.green(a)) * t),
+                    (int) (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t));
+        }
+
+        /** 菜单停在“手机手柄”上时右边的说明；按 OK 弹出二维码卡片。 */
+        private void drawPhoneInfo(Canvas c, float a, float dy) {
+            paint.setColor(Color.argb((int) (19 * a), 255, 255, 255));
+            rect.set(X(GX), Y(190 + dy), X(GX + 900), Y(470 + dy));
+            c.drawRoundRect(rect, 20 * s, 20 * s, paint);
+            text.setTextAlign(Paint.Align.LEFT);
+            text.setTextSize(28 * s);
+            String[] lines = {"1   手机连上和电视一样的 Wi-Fi", "2   按 OK 显示二维码，用手机浏览器扫一扫", "3   手机就变成手柄；双人游戏时第二台手机是 2P"};
+            for (int i = 0; i < lines.length; i++) {
+                text.setColor(alpha(TEXT, a));
+                c.drawText(lines[i], X(GX + 30), Y(256 + i * 76 + dy), text);
+            }
+            int n = PhonePad.clients();
+            text.setTextSize(24 * s);
+            text.setColor(n > 0 ? Color.argb((int) (255 * a), 48, 209, 88) : sec(a));
+            c.drawText(n > 0 ? "✅ 已连接 " + n + " 台手机" : "按 OK 显示二维码", X(GX + 22), Y(520 + dy), text);
+        }
+
         private final java.util.Calendar cal = java.util.Calendar.getInstance();
         private static final String[] WEEK = {"日", "一", "二", "三", "四", "五", "六"};
 
-        /** 右下角的时钟：大字时:分（冒号每秒闪一下），左边小字日期和星期。 */
+        /** 右上角的时钟：大字时:分（冒号缓缓明暗），左边小字日期和星期。 */
         private void drawClock(Canvas c, float head) {
             long now = System.currentTimeMillis();
             cal.setTimeInMillis(now);
@@ -626,13 +936,13 @@ public class HubActivity extends Activity {
             String date = (cal.get(java.util.Calendar.MONTH) + 1) + "月" + cal.get(java.util.Calendar.DAY_OF_MONTH) + "日 周"
                     + WEEK[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1];
             float ms = now % 1000;
-            float colon = 0.35f + 0.65f * (float) Math.pow(Math.cos(ms / 1000.0 * Math.PI), 2);   // 冒号缓缓明暗
+            float colon = 0.35f + 0.65f * (float) Math.pow(Math.cos(ms / 1000.0 * Math.PI), 2);
 
-            float y = Y(884 + 30 * (1 - head));
-            float right = X(W - 64);
+            float y = Y(92 - 20 * (1 - head));
+            float right = X(W - 40);
             text.setTextAlign(Paint.Align.RIGHT);
-            text.setTextSize(48 * s);
-            int a = (int) (235 * head);
+            text.setTextSize(42 * s);
+            int a = (int) (240 * head);
             text.setColor(Color.argb(a, 255, 255, 255));
             c.drawText(mm, right, y, text);
             float x = right - text.measureText(mm);
@@ -641,44 +951,10 @@ public class HubActivity extends Activity {
             x -= text.measureText(":") + 2 * s;
             text.setColor(Color.argb(a, 255, 255, 255));
             c.drawText(hh, x, y, text);
-            x -= text.measureText(hh) + 18 * s;
-            text.setTextSize(24 * s);
-            text.setColor(Color.argb((int) (170 * head), 255, 255, 255));
+            x -= text.measureText(hh) + 16 * s;
+            text.setTextSize(21 * s);
+            text.setColor(sec(head));
             c.drawText(date, x, y - 2 * s, text);
-        }
-
-        /** 顶部右边的两个家长开关，选中时放大、发光；改设置时弹一下。 */
-        private void drawTop(Canvas c, float head) {
-            topK0 += ((topSel == 0 ? 1.1f : 1f) - topK0) * 0.2f;
-            topK1 += ((topSel == 1 ? 1.1f : 1f) - topK1) * 0.2f;
-            topK2 += ((topSel == 2 ? 1.1f : 1f) - topK2) * 0.2f;
-            topK3 += ((topSel == 3 ? 1.1f : 1f) - topK3) * 0.2f;
-            topPop0 = Math.max(0, topPop0 - 0.06f); topPop1 = Math.max(0, topPop1 - 0.06f); topPop3 = Math.max(0, topPop3 - 0.06f);
-            String a = "👶 宝宝模式：" + (baby ? "开" : "关");
-            String b = "⏰ 休息提醒：" + (REST_MIN[restIdx] == 0 ? "关" : REST_MIN[restIdx] + " 分钟");
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(26 * s);
-            float wa = Math.max(text.measureText("👶 宝宝模式：开"), text.measureText(a)) / s + 40;
-            float wb = Math.max(text.measureText("⏰ 休息提醒：30 分钟"), text.measureText(b)) / s + 40;
-            float y = 78 - 30 * (1 - head), xb = 1555 - wb / 2, xa = xb - wb / 2 - 20 - wa / 2;
-            int nph = PhonePad.clients();
-            String ph = "📱 手机手柄" + (nph > 0 ? " · " + nph : "");
-            float wp = Math.max(text.measureText("📱 手机手柄 · 4"), text.measureText(ph)) / s + 40;
-            String gs = "🎒 " + (grade < 0 ? "全部年级" : GRADES[grade]);
-            float wg = text.measureText("🎒 全部年级") / s + 40;
-            float xg = xa - wa / 2 - 20 - wg / 2;
-            float xp = xg - wg / 2 - 20 - wp / 2;
-            pillTop(c, xp, y, wp, ph, topSel == 2, nph > 0, topK2, head);
-            pillTop(c, xg, y, wg, gs, topSel == 3, grade >= 0, topK3 * (1 + 0.15f * (float) Math.sin(topPop3 * Math.PI)), head);
-            pillTop(c, xa, y, wa, a, topSel == 0, baby, topK0 * (1 + 0.15f * (float) Math.sin(topPop0 * Math.PI)), head);
-            pillTop(c, xb, y, wb, b, topSel == 1, restIdx > 0, topK1 * (1 + 0.15f * (float) Math.sin(topPop1 * Math.PI)), head);
-            if (topSel >= 0) {
-                text.setTextSize(22 * s);
-                text.setColor(Color.argb((int) (190 * head), 255, 255, 255));
-                c.drawText(topSel == 2 ? "手机当手柄 · OK 显示二维码 · ▼ 回去选游戏"
-                                : topSel == 3 ? "按年级推荐游戏 · OK 切换 · ▼ 回去选游戏" : "家长设置 · OK 切换 · ▼ 回去选游戏",
-                        X(1555 - (wa + wb + wp + wg + 60) / 2), Y(y + 52), text);
-            }
         }
 
         /** 手机手柄说明卡：左边二维码，右边三步说明和网址。 */
@@ -742,68 +1018,6 @@ public class HubActivity extends Activity {
             text.setTextSize(26 * s);
             text.setColor(Color.argb((int) (160 * t), 59, 42, 47));
             c.drawText("按任意键关闭", X(760), Y(715), text);
-            c.restore();
-        }
-
-        private void pillTop(Canvas c, float cx, float cy, float w, String str, boolean focus, boolean on, float k, float head) {
-            c.save();
-            c.scale(k, k, X(cx), Y(cy));
-            if (focus) {
-                paint.setColor(Color.argb((int) ((140 + 60 * Math.sin(time * 3)) * head), 255, 213, 79));
-                rect.set(X(cx - w / 2 - 8), Y(cy - 30), X(cx + w / 2 + 8), Y(cy + 30));
-                c.drawRoundRect(rect, 30 * s, 30 * s, paint);
-            }
-            paint.setColor(on ? Color.argb((int) (230 * head), 102, 187, 106) : Color.argb((int) (70 * head), 255, 255, 255));
-            rect.set(X(cx - w / 2), Y(cy - 24), X(cx + w / 2), Y(cy + 24));
-            c.drawRoundRect(rect, 24 * s, 24 * s, paint);
-            text.setColor(Color.argb((int) (255 * head), 255, 255, 255));
-            c.drawText(str, X(cx), Y(cy + 9), text);
-            c.restore();
-        }
-
-        private void drawCard(Canvas c, int r, int ci) {
-            Game g = rows[r][ci];
-            float e = easeOutBack(g.appear);
-            if (g.appear <= 0) return;
-            float x = cardX(r, ci), y = cardY(r) + (1 - e) * 120;
-            float k = g.k;
-            boolean selected = r == row && ci == col;
-            if (selected && pressT >= 0) {   // 按下去：先缩一下再弹大
-                float p = Math.min(1, pressT / 0.32f);
-                k *= p < 0.35f ? 1 - 0.1f * (p / 0.35f) : 0.9f + 0.35f * easeOutCubic((p - 0.35f) / 0.65f);
-            }
-            float cx = x + CW / 2, cy = y + CH / 2;
-            c.save();
-            c.scale(k, k, X(cx), Y(cy));
-            // 影子
-            paint.setColor(Color.argb(selected ? 110 : 60, 0, 0, 0));
-            rect.set(X(x + 6), Y(y + 10), X(x + CW + 6), Y(y + CH + 10));
-            c.drawRoundRect(rect, 16 * s, 16 * s, paint);
-            // 横幅图
-            c.save();
-            rect.set(X(x), Y(y), X(x + CW), Y(y + CH));
-            clip.reset();
-            clip.addRoundRect(rect, 16 * s, 16 * s, android.graphics.Path.Direction.CW);
-            c.clipPath(clip);
-            if (g.banner != null) {
-                g.banner.setBounds((int) X(x), (int) Y(y), (int) X(x + CW), (int) Y(y + CH));
-                g.banner.setAlpha(255);
-                g.banner.draw(c);
-            } else {
-                paint.setColor(Color.argb(80, 255, 255, 255));
-                c.drawRect(rect, paint);
-            }
-            boolean fit = g.fits(grade);
-            if (!selected) {   // 没选中的稍微暗一点；不适合当前年级的更暗
-                paint.setColor(Color.argb(fit ? 70 : 165, 0, 0, 20));
-                c.drawRect(rect, paint);
-            }
-            c.restore();
-            // 名字
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize((selected ? 30 : 26) * s);
-            text.setColor(selected ? Color.WHITE : Color.argb(fit ? 190 : 95, 255, 255, 255));
-            c.drawText(g.name, X(cx), Y(y + CH + 40), text);
             c.restore();
         }
     }
