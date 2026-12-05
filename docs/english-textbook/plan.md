@@ -39,7 +39,7 @@
 
 ---
 
-### 任务 1：合集打包支持 assets + 游戏骨架
+### Task 1: 合集打包支持 assets + 游戏骨架
 
 **文件：**
 - 修改：`build-bundle.sh`
@@ -58,7 +58,7 @@
 - [ ] **步骤 4**：GAME_GUIDE 第 2 节补一句："例外：需要读音的学习类游戏（目前是 tvenglish）可以把音频放在 `tv<id>/assets/tv<id>/` 下，原因是电视没有朗读引擎。"
 - [ ] **步骤 5**：提交：`git add build-bundle.sh tvenglish docs/GAME_GUIDE.md && git commit -m "Bundle: package per-game assets; scaffold tvenglish"`
 
-### 任务 2：内容文件和解析
+### Task 2: 内容文件和解析
 
 **文件：**
 - 新建：`tvenglish/assets/tvenglish/content.txt`
@@ -101,7 +101,7 @@ D	<id>	<中文情境>	<正确答案 id>	<干扰项 id>	[<干扰项 id>]	<场景>
 - [ ] **步骤 4**：运行 `sh tvenglish/test/run.sh`。预期：PASS。
 - [ ] **步骤 5**：提交：`git commit -m "tvenglish: textbook content and parser"`
 
-### 任务 3：出题、算星、拼词字母池
+### Task 3: 出题、算星、拼词字母池
 
 **文件：**
 - 新建：`tvenglish/src/com/jack/tvenglish/Quiz.java`（不依赖 Android）
@@ -131,7 +131,7 @@ D	<id>	<中文情境>	<正确答案 id>	<干扰项 id>	[<干扰项 id>]	<场景>
 - [ ] **步骤 4**：运行测试。预期：PASS。
 - [ ] **步骤 5**：提交：`git commit -m "tvenglish: question generation and stars"`
 
-### 任务 4：TTS 环境和试听样本（⚠️ 要等用户试听）
+### Task 4: TTS 环境和试听样本（⚠️ 要等用户试听）
 
 **文件：**
 - 新建：`tvenglish/tools/gen_audio.py`、`tvenglish/tools/README.md`（写清楚怎么装环境、怎么重跑）
@@ -150,7 +150,7 @@ D	<id>	<中文情境>	<正确答案 id>	<干扰项 id>	[<干扰项 id>]	<场景>
 - [ ] **步骤 2**：在 Mac 上用 `afplay` 依次播一遍，确认没有空文件、没有被截断。然后**停下来请用户试听**：把样本的完整路径告诉用户，问声音和发音行不行。用户不满意就换声音、调语速或改 `say=`，重新生成，直到用户说可以。
 - [ ] **步骤 3**：提交脚本（这一步不提交音频）：`git commit -m "tvenglish: offline TTS generator"`
 
-### 任务 5：全量生成音频
+### Task 5: 全量生成音频
 
 **文件：**
 - 新建：`tvenglish/assets/tvenglish/en/*.ogg`、`zh/*.ogg`、`len.txt`
@@ -165,7 +165,7 @@ D	<id>	<中文情境>	<正确答案 id>	<干扰项 id>	[<干扰项 id>]	<场景>
 - [ ] **步骤 4**：运行测试。预期：PASS。再随机播 10 个，确认读音和文字对得上。
 - [ ] **步骤 5**：提交：`git commit -m "tvenglish: generated English and Mandarin audio"`
 
-### 任务 6：播放读音（Speech）和压低音乐
+### Task 6: 播放读音（Speech）和压低音乐
 
 **文件：**
 - 新建：`tvenglish/src/com/jack/tvenglish/Speech.java`
@@ -191,7 +191,7 @@ D	<id>	<中文情境>	<正确答案 id>	<干扰项 id>	[<干扰项 id>]	<场景>
   - 音乐在读音期间变小
 - [ ] **步骤 3**：去掉调试画面，提交：`git commit -m "tvenglish: speech queue with music ducking"`
 
-### 任务 7：单词图（Unit 1～3）
+### Task 7: 单词图（Unit 1～3）
 
 **文件：**
 - 新建：`tvenglish/src/com/jack/tvenglish/Pics.java`
@@ -208,7 +208,7 @@ D	<id>	<中文情境>	<正确答案 id>	<干扰项 id>	[<干扰项 id>]	<场景>
 - [ ] **步骤 2**：在电视上用画廊模式截图（`am start -n com.jack.tvenglish/.EnglishActivity --ez gallery true`，`adb exec-out screencap -p`），每张都能认出是什么，没有问号卡片。
 - [ ] **步骤 3**：提交：`git commit -m "tvenglish: pictures for units 1-3"`
 
-### 任务 8：单词图（Unit 4～6）
+### Task 8: 单词图（Unit 4～6）
 
 和任务 7 一样，画 Unit 4～6 的 `pic` 词：
 - 五官：一个大 `Toon` 头，高亮对应部位。
@@ -218,7 +218,7 @@ D	<id>	<中文情境>	<正确答案 id>	<干扰项 id>	[<干扰项 id>]	<场景>
 - [ ] **步骤 2**：画廊截图，全部 pic 词都能认出来，没有问号卡片。
 - [ ] **步骤 3**：提交：`git commit -m "tvenglish: pictures for units 4-6"`
 
-### 任务 9：主流程和三种玩法（听音选图、看图选词、磨耳朵）
+### Task 9: 主流程和三种玩法（听音选图、看图选词、磨耳朵）
 
 **文件：**
 - 修改：`EnglishActivity.java`
@@ -246,7 +246,7 @@ D	<id>	<中文情境>	<正确答案 id>	<干扰项 id>	[<干扰项 id>]	<场景>
   - 退出再进入后，记住了单元和玩法
 - [ ] **步骤 3**：提交：`git commit -m "tvenglish: unit/mode menus, listen, pick-word and ear modes"`
 
-### 任务 10：拼单词和小对话
+### Task 10: 拼单词和小对话
 
 **文件：**
 - 修改：`EnglishActivity.java`
@@ -272,7 +272,7 @@ D	<id>	<中文情境>	<正确答案 id>	<干扰项 id>	[<干扰项 id>]	<场景>
   - 每个单元至少抽一个对话
 - [ ] **步骤 3**：提交：`git commit -m "tvenglish: spelling and dialog modes"`
 
-### 任务 11：接入盒子、封面、README
+### Task 11: 接入盒子、封面、README
 
 **文件：**
 - 修改：`tvgames/src/com/jack/tvgames/HubActivity.java`：
@@ -286,7 +286,7 @@ D	<id>	<中文情境>	<正确答案 id>	<干扰项 id>	[<干扰项 id>]	<场景>
 - [ ] **步骤 2**：运行 `sh build-bundle.sh`，装合集到电视。截图检查：「学习启蒙」里能看到封面和名字；家长设置选一年级时，推荐页里有它；选大班时没有。
 - [ ] **步骤 3**：提交：`git commit -m "Hub: add textbook English game; cover and READMEs"`
 
-### 任务 12：整体验收和推送
+### Task 12: 整体验收和推送
 
 - [ ] **步骤 1**：运行 `sh tvenglish/test/run.sh`。预期：全部 PASS。
 - [ ] **步骤 2**：在电视上用合集包逐项过设计文档第 7 节的验收：
