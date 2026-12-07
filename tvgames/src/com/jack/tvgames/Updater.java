@@ -1,6 +1,7 @@
 package com.jack.tvgames;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -26,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 出任何错都只把状态设成 FAILED，不弹窗、不打断。界面只读这里的静态状态。
  */
 final class Updater {
-    static final int IDLE = 0, CHECKING = 1, LATEST = 2, READY = 3, FAILED = 4;
+    static final int IDLE = 0, CHECKING = 1, LATEST = 2, READY = 3, FAILED = 4, NO_INSTALLER = 5;
     static volatile int state = IDLE;
     static volatile int newBuild = -1;
     /** 状态变了在主线程上调用（盒子拿来重绘）；盒子不在前台时为 null。 */
@@ -178,17 +179,22 @@ final class Updater {
         try {
             if (readyFile(a) == null) { set(IDLE); check(a, true); return; }
             if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
-                a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + a.getPackageName())));
-                return;
+                try {
+                    a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + a.getPackageName())));
+                    return;
+                } catch (ActivityNotFoundException e) {
+                    // 有的电视系统删了这个设置页：直接开安装界面，它自己会提示去允许
+                    Log.i(TAG, "no unknown-sources page, opening installer directly");
+                }
             }
             Intent i = new Intent(Intent.ACTION_VIEW);
             i.setDataAndType(Uri.parse("content://" + ApkProvider.AUTHORITY + "/update.apk"), ApkProvider.MIME);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             a.startActivity(i);
-        } catch (Exception e) {
+        } catch (Exception e) {   // 安装包还在，状态别写成「检查失败」：那样按 OK 只会重查，绕回来还是装不上
             Log.i(TAG, "install failed: " + e);
-            set(FAILED);
+            set(NO_INSTALLER);
         }
     }
 

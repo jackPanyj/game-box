@@ -446,7 +446,7 @@ public class HubActivity extends Activity {
                     baby = !baby;
                     prefs.edit().putBoolean("baby", baby).apply();
                 } else if (setSel == 3) {   // 软件更新：下好了就装，否则马上再查一次
-                    if (Updater.state == Updater.READY) Updater.install((Activity) getContext());
+                    if (Updater.state == Updater.READY || Updater.state == Updater.NO_INSTALLER) Updater.install((Activity) getContext());
                     else if (Updater.state != Updater.CHECKING) Updater.check(getContext(), true);
                 } else {
                     restIdx = (restIdx + 1) % REST_MIN.length;
@@ -823,7 +823,7 @@ public class HubActivity extends Activity {
                     text.setColor(focus ? Color.argb((int) (115 * head), 0, 0, 0) : ter(head));
                     c.drawText(right, X(MX + MW - 18), Y(cy + 7), text);
                 }
-                if (m.kind == SET && Updater.state == Updater.READY) {   // 新版本已下好：家长设置旁边一个小红点
+                if (m.kind == SET && (Updater.state == Updater.READY || Updater.state == Updater.NO_INSTALLER)) {   // 新版本已下好：家长设置旁边一个小红点
                     float dx = grade >= 0 ? MX + MW - 16 - (measureTag() + 22) - 16 : MX + MW - 26;
                     paint.setColor(Color.argb((int) (255 * head), 255, 69, 58));
                     c.drawCircle(X(dx), Y(cy), 6 * s, paint);
@@ -938,6 +938,7 @@ public class HubActivity extends Activity {
                 case Updater.LATEST: return "当前版本 " + cur + " · 已是最新";
                 case Updater.CHECKING: return "正在检查…";
                 case Updater.FAILED: return "检查失败 · 按 OK 重试";
+                case Updater.NO_INSTALLER: return "有新版本 " + Updater.newBuild + " · 无法打开安装界面";
                 default: return "当前版本 " + cur;
             }
         }

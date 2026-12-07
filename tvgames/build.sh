@@ -8,7 +8,10 @@ JAR="$SDK/platforms/android-34/android.jar"
 rm -rf out && mkdir -p out/gen out/classes out/dex
 
 "$BT/aapt2" compile --dir res -o out/res.zip
+# 版本号和合集版一样用提交数（见 build-bundle.sh），不然装过合集版的电视上会被当成降级
+VERSION_CODE=${VERSION_CODE:-$(git rev-list --count HEAD 2>/dev/null || echo 0)}
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml \
+  --version-code "$VERSION_CODE" --version-name "$VERSION_CODE" --replace-version \
   --min-sdk-version 21 --target-sdk-version 28 \
   --java out/gen -o out/base.apk out/res.zip
 
