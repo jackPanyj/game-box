@@ -48,6 +48,8 @@ public class SeasonGame extends Shell {
     private final Quiz quiz = new Quiz(random);
     private Quiz.Q q;
     private final Toon kid = new Toon();
+    private final Pics pics;
+    private boolean painted;   // 这一帧用的是插画背景（树、花、雪人都画在背景里了）
 
     private int ph;
     private float phT, qT, lockT;
@@ -86,6 +88,7 @@ public class SeasonGame extends Shell {
 
     public SeasonGame(Context context) {
         super(context, "season", "四季天气", 0xFF66BB6A, 0xFF2E7D32, LV_ICON, LV_NAME, B_ICON, B_NAME, 8, 5);
+        pics = new Pics(context);
         java.util.Random r = new java.util.Random(5);
         for (int i = 0; i < 70; i++) { rainX[i] = r.nextFloat() * 1900 - 150; rainP[i] = r.nextFloat(); rainS[i] = 1.1f + r.nextFloat() * 0.7f; }
         for (int i = 0; i < 90; i++) { snowX[i] = r.nextFloat() * 1650 - 25; snowP[i] = r.nextFloat(); snowS[i] = 0.1f + r.nextFloat() * 0.12f; }
@@ -429,6 +432,10 @@ public class SeasonGame extends Shell {
         float a = Math.min(1, wW[0] + wW[4] * 0.9f + wW[1] * 0.55f);
         if (a < 0.03f) return;
         float x = 1400, y = 165;
+        if (painted) {   // 插画背景上画柔边的太阳，光晕随晴天强弱
+            pics.sun(c, X(x), Y(y), 58 * s, (int) (255 * a), 0.4f + 0.6f * wW[0] + 0.15f * (float) Math.sin(time * 1.5f));
+            return;
+        }
         if (wW[0] > 0.02f) {
             c.save();
             c.rotate(time * 12, X(x), Y(y));
@@ -448,40 +455,69 @@ public class SeasonGame extends Shell {
         c.drawCircle(X(x - 20), Y(y - 22), 14 * s, paint);
     }
 
+    /** 插画背景：当前季节和下一个季节两张图按转盘位置交叉淡入，再按天气蒙一层灰。 */
+    private boolean paintedWorld(Canvas c) {
+        if (!pics.hasWorld()) return false;
+        float fl = (float) Math.floor(sp);
+        int a = ((int) fl) & 3, b = (a + 1) & 3;
+        float f = sp - fl;
+        f = f * f * (3 - 2 * f);
+        float l = X(0), t = Y(0), r = X(W), bt = Y(H);
+        pics.world(c, Pics.BG[a], l, t, r, bt, getWidth(), getHeight(), 255);
+        if (f > 0.004f) pics.world(c, Pics.BG[b], l, t, r, bt, getWidth(), getHeight(), (int) (255 * f));
+        if (eGray > 0.01f) {   // 阴天、下雨、大雾：整个画面暗一点、灰一点
+            paint.setColor(Color.argb((int) (120 * eGray), 92, 104, 120));
+            c.drawRect(0, 0, getWidth(), getHeight(), paint);
+        }
+        return true;
+    }
+
+    private void cloud(Canvas c, float x, float y, float w, int alpha) {
+        if (painted) pics.cloud(c, X(x), Y(y), w * s, alpha);
+        else ui.cloud(c, x, y, w, alpha);
+    }
+
     private void drawWorld(Canvas c, float tx, float sc) {
-        ui.sky(c, eSkyTop, eSkyBot);
+        painted = paintedWorld(c);
+        if (!painted) ui.sky(c, eSkyTop, eSkyBot);
         sun(c);
         float cl = 1 - eGray * 0.3f;
-        ui.cloud(c, 250 + 30 * (float) Math.sin(time * 0.2f), 200, 230, (int) (200 * cl));
-        ui.cloud(c, 1000 - 40 * (float) Math.sin(time * 0.16f), 160, 180, (int) (190 * cl));
+        cloud(c, 250 + 30 * (float) Math.sin(time * 0.2f), 200, 230, (int) (200 * cl));
+        cloud(c, 1000 - 40 * (float) Math.sin(time * 0.16f), 160, 180, (int) (190 * cl));
         float heavy = Math.min(1, wW[1] * 0.9f + wW[2] + wW[3] * 0.8f);
         if (heavy > 0.02f) {
             int al = (int) (235 * heavy);
-            ui.cloud(c, 380 + 40 * (float) Math.sin(time * 0.3f), 250, 380, al);
-            ui.cloud(c, 900 - 60 * (float) Math.sin(time * 0.25f), 220, 420, al);
-            ui.cloud(c, 1350 + 30 * (float) Math.sin(time * 0.28f), 270, 360, al);
-            paint.setColor(Color.argb((int) (70 * (wW[2] + wW[3] * 0.5f)), 60, 70, 90));
-            rect.set(0, 0, getWidth(), Y(420));
-            c.drawRect(rect, paint);
+            cloud(c, 380 + 40 * (float) Math.sin(time * 0.3f), 250, 380, al);
+            cloud(c, 900 - 60 * (float) Math.sin(time * 0.25f), 220, 420, al);
+            cloud(c, 1350 + 30 * (float) Math.sin(time * 0.28f), 270, 360, al);
+            if (painted) {   // 插画背景上用上深下浅的渐变，不要硬边
+                pics.fade(c, 0, 0, getWidth(), Y(470), Color.argb((int) (80 * (wW[2] + wW[3] * 0.5f)), 60, 70, 90));
+            } else {
+                paint.setColor(Color.argb((int) (70 * (wW[2] + wW[3] * 0.5f)), 60, 70, 90));
+                rect.set(0, 0, getWidth(), Y(420));
+                c.drawRect(rect, paint);
+            }
         }
         // 小山和地面
-        paint.setColor(eHill1);
-        path.reset();
-        path.moveTo(X(0), Y(900));
-        for (float x = 0; x <= W; x += 25) path.lineTo(X(x), Y(630 - 55 * (float) Math.sin(x / 260 + 0.8f)));
-        path.lineTo(X(W), Y(900)); path.close();
-        c.drawPath(path, paint);
-        paint.setColor(eHill2);
-        path.reset();
-        path.moveTo(X(0), Y(900));
-        for (float x = 0; x <= W; x += 25) path.lineTo(X(x), Y(700 - 32 * (float) Math.sin(x / 190 + 2f)));
-        path.lineTo(X(W), Y(900)); path.close();
-        c.drawPath(path, paint);
-        paint.setColor(eGround);
-        rect.set(0, Y(GY + 14), getWidth(), getHeight());
-        c.drawRect(rect, paint);
+        if (!painted) {
+            paint.setColor(eHill1);
+            path.reset();
+            path.moveTo(X(0), Y(900));
+            for (float x = 0; x <= W; x += 25) path.lineTo(X(x), Y(630 - 55 * (float) Math.sin(x / 260 + 0.8f)));
+            path.lineTo(X(W), Y(900)); path.close();
+            c.drawPath(path, paint);
+            paint.setColor(eHill2);
+            path.reset();
+            path.moveTo(X(0), Y(900));
+            for (float x = 0; x <= W; x += 25) path.lineTo(X(x), Y(700 - 32 * (float) Math.sin(x / 190 + 2f)));
+            path.lineTo(X(W), Y(900)); path.close();
+            c.drawPath(path, paint);
+            paint.setColor(eGround);
+            rect.set(0, Y(GY + 14), getWidth(), getHeight());
+            c.drawRect(rect, paint);
+        }
         decor(c);
-        tree(c, tx, GY + 10, sc);
+        if (!painted) tree(c, tx, GY + 10, sc);
         if (eFall > 0.02f) fallingLeaves(c);
         weatherOverlay(c);
     }
@@ -490,7 +526,7 @@ public class SeasonGame extends Shell {
         // 春：地上的小花和蝴蝶
         float sp0 = eBlossom;
         if (sp0 > 0.03f) {
-            for (int i = 0; i < 14; i++) {
+            for (int i = 0; i < 14 && !painted; i++) {
                 float x = 60 + i * 112 + (i % 3) * 20, y = 770 + (i * 37 % 100);
                 float k = Math.min(1, Math.max(0, (sp0 - i * 0.04f) * 2.2f));
                 if (k <= 0) continue;
@@ -517,7 +553,7 @@ public class SeasonGame extends Shell {
             }
         }
         // 冬：雪人
-        if (eSnow > 0.05f) {
+        if (eSnow > 0.05f && !painted) {
             float k = eSnow;
             float x = 1030, y = GY + 40;
             c.save();
@@ -764,7 +800,17 @@ public class SeasonGame extends Shell {
             }
         }
         // 雾
-        if (wW[5] > 0.02f) {
+        if (wW[5] > 0.02f && painted) {   // 插画背景：下浓上淡的白雾 + 几条柔边雾带慢慢飘
+            pics.fade(c, 1, Y(300), getWidth(), Y(560), Color.argb((int) (165 * wW[5]), 240, 244, 247));
+            paint.setColor(Color.argb((int) (165 * wW[5]), 240, 244, 247));
+            c.drawRect(0, Y(560), getWidth(), getHeight(), paint);
+            for (int i = 0; i < 5; i++) {
+                float x = ((time * (12 + i * 5) + i * 430) % 2400) - 400;
+                pics.mist(c, X(x + 450), Y(450 + i * 95), 520 * s, 70 * s, (int) (200 * wW[5]));
+            }
+            paint.setColor(Color.argb((int) (60 * wW[5]), 255, 255, 255));
+            c.drawRect(0, 0, getWidth(), getHeight(), paint);
+        } else if (wW[5] > 0.02f) {
             paint.setColor(Color.argb((int) (150 * wW[5]), 240, 244, 247));
             rect.set(0, Y(380), getWidth(), getHeight());
             c.drawRect(rect, paint);
@@ -787,23 +833,29 @@ public class SeasonGame extends Shell {
         boolean dress = q != null && q.type == Quiz.DRESS && state != TITLE;
         drawWorld(c, dress ? 1230 : 640, dress ? 0.75f : 0.85f);
         if (state == TITLE || q == null) {
-            kid.draw(c, X(190), Y(800), 330 * s);
+            drawKidAt(c, 190, 800, 330);
             return;
         }
         banner(c, dress ? 860 : 800);
         if (q.type == Quiz.DIAL_S) {
             drawDial(c, 1330, 570, 175);
-            kid.draw(c, X(150), Y(800), 280 * s);
+            drawKidAt(c, 150, 800, 280);
             drawSay(c, 170, 560, 20);
         } else if (q.type == Quiz.DIAL_W) {
             drawWeatherPicker(c, 790);
-            kid.draw(c, X(130), Y(700), 270 * s);
+            drawKidAt(c, 130, 700, 270);
             drawSay(c, 150, 460, 20);
         } else {
             drawKid(c);
             for (int i = 0; i < q.nOpt; i++) drawItemCard(c, i, 788);
             drawSay(c, 390, 330, 20);
         }
+    }
+
+    /** 标题页、转季节、认天气里的小朋友：有插画就画小米（同样的挤压回弹），没有就画代码小人。 */
+    private void drawKidAt(Canvas c, float x, float feet, float size) {
+        float breathe = 0.008f * (float) Math.sin(time * 2.4f);
+        if (!pics.kid(c, X(x), Y(feet), size * 1.04f * s, kid.squash(), breathe)) kid.draw(c, X(x), Y(feet), size * s);
     }
 
     private void banner(Canvas c, float cx) {

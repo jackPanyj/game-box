@@ -43,6 +43,7 @@ final class Beasts {
     static void tick(float dt) { for (Critter k : CR) k.update(dt); }
 
     static int pose(int id, int pose) {
+        Pics.pose(id, pose);
         Critter k = crit(id);
         if (k != null) k.pose = pose;
         return pose;
@@ -50,6 +51,7 @@ final class Beasts {
 
     /** 画一只动物：cx,cy 是小图中心（屏幕像素），size 是小图边长。t 是时间（扑翅膀、摆尾巴用）。 */
     static void draw(Canvas c, int id, float cx, float cy, float size, float t) {
+        if (Pics.drawBeast(c, id, cx, cy, size, t)) return;   // 手绘插画；简笔卡通模式或缺图时往下走原来的代码画
         Critter k = crit(id);
         if (k != null) { k.draw(c, cx, cy + size * 0.5f, size); return; }
         Art.begin(c, cx, cy, size);

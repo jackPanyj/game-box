@@ -163,6 +163,9 @@ final class Toon {
     }
 
     // ---- 外部触发的小动作 ----
+    /** 当前的挤压回弹量（插画小人照着它做同样的挤压）。 */
+    float squash() { return sq; }
+
     void land(float k) { sqV += 9 * k; }
     void jump(float k) { sqV -= 7 * k; }
     void hurt() { flash = 1; sqV += 5; }

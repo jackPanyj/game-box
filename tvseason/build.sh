@@ -8,8 +8,11 @@ JAR="$SDK/platforms/android-34/android.jar"
 rm -rf out && mkdir -p out/gen out/classes out/dex
 
 "$BT/aapt2" compile --dir res -o out/res.zip
+# assets/tvseason/art/ 里是手绘插画素材；没有 assets 目录时跳过
+ASSET_ARGS=""
+[ -d assets ] && ASSET_ARGS="-A assets"
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml \
-  --min-sdk-version 21 --target-sdk-version 28 \
+  --min-sdk-version 21 --target-sdk-version 28 $ASSET_ARGS \
   --java out/gen -o out/base.apk out/res.zip
 
 javac --release 8 -nowarn -cp "$JAR" -d out/classes \

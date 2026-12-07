@@ -20,6 +20,8 @@ final class Veh {
     private final Path path = new Path();
     private final Path clip = new Path();
     private float t;   // 动画时间
+    /** 手绘插画素材；有图时交通工具和调度车用图画，没有时走下面的代码画法。 */
+    Pics pics;
 
     Veh() {
         ol.setColor(OUT);
@@ -42,6 +44,7 @@ final class Veh {
 
     /** 已经 translate/scale 好之后直接画（调度车上用）。 */
     void drawLocal(Canvas c, int id) {
+        if (pics != null && pics.vehicle(c, id, t)) return;
         switch (id) {
             case Quiz.CAR: car(c, 0xFFEF5350, false); break;
             case Quiz.POLICE: car(c, 0xFF42A5F5, true); break;
@@ -552,6 +555,7 @@ final class Veh {
     /** 调度车（本地单位，车尾朝左车头朝右，地面 y = 0，中心 x = 0）：平板 + 驾驶室。货物自己叠在平板上。 */
     void truckBody(Canvas c, float time, float wob) {
         t = time;
+        if (pics != null && pics.truck(c, wob)) return;
         box(c, -146, -52, 136, -30, 7, 0xFF546E7A);
         box(c, -150, -66, 84, -48, 6, 0xFFFFB300);
         for (int i = 0; i < 8; i++) {

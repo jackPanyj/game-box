@@ -33,6 +33,9 @@ public class VehicleGame extends Shell {
     private final Quiz quiz = new Quiz(random);
     private final Toon driver = new Toon();
     private final Toon person = new Toon();
+    private final Pics pics;
+    // 插画模式下小司机 / 小姑娘是图片：自己做一个和 Toon 一样的挤压回弹弹簧
+    private float dSq, dSqV, pSq, pSqV;
     private Quiz.Q q;
 
     private int ph;
@@ -62,6 +65,8 @@ public class VehicleGame extends Shell {
         person.skin = 0xFFFFE0CC; person.hair = 0xFF3E2723; person.shirt = 0xFFFF7FAA; person.pants = 0xFF8E6CEF;
         person.hairStyle = Toon.HAIR_PIGTAIL; person.skirt = true; person.rebuild(); person.lookFront = true;
         person.pose = Toon.WAVE;
+        pics = new Pics(context);
+        veh.pics = pics;
     }
 
     // ------------------------------------------------------------ 出题
@@ -176,6 +181,7 @@ public class VehicleGame extends Shell {
         sound(Sfx.RIGHT);
         driver.pose = Toon.HAPPY; driver.jump(1);
         person.pose = Toon.HAPPY;
+        dSqV -= 7; pSqV -= 5;
         ui.fx.burst(x, y, 0xFFFFEE58, 16);
         ui.fx.burst(x, y, 0, 14, Ui.Fx.CONFETTI);
         qBusy = true;
@@ -186,6 +192,7 @@ public class VehicleGame extends Shell {
         oops();
         sound(Sfx.OOPS);
         driver.pose = Toon.THINK; driver.poke();
+        dSqV += 4;
     }
 
     private void rightFind() {
@@ -223,6 +230,9 @@ public class VehicleGame extends Shell {
     void tick(float dt) {
         driver.update(dt);
         person.update(dt);
+        float sdt = Math.min(dt, 0.05f);
+        dSqV += (-380 * dSq - 15 * dSqV) * sdt; dSq += dSqV * sdt;
+        pSqV += (-380 * pSq - 15 * pSqV) * sdt; pSq += pSqV * sdt;
         if (hintT > 0) hintT += dt;
         if (q == null) return;
         boolean play = state == PLAY;
@@ -293,6 +303,7 @@ public class VehicleGame extends Shell {
     // ------------------------------------------------------------ 画面
 
     private void landscape(Canvas c, int top, int bottom, int hill1, int hill2, int ground) {
+        if (pics.fill(c, "meadow.jpg", X(0), Y(0), X(W), Y(H))) return;
         ui.sky(c, top, bottom);
         ui.cloud(c, 240 + 30 * (float) Math.sin(time * 0.2f), 190, 230, 210);
         ui.cloud(c, 1240 - 40 * (float) Math.sin(time * 0.16f), 150, 190, 190);
@@ -332,6 +343,19 @@ public class VehicleGame extends Shell {
     // ---------- 分一分
 
     private void drawSort(Canvas c) {
+        boolean painted = pics.fill(c, "sort.jpg", X(0), Y(0), X(W), Y(H));
+        if (!painted) sortScenery(c);
+        drawZones(c);
+        if (!painted) sortRoad(c);
+        // 放下的车
+        if (ph != PH_ASK) drawDropped(c);
+        // 调度车
+        drawTruck(c);
+        drawCaption(c, 800, 300);
+    }
+
+    /** 代码画的分一分场景：天空、陆地小镇、机场、海和灯塔。 */
+    private void sortScenery(Canvas c) {
         ui.sky(c, 0xFF7FD0FF, 0xFFE8F7FF);
         ui.cloud(c, 250 + 30 * (float) Math.sin(time * 0.2f), 250, 220, 200);
         ui.cloud(c, 800 + 50 * (float) Math.sin(time * 0.15f), 240, 190, 180);
@@ -393,6 +417,10 @@ public class VehicleGame extends Shell {
         c.drawRect(rect, paint);
         paint.setColor(0xFFFFEE58);
         c.drawCircle(X(1550), Y(455), 14 * s, paint);
+    }
+
+    /** 区域光、分隔虚线、提示闪光、区域名牌（两种画面风格都画）。 */
+    private void drawZones(Canvas c) {
         // 区域光
         for (int i = 0; i < 3; i++) {
             float g = zoneGlow[i];
@@ -426,6 +454,9 @@ public class VehicleGame extends Shell {
             ui.label(c, ZLABEL[i], ZX[i], 150, 46, Color.WHITE, Toon.dark(ZCOL[i], 0.6f), Paint.Align.CENTER);
             c.restore();
         }
+    }
+
+    private void sortRoad(Canvas c) {
         // 路面
         paint.setColor(0xFF455A64);
         rect.set(0, Y(800), getWidth(), getHeight());
@@ -436,12 +467,6 @@ public class VehicleGame extends Shell {
         paint.setColor(0xFFFFEE58);
         float off = (truckX * 0.0f) % 120;
         for (int i = 0; i < 14; i++) { rect.set(X(i * 120 + off), Y(886), X(i * 120 + 60 + off), Y(894)); c.drawRect(rect, paint); }
-
-        // 放下的车
-        if (ph != PH_ASK) drawDropped(c);
-        // 调度车
-        drawTruck(c);
-        drawCaption(c, 800, 300);
     }
 
     private void waves(Canvas c, float x0, float x1, float y, int color, float ph0) {
@@ -493,7 +518,8 @@ public class VehicleGame extends Shell {
         c.save();
         c.translate(X(truckX), Y(GROUND));
         c.scale(s * face * TS, s * TS);
-        veh.truckBody(c, wheelT, 0);
+        boolean paintedTruck = pics.has("truck.webp");
+        veh.truckBody(c, wheelT, paintedTruck && truckV != 0 ? -Math.abs((float) Math.sin(wheelT * 9)) * 1.5f : 0);
         // 货物
         if (ph == PH_ASK) {
             float yOff = qT < 0.8f ? -(1 - Ui.outBounce(qT / 0.8f)) * 460 : 0;
@@ -503,17 +529,19 @@ public class VehicleGame extends Shell {
             veh.drawLocal(c, q.id);
             c.restore();
         }
-        // 司机
-        c.save();
-        c.clipRect(Veh.WIN_L, Veh.WIN_T, Veh.WIN_R, Veh.WIN_B);
-        driver.draw(c, 113, -26, 70);
-        c.restore();
-        ui.p.setColor(Color.argb(90, 255, 255, 255));
-        ui.p.setStrokeWidth(5);
-        ui.p.setStyle(Paint.Style.STROKE);
-        c.drawLine(100, -64, 114, -90, ui.p);
-        c.drawLine(116, -64, 122, -76, ui.p);
-        ui.p.setStyle(Paint.Style.FILL);
+        // 司机（插画的调度车驾驶室里已经画着小司机）
+        if (!paintedTruck) {
+            c.save();
+            c.clipRect(Veh.WIN_L, Veh.WIN_T, Veh.WIN_R, Veh.WIN_B);
+            driver.draw(c, 113, -26, 70);
+            c.restore();
+            ui.p.setColor(Color.argb(90, 255, 255, 255));
+            ui.p.setStrokeWidth(5);
+            ui.p.setStyle(Paint.Style.STROKE);
+            c.drawLine(100, -64, 114, -90, ui.p);
+            c.drawLine(116, -64, 122, -76, ui.p);
+            ui.p.setStyle(Paint.Style.FILL);
+        }
         c.restore();
         // 名字牌
         if (ph == PH_ASK) {
@@ -645,19 +673,26 @@ public class VehicleGame extends Shell {
     }
 
     private void drawMascot(Canvas c, float x, float feet) {
+        String pn = driver.pose == Toon.HAPPY ? "driver_happy.webp" : driver.pose == Toon.THINK ? "driver_think.webp" : "driver_idle.webp";
+        float breath = 1 + 0.012f * (float) Math.sin(time * 2.4f);
+        if (pics.bottom(c, pn, X(x), Y(feet), 312 * s, 1 + dSq * 0.4f, (1 - dSq * 0.4f) * breath, false)) return;
         driver.face = 1;
         driver.draw(c, X(x), Y(feet), 270 * s);
     }
 
     private void drawHelp(Canvas c) {
         int env = Quiz.VDOM[Quiz.SANS[q.id]];
-        if (env == 1) landscape(c, 0xFF6CC4FF, 0xFFE0F4FF, 0xFFA5D6A7, 0xFF81C784, 0xFF9CCC65);
-        else landscape(c, 0xFF8ED8FF, 0xFFE4F6FF, 0xFFA5D6A7, 0xFF81C784, 0xFF9CCC65);
-        if (env == 2) {   // 右边是一片海
-            paint.setColor(0xFF4FC3F7);
-            rect.set(X(720), Y(HELP_GY - 30), X(W + 50), Y(760));
-            c.drawRect(rect, paint);
-            waves(c, 720, 1650, HELP_GY - 30, 0xFFE1F5FE, 0);
+        // 插画：海边那张图左边草地、右边大海；没有图时照原来画
+        boolean seaPainted = env == 2 && pics.fill(c, "seaside.jpg", X(0), Y(0), X(W), Y(H));
+        if (!seaPainted) {
+            if (env == 1) landscape(c, 0xFF6CC4FF, 0xFFE0F4FF, 0xFFA5D6A7, 0xFF81C784, 0xFF9CCC65);
+            else landscape(c, 0xFF8ED8FF, 0xFFE4F6FF, 0xFFA5D6A7, 0xFF81C784, 0xFF9CCC65);
+            if (env == 2) {   // 右边是一片海
+                paint.setColor(0xFF4FC3F7);
+                rect.set(X(720), Y(HELP_GY - 30), X(W + 50), Y(760));
+                c.drawRect(rect, paint);
+                waves(c, 720, 1650, HELP_GY - 30, 0xFFE1F5FE, 0);
+            }
         }
         // 题目横幅
         float pk = easeOutBack(clamp01(qT / 0.4f));
@@ -666,7 +701,13 @@ public class VehicleGame extends Shell {
         ui.title(c, prompt, 800, 235, 92, 0xFFE65100);
         c.restore();
         // 等人帮忙的小朋友
-        person.draw(c, X(330), Y(HELP_GY + 14), 300 * s);
+        String gn = person.pose == Toon.HAPPY ? "girl_happy.webp" : "girl_wave.webp";
+        float sway = person.pose == Toon.WAVE ? 1.2f * (float) Math.sin(time * 3) : 0;
+        c.save();
+        c.rotate(sway, X(330), Y(HELP_GY + 14));
+        boolean pg = pics.bottom(c, gn, X(330), Y(HELP_GY + 14), 340 * s, 1 + pSq * 0.4f, 1 - pSq * 0.4f, false);
+        c.restore();
+        if (!pg) person.draw(c, X(330), Y(HELP_GY + 14), 300 * s);
         // 情况
         float ik = solved ? 1 - easeInCubic(clamp01(phT / 0.35f)) : easeOutBack(clamp01((qT - 0.2f) / 0.45f));
         if (ik > 0.01f) {

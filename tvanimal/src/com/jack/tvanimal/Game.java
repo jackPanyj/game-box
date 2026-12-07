@@ -44,6 +44,7 @@ final class Game extends Shell {
 
     Game(Context ctx) {
         super(ctx, "animal", KidCare.baby() ? Data.BABY_LEVELS.length : Data.LV_NAME.length);
+        Pics.init(ctx);
         ColorMatrix cm = new ColorMatrix(new float[]{0, 0, 0, 0, 52, 0, 0, 0, 0, 40, 0, 0, 0, 0, 84, 0, 0, 0, 1, 0});
         silPaint.setColorFilter(new ColorMatrixColorFilter(cm));
         silPaint.setFilterBitmap(true);
