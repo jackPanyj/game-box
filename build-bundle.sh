@@ -28,6 +28,8 @@ for d in tv*/; do
   [ "$d" = tvgames ] && continue
   [ -f "$d/res/drawable-nodpi/banner.jpg" ] || { echo "跳过 $d（没有封面）"; continue; }
   cp "$d/res/drawable-nodpi/banner.jpg" "$B/res/drawable-nodpi/banner_$d.jpg"
+  # 有手绘封面的游戏另带一张简笔版封面（家长设置里画面风格选“简笔卡通”时用）
+  [ -f "$d/res/drawable-nodpi/banner_classic.jpg" ] && cp "$d/res/drawable-nodpi/banner_classic.jpg" "$B/res/drawable-nodpi/bannerc_$d.jpg"
   # 源码复制一份，存档名加前缀
   mkdir -p "$B/src/$d"
   cp -R "$d/src/." "$B/src/$d/"

@@ -10,10 +10,11 @@ import android.os.SystemClock;
  * 游戏盒子传进来的家长设置（每个游戏里都有一份一样的，由 common/KidCare.java.tmpl 生成，别手改）：
  * - 宝宝模式：KidCare.baby() 为 true 时游戏变简单（更慢、命更多、不会一下就输）
  * - 休息提醒：玩到盒子设定的时间，打开盒子里的“休息一下”页面
- * 直接启动游戏（不经过盒子）时两项都关。
+ * - 画面风格：KidCare.art() 为 true 时，有手绘插画素材的游戏用插画；false（简笔卡通）时都用代码画
+ * 直接启动游戏（不经过盒子）时宝宝模式、休息提醒都关，画面用手绘插画。
  */
 final class KidCare {
-    private static boolean baby;
+    private static boolean baby, art = true;
     private static long restAt, restMs;   // elapsedRealtime 到 restAt 就提醒；0 = 不提醒
     private static Activity current;
     private static final Handler H = new Handler(Looper.getMainLooper());
@@ -26,12 +27,15 @@ final class KidCare {
     static void init(Activity a) {
         Intent i = a.getIntent();
         baby = i.getBooleanExtra("kid_baby", false);
+        art = i.getBooleanExtra("kid_art", true);
         restAt = i.getLongExtra("kid_rest_at", 0);
         restMs = i.getLongExtra("kid_rest_ms", 0);
         Tune.init(a);   // 调参面板：菜单键 / 手机「选择」键打开
     }
 
     static boolean baby() { return baby; }
+
+    static boolean art() { return art; }
 
     static void resume(Activity a) {
         current = a;

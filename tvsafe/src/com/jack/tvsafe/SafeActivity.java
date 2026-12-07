@@ -118,6 +118,9 @@ public class SafeActivity extends Activity {
         private static final int[] LAMPCOL = {0xFFEF5350, 0xFFFFCA28, 0xFF66BB6A};
 
         private final Toon kid = new Toon();
+        Art art;
+        /** 远车道的路面（手绘街道里中线在 445 附近，车要压在中线上面一点）。 */
+        private static final float FAR_LANE = 436;
         private int qType, phase, wrongs, sel, ci, chosen, lastKey = -1, group = -1;
         private float phaseT, qT, shakeT = 9, happyT = 9, oopsT = 9, warnT = -9, lookT = 9, lookFace = 1;
         // 过马路
@@ -482,6 +485,13 @@ public class SafeActivity extends Activity {
         }
 
         private void drawStreet(Canvas c) {
+            if (!art.fill(c, "street.jpg", X(0), Y(0), X(W), Y(H))) drawStreetPlain(c);
+            if (state == TITLE) return;
+            drawStreetTop(c);
+        }
+
+        /** 没有手绘素材时的老画法：天空、房子、人行道、马路。 */
+        private void drawStreetPlain(Canvas c) {
             skyBg(c, 0xFFB3E5FC, 0xFFE1F5FE);
             ui.cloud(c, 380 + 18 * (float) Math.sin(time * 0.3f), 110, 160, 190);
             ui.cloud(c, 1250 - 20 * (float) Math.sin(time * 0.25f), 90, 130, 170);
@@ -517,13 +527,16 @@ public class SafeActivity extends Activity {
             c.drawRect(rect, paint);
             paint.setColor(0xFFFFE082);
             for (int x = 20; x < 1600; x += 120) { rect.set(X(x), Y(494), X(x + 64), Y(502)); c.drawRect(rect, paint); }
-            if (state == TITLE) return;
+        }
+
+        /** 马路上会变的东西：斑马线、车、红绿灯、小人、提问。 */
+        private void drawStreetTop(Canvas c) {
             // 斑马线
             if (qType == Q_SPOT) {
                 for (int i = 0; i < nSlot; i++) drawSpot(c, i);
             } else drawZebra(c, 800);
             // 景深：远车道的车 → 远处的灯 → 小人（在后半段时）→ 近车道的车 → 小人（在前半段）→ 近处的灯
-            for (int i = 0; i < MAXCAR; i++) if (carOn[i] && carLane[i] == 0) drawCar(c, carX[i], 462, 0.8f, -1, carCol[i]);
+            for (int i = 0; i < MAXCAR; i++) if (carOn[i] && carLane[i] == 0) drawCar(c, carX[i], FAR_LANE, 0.8f, -1, carCol[i]);
             if (qType == Q_LIGHT) drawPole(c, 520, 345, 0.62f);
             boolean kidBack = kidFeetY() < 520 && qType != Q_LAMP;
             if (kidBack) drawKid(c);
@@ -535,14 +548,32 @@ public class SafeActivity extends Activity {
             drawQuestionUi(c);
         }
 
+        /**
+         * 斑马线：白条和马路平行（横着），从近到远一条条排开，过马路时一条条跨过去。
+         * 带一点近大远小：远处的白条窄一些、薄一些、排得密一些。
+         */
         private void drawZebra(Canvas c, float cx) {
-            paint.setColor(0xFFFFFFFF);
-            for (int i = 0; i < 8; i++) {
-                float x = cx - HALF + i * 40 + 6;
-                rect.set(X(x), Y(364), X(x + 26), Y(640));
-                c.drawRect(rect, paint);
+            paint.setColor(art.has("street.jpg") ? 0xD9EEE9DD : 0xFFFFFFFF);
+            final int n = 7;
+            final float top = 366, bottom = 640;
+            for (int i = 0; i < n; i++) {
+                float t0 = (i + 0.18f) / n, t1 = (i + 0.72f) / n;
+                // 远处压缩：t 越小（越远）间距越密
+                float y0 = top + (bottom - top) * (float) Math.pow(t0, 1.18f);
+                float y1 = top + (bottom - top) * (float) Math.pow(t1, 1.18f);
+                float h0 = HALF * zebraScale(y0), h1 = HALF * zebraScale(y1);
+                path.reset();
+                path.moveTo(X(cx - h0), Y(y0));
+                path.lineTo(X(cx + h0), Y(y0));
+                path.lineTo(X(cx + h1), Y(y1));
+                path.lineTo(X(cx - h1), Y(y1));
+                path.close();
+                c.drawPath(path, paint);
             }
         }
+
+        /** 马路上某一处（y）的宽度比例：远边（350）0.84，近边（646）1。 */
+        private float zebraScale(float y) { return 0.84f + 0.16f * clamp01((y - 350) / 296f); }
 
         private void drawSpot(Canvas c, int i) {
             float x = slotX[i];
@@ -583,11 +614,60 @@ public class SafeActivity extends Activity {
         private void drawKid(Canvas c) {
             float fy = kidFeetY(), sz = kidSize();
             float shake = shakeT < 0.6f ? wobble(shakeT / 0.6f) * 14 : 0;
-            kid.draw(c, X(kidX + shake), Y(fy), sz * s);
+            if (!drawKidArt(c, X(kidX + shake), Y(fy), sz * s)) kid.draw(c, X(kidX + shake), Y(fy), sz * s);
+        }
+
+        /**
+         * 手绘的安安：按动作换图。走路时左右翻转同一张迈步图，看起来就是两只脚轮流迈；
+         * 往远处走用背面图，往近处走用正面图。x/feetY/size 都是屏幕像素，size 和老画法的小人一样高。
+         */
+        private boolean drawKidArt(Canvas c, float x, float feetY, float size) {
+            if (!art.has("kid_idle.webp")) return false;
+            String n = "kid_idle.webp";
+            boolean flip = false;
+            float lift = 0, breathe = 1;
+            if (!kid.lookFront) {
+                n = "kid_side.webp";
+                flip = kid.face < 0;
+            } else if (kid.pose == Toon.HAPPY) {
+                n = "kid_happy.webp";
+                lift = Math.abs((float) Math.sin(time * 7)) * 0.13f;
+            } else if (kid.pose == Toon.SAD) {
+                n = "kid_sad.webp";
+            } else if (kid.pose == Toon.THINK) {
+                n = "kid_think.webp";
+                breathe = 1 + 0.012f * (float) Math.sin(time * 2.5f);
+            } else if (kid.pose == Toon.WALK) {
+                n = dirSign > 0 ? "kid_walkb.webp" : "kid_walkf.webp";
+                flip = ((int) (time * 3.6f)) % 2 == 1;
+                lift = Math.abs((float) Math.sin(time * 3.6f * Math.PI)) * 0.02f;
+            } else {
+                breathe = 1 + 0.012f * (float) Math.sin(time * 2.5f);
+            }
+            float h = size * 1.06f * art.get(n).getHeight() / art.get("kid_idle.webp").getHeight();
+            // 脚下的影子：跳起来时变小变淡
+            float sh = 1 - Math.min(0.5f, lift * 3);
+            paint.setColor(Color.argb((int) (60 * sh), 40, 50, 30));
+            rect.set(x - size * 0.24f * sh, feetY - size * 0.03f, x + size * 0.24f * sh, feetY + size * 0.035f);
+            c.drawOval(rect, paint);
+            art.bottom(c, n, x, feetY - lift * size, h * breathe, flip, 255);
+            return true;
         }
 
         private void drawCar(Canvas c, float cx, float gy, float k, int dir, int col) {
             if (cx < -300 || cx > 1900) return;
+            String carArt = carArt(col);
+            if (carArt != null) {
+                c.save();
+                c.scale(k * dir, k, X(cx), Y(gy));
+                paint.setColor(Color.argb(55, 0, 0, 0));
+                rect.set(X(cx - 118), Y(gy - 6), X(cx + 118), Y(gy + 16));
+                c.drawOval(rect, paint);
+                float w = 260 * s;
+                art.bottom(c, carArt, X(cx), Y(gy + 12), w / art.aspect(carArt), false, 255);
+                c.restore();
+                return;
+            }
             c.save();
             c.scale(k * dir, k, X(cx), Y(gy));
             paint.setColor(Color.argb(60, 0, 0, 0));
@@ -614,8 +694,46 @@ public class SafeActivity extends Activity {
             c.restore();
         }
 
+        /** 车的颜色对应哪张手绘小汽车；没有素材时返回 null。 */
+        private String carArt(int col) {
+            if (!art.has("car_red.webp")) return null;
+            if (col == 0xFFEF5350 || col == 0xFFFF8A3D || col == 0xFF8D6E63) return "car_red.webp";
+            if (col == 0xFFFFCA28 || col == 0xFF66BB6A) return "car_yellow.webp";
+            return "car_blue.webp";
+        }
+
+        /** 点亮一盏手绘灯：外圈光晕 + 发亮的灯面 + 高光。cx/cy/r 是屏幕像素。 */
+        private void litLamp(Canvas c, float cx, float cy, float r, int col) {
+            paint.setColor(Color.argb((int) (80 + 50 * pulse()), Color.red(col), Color.green(col), Color.blue(col)));
+            c.drawCircle(cx, cy, r * 1.9f, paint);
+            paint.setColor(Color.argb(120, Color.red(col), Color.green(col), Color.blue(col)));
+            c.drawCircle(cx, cy, r * 1.3f, paint);
+            paint.setShader(new android.graphics.RadialGradient(cx - r * 0.25f, cy - r * 0.3f, r,
+                    Toon.light(col, 0.55f), col, Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, r * 0.92f, paint);
+            paint.setShader(null);
+            paint.setColor(Color.argb(170, 255, 255, 255));
+            c.drawCircle(cx - r * 0.32f, cy - r * 0.36f, r * 0.26f, paint);
+        }
+
         /** 红绿灯杆：k 是大小，ground 是脚底。 */
         private void drawPole(Canvas c, float x, float ground, float k) {
+            if (art.has("pole.webp")) {
+                float ph = 400 * k, pw = ph * art.aspect("pole.webp");
+                art.bottom(c, "pole.webp", X(x), Y(ground), ph * s, false, 255);
+                float left = x - pw / 2, ptop = ground - ph;
+                int lit = lightPhase == 1 ? 2 : lightPhase == 2 ? 1 : 0;
+                litLamp(c, X(left + pw * Art.LAMP_X), Y(ptop + ph * Art.LAMP_Y[lit]), ph * Art.LAMP_R * s, LAMPCOL[lit]);
+                if (wrongs >= 2 && k == 1f && phase == ASK && !started) {
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(8 * s);
+                    paint.setColor(Color.argb((int) (120 + 135 * pulse()), 255, 235, 59));
+                    rect.set(X(left - 14), Y(ptop + ph * Art.BOX_TOP - 10), X(left + pw + 14), Y(ptop + ph * Art.BOX_BOTTOM + 10));
+                    c.drawRoundRect(rect, 24 * s, 24 * s, paint);
+                    paint.setStyle(Paint.Style.FILL);
+                }
+                return;
+            }
             float top = ground - 330 * k, w = 78 * k, h = 200 * k;
             blob(c, x - 7 * k, top + h - 10 * k, x + 7 * k, ground, 4, 0xFF78909C);
             blob(c, x - w / 2, top, x + w / 2, top + h, 18 * k, 0xFF455A64);
@@ -653,6 +771,17 @@ public class SafeActivity extends Activity {
                 float k = 1 + 0.08f * easeOutBack(f);
                 c.scale(k, k, X(x), Y(470));
                 c.translate(sh * s, 0);
+                if (art.has("lampbox.webp")) {
+                    float bh = 370, bw = bh * art.aspect("lampbox.webp"), btop = 290;
+                    art.bottom(c, "lampbox.webp", X(x), Y(btop + bh), bh * s, false, 255);
+                    // 灯箱图是从整根灯杆的 BOX_TOP 裁到 BOX_BOTTOM，把灯的位置换算过来
+                    float span = Art.BOX_BOTTOM - Art.BOX_TOP, ph = bh / span;
+                    int j = lampOf[i];
+                    litLamp(c, X(x - bw / 2 + bw * Art.LAMP_X), Y(btop + (Art.LAMP_Y[j] - Art.BOX_TOP) * ph), ph * Art.LAMP_R * s, LAMPCOL[j]);
+                    c.restore();
+                    drawLampHint(c, i, x);
+                    continue;
+                }
                 blob(c, x - 80, 300, x + 80, 640, 36, 0xFF455A64);
                 for (int j = 0; j < 3; j++) {
                     float ly = 380 + j * 100;
@@ -667,18 +796,23 @@ public class SafeActivity extends Activity {
                     if (lit) { paint.setColor(Color.argb(150, 255, 255, 255)); c.drawCircle(X(x - 12), Y(ly - 14), 10 * s, paint); }
                 }
                 c.restore();
-                if (wrongs >= 2 && i == ci && phase == ASK) {
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(10 * s);
-                    paint.setColor(Color.argb((int) (120 + 135 * pulse()), 255, 235, 59));
-                    rect.set(X(x - 96), Y(290), X(x + 96), Y(650));
-                    c.drawRoundRect(rect, 36 * s, 36 * s, paint);
-                    paint.setStyle(Paint.Style.FILL);
-                }
+                drawLampHint(c, i, x);
             }
             if (phase == ASK) {
                 float x = slotX[sel];
                 ui.center(c, "▼", x, 270 + 8 * (float) Math.sin(time * 6), 62, 0xFFEF6C00);
+            }
+        }
+
+        /** 连错两次：给正确的灯箱加一圈闪动的黄框。 */
+        private void drawLampHint(Canvas c, int i, float x) {
+            if (wrongs >= 2 && i == ci && phase == ASK) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(10 * s);
+                paint.setColor(Color.argb((int) (120 + 135 * pulse()), 255, 235, 59));
+                rect.set(X(x - 96), Y(290), X(x + 96), Y(670));
+                c.drawRoundRect(rect, 36 * s, 36 * s, paint);
+                paint.setStyle(Paint.Style.FILL);
             }
         }
 
@@ -728,7 +862,7 @@ public class SafeActivity extends Activity {
             paint.setColor(0xFF9CCC65);
             rect.set(X(-200), Y(820), X(1800), Y(1200));
             c.drawOval(rect, paint);
-            kid.draw(c, X(170), Y(810), 320 * s);
+            if (!drawKidArt(c, X(170), Y(810), 320 * s)) kid.draw(c, X(170), Y(810), 320 * s);
             drawSay(c, 170, 400);
             // 题目卡
             float ek = easeOutBack(clamp01(qT / 0.4f));
@@ -835,6 +969,7 @@ public class SafeActivity extends Activity {
 
         GameView(Context context) {
             super(context);
+            art = new Art(context);
             prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);

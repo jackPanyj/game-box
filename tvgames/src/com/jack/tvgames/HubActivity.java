@@ -286,11 +286,14 @@ public class HubActivity extends Activity {
         private final RectF rect = new RectF();
         private final android.graphics.Path clip = new android.graphics.Path();
         private Sfx sfx = new Sfx();
-        // 家长设置：年级、宝宝模式、休息提醒（关 / 15 / 20 / 30 分钟）、软件更新
+        // 家长设置：年级、宝宝模式、画面风格、休息提醒（关 / 15 / 20 / 30 分钟）、软件更新
         private static final int[] REST_MIN = {0, 15, 20, 30};
+        private static final int ROW_GRADE = 0, ROW_BABY = 1, ROW_STYLE = 2, ROW_REST = 3, ROW_UPDATE = 4, ROWS = 5;
         private boolean baby;
+        /** 画面风格：false = 手绘插画（有手绘素材的游戏用插画），true = 简笔卡通（全部用原来的代码画法）。 */
+        private boolean classic;
         private int restIdx, grade = -1, setSel;
-        private final float[] setK = {1, 1, 1, 1}, setPop = new float[4];   // 第 4 行：软件更新
+        private final float[] setK = {1, 1, 1, 1, 1}, setPop = new float[ROWS];
         private float babyK;
         // 手机手柄二维码卡片
         private boolean phoneCard;
@@ -315,6 +318,7 @@ public class HubActivity extends Activity {
             super(context);
             prefs = context.getSharedPreferences("hub", Context.MODE_PRIVATE);
             baby = prefs.getBoolean("baby", false);
+            classic = prefs.getBoolean("classic", false);
             babyK = baby ? 1 : 0;
             restIdx = Math.max(0, Math.min(REST_MIN.length - 1, prefs.getInt("rest", 2)));
             grade = Math.max(-1, Math.min(GRADES.length - 1, prefs.getInt("grade", -1)));
@@ -333,11 +337,14 @@ public class HubActivity extends Activity {
             String me = getContext().getPackageName();
             for (Game[] r : ALL)
                 for (Game g : r) {
-                    // 合集版（build-bundle.sh 打的包）：游戏和封面都在本 APK 里，封面叫 banner_<游戏目录名>
-                    int rid = getResources().getIdentifier("banner_" + g.pkg.substring(g.pkg.lastIndexOf('.') + 1), "drawable", me);
+                    // 合集版（build-bundle.sh 打的包）：游戏和封面都在本 APK 里，封面叫 banner_<游戏目录名>；
+                    // 有手绘封面的游戏另带一张简笔版 bannerc_<游戏目录名>，画面风格选简笔时用它
+                    String id = g.pkg.substring(g.pkg.lastIndexOf('.') + 1);
+                    int rid = getResources().getIdentifier("banner_" + id, "drawable", me);
                     if (rid != 0) {
+                        int cid = classic ? getResources().getIdentifier("bannerc_" + id, "drawable", me) : 0;
                         g.installed = true; g.inside = true;
-                        g.banner = getResources().getDrawable(rid);
+                        g.banner = getResources().getDrawable(cid != 0 ? cid : rid);
                         continue;
                     }
                     g.inside = false;
@@ -551,14 +558,18 @@ public class HubActivity extends Activity {
 
         private void setKey(int k, boolean ok) {
             if (ok) {
-                if (setSel == 0) {
+                if (setSel == ROW_GRADE) {
                     grade = grade + 1 >= GRADES.length ? -1 : grade + 1;
                     prefs.edit().putInt("grade", grade).apply();
                     rebuild();   // 为你推荐跟着变
-                } else if (setSel == 1) {
+                } else if (setSel == ROW_BABY) {
                     baby = !baby;
                     prefs.edit().putBoolean("baby", baby).apply();
-                } else if (setSel == 3) {   // 软件更新：下好了就装，否则马上再查一次
+                } else if (setSel == ROW_STYLE) {
+                    classic = !classic;
+                    prefs.edit().putBoolean("classic", classic).apply();
+                    loadBanners();   // 封面跟着换
+                } else if (setSel == ROW_UPDATE) {   // 软件更新：下好了就装，否则马上再查一次
                     if (Updater.state == Updater.READY || Updater.state == Updater.NO_INSTALLER) Updater.install((Activity) getContext());
                     else if (Updater.state != Updater.CHECKING) Updater.check(getContext(), true);
                 } else {
@@ -574,7 +585,7 @@ public class HubActivity extends Activity {
                     if (setSel > 0) { setSel--; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
                     break;
                 case KeyEvent.KEYCODE_DPAD_DOWN:
-                    if (setSel < 3) { setSel++; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
+                    if (setSel < ROWS - 1) { setSel++; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
                     break;
                 case KeyEvent.KEYCODE_DPAD_LEFT:
                     menuFocus = true; sound(Sfx.ROW);
@@ -610,6 +621,7 @@ public class HubActivity extends Activity {
                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 }
                 i.putExtra("kid_baby", baby);
+                i.putExtra("kid_art", !classic);
                 long lim = REST_MIN[restIdx] * 60000L;
                 if (lim > 0) {
                     // 连续玩的计时：距离上次从盒子开游戏超过 30 分钟，就当重新开始玩
@@ -1014,22 +1026,23 @@ public class HubActivity extends Activity {
             text.setTextSize(20 * s);
             text.setColor(ter(a));
             c.drawText("孩子", X(GX + 22), Y(196 + dy), text);
-            drawGroup(c, 210 + dy, 0, 2, gw, a);
+            drawGroup(c, 210 + dy, ROW_GRADE, 3, gw, a);
+            dy += ROWH;   // 孩子这组多了“画面风格”一行，下面整体往下挪
             text.setTextAlign(Paint.Align.LEFT);
             text.setTextSize(19 * s);
             text.setColor(ter(a));
             c.drawText("“为你推荐”只显示适合这个年级的游戏；分类里照常显示全部游戏。", X(GX + 22), Y(390 + dy), text);
-            c.drawText("宝宝模式：游戏更慢、命更多，不会一下就输。", X(GX + 22), Y(418 + dy), text);
+            c.drawText("宝宝模式：游戏更慢、命更多，不会一下就输。画面风格：手绘插画更精致，简笔卡通更简单。", X(GX + 22), Y(418 + dy), text);
             text.setTextSize(20 * s);
             c.drawText("时间", X(GX + 22), Y(486 + dy), text);
-            drawGroup(c, 500 + dy, 2, 1, gw, a);
+            drawGroup(c, 500 + dy, ROW_REST, 1, gw, a);
             text.setTextAlign(Paint.Align.LEFT);
             text.setTextSize(19 * s);
             text.setColor(ter(a));
             c.drawText("连续玩到这个时间，游戏会暂停并提醒休息。", X(GX + 22), Y(608 + dy), text);
             text.setTextSize(20 * s);
             c.drawText("软件", X(GX + 22), Y(676 + dy), text);
-            drawGroup(c, 690 + dy, 3, 1, gw, a);
+            drawGroup(c, 690 + dy, ROW_UPDATE, 1, gw, a);
             text.setTextAlign(Paint.Align.LEFT);
             text.setTextSize(19 * s);
             text.setColor(ter(a));
@@ -1062,13 +1075,13 @@ public class HubActivity extends Activity {
                     rect.set(X(GX), Y(ry), X(GX + gw), Y(ry + ROWH));
                     c.drawRoundRect(rect, 16 * s, 16 * s, paint);
                 }
-                String label = r == 0 ? "年级" : r == 1 ? "宝宝模式" : r == 2 ? "休息提醒" : "软件更新";
+                String label = r == ROW_GRADE ? "年级" : r == ROW_BABY ? "宝宝模式" : r == ROW_STYLE ? "画面风格" : r == ROW_REST ? "休息提醒" : "软件更新";
                 text.setTextAlign(Paint.Align.LEFT);
                 text.setTextSize(27 * s);
                 text.setColor(focus ? Color.argb((int) (255 * a), 17, 17, 17) : alpha(TEXT, a));
                 c.drawText(label, X(GX + 26), Y(cy + 10), text);
                 float pop = 1 + 0.18f * (float) Math.sin(setPop[r] * Math.PI);   // 改值时弹一下
-                if (r == 1) {   // iOS 开关
+                if (r == ROW_BABY) {   // iOS 开关
                     float sw = 64, sh = 38, sx = GX + gw - 26 - sw, sy = cy - sh / 2;
                     int on = Color.rgb(48, 209, 88), off = Color.rgb(120, 120, 128);
                     paint.setColor(alpha(lerpColor(off, on, babyK), a * (babyK > 0.5f ? 1 : 0.6f)));
@@ -1077,8 +1090,9 @@ public class HubActivity extends Activity {
                     paint.setColor(white(a));
                     c.drawCircle(X(sx + 19 + babyK * 26), Y(cy), 16 * s * pop, paint);
                 } else {
-                    String v = r == 0 ? (grade < 0 ? "全部年级" : GRADES[grade])
-                            : r == 2 ? (REST_MIN[restIdx] == 0 ? "关" : REST_MIN[restIdx] + " 分钟")
+                    String v = r == ROW_GRADE ? (grade < 0 ? "全部年级" : GRADES[grade])
+                            : r == ROW_STYLE ? (classic ? "简笔卡通" : "手绘插画")
+                            : r == ROW_REST ? (REST_MIN[restIdx] == 0 ? "关" : REST_MIN[restIdx] + " 分钟")
                             : updateText();
                     float rx = GX + gw - 26;
                     text.setTextAlign(Paint.Align.RIGHT);
