@@ -6,13 +6,16 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 
 import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * 手绘插画素材（assets/tvanimal/art/）：32 只小动物（都是侧身朝右，和代码画的一样）。
+ * 手绘插画素材（assets/tvanimal/art/）：32 只小动物（都是侧身朝右，和代码画的一样）、
+ * 草地蓝天的大背景（bg_meadow）、7 个家的画（home_*，在圆角面板里居中裁切）。
  * 包里已经有个 Art 类（代码画小图的基础笔），所以这个叫 Pics。
  * 缺图、或者盒子里画面风格选了简笔卡通（KidCare.art() 为 false）时返回 false，调用方退回原来的代码画法。
  */
@@ -23,7 +26,18 @@ final class Pics {
             "turtle", "snake", "butterfly", "bee", "whale", "penguin", "owl",
             "panda", "tiger", "zebra", "hippo", "croc", "hedgehog"};
 
+    /** 家的画，按 Data.Z_POND … Z_MEAT 排。 */
+    static final String[] HOME = {"home_pond", "home_sky", "home_forest", "home_farm", "home_ground", "home_grass", "home_meat"};
+    /** 面板比图扁时，竖着从哪儿裁（0 顶、0.5 中、1 底）：池塘、草地往下看水面草丛，天空稍靠上。 */
+    private static final float[] HOME_ANCHOR = {0.6f, 0.45f, 0.5f, 0.6f, 0.6f, 0.6f, 0.65f};
+
     private static AssetManager am;
+    private static Bitmap meadow;
+    private static boolean meadowTried;
+    private static final Bitmap[] homes = new Bitmap[HOME.length];
+    private static final boolean[] homeTried = new boolean[HOME.length];
+    private static final Path clip = new Path();
+    private static final Rect src = new Rect();
     private static final Bitmap[] beasts = new Bitmap[BEAST.length];
     private static final boolean[] tried = new boolean[BEAST.length];
     private static final int[] pose = new int[BEAST.length];
@@ -34,7 +48,54 @@ final class Pics {
 
     static void init(Context c) {
         am = c.getAssets();
-        if (KidCare.art()) for (int i = 0; i < BEAST.length; i++) beast(i);
+        if (KidCare.art()) {
+            for (int i = 0; i < BEAST.length; i++) beast(i);
+            meadow();
+            for (int i = 0; i < HOME.length; i++) home(i);
+        }
+    }
+
+    static Bitmap meadow() {
+        if (!KidCare.art()) return null;
+        if (!meadowTried) { meadowTried = true; meadow = load("bg_meadow.webp"); }
+        return meadow;
+    }
+
+    static Bitmap home(int kind) {
+        if (!KidCare.art() || kind < 0 || kind >= HOME.length) return null;
+        if (!homeTried[kind]) { homeTried[kind] = true; homes[kind] = load(HOME[kind] + ".webp"); }
+        return homes[kind];
+    }
+
+    /** 大背景铺满 (l,t)-(r,b)（屏幕像素，传虚拟画布 1600×900 换算后的矩形）。 */
+    static boolean bg(Canvas c, float l, float t, float r, float b) {
+        Bitmap bm = meadow();
+        if (bm == null) return false;
+        dst.set(l, t, r, b);
+        c.drawBitmap(bm, null, dst, paint);
+        return true;
+    }
+
+    /** 家的画：按比例铺满圆角矩形（屏幕像素），多出来的部分居中裁掉。 */
+    static boolean home(Canvas c, int kind, float l, float t, float r, float b, float rad) {
+        Bitmap bm = home(kind);
+        if (bm == null) return false;
+        float w = r - l, h = b - t, bw = bm.getWidth(), bh = bm.getHeight();
+        if (bw / bh > w / h) {   // 图更宽：左右裁
+            int sw = Math.round(bh * w / h), x0 = Math.round((bw - sw) / 2);
+            src.set(x0, 0, x0 + sw, (int) bh);
+        } else {                 // 图更高：上下裁
+            int sh = Math.round(bw * h / w), y0 = Math.round((bh - sh) * HOME_ANCHOR[kind]);
+            src.set(0, y0, (int) bw, y0 + sh);
+        }
+        c.save();
+        clip.reset();
+        dst.set(l, t, r, b);
+        clip.addRoundRect(dst, rad, rad, Path.Direction.CW);
+        c.clipPath(clip);
+        c.drawBitmap(bm, src, dst, paint);
+        c.restore();
+        return true;
     }
 
     private static Bitmap load(String name) {

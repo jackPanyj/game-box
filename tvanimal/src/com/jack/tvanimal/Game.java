@@ -300,8 +300,16 @@ final class Game extends Shell {
     void drawScene(Canvas c) {
         if (state == TITLE) { drawTitleScene(c); return; }
         boolean day = !shadow || kind == Data.K_PEEK;
+        if (Pics.bg(c, X(0), Y(0), X(1600), Y(900))) {
+            // 手绘草地背景；影子关蒙一层原来的淡紫 / 找影子蒙一层淡橙，和送回家关区分开
+            if (!day) {
+                paint.setColor(kind == Data.K_FIND ? Color.argb(85, 255, 224, 178) : Color.argb(100, 209, 196, 233));
+                c.drawRect(X(0), Y(0), X(1600), Y(900), paint);
+            }
+        } else {
         ui.sky(c, day ? 0xFFB3E5FC : kind == Data.K_FIND ? 0xFFFFE0B2 : 0xFFD1C4E9, day ? 0xFFE8F5E9 : kind == Data.K_FIND ? 0xFFFFF8E1 : 0xFFF3E5F5);
         ui.cloud(c, 700 + (time * 10) % 1900 - 300, 130, 190, 150);
+        }
         if (shadow) {
             if (kind == Data.K_FIND) drawFindScene(c);
             else if (kind == Data.K_PEEK) drawPeekScene(c);
@@ -345,12 +353,17 @@ final class Game extends Shell {
         }
     }
 
+    /** 有手绘草地背景时，各场景就不再画代码的地面椭圆。 */
+    private boolean painted() { return Pics.meadow() != null; }
+
     private void drawTitleScene(Canvas c) {
+        if (!Pics.bg(c, X(0), Y(0), X(1600), Y(900))) {
         ui.sky(c, 0xFFB3E5FC, 0xFFE8F5E9);
         ui.cloud(c, 400 + (time * 10) % 1900 - 300, 160, 200, 170);
         paint.setColor(0xFFA5D6A7);
         rect.set(X(-100), Y(700), X(1700), Y(1100));
         c.drawOval(rect, paint);
+        }
         int[] ids = {Beasts.CAT, Beasts.PANDA, Beasts.BIRD, Beasts.TIGER, Beasts.ELEPHANT};
         for (int i = 0; i < ids.length; i++) {
             float x = 200 + i * 300, y = 760 - Math.abs((float) Math.sin(time * 2.2f + i)) * 24;
@@ -359,9 +372,11 @@ final class Game extends Shell {
     }
 
     private void drawShadowScene(Canvas c) {
+        if (!painted()) {
         paint.setColor(0xFFC5E1A5);
         rect.set(X(-100), Y(640), X(1700), Y(1100));
         c.drawOval(rect, paint);
+        }
         // 大圆台上的影子 / 小动物
         float cx = 800, cy = 380;
         paint.setColor(Color.argb(60, 0, 0, 0));
@@ -443,9 +458,11 @@ final class Game extends Shell {
     // ---------- 找影子：中间彩色小动物，下面三个黑影子
 
     private void drawFindScene(Canvas c) {
+        if (!painted()) {
         paint.setColor(0xFFFFE082);
         rect.set(X(-100), Y(640), X(1700), Y(1100));
         c.drawOval(rect, paint);
+        }
         float cx = 800, cy = 390;
         // 小台子
         paint.setColor(Color.argb(60, 0, 0, 0));
@@ -473,9 +490,11 @@ final class Game extends Shell {
     // ---------- 躲猫猫：草丛 / 大树后面只露出一点点
 
     private void drawPeekScene(Canvas c) {
+        if (!painted()) {
         paint.setColor(0xFFA5D6A7);
         rect.set(X(-100), Y(600), X(1700), Y(1100));
         c.drawOval(rect, paint);
+        }
         final float size = 360, base = 470;
         float in = Ui.outBack(Ui.clamp(popT / 0.55f));      // 刚出题：从藏好的地方探出来
         float ex = Ui.outCubic(hintK) * size * 0.14f;         // 提示：多露一点
@@ -635,6 +654,8 @@ final class Game extends Shell {
                 : kind == Data.Z_GROUND ? 0xFFD7B98E : kind == Data.Z_GRASS ? 0xFFAED581 : 0xFFFFCDD2;
         ui.panel(c, l, t, r, b, 60, base);
         float w = r - l, h = b - t;
+        // 手绘的家：铺满面板（圆角裁切）；没图时画原来的代码装饰
+        if (!Pics.home(c, kind, X(l), Y(t), X(r), Y(b), 60 * s))
         switch (kind) {
             case Data.Z_POND: decoPond(c, cx, cy, w, h); break;
             case Data.Z_SKY: decoSky(c, cx, cy, w, h); break;
