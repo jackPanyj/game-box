@@ -105,7 +105,8 @@ public class HubActivity extends Activity {
             + "shapes 0-1,count 0-2,animal 0-2,vehicle 0-2,body 0-2,diff 0-5,jigsaw 0-5,season 0-2,safe 0-3,"
             + "abc 1-3,hanzi 1-3,note 1-4,word 2-5,english 3-5,flag 2-5,space 2-5,ten 2-3,clock 2-4,calendar 2-4,coin 3-5,"
             + "pinyin 2-3,stroke 3-4,math 3-5,times 4-5,poem 3-5,idiom 3-5,"
-            + "firework 0-5,drum 0-5,piano 0-5,dressup 0-3,room 1-5";
+            + "firework 0-5,drum 0-5,piano 0-5,dressup 0-3,room 1-5,"
+            + "bomb 2-5,racer 1-5,sprint 1-5,pinball 1-5,2048 3-5,sudoku 4-5,hanoi 2-5,light 2-5,reversi 3-5,xiangqi 4-5";
     private static final java.util.HashMap<String, int[]> GRADE_RANGE = new java.util.HashMap<>();
     static {
         for (String item : GRADE_TABLE.split(",")) {
@@ -149,6 +150,9 @@ public class HubActivity extends Activity {
                         new Game("com.jack.tvlane", ".LaneActivity", "三道快跑", "换道、跳跃、滑铲，一直往前跑"),
                         new Game("com.jack.tvsnow", ".SnowActivity", "雪球小勇士", "把小怪裹成雪球，踢出去撞倒一串"),
                         new Game("com.jack.tvflap", ".FlapActivity", "扑扑小鸟", "按 OK 扑扇翅膀，从缝里飞过去"),
+                        new Game("com.jack.tvbomb", ".BombActivity", "炸弹小子", "放炸弹炸开箱子，找到出口"),
+                        new Game("com.jack.tvracer", ".RacerActivity", "小车大赛", "开着小车比赛，抢道具冲第一"),
+                        new Game("com.jack.tvsprint", ".SprintActivity", "运动会", "赛跑、跨栏、跳远，拿金牌"),
                 },
                 {
                         new Game("com.jack.tvcarrot", ".CarrotActivity", "拔萝卜比赛", "狂按拔萝卜，比谁先拔出来，也能一起拔"),
@@ -162,6 +166,11 @@ public class HubActivity extends Activity {
                         new Game("com.jack.tvrungun", ".RunGunActivity", "泡泡突击队", "横版闯关，用泡泡枪打机器人，可以两个人"),
                         new Game("com.jack.tvtank", ".TankActivity", "小坦克保卫战", "保护基地，可以两个人一起玩"),
                         new Game("com.jack.tvgomoku", ".GomokuActivity", "五子棋", "五颗连成一线就赢，可以和电脑下"),
+                        new Game("com.jack.tvbomb", ".BombActivity", "炸弹小子", "放炸弹炸开箱子，找到出口"),
+                        new Game("com.jack.tvracer", ".RacerActivity", "小车大赛", "开着小车比赛，抢道具冲第一"),
+                        new Game("com.jack.tvsprint", ".SprintActivity", "运动会", "赛跑、跨栏、跳远，拿金牌"),
+                        new Game("com.jack.tvreversi", ".ReversiActivity", "黑白棋", "夹住对方的棋子就能翻过来"),
+                        new Game("com.jack.tvxiangqi", ".XiangqiActivity", "中国象棋", "和电脑下象棋，可以悔棋"),
                 },
                 {
                         new Game("com.jack.tvmole", ".MoleActivity", "打地鼠", "60 秒敲地鼠，金地鼠加时间，别敲小兔子"),
@@ -171,12 +180,14 @@ public class HubActivity extends Activity {
                         new Game("com.jack.tvrungun", ".RunGunActivity", "泡泡突击队", "横版闯关，用泡泡枪打机器人，可以两个人"),
                         new Game("com.jack.tvtank", ".TankActivity", "小坦克保卫战", "保护基地，可以两个人一起玩"),
                         new Game("com.jack.tvgarden", ".GardenActivity", "花园保卫战", "种下小卫士，挡住一波波小虫子"),
+                        new Game("com.jack.tvpinball", ".PinballActivity", "弹珠台", "左右拍挡板，别让球掉下去"),
                 },
                 {
                         new Game("com.jack.tvmatch", ".MatchActivity", "消消乐", "交换相邻的水果，三个连成一线就消掉"),
                         new Game("com.jack.tvbubble", ".BubbleActivity", "泡泡射击", "瞄准发射泡泡，三个一样的颜色就会破"),
                         new Game("com.jack.tvsnake", ".SnakeActivity", "贪吃蛇", "吃得越多越长，别撞到自己"),
                         new Game("com.jack.tvblocks", ".BlocksActivity", "落方块", "拼满一行就消掉"),
+                        new Game("com.jack.tv2048", ".Game2048Activity", "2048", "一样的数字合在一起，凑出 2048"),
                 },
                 {
                         new Game("com.jack.tvmemory", ".MemoryActivity", "记忆翻牌", "翻开卡片，找出一样的两张"),
@@ -186,10 +197,15 @@ public class HubActivity extends Activity {
                         new Game("com.jack.tvroll", ".RollActivity", "滚滚球闯关", "推箱子、踩开关，让小球滚到饼干那里"),
                         new Game("com.jack.tvoneline", ".OneLineActivity", "一笔画", "一笔画完所有线，不能走回头路"),
                         new Game("com.jack.tvrobot", ".RobotActivity", "小机器人编程", "排好指令，让小机器人走到终点"),
+                        new Game("com.jack.tvsudoku", ".SudokuActivity", "数独", "每行每列每宫都不重复"),
+                        new Game("com.jack.tvhanoi", ".HanoiActivity", "搬塔游戏", "把甜甜圈从左边搬到右边，大的不能压小的"),
+                        new Game("com.jack.tvlight", ".LightActivity", "反射光线", "转动镜子，让光照到所有水晶"),
                 },
                 {
                         new Game("com.jack.tvludo", ".LudoActivity", "飞行棋", "掷骰子起飞，先让飞机都回家"),
                         new Game("com.jack.tvgomoku", ".GomokuActivity", "五子棋", "五颗连成一线就赢，可以和电脑下"),
+                        new Game("com.jack.tvreversi", ".ReversiActivity", "黑白棋", "夹住对方的棋子就能翻过来"),
+                        new Game("com.jack.tvxiangqi", ".XiangqiActivity", "中国象棋", "和电脑下象棋，可以悔棋"),
                 },
                 {
                         new Game("com.jack.tvpet", ".PetActivity", "我的小宠物", "照顾小宠物，喂饭、洗澡、陪它玩"),
