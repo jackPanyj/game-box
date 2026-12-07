@@ -855,8 +855,14 @@ public class SeasonGame extends Shell {
     /** 标题页、转季节、认天气里的小朋友：有插画就画小米（同样的挤压回弹），没有就画代码小人。 */
     private void drawKidAt(Canvas c, float x, float feet, float size) {
         float breathe = 0.008f * (float) Math.sin(time * 2.4f);
-        if (!pics.kid(c, X(x), Y(feet), size * 1.04f * s, kid.squash(), breathe)) kid.draw(c, X(x), Y(feet), size * s);
+        // 跟着季节换装（同 outfitSeason）：春 卫衣，夏 短袖短裤 + 太阳帽，秋 外套，冬 外套 + 毛线帽围巾
+        int outfit = 0;
+        if (pics.hasDress() && lastOutfit >= 0) outfit = SEASON_WEAR[lastOutfit & 3];
+        if (!pics.kid(c, X(x), Y(feet), size * 1.04f * s, kid.squash(), breathe, outfit)) kid.draw(c, X(x), Y(feet), size * s);
     }
+
+    private static final int[] SEASON_WEAR = {0, (1 << Quiz.TSHIRT) | (1 << Quiz.SUNHAT), 1 << Quiz.COAT,
+            (1 << Quiz.COAT) | (1 << Quiz.SCARF)};
 
     private void banner(Canvas c, float cx) {
         float pk = easeOutBack(clamp01(qT / 0.4f));
@@ -996,13 +1002,16 @@ public class SeasonGame extends Shell {
     private void drawKid(Canvas c) {
         float x = 330, feet = 722, size = 380;
         kid.face = 1;
-        kid.draw(c, X(x), Y(feet), size * s);
-        float k = size / 200f;
         int m = worn | (tempWear >= 0 ? 1 << tempWear : 0);
+        // 插画：小米按穿上的衣物换装（衣物图都在才用，否则整个退回代码小人）
+        boolean paintedKid = pics.hasDress()
+                && pics.kid(c, X(x), Y(feet), size * 1.04f * s, kid.squash(), 0.008f * (float) Math.sin(time * 2.4f), m);
+        if (!paintedKid) kid.draw(c, X(x), Y(feet), size * s);
+        float k = size / 200f;
         c.save();
         c.translate(X(x), Y(feet));
         c.scale(k * s, k * s);
-        if ((m >> Quiz.COAT & 1) != 0) {
+        if ((m >> Quiz.COAT & 1) != 0 && !paintedKid) {
             paint.setColor(Toon.OUTLINE);
             rect.set(-3, -108, 3, -47);
             c.drawRect(rect, paint);
@@ -1017,7 +1026,7 @@ public class SeasonGame extends Shell {
             rect.set(-22, -110, 22, -100);
             c.drawRoundRect(rect, 5, 5, paint);
         }
-        if ((m >> Quiz.SCARF & 1) != 0) {
+        if ((m >> Quiz.SCARF & 1) != 0 && !paintedKid) {
             paint.setColor(Toon.OUTLINE);
             rect.set(-33, -116, 33, -96);
             c.drawRoundRect(rect, 9, 9, paint);
@@ -1087,6 +1096,7 @@ public class SeasonGame extends Shell {
 
     /** 衣服图标：中心 (cx,cy) 屏幕像素，size 约等于宽度。统一的深色描边风格。 */
     private void drawItem(Canvas c, int item, float cx, float cy, float size) {
+        if (pics.card(c, item, cx, cy, size * 1.2f)) return;   // 手绘衣物图标
         float k = size / 100f;
         c.save();
         c.translate(cx, cy);
