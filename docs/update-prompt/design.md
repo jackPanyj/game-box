@@ -33,9 +33,10 @@
 ## 怎么做（已定）
 
 - **版本号**
-  - `build-bundle.sh` 接受环境变量 `VERSION_CODE`，默认 0，用 aapt2 的 `--version-code` 和 `--version-name` 写进清单。
-  - CI 传入 `GITHUB_RUN_NUMBER`。Release 的 tag 已经是 `build-日期-序号`，最后一段就是这个序号。
-  - 盒子用 `tag` 最后一段的数字和自己的 `versionCode` 比，大于才算新版本。本地打的包是 0，每次都会提示更新，这符合预期。
+  - 用 main 上的提交数（`git rev-list --count HEAD`）。`build-bundle.sh` 自己算，然后用 aapt2 的 `--version-code`、`--version-name` 和 `--replace-version` 写进清单。也可以用环境变量 `VERSION_CODE` 指定。
+  - CI 用完整历史（`fetch-depth: 0`），tag 改成 `build-日期-提交数`。
+  - 盒子取 tag 最后一段的数字，和自己的 `versionCode` 比，大才算新版本。
+  - 实现时改过一次：原来打算本地用 0、CI 用构建序号。但模拟器实测，本地包的 0 装不上已有的 1（`INSTALL_FAILED_VERSION_DOWNGRADE`），以后 `adb install -r` 也会一直失败。用提交数，本地和 CI 打同一个提交得到的版本号相同，就没这个问题了。
 - **检查**
   - `HubActivity.onCreate` 时启动后台线程。距上次检查不到 6 小时就跳过，时间记在 prefs 里。
   - 用 `HttpURLConnection` 读 latest release 的 JSON，取 `tag_name` 和名为 `game-box.apk` 的附件下载地址。

@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 要用 adb shell pm grant 手动授权；AdbKeeper 用它让 ADB 一直开着 -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <!-- 盒子自己更新：下好的新版交给系统安装界面，见 docs/update-prompt/design.md -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -46,5 +48,11 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+        <!-- 把下好的安装包以 content:// 交给系统安装界面 -->
+        <provider
+            android:name=".ApkProvider"
+            android:authorities="com.jack.tvgames.apk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

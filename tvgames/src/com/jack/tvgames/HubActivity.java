@@ -33,6 +33,7 @@ public class HubActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         AdbKeeper.onHubOpen(this);   // 开机广播万一被系统拦了，打开盒子时也补一次
+        Updater.check(this, false);  // 后台查有没有新版，最多 6 小时一次
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         hub = new HubView(this);
         setContentView(hub);
