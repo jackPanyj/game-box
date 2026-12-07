@@ -518,7 +518,7 @@ public class VehicleGame extends Shell {
         c.save();
         c.translate(X(truckX), Y(GROUND));
         c.scale(s * face * TS, s * TS);
-        boolean paintedTruck = pics.has("truck.webp");
+        boolean paintedTruck = pics.has("tow.webp");
         veh.truckBody(c, wheelT, paintedTruck && truckV != 0 ? -Math.abs((float) Math.sin(wheelT * 9)) * 1.5f : 0);
         // 货物
         if (ph == PH_ASK) {

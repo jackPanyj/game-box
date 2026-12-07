@@ -49,12 +49,11 @@ final class Pics {
             {190, 100, 60, 0},   // 小船
     };
 
-    /** 警灯位置（图宽高的比例，没有就是 null）：警车、救护车、消防车会一闪一闪。 */
+    /** 警灯位置（图宽高的比例，没有就是 null）：警车、救护车的警灯会一闪一闪。 */
     private static final float[][] LIGHTS = new float[Quiz.NV][];
     static {
-        LIGHTS[Quiz.POLICE] = new float[]{0.40f, 0.045f, 0.54f, 0.045f};
-        LIGHTS[Quiz.AMBULANCE] = new float[]{0.585f, 0.035f};
-        LIGHTS[Quiz.FIRE] = new float[]{0.71f, 0.245f, 0.86f, 0.245f};
+        LIGHTS[Quiz.POLICE] = new float[]{0.37f, 0.07f, 0.53f, 0.07f};
+        LIGHTS[Quiz.AMBULANCE] = new float[]{0.575f, 0.058f};
     }
 
     private final AssetManager am;
@@ -67,7 +66,7 @@ final class Pics {
         am = c.getAssets();
         if (KidCare.art()) {
             for (String n : VEH) get(n + ".webp");
-            for (String n : new String[]{"sort.jpg", "meadow.jpg", "seaside.jpg", "truck.webp"}) get(n);
+            for (String n : new String[]{"sort.jpg", "meadow.jpg", "seaside.jpg", "tow.webp"}) get(n);
         }
     }
 
@@ -161,13 +160,13 @@ final class Pics {
     // ---------------------------------------------------------------- 调度车
 
     /**
-     * 调度车图（truck.webp，车头朝右，驾驶室里画着小司机）在 Veh.truckBody 的本地坐标里的位置：
+     * 调度车图（tow.webp，车头朝右，驾驶室里画着小司机）在 Veh.truckBody 的本地坐标里的位置：
      * 图的左右边、顶边对应的本地 x / y（底边 = 轮子着地 = 0）。车斗的面正好在 y = -66。
      */
     static float TRUCK_L = -152, TRUCK_R = 150, TRUCK_T = -128;
 
     boolean truck(Canvas c, float wob) {
-        Bitmap bm = get("truck.webp");
+        Bitmap bm = get("tow.webp");
         if (bm == null) return false;
         dst.set(TRUCK_L, TRUCK_T + wob, TRUCK_R, wob);
         paint.setAlpha(255);
