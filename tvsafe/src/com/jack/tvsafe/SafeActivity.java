@@ -619,9 +619,11 @@ public class SafeActivity extends Activity {
             float top = ground - 330 * k, w = 78 * k, h = 200 * k;
             blob(c, x - 7 * k, top + h - 10 * k, x + 7 * k, ground, 4, 0xFF78909C);
             blob(c, x - w / 2, top, x + w / 2, top + h, 18 * k, 0xFF455A64);
+            // lightPhase 是过马路的阶段（0 红灯等、1 绿灯走、2 黄灯等），灯从上到下是红、黄、绿（LAMPCOL 的顺序）
+            int litLamp = lightPhase == 1 ? 2 : lightPhase == 2 ? 1 : 0;
             for (int i = 0; i < 3; i++) {
                 float ly = top + h * (0.2f + 0.3f * i);
-                boolean lit = i == lightPhase;
+                boolean lit = i == litLamp;
                 int col = LAMPCOL[i];
                 if (lit) {
                     paint.setColor(Color.argb((int) (90 + 40 * pulse()), Color.red(col), Color.green(col), Color.blue(col)));
