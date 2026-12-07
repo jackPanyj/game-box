@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-65 small games for kids, made for Android TV. Everything is drawn with Canvas, and all graphics, sound effects and background music are generated in code. There are no image assets, so each game's APK is only 20–30 KB. The one exception is English textbook `tvenglish`, which ships offline voice recordings (about 3 MB, see below). The in-game text is in Chinese. You play with the TV remote or a gamepad, and every animation is eased.
+75 small games for kids, made for Android TV. Everything is drawn with Canvas, and all graphics, sound effects and background music are generated in code. There are no image assets, so each game's APK is only 20–30 KB. The one exception is English textbook `tvenglish`, which ships offline voice recordings (about 3 MB, see below). The in-game text is in Chinese. You play with the TV remote or a gamepad, and every animation is eased.
 
 ## Phone as a gamepad
 
@@ -10,25 +10,27 @@ Put the phone on the same Wi-Fi as the TV. At the top of the game box, pick "�
 
 ## Archived games
 
-On 2026-11-29 the collection was trimmed: 59 games that repeated other games, didn't suit kids or were too hard were moved to `archive/`. They are no longer built and don't appear in the game box, but their code is kept. To bring one back, run `git mv archive/tv<id> .` and add it back to the game list in `tvgames`.
+On 2026-11-29 the collection was trimmed: 59 games that repeated other games, didn't suit kids or were too hard were moved to `archive/`. They are no longer built and don't appear in the game box, but their code is kept. To bring one back, run `git mv archive/tv<id> .` and add it back to the game list in `tvgames`. On 2026-12-07 ten of them that already had poster covers came back: 2048, sudoku, Chinese chess, reversi, tower of Hanoi, light mirrors, bomb kid, pinball, kart race and sports day (`docs/favorites/design.md`).
 
 ## Game box
 
-`tvgames` (小游戏) is the only entry shown on the TV home screen. The other 65 games are hidden from the launcher and are opened from the box. The box has a menu on the left, Apple TV style: ⭐ Recommended, the 9 categories, 📱 Phone gamepad and ⚙️ Parent settings. The right side shows the selected group as a 4-column grid. The categories are:
+`tvgames` (小游戏) is the only entry shown on the TV home screen. The other 75 games are hidden from the launcher and are opened from the box. The box has a menu on the left, Apple TV style: ⭐ Recommended, ❤️ My favorites (once something is favorited), the 9 categories, 📱 Phone gamepad and ⚙️ Parent settings. The right side shows the selected group as a 4-column grid. The categories are:
 
 | Category | Count | Games |
 | --- | --- | --- |
-| 🏃 Run & jump | 7 | Dino run `tvdino`, Hop adventure `tvhop`, Snowball hero `tvsnow`, Flappy bird `tvflap`, Three-lane runner `tvlane`, Duck crossing `tvcross`, Maze muncher `tvmaze` |
-| 👫 Two players | 11 | The new Quiz arena `tvquiz` and Carrot pulling race `tvcarrot`, plus the two-player modes of penalty kicks, basketball, whack-a-mole, hop adventure, bubble squad, snowball hero, tank defense, gomoku and ludo (these also appear in their own categories) |
-| 🎯 Aim & shoot | 7 | Bubble squad `tvrungun`, Star fighter `tvshooter`, Tank defense `tvtank`, Garden defense `tvgarden`, Whack-a-mole `tvmole`, Penalty kicks `tvpenalty`, Basketball `tvhoop` |
-| 🧩 Match & puzzle | 4 | Match three `tvmatch`, Bubble shooter `tvbubble`, Falling blocks `tvblocks`, Snake `tvsnake` |
-| 🧠 Brain teasers | 7 | Rolling ball `tvroll`, Robot coding `tvrobot`, Tangram `tvtangram`, One-stroke drawing `tvoneline`, Color sort `tvsort`, Simon says `tvsimon`, Memory cards `tvmemory` |
-| ♟ Board games | 2 | Gomoku `tvgomoku`, Ludo `tvludo` |
+| 🏃 Run & jump | 10 | Dino run `tvdino`, Hop adventure `tvhop`, Snowball hero `tvsnow`, Flappy bird `tvflap`, Three-lane runner `tvlane`, Duck crossing `tvcross`, Maze muncher `tvmaze`, Bomb kid `tvbomb`, Kart race `tvracer`, Sports day `tvsprint` |
+| 👫 Two players | 16 | The new Quiz arena `tvquiz` and Carrot pulling race `tvcarrot`, plus the two-player modes of penalty kicks, basketball, whack-a-mole, hop adventure, bubble squad, snowball hero, tank defense, gomoku, ludo, bomb kid, kart race, sports day, reversi and Chinese chess (these also appear in their own categories) |
+| 🎯 Aim & shoot | 8 | Bubble squad `tvrungun`, Star fighter `tvshooter`, Tank defense `tvtank`, Garden defense `tvgarden`, Whack-a-mole `tvmole`, Penalty kicks `tvpenalty`, Basketball `tvhoop`, Pinball `tvpinball` |
+| 🧩 Match & puzzle | 5 | Match three `tvmatch`, Bubble shooter `tvbubble`, Falling blocks `tvblocks`, Snake `tvsnake`, 2048 `tv2048` |
+| 🧠 Brain teasers | 10 | Rolling ball `tvroll`, Robot coding `tvrobot`, Tangram `tvtangram`, One-stroke drawing `tvoneline`, Color sort `tvsort`, Simon says `tvsimon`, Memory cards `tvmemory`, Sudoku `tvsudoku`, Tower of Hanoi `tvhanoi`, Light mirrors `tvlight` |
+| ♟ Board games | 4 | Gomoku `tvgomoku`, Ludo `tvludo`, Reversi `tvreversi`, Chinese chess `tvxiangqi` |
 | 🏡 Simulation | 5 | My pet `tvpet`, Happy farm `tvfarm`, Little café `tvcafe`, Cake shop `tvbakery`, Dream aquarium `tvaquarium` |
 | 📚 Learning | 26 | Mental math `tvmath`, Counting `tvcount`, Telling time `tvclock`, Chinese characters `tvhanzi`, Alphabet park `tvabc`, Shapes & colors `tvshapes`, Spot the difference `tvdiff`, Jigsaw `tvjigsaw`, Pinyin `tvpinyin`, Stroke order `tvstroke`, Poem fill-in `tvpoem`, Times tables `tvtimes`, Make ten `tvten`, Word park `tvword`, English textbook `tvenglish`, Animal friends `tvanimal`, Vehicles `tvvehicle`, Seasons & weather `tvseason`, My body `tvbody`, Coins `tvcoin`, Calendar `tvcalendar`, Safety guard `tvsafe`, Music notes `tvnote`, Flags `tvflag`, Solar system `tvspace`, Idioms `tvidiom` |
 | 🎵 Music & creativity | 5 | Bear dress-up `tvdressup`, My room `tvroom`, Little piano `tvpiano`, Drum kit `tvdrum`, Fireworks `tvfirework` |
 
 Recommended and grades: in Parent settings, pick a grade (全部年级 (all) / 小班 / 中班 / 大班 / 一年级 / 二年级 / 三年级+). ⭐ Recommended then shows only the games that suit that grade, with no repeats; the categories always show every game. Parent settings also holds baby mode (easier games) and the break reminder. Back returns from the grid to the menu, and Back on the menu leaves the box. The grade ranges are in `docs/grade-filter-design.md`; the layout is described in `docs/hub-redesign/design.md`.
+
+My favorites: in any game grid, hold OK for about half a second (or press the remote's Menu key) to add or remove the selected game. Favorited cards get a small red heart, and ❤️ My favorites appears under Recommended, newest first. A short OK press still opens the game; in the grid it now opens on release. Removing the last favorite hides the menu item again. Design: `docs/favorites/design.md`.
 
 ## Controls
 

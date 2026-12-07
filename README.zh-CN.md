@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-给家里小朋友在安卓电视上玩的65 个小游戏。全部用 Canvas 手绘：图案、音效、背景音乐都由代码生成，没有图片素材，每个游戏的安装包只有二三十 KB。唯一的例外是英语课本 `tvenglish`，它带了离线读音（约 3 MB，见下文）。界面是中文，用遥控器或手柄操作，动画都带缓动效果。
+给家里小朋友在安卓电视上玩的 75 个小游戏。全部用 Canvas 手绘：图案、音效、背景音乐都由代码生成，没有图片素材，每个游戏的安装包只有二三十 KB。唯一的例外是英语课本 `tvenglish`，它带了离线读音（约 3 MB，见下文）。界面是中文，用遥控器或手柄操作，动画都带缓动效果。
 
 ## 手机当手柄
 
@@ -10,25 +10,27 @@
 
 ## 归档的游戏
 
-2026-11-29 精简：59 个玩法重复、不太适合或太难的游戏挪进了 `archive/`，不再编译、不在盒子里显示，代码保留。想恢复就 `git mv archive/tv<id> .`，再把它加回 `tvgames` 的游戏列表。
+2026-11-29 精简：59 个玩法重复、不太适合或太难的游戏挪进了 `archive/`，不再编译、不在盒子里显示，代码保留。想恢复就 `git mv archive/tv<id> .`，再把它加回 `tvgames` 的游戏列表。2026-12-07 恢复了其中已有海报封面的 10 个：2048、数独、中国象棋、黑白棋、搬塔游戏、反射光线、炸弹小子、弹珠台、小车大赛、运动会（见 `docs/favorites/design.md`）。
 
 ## 游戏盒子
 
-`tvgames`（小游戏）是唯一会出现在电视桌面上的入口。其他 65 个游戏都不在桌面上显示，从盒子里进入。盒子是 Apple TV 风格的左侧菜单：⭐ 为你推荐、9 个分类、📱 手机手柄、⚙️ 家长设置，右边按 4 列网格显示选中的那一组。分类如下：
+`tvgames`（小游戏）是唯一会出现在电视桌面上的入口。其他 75 个游戏都不在桌面上显示，从盒子里进入。盒子是 Apple TV 风格的左侧菜单：⭐ 为你推荐、❤️ 我的收藏（收藏了游戏才出现）、9 个分类、📱 手机手柄、⚙️ 家长设置，右边按 4 列网格显示选中的那一组。分类如下：
 
 | 分类 | 数量 | 游戏 |
 | --- | --- | --- |
-| 🏃 跑跳冒险 | 7 | 小恐龙快跑 `tvdino`、跳跳冒险 `tvhop`、雪球小勇士 `tvsnow`、扑扑小鸟 `tvflap`、三道快跑 `tvlane`、小鸭过马路 `tvcross`、迷宫吃豆豆 `tvmaze` |
-| 👫 两个人玩 | 11 | 新做的抢答小擂台 `tvquiz`、拔萝卜比赛 `tvcarrot`，以及能两人一起玩的点球大战、投篮高手、打地鼠、跳跳冒险、泡泡突击队、雪球小勇士、小坦克保卫战、五子棋、飞行棋（这几个在各自分类里也有） |
-| 🎯 瞄准射击 | 7 | 泡泡突击队 `tvrungun`、星空战机 `tvshooter`、小坦克保卫战 `tvtank`、花园保卫战 `tvgarden`、打地鼠 `tvmole`、点球大战 `tvpenalty`、投篮高手 `tvhoop` |
-| 🧩 消除益智 | 4 | 消消乐 `tvmatch`、泡泡射击 `tvbubble`、落方块 `tvblocks`、贪吃蛇 `tvsnake` |
-| 🧠 动脑解谜 | 7 | 滚滚球闯关 `tvroll`、小机器人编程 `tvrobot`、七巧板 `tvtangram`、一笔画 `tvoneline`、颜色排排队 `tvsort`、跟我学 `tvsimon`、记忆翻牌 `tvmemory` |
-| ♟ 棋牌 | 2 | 五子棋 `tvgomoku`、飞行棋 `tvludo` |
+| 🏃 跑跳冒险 | 10 | 小恐龙快跑 `tvdino`、跳跳冒险 `tvhop`、雪球小勇士 `tvsnow`、扑扑小鸟 `tvflap`、三道快跑 `tvlane`、小鸭过马路 `tvcross`、迷宫吃豆豆 `tvmaze`、炸弹小子 `tvbomb`、小车大赛 `tvracer`、运动会 `tvsprint` |
+| 👫 两个人玩 | 16 | 新做的抢答小擂台 `tvquiz`、拔萝卜比赛 `tvcarrot`，以及能两人一起玩的点球大战、投篮高手、打地鼠、跳跳冒险、泡泡突击队、雪球小勇士、小坦克保卫战、五子棋、飞行棋、炸弹小子、小车大赛、运动会、黑白棋、中国象棋（这几个在各自分类里也有） |
+| 🎯 瞄准射击 | 8 | 泡泡突击队 `tvrungun`、星空战机 `tvshooter`、小坦克保卫战 `tvtank`、花园保卫战 `tvgarden`、打地鼠 `tvmole`、点球大战 `tvpenalty`、投篮高手 `tvhoop`、弹珠台 `tvpinball` |
+| 🧩 消除益智 | 5 | 消消乐 `tvmatch`、泡泡射击 `tvbubble`、落方块 `tvblocks`、贪吃蛇 `tvsnake`、2048 `tv2048` |
+| 🧠 动脑解谜 | 10 | 滚滚球闯关 `tvroll`、小机器人编程 `tvrobot`、七巧板 `tvtangram`、一笔画 `tvoneline`、颜色排排队 `tvsort`、跟我学 `tvsimon`、记忆翻牌 `tvmemory`、数独 `tvsudoku`、搬塔游戏 `tvhanoi`、反射光线 `tvlight` |
+| ♟ 棋牌 | 4 | 五子棋 `tvgomoku`、飞行棋 `tvludo`、黑白棋 `tvreversi`、中国象棋 `tvxiangqi` |
 | 🏡 经营养成 | 5 | 我的小宠物 `tvpet`、开心小农场 `tvfarm`、小小餐厅 `tvcafe`、蛋糕小屋 `tvbakery`、梦幻水族箱 `tvaquarium` |
 | 📚 学习启蒙 | 26 | 口算小达人 `tvmath`、数一数 `tvcount`、认识时钟 `tvclock`、认字卡片 `tvhanzi`、字母乐园 `tvabc`、形状颜色 `tvshapes`、找不同 `tvdiff`、拼拼图 `tvjigsaw`、拼音拼读 `tvpinyin`、笔画笔顺 `tvstroke`、古诗填空 `tvpoem`、乘法口诀 `tvtimes`、凑十和加减 `tvten`、单词乐园 `tvword`、英语课本 `tvenglish`、动物朋友 `tvanimal`、交通工具 `tvvehicle`、四季天气 `tvseason`、认识身体 `tvbody`、认识钱币 `tvcoin`、日历星期 `tvcalendar`、安全小卫士 `tvsafe`、认识音符 `tvnote`、认识国旗 `tvflag`、太阳系 `tvspace`、成语小课堂 `tvidiom` |
 | 🎵 音乐和创意 | 5 | 小熊换装 `tvdressup`、我的小房间 `tvroom`、小小钢琴 `tvpiano`、架子鼓 `tvdrum`、放烟花 `tvfirework` |
 
 为你推荐和年级：在“家长设置”里选年级（全部年级 / 小班 / 中班 / 大班 / 一年级 / 二年级 / 三年级+），“为你推荐”就只显示适合这个年级的游戏（去掉重复）；分类里照常显示全部游戏。家长设置里还有宝宝模式（游戏变简单）和休息提醒。在右边网格里按返回先回到左侧菜单，在菜单上再按返回才退出盒子。各游戏的年级范围见 `docs/grade-filter-design.md`，布局设计见 `docs/hub-redesign/design.md`。
+
+我的收藏：在任意游戏网格里按住 OK 大约半秒（或按遥控器的菜单键），就能收藏或取消收藏选中的游戏。收藏过的卡片右上角有一颗小红心，左侧「⭐ 为你推荐」下面会出现「❤️ 我的收藏」，新收藏的排在前面。短按 OK 照样进游戏，不过网格里改成了松开时才进。取消最后一个收藏后，这一项会自动隐藏。设计见 `docs/favorites/design.md`。
 
 ## 操作约定
 
