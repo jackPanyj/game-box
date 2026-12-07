@@ -8,6 +8,7 @@
 # - 各游戏的存档文件名前面加上游戏名（getSharedPreferences("x") → "tvhop_x"），免得在同一个 APK 里互相覆盖。
 # - 游戏的 assets/（只允许 assets/tv<id>/ 一个文件夹）原样放进 APK 的 assets/；ogg 不压缩，SoundPool 才能 openFd。
 # - Manifest 里给每个游戏登记一个 Activity（不对外开放，只从盒子进）。
+# - 版本号取环境变量 VERSION_CODE（CI 传构建序号，盒子靠它判断有没有新版），本地默认 0。
 set -e
 cd "$(dirname "$0")"
 SDK="$HOME/Library/Android/sdk"
@@ -55,6 +56,7 @@ PY
 
 "$BT/aapt2" compile --dir "$B/res" -o "$B/res.zip"
 "$BT/aapt2" link -I "$JAR" --manifest "$B/AndroidManifest.xml" \
+  --version-code "${VERSION_CODE:-0}" --version-name "${VERSION_CODE:-0}" --replace-version \
   --min-sdk-version 21 --target-sdk-version 28 \
   -A "$B/assets" -0 ogg \
   --java "$B/gen" -o "$B/base.apk" "$B/res.zip"
