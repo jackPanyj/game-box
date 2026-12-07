@@ -58,6 +58,8 @@ sh build-all.sh         # build all games
 
 **Prebuilt APK.** Every push to `main` builds the bundle in GitHub Actions (`.github/workflows/release.yml`) and publishes it on the [Releases](https://github.com/jackPanyj/game-box/releases) page. Download `game-box.apk` from the latest release. It is signed with the same debug key as local builds (repository secret `DEBUG_KEYSTORE_B64`), so it installs over an existing copy and keeps save data.
 
+**Updates inside the box.** The bundle's version code is the commit count on `main` (`git rev-list --count HEAD`), and each release tag ends with it (`build-<date>-<count>`). When the box opens, it checks the latest release in the background (at most every 6 hours) and downloads a newer `game-box.apk` to its cache. A red dot then appears next to ⚙️ Parent settings. Under Software update, press OK to open the system installer. The first time, Android asks you to allow 小游戏 to install apps. Errors stay silent; the row just says the check failed. The box only gets this once a build with the updater is installed, so that first install still goes through `adb`. Design: [docs/update-prompt/design.md](docs/update-prompt/design.md).
+
 Turn on ADB debugging on the TV and connect to it:
 
 ```bash

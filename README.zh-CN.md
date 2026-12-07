@@ -58,6 +58,8 @@ sh build-all.sh         # 编译全部游戏
 
 **现成的 APK。** 每次推送到 `main`，GitHub Actions（`.github/workflows/release.yml`）都会打一个合集版，发布到 [Releases](https://github.com/jackPanyj/game-box/releases) 页面，下载最新一个里的 `game-box.apk` 即可。它和本地编译用的是同一个调试证书（仓库密钥 `DEBUG_KEYSTORE_B64`），可以直接覆盖安装，存档不丢。
 
+**盒子里的更新提示。** 合集版的版本号就是 `main` 上的提交数（`git rev-list --count HEAD`），Release 的 tag 也以它结尾（`build-日期-提交数`）。打开盒子时，盒子会在后台检查最新的 Release，最多每 6 小时查一次；有新版就把 `game-box.apk` 下载到缓存里，然后在「⚙️ 家长设置」旁边亮一个小红点。到「软件更新」那一行按 OK，会打开系统安装界面。第一次安装时，系统会要求允许「小游戏」安装应用。出错时不弹窗，那一行只会显示检查失败。只有装上带这个功能的版本以后才会提示更新，所以第一次仍然要用 `adb` 安装。设计见 [docs/update-prompt/design.md](docs/update-prompt/design.md)。
+
 先在电视上打开 ADB 调试，然后连上电视：
 
 ```bash

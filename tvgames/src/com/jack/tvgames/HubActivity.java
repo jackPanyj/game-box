@@ -47,6 +47,9 @@ public class HubActivity extends Activity {
         PhonePad.onChange = new Runnable() {
             @Override public void run() { hub.phoneChanged(); }
         };
+        Updater.onChange = new Runnable() {
+            @Override public void run() { hub.updateChanged(); }
+        };
     }
 
     @Override
@@ -54,6 +57,7 @@ public class HubActivity extends Activity {
         super.onPause();
         hub.hidden = true;
         PhonePad.onChange = null;
+        Updater.onChange = null;
         PhonePad.stop();
     }
 
@@ -258,11 +262,11 @@ public class HubActivity extends Activity {
         private final RectF rect = new RectF();
         private final android.graphics.Path clip = new android.graphics.Path();
         private Sfx sfx = new Sfx();
-        // 家长设置：年级、宝宝模式、休息提醒（关 / 15 / 20 / 30 分钟）
+        // 家长设置：年级、宝宝模式、休息提醒（关 / 15 / 20 / 30 分钟）、软件更新
         private static final int[] REST_MIN = {0, 15, 20, 30};
         private boolean baby;
         private int restIdx, grade = -1, setSel;
-        private final float[] setK = {1, 1, 1}, setPop = new float[3];
+        private final float[] setK = {1, 1, 1, 1}, setPop = new float[4];   // 第 4 行：软件更新
         private float babyK;
         // 手机手柄二维码卡片
         private boolean phoneCard;
@@ -441,6 +445,9 @@ public class HubActivity extends Activity {
                 } else if (setSel == 1) {
                     baby = !baby;
                     prefs.edit().putBoolean("baby", baby).apply();
+                } else if (setSel == 3) {   // 软件更新：下好了就装，否则马上再查一次
+                    if (Updater.state == Updater.READY) Updater.install((Activity) getContext());
+                    else if (Updater.state != Updater.CHECKING) Updater.check(getContext(), true);
                 } else {
                     restIdx = (restIdx + 1) % REST_MIN.length;
                     prefs.edit().putInt("rest", restIdx).apply();
@@ -454,7 +461,7 @@ public class HubActivity extends Activity {
                     if (setSel > 0) { setSel--; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
                     break;
                 case KeyEvent.KEYCODE_DPAD_DOWN:
-                    if (setSel < 2) { setSel++; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
+                    if (setSel < 3) { setSel++; sound(Sfx.MOVE); } else sound(Sfx.BUMP);
                     break;
                 case KeyEvent.KEYCODE_DPAD_LEFT:
                     menuFocus = true; sound(Sfx.ROW);
@@ -472,6 +479,7 @@ public class HubActivity extends Activity {
         }
 
         void phoneChanged() { kick(); }
+        void updateChanged() { kick(); }
 
         boolean phoneCardOpen() { return phoneCard; }
 
@@ -549,7 +557,7 @@ public class HubActivity extends Activity {
                     g.k += ((!menuFocus && i == m.idx ? 1.10f : 1f) - g.k) * f;
                 }
             }
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < setK.length; i++) {
                 setK[i] += ((!menuFocus && m.kind == SET && i == setSel ? 1.02f : 1f) - setK[i]) * f;
                 setPop[i] = Math.max(0, setPop[i] - dt * 3.5f);
             }
@@ -815,9 +823,22 @@ public class HubActivity extends Activity {
                     text.setColor(focus ? Color.argb((int) (115 * head), 0, 0, 0) : ter(head));
                     c.drawText(right, X(MX + MW - 18), Y(cy + 7), text);
                 }
+                if (m.kind == SET && Updater.state == Updater.READY) {   // 新版本已下好：家长设置旁边一个小红点
+                    float dx = grade >= 0 ? MX + MW - 16 - (measureTag() + 22) - 16 : MX + MW - 26;
+                    paint.setColor(Color.argb((int) (255 * head), 255, 69, 58));
+                    c.drawCircle(X(dx), Y(cy), 6 * s, paint);
+                }
                 c.restore();
             }
             c.restore();
+        }
+
+        private float measureTag() {
+            float old = text.getTextSize();
+            text.setTextSize(19 * s);
+            float w = text.measureText(GRADES[grade]) / s;
+            text.setTextSize(old);
+            return w;
         }
 
         /** 家长设置：iOS 风格分组列表。 */
@@ -841,6 +862,13 @@ public class HubActivity extends Activity {
             text.setTextSize(19 * s);
             text.setColor(ter(a));
             c.drawText("连续玩到这个时间，游戏会暂停并提醒休息。", X(GX + 22), Y(608 + dy), text);
+            text.setTextSize(20 * s);
+            c.drawText("软件", X(GX + 22), Y(676 + dy), text);
+            drawGroup(c, 690 + dy, 3, 1, gw, a);
+            text.setTextAlign(Paint.Align.LEFT);
+            text.setTextSize(19 * s);
+            text.setColor(ter(a));
+            c.drawText("打开盒子时会自动检查新版本并在后台下载好；第一次安装要在系统页面里允许“小游戏”安装应用。", X(GX + 22), Y(798 + dy), text);
         }
 
         private static final float ROWH = 72;
@@ -869,7 +897,7 @@ public class HubActivity extends Activity {
                     rect.set(X(GX), Y(ry), X(GX + gw), Y(ry + ROWH));
                     c.drawRoundRect(rect, 16 * s, 16 * s, paint);
                 }
-                String label = r == 0 ? "年级" : r == 1 ? "宝宝模式" : "休息提醒";
+                String label = r == 0 ? "年级" : r == 1 ? "宝宝模式" : r == 2 ? "休息提醒" : "软件更新";
                 text.setTextAlign(Paint.Align.LEFT);
                 text.setTextSize(27 * s);
                 text.setColor(focus ? Color.argb((int) (255 * a), 17, 17, 17) : alpha(TEXT, a));
@@ -885,7 +913,8 @@ public class HubActivity extends Activity {
                     c.drawCircle(X(sx + 19 + babyK * 26), Y(cy), 16 * s * pop, paint);
                 } else {
                     String v = r == 0 ? (grade < 0 ? "全部年级" : GRADES[grade])
-                            : (REST_MIN[restIdx] == 0 ? "关" : REST_MIN[restIdx] + " 分钟");
+                            : r == 2 ? (REST_MIN[restIdx] == 0 ? "关" : REST_MIN[restIdx] + " 分钟")
+                            : updateText();
                     float rx = GX + gw - 26;
                     text.setTextAlign(Paint.Align.RIGHT);
                     text.setColor(focus ? Color.argb((int) (90 * a), 0, 0, 0) : ter(a));
@@ -898,6 +927,18 @@ public class HubActivity extends Activity {
                     c.restore();
                 }
                 c.restore();
+            }
+        }
+
+        /** 软件更新那一行右边的字。 */
+        private String updateText() {
+            int cur = Updater.currentBuild(getContext());
+            switch (Updater.state) {
+                case Updater.READY: return "有新版本 " + Updater.newBuild + " · 按 OK 安装";
+                case Updater.LATEST: return "当前版本 " + cur + " · 已是最新";
+                case Updater.CHECKING: return "正在检查…";
+                case Updater.FAILED: return "检查失败 · 按 OK 重试";
+                default: return "当前版本 " + cur;
             }
         }
 
