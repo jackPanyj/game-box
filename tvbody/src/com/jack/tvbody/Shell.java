@@ -421,11 +421,11 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
             } else {
                 String ic = icons[i];
                 text.setTextSize((ic.length() > 5 ? 44 : 56) * s);
-                c.drawText(ic, X(x), Y(cy - 12), text);
-                text.setTextSize(32 * s);
-                c.drawText(names[i], X(x), Y(cy + 38), text);
+                c.drawText(ic, X(x), Y(cy - 24), text);
+                text.setTextSize(28 * s);
+                c.drawText(names[i], X(x), Y(cy + 30), text);
                 for (int st = 0; st < 3; st++)
-                    drawStar(c, x - 44 + st * 44, cy + 70, 17, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
+                    drawStar(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
             }
             c.restore();
         }

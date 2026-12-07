@@ -62,6 +62,7 @@ final class Data {
         k[Things.BANANA] = 1; k[Things.CUCUMBER] = 1;
         k[Things.PEAR] = 2; k[Things.EGGPLANT] = 2;
         k[Things.BROCCOLI] = 3; k[Things.MUSHROOM] = 3;
+        k[Things.CABBAGE] = 3;   // 插画里的白菜是竖着的大白菜（上面一蓬叶子），影子和西兰花、蘑菇像，别放一起
         k[Things.STRAW] = 4; k[Things.CARROT] = 4;
         k[Things.BED] = 20; k[Things.SOFA] = 20;
         k[Things.DOOR] = 21; k[Things.WINDOW] = 21; k[Things.BOOK] = 21;

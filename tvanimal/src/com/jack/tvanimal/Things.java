@@ -35,6 +35,7 @@ final class Things {
     private Things() { }
 
     static void draw(Canvas c, int id, float cx, float cy, float size) {
+        if (Pics.drawThing(c, id, cx, cy, size)) return;   // 手绘插画（水果蔬菜、家里的东西）；简笔卡通模式或没图时往下走代码画
         Art.begin(c, cx, cy, size);
         switch (id) {
             case APPLE: apple(c); break;

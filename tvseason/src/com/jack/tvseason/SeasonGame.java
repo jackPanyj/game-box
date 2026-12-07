@@ -528,6 +528,10 @@ public class SeasonGame extends Shell {
         if (sp0 > 0.03f) {
             for (int i = 0; i < 14 && !painted; i++) {
                 float x = 60 + i * 112 + (i % 3) * 20, y = 770 + (i * 37 % 100);
+                // 右下角那行"OK 确定"底下别长花（卡通版花会压在"定"字上）：
+                // 认天气时字在 (1500, 840)，转季节时字在转盘下面 (1330, 811)
+                if (q != null && q.type == Quiz.DIAL_W && Math.abs(x - 1500) < 80) continue;
+                if (q != null && q.type == Quiz.DIAL_S && Math.abs(x - 1330) < 95) continue;
                 float k = Math.min(1, Math.max(0, (sp0 - i * 0.04f) * 2.2f));
                 if (k <= 0) continue;
                 paint.setColor(0xFF558B2F);
@@ -544,12 +548,23 @@ public class SeasonGame extends Shell {
             }
             for (int i = 0; i < 2; i++) {
                 float bx = 900 + i * 360 + 120 * (float) Math.sin(time * 0.8f + i * 2), by = 520 + 40 * (float) Math.sin(time * 1.3f + i);
-                float fl = Math.abs((float) Math.sin(time * 14 + i)) ;
-                paint.setColor(Color.argb((int) (255 * sp0), i == 0 ? 255 : 100, i == 0 ? 183 : 181, i == 0 ? 77 : 246));
-                rect.set(X(bx - 22 * fl - 3), Y(by - 12), X(bx - 2), Y(by + 10));
+                // 原来只有左右两个平涂椭圆，翅膀合上时只剩一道竖杠，在水彩背景上像两颗蓝点/一道橙杠。
+                // 改成上大下小两对翅膀 + 深色身子，扇动时也不完全合上。
+                float fl = 0.3f + 0.7f * Math.abs((float) Math.sin(time * 14 + i));
+                int al = (int) (255 * sp0);
+                paint.setColor(Color.argb(al, i == 0 ? 255 : 100, i == 0 ? 183 : 181, i == 0 ? 77 : 246));
+                rect.set(X(bx - 24 * fl - 2), Y(by - 17), X(bx - 1), Y(by + 2));
                 c.drawOval(rect, paint);
-                rect.set(X(bx + 2), Y(by - 12), X(bx + 22 * fl + 3), Y(by + 10));
+                rect.set(X(bx + 1), Y(by - 17), X(bx + 24 * fl + 2), Y(by + 2));
                 c.drawOval(rect, paint);
+                paint.setColor(Color.argb(al, i == 0 ? 255 : 66, i == 0 ? 138 : 140, i == 0 ? 50 : 230));
+                rect.set(X(bx - 15 * fl - 2), Y(by - 2), X(bx - 1), Y(by + 13));
+                c.drawOval(rect, paint);
+                rect.set(X(bx + 1), Y(by - 2), X(bx + 15 * fl + 2), Y(by + 13));
+                c.drawOval(rect, paint);
+                paint.setColor(Color.argb(al, 93, 64, 55));
+                rect.set(X(bx - 2.5f), Y(by - 13), X(bx + 2.5f), Y(by + 12));
+                c.drawRoundRect(rect, 3 * s, 3 * s, paint);
             }
         }
         // 冬：雪人
@@ -840,15 +855,16 @@ public class SeasonGame extends Shell {
         if (q.type == Quiz.DIAL_S) {
             drawDial(c, 1330, 570, 175);
             drawKidAt(c, 150, 800, 280);
-            drawSay(c, 170, 560, 20);
+            drawSay(c, 170, 520, 20);   // 尖角指到头顶上方（原来 560 时气泡下沿盖住头发/帽子）
         } else if (q.type == Quiz.DIAL_W) {
             drawWeatherPicker(c, 790);
             drawKidAt(c, 130, 700, 270);
-            drawSay(c, 150, 460, 20);
+            drawSay(c, 150, 430, 20);
         } else {
             drawKid(c);
             for (int i = 0; i < q.nOpt; i++) drawItemCard(c, i, 788);
-            drawSay(c, 390, 330, 20);
+            // 小人比原来低、小一点，气泡放在横幅下面、头顶（含雨伞/帽子）上面，不再盖住刚穿上的东西
+            drawSay(c, 390, 352, 20);
         }
     }
 
@@ -878,7 +894,7 @@ public class SeasonGame extends Shell {
         text.setTextSize(size * s);
         text.setColor(0xFF2E7D32);
         text.setTextAlign(Paint.Align.CENTER);
-        c.drawText(prompt, X(cx), Y(hasSub ? 192 : 207), text);
+        c.drawText(prompt, X(cx) + ui.inkDx(text, prompt), Y(hasSub ? 192 : 207), text);   // 按墨迹居中
         if (hasSub) ui.center(c, sub, cx, 243, 36, 0xFF8D6E63);
         c.restore();
     }
@@ -1000,7 +1016,7 @@ public class SeasonGame extends Shell {
     // ---------- 今天穿什么
 
     private void drawKid(Canvas c) {
-        float x = 330, feet = 722, size = 380;
+        float x = 330, feet = 760, size = 350;
         kid.face = 1;
         int m = worn | (tempWear >= 0 ? 1 << tempWear : 0);
         // 插画：小米按穿上的衣物换装（衣物图都在才用，否则整个退回代码小人）

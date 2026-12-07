@@ -340,10 +340,10 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
             if (locked) {
                 ui.label(c, "🔒", x, cy + 20, 70, Color.argb(a, 255, 255, 255), 0, Paint.Align.CENTER);
             } else {
-                levelIcon(c, i, x, cy - 30, 90, a);
-                ui.label(c, levelName(i), x, cy + 42, 34, Color.argb(a, 255, 255, 255), 0, Paint.Align.CENTER);
+                levelIcon(c, i, x, cy - 40, 84, a);
+                ui.label(c, levelName(i), x, cy + 30, 30, Color.argb(a, 255, 255, 255), 0, Paint.Align.CENTER);
                 for (int st = 0; st < 3; st++)
-                    ui.star(c, x - 44 + st * 44, cy + 74, 16, st < lvStars[i], 0);
+                    ui.star(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i], 0);
             }
             c.restore();
         }

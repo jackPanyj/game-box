@@ -338,7 +338,7 @@ final class Game extends Shell {
             }
         }
         drawSay(c);
-        if (state == PLAY && qIndex == 0 && qWrong == 0 && phase == ASK) ui.hints(c, 880, "◀▶▲▼ 带它走", "OK 放下");
+        if (state == PLAY && qIndex == 0 && qWrong == 0 && phase == ASK) ui.hints(c, 852, "◀▶▲▼ 带它走", "OK 放下");   // 880 时胶囊是 854~902，下沿出屏；家都在两边，中间这条是空的
     }
 
     private void drawSay(Canvas c) {
@@ -407,10 +407,24 @@ final class Game extends Shell {
             if (items) ui.label(c, Things.CN[cur], 800, 630, 56, 0xFF6D4C41, Color.WHITE, Paint.Align.CENTER);
             else ui.label(c, Beasts.EN[cur], 800, 630, 56, 0xFF6D4C41, Color.WHITE, Paint.Align.CENTER);
         }
-        if (state == PLAY && qIndex == 0 && qWrong == 0 && phase == ASK) ui.hints(c, 880, "◀ ▶ 选一个", "OK 确定");
+        if (state == PLAY && qIndex == 0 && qWrong == 0 && phase == ASK) optionHints(c, "◀ ▶ 选一个", "OK 确定");
     }
 
     /** 下面一排选项卡片（猜影子、物品影子、找影子、躲猫猫共用）。 */
+    /**
+     * 选卡片几关的操作提示。卡片排在最下面（645~845，聚焦放大到 855），原来提示胶囊横排在 880（854~902），
+     * 会被聚焦的卡片压住、下沿还出屏。改成两颗胶囊竖着摆在卡片行右边的空地中间。
+     */
+    private void optionHints(Canvas c, String move, String ok) {
+        float gap = nOpt == 2 ? 360 : nOpt == 3 ? 320 : 280;
+        float right = 800 + (nOpt - 1) / 2f * gap + 112 * 1.1f;   // 聚焦放大后卡片行的右边
+        c.save();
+        c.translate(((right + W) / 2 - W / 2) * s, 0);           // ui.hints 总是以 W/2 为中心
+        ui.hints(c, 716, move);
+        ui.hints(c, 776, ok);
+        c.restore();
+    }
+
     private void drawOptions(Canvas c) {
         float gap = nOpt == 2 ? 360 : nOpt == 3 ? 320 : 280;
         for (int i = 0; i < nOpt; i++) {
@@ -484,7 +498,7 @@ final class Game extends Shell {
         c.restore();
         ui.label(c, Beasts.CN[cur], cx, cy + 200 - (phase == GOOD ? 0 : 0), 50, Ui.INK, Color.WHITE, Paint.Align.CENTER);
         drawOptions(c);
-        if (state == PLAY && qIndex == 0 && qWrong == 0 && phase == ASK) ui.hints(c, 880, "◀ ▶ 选影子", "OK 确定");
+        if (state == PLAY && qIndex == 0 && qWrong == 0 && phase == ASK) optionHints(c, "◀ ▶ 选影子", "OK 确定");
     }
 
     // ---------- 躲猫猫：草丛 / 大树后面只露出一点点
@@ -517,7 +531,7 @@ final class Game extends Shell {
             if (phase != GOOD) { rect.set(X(470), Y(-100), X(1130), Y(top + 40)); c.clipRect(rect); }
             Beasts.draw(c, cur, X(ax), Y(ay), size * s, time);
             c.restore();
-            drawBush(c, 460, top, 1140, 660, rustle);
+            drawBush(c, 460, top, 1140, 622, rustle);   // 下沿原来 660，选项卡片顶 645（聚焦 635）会压住草丛底边
             if (phase == ASK) qMark(c, 1090, top - 70);
         } else {
             boolean head = peekV == Data.P_HEAD;
@@ -543,7 +557,7 @@ final class Game extends Shell {
             if (phase == ASK) qMark(c, head ? tl - 70 : tr + 70, 300);
         }
         drawOptions(c);
-        if (state == PLAY && qIndex == 0 && qWrong == 0 && phase == ASK) ui.hints(c, 880, "◀ ▶ 猜是谁", "OK 确定");
+        if (state == PLAY && qIndex == 0 && qWrong == 0 && phase == ASK) optionHints(c, "◀ ▶ 猜是谁", "OK 确定");
     }
 
     private void qMark(Canvas c, float x, float y) {
@@ -600,13 +614,15 @@ final class Game extends Shell {
         // 树干
         float o = 5 * s;
         paint.setColor(Toon.OUTLINE);
-        rect.set(X(tl) - o, Y(200) - o, X(tr) + o, Y(650) + o);
+        // 树干下沿原来 650：选项卡片顶 645（聚焦放大到 635）压在树根上，改到 622 留出一条地面
+        float tb = 622;
+        rect.set(X(tl) - o, Y(200) - o, X(tr) + o, Y(tb) + o);
         c.drawRoundRect(rect, 40 * s, 40 * s, paint);
         paint.setColor(0xFF8D6E63);
-        rect.set(X(tl), Y(200), X(tr), Y(650));
+        rect.set(X(tl), Y(200), X(tr), Y(tb));
         c.drawRoundRect(rect, 40 * s, 40 * s, paint);
         paint.setColor(Color.argb(50, 0, 0, 0));
-        rect.set(X(tr - 60), Y(210), X(tr - 8), Y(640));
+        rect.set(X(tr - 60), Y(210), X(tr - 8), Y(tb - 10));
         c.drawRoundRect(rect, 26 * s, 26 * s, paint);
         ui.stroke.setStyle(Paint.Style.STROKE);
         ui.stroke.setStrokeWidth(6 * s);

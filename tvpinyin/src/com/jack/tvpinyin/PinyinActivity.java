@@ -473,11 +473,11 @@ public class PinyinActivity extends Activity {
                 } else {
                     String ic = baby ? BABY_ICON[i] : LV_ICON[i];
                     text.setTextSize((ic.length() > 5 ? 44 : 54) * s);
-                    c.drawText(ic, X(x), Y(cy - 14), text);
-                    text.setTextSize(30 * s);
-                    c.drawText(baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 38), text);
+                    c.drawText(ic, X(x), Y(cy - 24), text);
+                    text.setTextSize(28 * s);
+                    c.drawText(baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
                     for (int st = 0; st < 3; st++)
-                        drawStar(c, x - 44 + st * 44, cy + 70, 17, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
+                        drawStar(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
                 }
                 c.restore();
             }

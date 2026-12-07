@@ -221,7 +221,8 @@ public class SafeActivity extends Activity {
                     for (int i = 0; i < 3; i++) { lampOf[i] = perm[i]; if (perm[i] == (lampAsk == 0 ? 0 : lampAsk == 1 ? 1 : 2)) ci = i; }
                     sel = 1;
                     nSlot = 3;
-                    slotX[0] = 450; slotX[1] = 800; slotX[2] = 1150;
+                    // 小人和提问气泡在左边（气泡右缘到 x≈460），三个灯箱整体右移，免得气泡盖住第一个灯箱
+                    slotX[0] = 560; slotX[1] = 890; slotX[2] = 1220;
                     qText = SafeData.LAMP_ASK[lampAsk];
                     kidX = 170; dirSign = 1;
                     break;
@@ -541,6 +542,8 @@ public class SafeActivity extends Activity {
             boolean kidBack = kidFeetY() < 520 && qType != Q_LAMP;
             if (kidBack) drawKid(c);
             for (int i = 0; i < MAXCAR; i++) if (carOn[i] && carLane[i] == 1) drawCar(c, carX[i], 590, 1f, 1, carCol[i]);
+            // 路边停的车（y=648）比站在人行道上的小人（脚底 735）靠里，要先画
+            if (qType == Q_SPOT) for (int i = 0; i < nSlot; i++) drawParked(c, i);
             if (!kidBack) drawKid(c);
             if (qType == Q_LIGHT) drawPole(c, 1130, 700, 1f);
             if (qType == Q_SPOT) for (int i = 0; i < nSlot; i++) drawSpotFront(c, i);
@@ -580,13 +583,21 @@ public class SafeActivity extends Activity {
             if (slotKind[i] == 0) drawZebra(c, x);
         }
 
-        /** 近处的东西：停着的车、护栏。 */
+        /**
+         * 路边停着的两辆车，中间留一条窄缝（就是"不安全的地方"）。
+         * 原来摆在 x±240、0.9 倍，旁边一格的车会停到斑马线上；两格只隔 350，斑马线半宽 150，所以车缩小、贴近格子中心。
+         */
+        private void drawParked(Canvas c, int i) {
+            if (slotKind[i] != 1) return;
+            float x = slotX[i];
+            drawCar(c, x - 108, 648, 0.75f, 1, 0xFF90A4AE);
+            drawCar(c, x + 108, 648, 0.75f, -1, 0xFF8D6E63);
+        }
+
+        /** 近处的东西：护栏、选中提示（停着的车在 drawParked）。 */
         private void drawSpotFront(Canvas c, int i) {
             float x = slotX[i];
-            if (slotKind[i] == 1) {
-                drawCar(c, x - 240, 648, 0.9f, 1, 0xFF90A4AE);
-                drawCar(c, x + 240, 648, 0.9f, -1, 0xFF8D6E63);
-            } else if (slotKind[i] == 2) {
+            if (slotKind[i] == 2) {
                 blob(c, x - 150, 356, x + 150, 372, 6, 0xFFFFFFFF);
                 blob(c, x - 150, 390, x + 150, 406, 6, 0xFFFF7043);
                 for (int k = 0; k < 4; k++) blob(c, x - 142 + k * 94, 350, x - 124 + k * 94, 420, 6, 0xFFFFFFFF);
@@ -598,7 +609,9 @@ public class SafeActivity extends Activity {
                     paint.setColor(Color.argb(70, 255, 255, 255));
                     rect.set(X(x - 150), Y(352), X(x + 150), Y(642));
                     c.drawRoundRect(rect, 24 * s, 24 * s, paint);
-                    ui.center(c, "▼", x, 330 + 8 * (float) Math.sin(time * 6), 62, 0xFFEF6C00);
+                    // 小人站在远处人行道（从对面往回走的题）时，远处的 ▼ 会压在它腿上，改到近处人行道往上指
+                    if (dirSign > 0) ui.center(c, "▼", x, 330 + 8 * (float) Math.sin(time * 6), 62, 0xFFEF6C00);
+                    else ui.center(c, "▲", x, 712 - 8 * (float) Math.sin(time * 6), 62, 0xFFEF6C00);
                 }
                 if (wrongs >= 2 && i == zebraSlot) {
                     paint.setStyle(Paint.Style.STROKE);
@@ -872,24 +885,26 @@ public class SafeActivity extends Activity {
             text.setTextAlign(Paint.Align.CENTER);
             text.setColor(Color.WHITE);
             text.setTextSize(124 * s);
-            c.drawText(SafeData.scene(item), X(910), Y(305), text);
+            // 卡片白面是 130~544（下面一截是厚边），三行内容整体上移一点，解释文字不再贴着白面底边
+            c.drawText(SafeData.scene(item), X(910), Y(290), text);
             String t = SafeData.text(item);
             float size = 62;
             text.setTextSize(size * s);
             float w = text.measureText(t) / s;
             if (w > 860) size *= 860 / w;
-            ui.label(c, t, 910, 430, size, Ui.INK, 0, Paint.Align.CENTER);
+            ui.label(c, t, 910, 410, size, Ui.INK, 0, Paint.Align.CENTER);
             if (phase == RIGHT) {
                 float a = easeOutBack(clamp01(phaseT / 0.4f));
                 c.save();
-                c.scale(a, a, X(910), Y(520));
-                ui.label(c, whyText, 910, 530, 40, 0xFF2E7D32, 0, Paint.Align.CENTER);
+                c.scale(a, a, X(910), Y(490));
+                ui.label(c, whyText, 910, 500, 40, 0xFF2E7D32, 0, Paint.Align.CENTER);
                 c.restore();
             }
             c.restore();
             // ✓ ✗
-            drawMark(c, 700, 735, true, 0);
-            drawMark(c, 1120, 735, false, 1);
+            // 按钮上移、光圈收小、字下移：原来"对/不对"压在选中光圈上，字底也快贴到画面下边
+            drawMark(c, 700, 712, true, 0);
+            drawMark(c, 1120, 712, false, 1);
         }
 
         private void drawMark(Canvas c, float cx, float cy, boolean yes, int idx) {
@@ -903,7 +918,7 @@ public class SafeActivity extends Activity {
             c.scale(k, k, X(cx), Y(cy));
             if (f > 0.01f || hint) {
                 paint.setColor(Color.argb((int) (160 * Math.max(f, hint ? pulse() : 0)), 255, 255, 255));
-                c.drawCircle(X(cx), Y(cy), 112 * s, paint);
+                c.drawCircle(X(cx), Y(cy), 100 * s, paint);
             }
             int col = yes ? 0xFF4CAF50 : 0xFFFF7043;
             paint.setColor(Toon.OUTLINE);
@@ -934,7 +949,7 @@ public class SafeActivity extends Activity {
             fg.setStyle(Paint.Style.FILL);
             fg.setStrokeCap(Paint.Cap.BUTT);
             c.restore();
-            ui.center(c, yes ? "对" : "不对", cx, cy + 142, 40, yes ? 0xFF2E7D32 : 0xFFD84315);
+            ui.center(c, yes ? "对" : "不对", cx, cy + 156, 36, yes ? 0xFF2E7D32 : 0xFFD84315);
         }
 
         // ================================================================== 公共部分（流程 / 卡片 / HUD / 输入框架）
@@ -1207,7 +1222,7 @@ public class SafeActivity extends Activity {
             paint.setColor(Color.WHITE);
             c.drawPath(path, paint);
             text.setColor(Color.rgb(121, 85, 72));
-            c.drawText(str, X(bx), Y(by + 14), text);
+            c.drawText(str, X(bx) + ui.inkDx(text, str), Y(by + 14), text);   // 按墨迹居中（结尾的全角？！不算宽）
             c.restore();
         }
 
@@ -1259,10 +1274,10 @@ public class SafeActivity extends Activity {
             c.clipRect(rect);
             for (int i = 0; i <= Math.min(lc - 1, unlocked + 1); i++) {
                 float d = i - lvShown;
-                if (Math.abs(d) > 2.2f) continue;
+                if (Math.abs(d) > 1.9f) continue;   // 再远一张会被裁剪框切成一条边压在箭头上，不画（滑动时淡出）
                 float x = 800 + d * spacing + lvNudge * 18;
                 float k = (1 - 0.28f * Math.min(1, Math.abs(d))) * scale;
-                int a = (int) (255 * (1 - 0.55f * Math.min(1, Math.abs(d))));
+                int a = (int) (255 * (1 - 0.55f * Math.min(1, Math.abs(d))) * Math.min(1, (1.9f - Math.abs(d)) / 0.5f));
                 boolean locked = i > unlocked;
                 c.save();
                 c.scale(k, k, X(x), Y(cy));
@@ -1296,11 +1311,11 @@ public class SafeActivity extends Activity {
                 } else {
                     String ic = baby ? BABY_ICON[i] : LV_ICON[i];
                     text.setTextSize((ic.length() > 5 ? 44 : 54) * s);
-                    c.drawText(ic, X(x), Y(cy - 14), text);
-                    text.setTextSize(30 * s);
-                    c.drawText(baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 38), text);
+                    c.drawText(ic, X(x), Y(cy - 24), text);
+                    text.setTextSize(28 * s);
+                    c.drawText(baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
                     for (int st = 0; st < 3; st++)
-                        drawStar(c, x - 44 + st * 44, cy + 70, 17, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
+                        drawStar(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
                 }
                 c.restore();
             }
@@ -1317,13 +1332,13 @@ public class SafeActivity extends Activity {
             String mus = "▲ 音乐 " + (musicOn ? "开" : "关"), snd = "▼ 音效 " + (soundOn ? "开" : "关");
             text.setTextAlign(Paint.Align.CENTER);
             if (state == TITLE) {
-                ui.beginCard(c, cardT * 0.4f, 1000, 680, accent);
+                ui.beginCard(c, cardT * 0.4f, 1000, 700, accent);   // 680 时按钮呼吸放大会压到下面的提示胶囊
                 ui.title(c, NAME, 800, 210, 74, titleCol);
                 drawLevelPicker(c, 370, 1);
                 ui.center(c, "⭐ " + totalStars + "　　🎁 " + stickers, 800, 552, 36, ink);
                 drawStickerStrip(c, 606);
-                ui.button(c, 800, 685, 300, 74, "OK 开始", 0xFF4CAF50, 0.5f + 0.5f * (float) Math.sin(time * 4));
-                ui.hints(c, 758, mus, snd);
+                ui.button(c, 800, 682, 300, 74, "OK 开始", 0xFF4CAF50, 0.5f + 0.5f * (float) Math.sin(time * 4));
+                ui.hints(c, 768, mus, snd);
                 ui.endCard(c);
             } else if (state == PAUSE) {
                 ui.beginCard(c, cardT * 0.4f, 1000, 560, accent);

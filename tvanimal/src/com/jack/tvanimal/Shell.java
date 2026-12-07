@@ -308,10 +308,10 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
         c.clipRect(rect);
         for (int i = 0; i <= Math.min(levelCount - 1, unlocked + 1); i++) {
             float d = i - lvShown;
-            if (Math.abs(d) > 2.2f) continue;
+            if (Math.abs(d) > 1.9f) continue;   // 再远一张会被裁剪框切成一条边压在箭头上，不画（滑动时淡出）
             float x = 800 + d * spacing + lvNudge * 18;
             float k = (1 - 0.28f * Math.min(1, Math.abs(d))) * scale;
-            int a = (int) (255 * (1 - 0.55f * Math.min(1, Math.abs(d))));
+            int a = (int) (255 * (1 - 0.55f * Math.min(1, Math.abs(d))) * Math.min(1, (1.9f - Math.abs(d)) / 0.5f));
             boolean locked = i > unlocked;
             c.save();
             c.scale(k, k, X(x), Y(cy));
@@ -340,10 +340,12 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
             if (locked) {
                 ui.label(c, "🔒", x, cy + 20, 70, Color.argb(a, 255, 255, 255), 0, Paint.Align.CENTER);
             } else {
-                levelIcon(c, i, x, cy - 30, 90, a);
-                ui.label(c, levelName(i), x, cy + 42, 34, Color.argb(a, 255, 255, 255), 0, Paint.Align.CENTER);
+                levelIcon(c, i, x, cy - 40, 84, a);
+                ui.label(c, levelName(i), x, cy + 30, 30, Color.argb(a, 255, 255, 255), 0, Paint.Align.CENTER);
+                if (a < 255) { rect.set(X(x - 70), Y(cy + 38), X(x + 70), Y(cy + 82)); c.saveLayerAlpha(rect, a); }   // 星星跟着卡片一起变淡
                 for (int st = 0; st < 3; st++)
-                    ui.star(c, x - 44 + st * 44, cy + 74, 16, st < lvStars[i], 0);
+                    ui.star(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i], 0);
+                if (a < 255) c.restore();
             }
             c.restore();
         }
@@ -372,11 +374,11 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
         String mus = "▲ 音乐 " + (musicOn ? "开" : "关"), snd = "▼ 音效 " + (soundOn ? "开" : "关");
         if (state == TITLE) {
             ui.beginCard(c, cardT * 0.4f, 1000, 640, accent);
-            ui.title(c, gameTitle(), 800, 250, 76, titleCol);
-            drawLevelPicker(c, 415, 1);
-            ui.center(c, "⭐ " + totalStars, 800, 594, 40, ink);
-            ui.button(c, 800, 660, 300, 74, "OK 开始", 0xFF4CAF50, 0.5f + 0.5f * (float) Math.sin(time * 4));
-            ui.hints(c, 740, mus, snd);
+            ui.title(c, gameTitle(), 800, 238, 76, titleCol);
+            drawLevelPicker(c, 400, 1);
+            ui.center(c, "⭐ " + totalStars, 800, 584, 40, ink);
+            ui.button(c, 800, 646, 300, 74, "OK 开始", 0xFF4CAF50, 0.5f + 0.5f * (float) Math.sin(time * 4));
+            ui.hints(c, 736, mus, snd);   // 按钮呼吸放大后的阴影底≈697，胶囊顶 710
             ui.endCard(c);
         } else if (state == PAUSE) {
             ui.beginCard(c, cardT * 0.4f, 1000, 560, accent);

@@ -318,7 +318,7 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
         c.drawPath(path, paint);
         text.setTextAlign(Paint.Align.CENTER);
         text.setColor(0xFF6D4C41);
-        c.drawText(say, X(bx), Y(by + 14), text);
+        c.drawText(say, X(bx) + ui.inkDx(text, say), Y(by + 14), text);   // 按墨迹居中
         c.restore();
     }
 
@@ -334,7 +334,7 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
         ui.panel(c, cx - tw / 2, cy - 34, cx + tw / 2, cy + 34, 34, Color.WHITE);
         text.setTextAlign(Paint.Align.CENTER);
         text.setColor(0xFF6D4C41);
-        c.drawText(say, X(cx), Y(cy + 14), text);
+        c.drawText(say, X(cx) + ui.inkDx(text, say), Y(cy + 14), text);
         c.restore();
     }
 
@@ -384,10 +384,10 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
         c.clipRect(rect);
         for (int i = 0; i <= Math.min(levelCount - 1, unlocked + 1); i++) {
             float d = i - lvShown;
-            if (Math.abs(d) > 2.2f) continue;
+            if (Math.abs(d) > 1.9f) continue;   // 再远一张会被裁剪框切成一条边压在箭头上，不画（滑动时淡出）
             float x = 800 + d * spacing + lvNudge * 18;
             float k = (1 - 0.28f * Math.min(1, Math.abs(d))) * scale;
-            int a = (int) (255 * (1 - 0.55f * Math.min(1, Math.abs(d))));
+            int a = (int) (255 * (1 - 0.55f * Math.min(1, Math.abs(d))) * Math.min(1, (1.9f - Math.abs(d)) / 0.5f));
             boolean locked = i > unlocked;
             c.save();
             c.scale(k, k, X(x), Y(cy));
@@ -421,11 +421,11 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
             } else {
                 String ic = icons[i];
                 text.setTextSize((ic.length() > 5 ? 44 : 56) * s);
-                c.drawText(ic, X(x), Y(cy - 12), text);
-                text.setTextSize(32 * s);
-                c.drawText(names[i], X(x), Y(cy + 38), text);
+                c.drawText(ic, X(x), Y(cy - 24), text);
+                text.setTextSize(28 * s);
+                c.drawText(names[i], X(x), Y(cy + 30), text);
                 for (int st = 0; st < 3; st++)
-                    drawStar(c, x - 44 + st * 44, cy + 70, 17, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
+                    drawStar(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
             }
             c.restore();
         }
@@ -444,11 +444,11 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
         text.setTextAlign(Paint.Align.CENTER);
         if (state == TITLE) {
             ui.beginCard(c, cardT * 0.4f, 1000, 640, accent);
-            ui.title(c, gameTitle, 800, 215, 74, titleCol);
+            ui.title(c, gameTitle, 800, 232, 74, titleCol);   // 215 时字顶压到顶部彩条
             drawLevelPicker(c, 390, 1);
             ui.center(c, "⭐ " + totalStars, 800, 565, 38, ink);
-            ui.button(c, 800, 650, 300, 74, "OK 开始", 0xFF4CAF50, 0.5f + 0.5f * (float) Math.sin(time * 4));
-            ui.hints(c, 728, mus, snd);
+            ui.button(c, 800, 646, 300, 74, "OK 开始", 0xFF4CAF50, 0.5f + 0.5f * (float) Math.sin(time * 4));
+            ui.hints(c, 734, mus, snd);   // 按钮呼吸放大后的阴影底≈697，胶囊顶 708
             ui.endCard(c);
         } else if (state == PAUSE) {
             ui.beginCard(c, cardT * 0.4f, 1000, 560, accent);
@@ -463,7 +463,7 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
             String title = earned == 3 ? "太棒啦！" : earned == 2 ? "真不错！" : "完成啦！";
             float tk = Math.max(0.01f, easeOutBack(overT / 0.4f));
             c.save(); c.scale(tk, tk, X(800), Y(200));
-            ui.title(c, title, 800, 222, 72, titleCol);
+            ui.title(c, title, 800, 236, 72, titleCol);
             c.restore();
             ui.stars(c, 800, 330, earned, 3, overT - 0.2f);
             drawLevelPicker(c, 560, 0.62f);

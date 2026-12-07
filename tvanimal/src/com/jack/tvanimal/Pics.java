@@ -15,7 +15,8 @@ import java.io.InputStream;
 
 /**
  * 手绘插画素材（assets/tvanimal/art/）：32 只小动物（都是侧身朝右，和代码画的一样）、
- * 草地蓝天的大背景（bg_meadow）、7 个家的画（home_*，在圆角面板里居中裁切）。
+ * 草地蓝天的大背景（bg_meadow）、7 个家的画（home_*，在圆角面板里居中裁切）、
+ * 两个物品影子关用到的 31 样东西（thing_*：19 种水果蔬菜 + 12 样家里的东西，其余 Things 仍是代码画）。
  * 包里已经有个 Art 类（代码画小图的基础笔），所以这个叫 Pics。
  * 缺图、或者盒子里画面风格选了简笔卡通（KidCare.art() 为 false）时返回 false，调用方退回原来的代码画法。
  */
@@ -31,7 +32,19 @@ final class Pics {
     /** 面板比图扁时，竖着从哪儿裁（0 顶、0.5 中、1 底）：池塘、草地往下看水面草丛，天空稍靠上。 */
     private static final float[] HOME_ANCHOR = {0.6f, 0.45f, 0.5f, 0.6f, 0.6f, 0.6f, 0.65f};
 
+    /** 物品插画，下标是 Things 的 id；null 表示这样东西没有插画、一直用代码画。 */
+    private static final String[] THING = new String[Things.N];
+    static {
+        String[] fv = {"apple", "banana", "orange", "grape", "straw", "melon", "pear", "cherry", "lemon", "peach", "pineapple",
+                "carrot", "broccoli", "cucumber", "eggplant", "pumpkin", "mushroom", "cabbage", "onion"};
+        for (int i = 0; i < fv.length; i++) THING[Things.APPLE + i] = "thing_" + fv[i];
+        String[] home = {"bed", "chair", "table", "door", "window", "lamp", "cup", "book", "clock", "sofa", "bowl", "key"};
+        for (int i = 0; i < home.length; i++) THING[Things.BED + i] = "thing_" + home[i];
+    }
+
     private static AssetManager am;
+    private static final Bitmap[] things = new Bitmap[Things.N];
+    private static final boolean[] thingTried = new boolean[Things.N];
     private static Bitmap meadow;
     private static boolean meadowTried;
     private static final Bitmap[] homes = new Bitmap[HOME.length];
@@ -115,6 +128,29 @@ final class Pics {
         if (!KidCare.art() || id < 0 || id >= BEAST.length) return null;
         if (!tried[id]) { tried[id] = true; beasts[id] = load(BEAST[id] + ".webp"); }
         return beasts[id];
+    }
+
+    /** 物品插画（只有两个物品影子关那 31 样有；用到时才解码，每张最长边 320px）。 */
+    static Bitmap thing(int id) {
+        if (!KidCare.art() || id < 0 || id >= THING.length || THING[id] == null) return null;
+        if (!thingTried[id]) { thingTried[id] = true; things[id] = load(THING[id] + ".webp"); }
+        return things[id];
+    }
+
+    /**
+     * 画一样插画物品，参数和 Things.draw 一样：cx,cy 是小图中心，size 是小图边长（屏幕像素）。
+     * 图按比例缩进 0.9 × size 的方框、居中（代码画的东西也大致占 ±90/200），所以影子、选项卡片、关卡图标的位置大小都不变。
+     * 画影子时 Game 把它画进离屏小图再用滤色画笔着色，插画的透明底正好变成影子的轮廓。
+     */
+    static boolean drawThing(Canvas c, int id, float cx, float cy, float size) {
+        Bitmap bm = thing(id);
+        if (bm == null) return false;
+        float box = size * 0.9f, bw = bm.getWidth(), bh = bm.getHeight();
+        float k = Math.min(box / bw, box / bh);
+        float w = bw * k, h = bh * k;
+        dst.set(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
+        c.drawBitmap(bm, null, dst, paint);
+        return true;
     }
 
     static void pose(int id, int p) { if (id >= 0 && id < pose.length) pose[id] = p; }

@@ -89,11 +89,16 @@ final class Pics {
 
     boolean has(String name) { return get(name) != null; }
 
-    /** 铺满一个矩形（屏幕像素）。 */
+    /**
+     * 铺满一个矩形（屏幕像素）。屏幕不是 16:9 时（比如下面多一条导航栏），虚拟画面两边会留黑边，
+     * 这时以矩形中心等比放大到盖住整个画布；16:9 时 k = 1，和原来完全一样。
+     */
     boolean fill(Canvas c, String name, float l, float t, float r, float b) {
         Bitmap bm = get(name);
         if (bm == null) return false;
-        dst.set(l, t, r, b);
+        float k = Math.max(1, Math.max(c.getWidth() / (r - l), c.getHeight() / (b - t)));
+        float cx = (l + r) / 2, cy = (t + b) / 2, hw = (r - l) / 2 * k, hh = (b - t) / 2 * k;
+        dst.set(cx - hw, cy - hh, cx + hw, cy + hh);
         paint.setAlpha(255);
         c.drawBitmap(bm, null, dst, paint);
         return true;

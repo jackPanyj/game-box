@@ -342,8 +342,12 @@ public class VehicleGame extends Shell {
 
     // ---------- 分一分
 
+    private boolean sortPainted;   // 这一帧分一分用的是插画背景
+    private boolean helpSeaPainted;   // 这一帧谁来帮忙用的是插画海边
+
     private void drawSort(Canvas c) {
         boolean painted = pics.fill(c, "sort.jpg", X(0), Y(0), X(W), Y(H));
+        sortPainted = painted;
         if (!painted) sortScenery(c);
         drawZones(c);
         if (!painted) sortRoad(c);
@@ -554,7 +558,7 @@ public class VehicleGame extends Shell {
             float tw = text.measureText(nameLabel) / s + 56;
             ui.panel(c, lx - tw / 2, ly - 42, lx + tw / 2, ly + 42, 40, Color.WHITE);
             text.setColor(0xFFEF6C00);
-            c.drawText(nameLabel, X(lx), Y(ly + 18), text);
+            c.drawText(nameLabel, X(lx) + ui.inkDx(text, nameLabel), Y(ly + 18), text);
             c.restore();
         }
     }
@@ -589,7 +593,9 @@ public class VehicleGame extends Shell {
         }
         float vt = ph == PH_MOVE ? phT * 6 : time;
         veh.draw(c, q.id, X(x), Y(y), size * s, vt);
-        if (dom == 2 && dropZone == 2 && ph != PH_MOVE) waves(c, x - 150, x + 150, y + 70, 0xFF4FC3F7, 0.5f);
+        // 船身前面那层半透明浪是给代码画的海准备的；插画背景里船本来就在水上，
+        // 再叠一块 300×120 的直边蓝块会盖到沙滩上，所以插画时不画
+        if (dom == 2 && dropZone == 2 && ph != PH_MOVE && !sortPainted) waves(c, x - 150, x + 150, y + 70, 0xFF4FC3F7, 0.5f);
         if (ph == PH_BACK && phT < 0.6f) {   // 头上冒个小问号
             float k = easeOutBack(clamp01(phT / 0.25f));
             c.save();
@@ -664,12 +670,14 @@ public class VehicleGame extends Shell {
         float tw = text.measureText(prompt) / s + 90;
         ui.panel(c, 850 - tw / 2, 150, 850 + tw / 2, 280, 60, Color.WHITE);
         text.setColor(0xFFEF6C00);
-        c.drawText(prompt, X(850), Y(243), text);
+        c.drawText(prompt, X(850) + ui.inkDx(text, prompt), Y(243), text);   // 按墨迹居中
         c.restore();
         float cw = q.nOpt >= 4 ? 270 : 300, ch = 300;
         for (int i = 0; i < q.nOpt; i++) drawCard(c, i, 560, cw, ch, false);
         drawMascot(c, 140, 860);
-        drawSay(c, 160, 570, 20);
+        // 原来是小司机头顶的气泡 (160, 570)：卡片左边只剩 0~350 的空，"高铁：跑得又快又稳"这种长句
+        // 会盖住第一张卡片 60px（4 选 1 时卡片更靠左，短句也会盖）。改成卡片下面的一行说明，和分一分、谁来帮忙一致。
+        drawCaption(c, 850, 812);
     }
 
     private void drawMascot(Canvas c, float x, float feet) {
@@ -684,6 +692,7 @@ public class VehicleGame extends Shell {
         int env = Quiz.VDOM[Quiz.SANS[q.id]];
         // 插画：海边那张图左边草地、右边大海；没有图时照原来画
         boolean seaPainted = env == 2 && pics.fill(c, "seaside.jpg", X(0), Y(0), X(W), Y(H));
+        helpSeaPainted = seaPainted;
         if (!seaPainted) {
             if (env == 1) landscape(c, 0xFF6CC4FF, 0xFFE0F4FF, 0xFFA5D6A7, 0xFF81C784, 0xFF9CCC65);
             else landscape(c, 0xFF8ED8FF, 0xFFE4F6FF, 0xFFA5D6A7, 0xFF81C784, 0xFF9CCC65);
@@ -735,7 +744,10 @@ public class VehicleGame extends Shell {
         // 选项
         float cw = 250, ch = q.nOpt >= 4 ? 210 : 214;
         for (int i = 0; i < q.nOpt; i++) drawCard(c, i, 760, cw, ch, true);
-        drawCaption(c, 800, 614);
+        // 原来在 (800, 614)：说明条下沿 648 和选项卡上沿（760-107，聚焦放大后 645）贴在一起。
+        // 挪到地平线上、小女孩和赶来的车之间：最长一句 12 个字宽 540，左右是 440~980，
+        // 不碰小女孩（右边到 ~400）也不碰停在 1110 的车（左边 ~985），离卡片 50 多
+        drawCaption(c, 710, 560);
     }
 
     private void drawArriving(Canvas c, int env) {
@@ -759,7 +771,8 @@ public class VehicleGame extends Shell {
         c.scale(-1, 1, X(x), Y(y));   // 从右边开过来：车头朝左
         veh.draw(c, arriveId, X(x), Y(y), size * s, vt);
         c.restore();
-        if (dom == 2 && env == 2) waves(c, x - 170, x + 170, y + 56, 0xFF4FC3F7, 0.5f);
+        // 和分一分一样：插画海边船本来就在水里，不再叠代码画的半透明浪块
+        if (dom == 2 && env == 2 && !helpSeaPainted) waves(c, x - 170, x + 170, y + 56, 0xFF4FC3F7, 0.5f);
         if (leaving && phT < 0.6f) {
             float k = easeOutBack(clamp01(phT / 0.25f));
             c.save();
