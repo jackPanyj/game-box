@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -31,6 +32,7 @@ final class Ui {
     final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     final RectF rf = new RectF();
+    private final Rect inkRect = new Rect();
     final Path path = new Path();
     final Fx fx = new Fx(this);
     float s = 1, ox, oy;
@@ -110,6 +112,7 @@ final class Ui {
     void label(Canvas c, String str, float x, float y, float size, int color, int outline, Paint.Align align) {
         text.setTextSize(size * s);
         text.setTextAlign(align);
+        if (align == Paint.Align.CENTER) x += inkDx(text, str) / s;   // 按墨迹居中
         if (outline != 0) {
             stroke.setTextSize(size * s);
             stroke.setTextAlign(align);
@@ -119,6 +122,18 @@ final class Ui {
         }
         text.setColor(color);
         c.drawText(str, X(x), Y(y), text);
+    }
+
+    /**
+     * 居中画字时要加到 x 上的屏幕像素：让"墨迹"而不是"字宽"居中。
+     * 全角的 ！？。，右半边是空白，按字宽居中整行会偏左。
+     * pt 要先设好字号；返回值对 Align.CENTER 用。
+     */
+    float inkDx(Paint pt, String str) {
+        if (str == null || str.length() == 0) return 0;
+        pt.getTextBounds(str, 0, str.length(), inkRect);
+        if (inkRect.isEmpty()) return 0;
+        return pt.measureText(str) / 2 - (inkRect.left + inkRect.right) / 2f;
     }
 
     void title(Canvas c, String str, float cx, float y, float size, int color) {
@@ -157,7 +172,8 @@ final class Ui {
         c.save();
         c.scale(k, k, X(x + w / 2), Y(y + h / 2));
         panel(c, x, y, x + w, y + h, h / 2, color);
-        float tx = x + 22;
+        // 文字在"图标右边到胶囊右端"这段里居中
+        float tl = x + 22, tr = x + w - 22;
         if (icon != null) {
             p.setColor(Color.argb(90, 255, 255, 255));
             c.drawCircle(X(x + h / 2), Y(y + h / 2), 24 * s, p);
@@ -165,9 +181,10 @@ final class Ui {
             text.setTextAlign(Paint.Align.CENTER);
             text.setColor(Color.WHITE);
             c.drawText(icon, X(x + h / 2), Y(y + h / 2 + 12), text);
-            tx = x + h + 4;
+            tl = x + h - 8;   // 图标圆的右边
+            tr = x + w - 8;
         }
-        label(c, str, tx, y + h / 2 + 13, 36, Color.WHITE, Toon.dark(color, 0.6f), Paint.Align.LEFT);
+        label(c, str, (tl + tr) / 2, y + h / 2 + 13, 36, Color.WHITE, Toon.dark(color, 0.6f), Paint.Align.CENTER);
         c.restore();
     }
 

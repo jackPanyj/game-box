@@ -382,7 +382,7 @@ public class IdiomActivity extends Activity {
             paint.setColor(Color.WHITE);
             c.drawPath(path, paint);
             text.setColor(Color.rgb(121, 85, 72));
-            c.drawText(say, X(bx), Y(by + 13), text);
+            c.drawText(say, X(bx) + ui.inkDx(text, say), Y(by + 13), text);   // 按墨迹居中
             c.restore();
         }
 

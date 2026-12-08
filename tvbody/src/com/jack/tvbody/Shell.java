@@ -318,7 +318,7 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
         c.drawPath(path, paint);
         text.setTextAlign(Paint.Align.CENTER);
         text.setColor(0xFF6D4C41);
-        c.drawText(say, X(bx), Y(by + 14), text);
+        c.drawText(say, X(bx) + ui.inkDx(text, say), Y(by + 14), text);   // 按墨迹居中
         c.restore();
     }
 
@@ -334,7 +334,7 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
         ui.panel(c, cx - tw / 2, cy - 34, cx + tw / 2, cy + 34, 34, Color.WHITE);
         text.setTextAlign(Paint.Align.CENTER);
         text.setColor(0xFF6D4C41);
-        c.drawText(say, X(cx), Y(cy + 14), text);
+        c.drawText(say, X(cx) + ui.inkDx(text, say), Y(cy + 14), text);
         c.restore();
     }
 

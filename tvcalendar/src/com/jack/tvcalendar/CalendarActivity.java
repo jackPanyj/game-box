@@ -1112,7 +1112,7 @@ public class CalendarActivity extends Activity {
             paint.setColor(Color.WHITE);
             c.drawPath(path, paint);
             text.setColor(Color.rgb(121, 85, 72));
-            c.drawText(str, X(bx), Y(by + 14), text);
+            c.drawText(str, X(bx) + ui.inkDx(text, str), Y(by + 14), text);   // 按墨迹居中
             c.restore();
         }
 
