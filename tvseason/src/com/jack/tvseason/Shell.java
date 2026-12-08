@@ -318,7 +318,7 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
         c.drawPath(path, paint);
         text.setTextAlign(Paint.Align.CENTER);
         text.setColor(0xFF6D4C41);
-        c.drawText(say, X(bx) + ui.inkDx(text, say), Y(by + 14), text);   // 按墨迹居中
+        Emo.text(c, say, X(bx) + ui.inkDx(text, say), Y(by + 14), text);   // 按墨迹居中
         c.restore();
     }
 
@@ -334,7 +334,7 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
         ui.panel(c, cx - tw / 2, cy - 34, cx + tw / 2, cy + 34, 34, Color.WHITE);
         text.setTextAlign(Paint.Align.CENTER);
         text.setColor(0xFF6D4C41);
-        c.drawText(say, X(cx) + ui.inkDx(text, say), Y(cy + 14), text);
+        Emo.text(c, say, X(cx) + ui.inkDx(text, say), Y(cy + 14), text);
         c.restore();
     }
 
@@ -417,13 +417,13 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
             text.setColor(Color.argb(a, 255, 255, 255));
             if (locked) {
                 text.setTextSize(70 * s);
-                c.drawText("🔒", X(x), Y(cy + 20), text);
+                Emo.text(c, "🔒", X(x), Y(cy + 20), text);
             } else {
                 String ic = icons[i];
                 text.setTextSize((ic.length() > 5 ? 44 : 56) * s);
-                c.drawText(ic, X(x), Y(cy - 24), text);
+                Emo.text(c, ic, X(x), Y(cy - 24), text);
                 text.setTextSize(28 * s);
-                c.drawText(names[i], X(x), Y(cy + 30), text);
+                Emo.text(c, names[i], X(x), Y(cy + 30), text);
                 for (int st = 0; st < 3; st++)
                     drawStar(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
             }
@@ -433,9 +433,9 @@ abstract class Shell extends View implements Choreographer.FrameCallback {
         text.setTextAlign(Paint.Align.CENTER);
         text.setTextSize(56 * scale * s);
         text.setColor(selLevel > 0 ? Ui.INK : Color.argb(50, 59, 42, 47));
-        c.drawText("◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
+        Emo.text(c, "◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
         text.setColor(selLevel < unlocked ? Ui.INK : Color.argb(50, 59, 42, 47));
-        c.drawText("▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
+        Emo.text(c, "▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
     }
 
     private void drawCard(Canvas c) {

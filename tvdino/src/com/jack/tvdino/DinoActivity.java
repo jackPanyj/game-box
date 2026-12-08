@@ -551,7 +551,7 @@ public class DinoActivity extends Activity {
                 float fy = f.y + (float) Math.sin(runTime * 4 + f.phase) * 8;
                 float k = f.star ? 1 + 0.12f * (float) Math.sin(runTime * 8) : 1;
                 emoji.setTextSize((f.star ? 74 : 64) * s * k);
-                c.drawText(f.face, X(f.x), Y(fy) + 24 * s * k, emoji);
+                Emo.text(c, f.face, X(f.x), Y(fy) + 24 * s * k, emoji);
             }
             for (Puff p : puffs) {
                 float t = 1 - p.life / p.max;
@@ -566,7 +566,7 @@ public class DinoActivity extends Activity {
                 float x = f.x + (tx - f.x) * e, y = f.y + (ty - f.y) * e - (float) Math.sin(e * Math.PI) * 120;
                 float k = 1 - 0.55f * e;
                 emoji.setTextSize(64 * s * k);
-                c.drawText(f.face, X(x), Y(y) + 22 * s * k, emoji);
+                Emo.text(c, f.face, X(x), Y(y) + 22 * s * k, emoji);
             }
             if (flash > 0) {
                 paint.setColor(Color.argb((int) (100 * flash), 229, 57, 53));
@@ -722,7 +722,7 @@ public class DinoActivity extends Activity {
             ui.text.setTextSize(34 * s);
             for (int i = 0; i < maxLives; i++) {
                 ui.text.setColor(i < lives ? Color.WHITE : Color.argb(70, 255, 255, 255));
-                c.drawText("❤", ui.X(hx + 44 + i * 44), ui.Y(70), ui.text);
+                Emo.text(c, "❤", ui.X(hx + 44 + i * 44), ui.Y(70), ui.text);
             }
             c.restore();
             if (baby) ui.pill(c, 30, 104, 280, "👶", "宝宝模式", 0xFF7E8CE0, 0);

@@ -860,7 +860,7 @@ public class RoomActivity extends Activity {
                 case 2:
                     text.setTextSize(30 * s); text.setColor(Color.rgb(197, 202, 233));
                     for (int i = 0; i < 16; i++) for (int j = 0; j < 5; j++)
-                        c.drawText("★", X(i * 100 + (j % 2) * 50 + 30), Y(j * 86 + 50), text);
+                        Emo.text(c, "★", X(i * 100 + (j % 2) * 50 + 30), Y(j * 86 + 50), text);
                     break;
                 case 3:
                     stroke.setColor(Color.rgb(200, 230, 201)); stroke.setStrokeWidth(3 * s);
@@ -1246,7 +1246,7 @@ public class RoomActivity extends Activity {
                         pc(i == 0 ? m : BOOKS[2 + i]);
                         rect.set(bx - 25, by, bx + 25, by + 50); c.drawRoundRect(rect, 6, 6, paint);
                         text.setTextSize(34); text.setColor(Color.WHITE);
-                        c.drawText(LETTERS[i], bx, by + 37, text);
+                        Emo.text(c, LETTERS[i], bx, by + 37, text);
                         c.restore();
                     }
                     break;
@@ -1331,7 +1331,7 @@ public class RoomActivity extends Activity {
                         pc(Color.rgb(255, 249, 196)); c.drawCircle(22, -26, 16, paint);
                         pc(sky); c.drawCircle(30, -32, 13, paint);
                         text.setTextSize(16); text.setColor(Color.WHITE);
-                        c.drawText("✦", -36, -30, text); c.drawText("✦", -10, 10, text); c.drawText("✦", 40, 30, text);
+                        Emo.text(c, "✦", -36, -30, text); Emo.text(c, "✦", -10, 10, text); Emo.text(c, "✦", 40, 30, text);
                     }
                     pc(Color.rgb(250, 245, 235));
                     rect.set(-4, -64, 4, 64); c.drawRect(rect, paint);
@@ -1494,10 +1494,10 @@ public class RoomActivity extends Activity {
             int hd = hand();
             if (hd >= TOOL) {   // 拿着工具：小手旁边显示工具
                 text.setTextSize(54); text.setColor(Color.BLACK);
-                c.drawText(toolIcon(hd), 40, -10, text);
+                Emo.text(c, toolIcon(hd), 40, -10, text);
             }
             text.setTextSize(70); text.setColor(Color.BLACK);
-            c.drawText("👆", 0, 50, text);
+            Emo.text(c, "👆", 0, 50, text);
             c.restore();
         }
 
@@ -1551,21 +1551,21 @@ public class RoomActivity extends Activity {
                     rect.set(X(x - 40), Y(ty - 19), X(x + 40), Y(ty + 19));
                     c.drawRoundRect(rect, 19 * s, 19 * s, paint);
                     text.setTextSize(28 * s); text.setColor(Color.BLACK);
-                    c.drawText(TAB_ICON[i], X(x), Y(ty + 10), text);
+                    Emo.text(c, TAB_ICON[i], X(x), Y(ty + 10), text);
                     c.restore();
                 }
             }
             if (active) {   // 提示可以按上回到房间
                 float b = (float) Math.abs(Math.sin(time * 4)) * 8;
                 text.setTextSize(36 * s); text.setColor(Color.rgb(255, 241, 118));
-                c.drawText("▲ OK", X(1555), Y(cy - 10 - b), text);
+                Emo.text(c, "▲ OK", X(1555), Y(cy - 10 - b), text);
             }
         }
 
         private void drawIcon(Canvas c, int code, float x, float y, float bs) {
             if (code >= TOOL) {
                 text.setTextSize(bs * 0.55f * s); text.setColor(Color.BLACK);
-                c.drawText(toolIcon(code), X(x), Y(y + bs * 0.2f), text);
+                Emo.text(c, toolIcon(code), X(x), Y(y + bs * 0.2f), text);
                 return;
             }
             if (code >= FLOOR) {   // 地板小样
@@ -1615,7 +1615,7 @@ public class RoomActivity extends Activity {
                 text.setColor((b.color & 0x00FFFFFF) | (a << 24));
                 c.save();
                 c.rotate(b.rot, X(b.x), Y(b.y));
-                c.drawText(b.s, X(b.x), Y(b.y) + b.size * 0.35f * s, text);
+                Emo.text(c, b.s, X(b.x), Y(b.y) + b.size * 0.35f * s, text);
                 c.restore();
             }
         }

@@ -333,6 +333,7 @@ public class HubActivity extends Activity {
             prefs = context.getSharedPreferences("hub", Context.MODE_PRIVATE);
             baby = prefs.getBoolean("baby", false);
             classic = prefs.getBoolean("classic", false);
+            Emo.init(context, !classic);   // 手绘 emoji，跟着画面风格
             babyK = baby ? 1 : 0;
             restIdx = Math.max(0, Math.min(REST_MIN.length - 1, prefs.getInt("rest", 2)));
             grade = Math.max(-1, Math.min(GRADES.length - 1, prefs.getInt("grade", -1)));
@@ -583,6 +584,7 @@ public class HubActivity extends Activity {
                     classic = !classic;
                     prefs.edit().putBoolean("classic", classic).apply();
                     loadBanners();   // 封面跟着换
+                    Emo.init(getContext(), !classic);
                 } else if (setSel == ROW_UPDATE) {   // 软件更新：下好了就装，否则马上再查一次
                     if (Updater.state == Updater.READY || Updater.state == Updater.NO_INSTALLER) Updater.install((Activity) getContext());
                     else if (Updater.state != Updater.CHECKING) Updater.check(getContext(), true);
@@ -797,7 +799,7 @@ public class HubActivity extends Activity {
                 float tw = text.measureText(line) / s;   // 太长就缩小字号
                 if (tw > 1180) text.setTextSize(Math.max(22, 28 * 1180 / tw) * s);
                 text.setColor(white(0.92f * head));
-                c.drawText(line, X(GX), Y(870), text);
+                Emo.text(c, line, X(GX), Y(870), text);
             }
 
             drawMenu(c, head);
@@ -832,7 +834,7 @@ public class HubActivity extends Activity {
             text.setTextAlign(Paint.Align.LEFT);
             text.setTextSize(44 * s);
             text.setColor(white(a));
-            c.drawText(title, X(GX), Y(94 + dy), text);
+            Emo.text(c, title, X(GX), Y(94 + dy), text);
             if (m.kind == REC && grade >= 0) {   // 标题旁的年级小标签
                 float tx = GX + text.measureText(title) / s + 18;
                 text.setTextSize(20 * s);
@@ -842,12 +844,12 @@ public class HubActivity extends Activity {
                 rect.set(X(tx), Y(66 + dy), X(tx + tw), Y(98 + dy));
                 c.drawRoundRect(rect, 16 * s, 16 * s, paint);
                 text.setColor(sec(a));
-                c.drawText(tag, X(tx + 14), Y(89 + dy), text);
+                Emo.text(c, tag, X(tx + 14), Y(89 + dy), text);
             }
             if (sub != null) {
                 text.setTextSize(24 * s);
                 text.setColor(sec(a));
-                c.drawText(sub, X(GX), Y(136 + dy), text);
+                Emo.text(c, sub, X(GX), Y(136 + dy), text);
             }
         }
 
@@ -920,7 +922,7 @@ public class HubActivity extends Activity {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize((focus ? 25 : 23) * s);
             text.setColor(focus ? white(a) : Color.argb((int) (205 * a), 235, 235, 245));
-            c.drawText(g.name, X(cx), Y(y + CH + 38), text);
+            Emo.text(c, g.name, X(cx), Y(y + CH + 38), text);
             c.restore();
         }
 
@@ -952,7 +954,7 @@ public class HubActivity extends Activity {
             rect.set(X(cx - tw / 2), Y(cy - 28), X(cx + tw / 2), Y(cy + 28));
             c.drawRoundRect(rect, 28 * s, 28 * s, paint);
             text.setColor(white(a));
-            c.drawText(toast, X(cx), Y(cy + 9), text);
+            Emo.text(c, toast, X(cx), Y(cy + 9), text);
         }
 
         /** 左侧菜单：胶囊项；当前页 = 白 12%，焦点 = 白底黑字 + 放大 + 阴影。 */
@@ -968,7 +970,7 @@ public class HubActivity extends Activity {
             text.setTextAlign(Paint.Align.LEFT);
             text.setTextSize(40 * s);
             text.setColor(white(head));
-            c.drawText("🎮 小游戏", X(38), Y(78), text);
+            Emo.text(c, "🎮 小游戏", X(38), Y(78), text);
             // 推荐和分类之间的分隔线
             paint.setColor(Color.argb((int) (115 * head), 84, 84, 88));
             float sy = 112 + MH + 12 + (hasFav() ? MH + 4 : 0);
@@ -993,7 +995,7 @@ public class HubActivity extends Activity {
                 text.setTextAlign(Paint.Align.LEFT);
                 text.setTextSize(25 * s);
                 text.setColor(focus ? Color.argb((int) (255 * head), 17, 17, 17) : cur ? alpha(TEXT, head) : sec(head));
-                c.drawText(m.name, X(MX + 20), Y(cy + 9), text);
+                Emo.text(c, m.name, X(MX + 20), Y(cy + 9), text);
                 // 右侧：数量 / 连上的手机数 / 年级小标签
                 String right = null;
                 if (m.grid()) right = String.valueOf(m.games.length);
@@ -1007,12 +1009,12 @@ public class HubActivity extends Activity {
                     c.drawRoundRect(rect, 15 * s, 15 * s, paint);
                     text.setTextAlign(Paint.Align.CENTER);
                     text.setColor(white(head));
-                    c.drawText(tag, X(rx - tw / 2), Y(cy + 7), text);
+                    Emo.text(c, tag, X(rx - tw / 2), Y(cy + 7), text);
                 } else if (right != null) {
                     text.setTextAlign(Paint.Align.RIGHT);
                     text.setTextSize(20 * s);
                     text.setColor(focus ? Color.argb((int) (115 * head), 0, 0, 0) : ter(head));
-                    c.drawText(right, X(MX + MW - 18), Y(cy + 7), text);
+                    Emo.text(c, right, X(MX + MW - 18), Y(cy + 7), text);
                 }
                 if (m.kind == SET && (Updater.state == Updater.READY || Updater.state == Updater.NO_INSTALLER)) {   // 新版本已下好：家长设置旁边一个小红点
                     float dx = grade >= 0 ? MX + MW - 16 - (measureTag() + 22) - 16 : MX + MW - 26;
@@ -1039,28 +1041,28 @@ public class HubActivity extends Activity {
             // 组名
             text.setTextSize(20 * s);
             text.setColor(ter(a));
-            c.drawText("孩子", X(GX + 22), Y(196 + dy), text);
+            Emo.text(c, "孩子", X(GX + 22), Y(196 + dy), text);
             drawGroup(c, 210 + dy, ROW_GRADE, 3, gw, a);
             dy += ROWH;   // 孩子这组多了“画面风格”一行，下面整体往下挪
             text.setTextAlign(Paint.Align.LEFT);
             text.setTextSize(19 * s);
             text.setColor(ter(a));
-            c.drawText("“为你推荐”只显示适合这个年级的游戏；分类里照常显示全部游戏。", X(GX + 22), Y(390 + dy), text);
-            c.drawText("宝宝模式：游戏更慢、命更多，不会一下就输。画面风格：手绘插画更精致，简笔卡通更简单。", X(GX + 22), Y(418 + dy), text);
+            Emo.text(c, "“为你推荐”只显示适合这个年级的游戏；分类里照常显示全部游戏。", X(GX + 22), Y(390 + dy), text);
+            Emo.text(c, "宝宝模式：游戏更慢、命更多，不会一下就输。画面风格：手绘插画更精致，简笔卡通更简单。", X(GX + 22), Y(418 + dy), text);
             text.setTextSize(20 * s);
-            c.drawText("时间", X(GX + 22), Y(486 + dy), text);
+            Emo.text(c, "时间", X(GX + 22), Y(486 + dy), text);
             drawGroup(c, 500 + dy, ROW_REST, 1, gw, a);
             text.setTextAlign(Paint.Align.LEFT);
             text.setTextSize(19 * s);
             text.setColor(ter(a));
-            c.drawText("连续玩到这个时间，游戏会暂停并提醒休息。", X(GX + 22), Y(608 + dy), text);
+            Emo.text(c, "连续玩到这个时间，游戏会暂停并提醒休息。", X(GX + 22), Y(608 + dy), text);
             text.setTextSize(20 * s);
-            c.drawText("软件", X(GX + 22), Y(676 + dy), text);
+            Emo.text(c, "软件", X(GX + 22), Y(676 + dy), text);
             drawGroup(c, 690 + dy, ROW_UPDATE, 1, gw, a);
             text.setTextAlign(Paint.Align.LEFT);
             text.setTextSize(19 * s);
             text.setColor(ter(a));
-            c.drawText("打开盒子时会自动检查新版本并在后台下载好；第一次安装要在系统页面里允许“小游戏”安装应用。", X(GX + 22), Y(798 + dy), text);
+            Emo.text(c, "打开盒子时会自动检查新版本并在后台下载好；第一次安装要在系统页面里允许“小游戏”安装应用。", X(GX + 22), Y(798 + dy), text);
         }
 
         private static final float ROWH = 72;
@@ -1093,7 +1095,7 @@ public class HubActivity extends Activity {
                 text.setTextAlign(Paint.Align.LEFT);
                 text.setTextSize(27 * s);
                 text.setColor(focus ? Color.argb((int) (255 * a), 17, 17, 17) : alpha(TEXT, a));
-                c.drawText(label, X(GX + 26), Y(cy + 10), text);
+                Emo.text(c, label, X(GX + 26), Y(cy + 10), text);
                 float pop = 1 + 0.18f * (float) Math.sin(setPop[r] * Math.PI);   // 改值时弹一下
                 if (r == ROW_BABY) {   // iOS 开关
                     float sw = 64, sh = 38, sx = GX + gw - 26 - sw, sy = cy - sh / 2;
@@ -1111,12 +1113,12 @@ public class HubActivity extends Activity {
                     float rx = GX + gw - 26;
                     text.setTextAlign(Paint.Align.RIGHT);
                     text.setColor(focus ? Color.argb((int) (90 * a), 0, 0, 0) : ter(a));
-                    c.drawText("›", X(rx), Y(cy + 10), text);
+                    Emo.text(c, "›", X(rx), Y(cy + 10), text);
                     float vx = rx - text.measureText("›") / s - 12;
                     c.save();
                     c.scale(pop, pop, X(vx - 40), Y(cy));
                     text.setColor(focus ? Color.argb((int) (140 * a), 0, 0, 0) : sec(a));
-                    c.drawText(v, X(vx), Y(cy + 10), text);
+                    Emo.text(c, v, X(vx), Y(cy + 10), text);
                     c.restore();
                 }
                 c.restore();
@@ -1153,12 +1155,12 @@ public class HubActivity extends Activity {
             String[] lines = {"1   手机连上和电视一样的 Wi-Fi", "2   按 OK 显示二维码，用手机浏览器扫一扫", "3   手机就变成手柄；双人游戏时第二台手机是 2P"};
             for (int i = 0; i < lines.length; i++) {
                 text.setColor(alpha(TEXT, a));
-                c.drawText(lines[i], X(GX + 30), Y(256 + i * 76 + dy), text);
+                Emo.text(c, lines[i], X(GX + 30), Y(256 + i * 76 + dy), text);
             }
             int n = PhonePad.clients();
             text.setTextSize(24 * s);
             text.setColor(n > 0 ? Color.argb((int) (255 * a), 48, 209, 88) : sec(a));
-            c.drawText(n > 0 ? "✅ 已连接 " + n + " 台手机" : "按 OK 显示二维码", X(GX + 22), Y(520 + dy), text);
+            Emo.text(c, n > 0 ? "✅ 已连接 " + n + " 台手机" : "按 OK 显示二维码", X(GX + 22), Y(520 + dy), text);
         }
 
         private final java.util.Calendar cal = java.util.Calendar.getInstance();
@@ -1181,17 +1183,17 @@ public class HubActivity extends Activity {
             text.setTextSize(42 * s);
             int a = (int) (240 * head);
             text.setColor(Color.argb(a, 255, 255, 255));
-            c.drawText(mm, right, y, text);
+            Emo.text(c, mm, right, y, text);
             float x = right - text.measureText(mm);
             text.setColor(Color.argb((int) (a * colon), 255, 255, 255));
-            c.drawText(":", x, y - 4 * s, text);
+            Emo.text(c, ":", x, y - 4 * s, text);
             x -= text.measureText(":") + 2 * s;
             text.setColor(Color.argb(a, 255, 255, 255));
-            c.drawText(hh, x, y, text);
+            Emo.text(c, hh, x, y, text);
             x -= text.measureText(hh) + 16 * s;
             text.setTextSize(21 * s);
             text.setColor(sec(head));
-            c.drawText(date, x, y - 2 * s, text);
+            Emo.text(c, date, x, y - 2 * s, text);
         }
 
         /** 手机手柄说明卡：左边二维码，右边三步说明和网址。 */
@@ -1224,37 +1226,37 @@ public class HubActivity extends Activity {
             } else {
                 text.setTextSize(34 * s);
                 text.setColor(Color.argb(al, 120, 120, 140));
-                c.drawText("电视还没连上 Wi-Fi", X(qx + qs / 2), Y(qy + qs / 2), text);
+                Emo.text(c, "电视还没连上 Wi-Fi", X(qx + qs / 2), Y(qy + qs / 2), text);
             }
 
             text.setTextAlign(Paint.Align.LEFT);
             text.setFakeBoldText(true);
             text.setTextSize(58 * s);
             text.setColor(Color.argb(al, 57, 73, 171));
-            c.drawText("📱 手机当手柄", X(760), Y(250), text);
+            Emo.text(c, "📱 手机当手柄", X(760), Y(250), text);
             text.setFakeBoldText(false);
             text.setTextSize(34 * s);
             text.setColor(Color.argb(al, 59, 42, 47));
-            c.drawText("1  手机连上和电视一样的 Wi-Fi", X(760), Y(340), text);
-            c.drawText("2  用手机浏览器扫左边的码", X(760), Y(395), text);
-            c.drawText("    或者直接输入网址：", X(760), Y(450), text);
+            Emo.text(c, "1  手机连上和电视一样的 Wi-Fi", X(760), Y(340), text);
+            Emo.text(c, "2  用手机浏览器扫左边的码", X(760), Y(395), text);
+            Emo.text(c, "    或者直接输入网址：", X(760), Y(450), text);
             text.setFakeBoldText(true);
             text.setTextSize(46 * s);
             text.setColor(Color.argb(al, 216, 67, 21));
-            c.drawText(url.length() > 0 ? url : "—", X(760), Y(520), text);
+            Emo.text(c, url.length() > 0 ? url : "—", X(760), Y(520), text);
             text.setFakeBoldText(false);
             text.setTextSize(34 * s);
             int n = PhonePad.clients();
             text.setColor(Color.argb(al, n > 0 ? 46 : 140, n > 0 ? 125 : 140, n > 0 ? 50 : 150));
             StringBuilder who = new StringBuilder();
             for (int pn : PhonePad.players()) { if (who.length() > 0) who.append("、"); who.append(pn).append("P"); }
-            c.drawText(n > 0 ? "✅ 已连接：" + who + "（1P 当遥控器，2P 当手柄）" : "等手机连上……", X(760), Y(600), text);
+            Emo.text(c, n > 0 ? "✅ 已连接：" + who + "（1P 当遥控器，2P 当手柄）" : "等手机连上……", X(760), Y(600), text);
             text.setTextSize(26 * s);
             text.setColor(Color.argb((int) (170 * t), 59, 42, 47));
-            c.drawText("双人游戏：第二台手机就是 2P", X(760), Y(650), text);
+            Emo.text(c, "双人游戏：第二台手机就是 2P", X(760), Y(650), text);
             text.setTextSize(26 * s);
             text.setColor(Color.argb((int) (160 * t), 59, 42, 47));
-            c.drawText("按任意键关闭", X(760), Y(715), text);
+            Emo.text(c, "按任意键关闭", X(760), Y(715), text);
             c.restore();
         }
     }

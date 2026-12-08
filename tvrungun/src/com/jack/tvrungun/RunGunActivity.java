@@ -1833,7 +1833,7 @@ public class RunGunActivity extends Activity {
                     c.drawCircle(-12, -18, 8, paint);
                     text.setColor(Color.WHITE);
                     text.setTextSize(34);
-                    c.drawText(e.item == 0 ? "❤" : WEAPON_BADGE[e.item], 0, 12, text);
+                    Emo.text(c, e.item == 0 ? "❤" : WEAPON_BADGE[e.item], 0, 12, text);
                     break;
                 }
             }
@@ -1866,7 +1866,7 @@ public class RunGunActivity extends Activity {
                 c.drawCircle(-10, -12, 6, paint);
                 text.setColor(Color.WHITE);
                 text.setTextSize(30);
-                c.drawText(WEAPON_BADGE[i.kind], 0, 11, text);
+                Emo.text(c, WEAPON_BADGE[i.kind], 0, 11, text);
             }
             c.restore();
         }
@@ -1890,7 +1890,7 @@ public class RunGunActivity extends Activity {
                         text.setTextSize(36 * s);
                         text.setColor(Color.rgb(255, 213, 79));
                         c.save(); c.rotate(sh.age * 600, x, y);
-                        c.drawText("★", x, y + 12 * s, text);
+                        Emo.text(c, "★", x, y + 12 * s, text);
                         c.restore();
                         break;
                     default: {
@@ -1955,7 +1955,7 @@ public class RunGunActivity extends Activity {
                     case 1:
                         text.setTextSize(b.size * s);
                         text.setColor(col);
-                        c.drawText("★", x, y + b.size * 0.35f * s, text);
+                        Emo.text(c, "★", x, y + b.size * 0.35f * s, text);
                         break;
                     case 2: {   // 小螺丝：六角形
                         c.save(); c.translate(x, y); c.rotate(b.rot); c.scale(s, s);
@@ -1996,9 +1996,9 @@ public class RunGunActivity extends Activity {
                 c.save();
                 c.scale(k, k, WX(p.x), Y(y));
                 text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, WX(p.x) + 3 * s, Y(y) + 3 * s, text);
+                Emo.text(c, p.s, WX(p.x) + 3 * s, Y(y) + 3 * s, text);
                 text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, WX(p.x), Y(y), text);
+                Emo.text(c, p.s, WX(p.x), Y(y), text);
                 c.restore();
             }
         }
@@ -2177,7 +2177,7 @@ public class RunGunActivity extends Activity {
                 float k = easeOutBack(Math.min(1, b.t / 0.3f));
                 text.setTextSize(80 * k);
                 text.setColor(Color.rgb(255, 82, 82));
-                c.drawText("!", 0, -r * 1.2f - 30, text);
+                Emo.text(c, "!", 0, -r * 1.2f - 30, text);
             }
             c.restore();
         }

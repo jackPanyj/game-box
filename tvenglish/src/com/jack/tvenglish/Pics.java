@@ -320,7 +320,7 @@ final class Pics {
     static void text(Canvas c, String s, float x, float y, float size, int col) {
         TX.setTextSize(size);
         TX.setColor(col);
-        c.drawText(s, x, y, TX);
+        Emo.text(c, s, x, y, TX);
     }
 
     // =====================================================================

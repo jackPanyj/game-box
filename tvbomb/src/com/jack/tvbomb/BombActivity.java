@@ -803,7 +803,7 @@ public class BombActivity extends Activity {
                 float a = 0.5f + 0.5f * (float) Math.sin(time * 5);
                 text.setTextSize(30 * s);
                 text.setColor(Color.argb((int) (255 * a), 255, 255, 255));
-                c.drawText("✦", X(MX + (doorX + 0.8f) * T), Y(MY + (doorY + 0.3f) * T), text);
+                Emo.text(c, "✦", X(MX + (doorX + 0.8f) * T), Y(MY + (doorY + 0.3f) * T), text);
             }
             for (Item it : items) drawItem(c, it);
             for (Bomb b : bombs) drawBomb(c, b);
@@ -927,7 +927,7 @@ public class BombActivity extends Activity {
             c.drawRoundRect(rect, 6 * s, 6 * s, paint);
             text.setTextSize(34 * s);
             text.setColor(Color.WHITE);
-            c.drawText(ITEM_EMOJI[it.kind], X(cx), Y(cy) + 12 * s, text);
+            Emo.text(c, ITEM_EMOJI[it.kind], X(cx), Y(cy) + 12 * s, text);
             c.restore();
         }
 

@@ -631,7 +631,7 @@ public class LudoActivity extends Activity {
             paint.setColor(Color.WHITE);
             text.setTextSize(30 * s);
             text.setColor(Color.WHITE);
-            c.drawText("★", X(vx(7.5f)), Y(vy(7.5f) + 11), text);
+            Emo.text(c, "★", X(vx(7.5f)), Y(vy(7.5f) + 11), text);
             // 飞行航线：第 16 格到第 28 格的虚线弧
             for (int p = 0; p < 4; p++) {
                 if (state != TITLE && !g.active[p]) continue;
@@ -794,7 +794,7 @@ public class LudoActivity extends Activity {
                         if (baby && human(cp) && movableCount > 1) {
                             text.setTextSize(30 * s);
                             text.setColor(Color.rgb(255, 235, 59));
-                            c.drawText("★", X(x), Y(y - 34 - lift), text);
+                            Emo.text(c, "★", X(x), Y(y - 34 - lift), text);
                         }
                     } else if (can) {
                         paint.setColor(Color.argb((int) (70 + 40 * Math.sin(time * 5 + k)), 255, 255, 255));

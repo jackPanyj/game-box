@@ -1224,7 +1224,7 @@ public class RacerActivity extends Activity {
                 c.rotate(-rot);
                 text.setTextSize(36 * k);
                 text.setColor(Color.WHITE);
-                c.drawText("?", 0, 13 * k, text);
+                Emo.text(c, "?", 0, 13 * k, text);
                 c.restore();
             }
             // 车
@@ -1235,7 +1235,7 @@ public class RacerActivity extends Activity {
                 if (b.star) {
                     text.setTextSize(b.size * 3);
                     text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", b.x, b.y + b.size, text);
+                    Emo.text(c, "★", b.x, b.y + b.size, text);
                 } else {
                     paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
                     c.drawCircle(b.x, b.y, b.size * (0.4f + 0.6f * b.life / b.max), paint);
@@ -1252,9 +1252,9 @@ public class RacerActivity extends Activity {
                 c.scale(k, k);
                 text.setTextSize(p.size);
                 text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, 3, 3, text);
+                Emo.text(c, p.s, 3, 3, text);
                 text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, 0, 0, text);
+                Emo.text(c, p.s, 0, 0, text);
                 c.restore();
             }
         }
@@ -1445,7 +1445,7 @@ public class RacerActivity extends Activity {
             } else if (item == STAR) {
                 text.setTextSize(70);
                 text.setColor(Color.rgb(255, 235, 59));
-                c.drawText("★", 0, 24, text);
+                Emo.text(c, "★", 0, 24, text);
             } else {
                 paint.setColor(Color.rgb(255, 160, 0));
                 c.drawCircle(0, 6, 28, paint);

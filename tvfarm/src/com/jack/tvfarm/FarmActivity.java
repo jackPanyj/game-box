@@ -999,7 +999,7 @@ public class FarmActivity extends Activity {
                     float dx = (float) Math.sin(time * 0.6f) * 40;
                     text.setTextSize(44); text.setColor(Color.WHITE);
                     c.save(); c.translate(dx, 0); if (Math.cos(time * 0.6f) < 0) c.scale(-1, 1);
-                    c.drawText("🦆", 0, 10, text);
+                    Emo.text(c, "🦆", 0, 10, text);
                     c.restore();
                     break;
                 }
@@ -1040,7 +1040,7 @@ public class FarmActivity extends Activity {
                 drawCoin(c, cx - 30 + poke, cy + 36, 15);
                 text.setTextAlign(Paint.Align.LEFT);
                 text.setTextSize(32 * s); text.setColor(coins >= plotPrice() ? Color.WHITE : Color.argb(170, 255, 255, 255));
-                c.drawText(String.valueOf(plotPrice()), X(cx - 10 + poke), Y(cy + 47), text);
+                Emo.text(c, String.valueOf(plotPrice()), X(cx - 10 + poke), Y(cy + 47), text);
                 text.setTextAlign(Paint.Align.CENTER);
                 return;
             }
@@ -1087,8 +1087,8 @@ public class FarmActivity extends Activity {
                 } else {   // 熟了：闪闪
                     float tw = (float) Math.abs(Math.sin(time * 3 + i));
                     text.setTextSize(30 * s); text.setColor(Color.argb((int) (255 * tw), 255, 255, 255));
-                    c.drawText("✦", X(cx + 50), Y(cy - 44), text);
-                    c.drawText("✦", X(cx - 52), Y(cy - 10), text);
+                    Emo.text(c, "✦", X(cx + 50), Y(cy - 44), text);
+                    Emo.text(c, "✦", X(cx - 52), Y(cy - 10), text);
                 }
             }
             c.restore();
@@ -1402,7 +1402,7 @@ public class FarmActivity extends Activity {
         private void emoji(Canvas c, String e, float x, float y, float size, int a) {
             text.setTextSize(size * s);
             text.setColor(Color.argb(a, 255, 255, 255));
-            c.drawText(e, X(x), Y(y) + size * 0.36f * s, text);
+            Emo.text(c, e, X(x), Y(y) + size * 0.36f * s, text);
         }
 
         private void drawHud(Canvas c) {
@@ -1422,7 +1422,7 @@ public class FarmActivity extends Activity {
                 emoji(c, ICON[i], invX(i) - 22, cy, 36, n > 0 ? 255 : 90);
                 text.setTextAlign(Paint.Align.LEFT);
                 text.setTextSize(30 * s); text.setColor(n > 0 ? Color.WHITE : Color.argb(110, 255, 255, 255));
-                c.drawText(String.valueOf(Math.min(99, n)), X(invX(i) + 2), Y(cy + 11), text);
+                Emo.text(c, String.valueOf(Math.min(99, n)), X(invX(i) + 2), Y(cy + 11), text);
                 c.restore();
             }
             // 交了几张订单
@@ -1465,7 +1465,7 @@ public class FarmActivity extends Activity {
                         } else {
                             emoji(c, "🔒", x, 440, 56, 220);
                             text.setTextSize(30 * s); text.setColor(Color.rgb(120, 120, 120));
-                            c.drawText("★" + SEED_UNLOCK[i], X(x), Y(530), text);
+                            Emo.text(c, "★" + SEED_UNLOCK[i], X(x), Y(530), text);
                         }
                     }
                     break;
@@ -1491,13 +1491,13 @@ public class FarmActivity extends Activity {
                             text.setTextAlign(Paint.Align.LEFT);
                             text.setTextSize(40 * s);
                             text.setColor(have >= o.need[j] ? Color.rgb(56, 142, 60) : Color.rgb(120, 110, 100));
-                            c.drawText(have + "/" + o.need[j], X(x - 30), Y(yy + 14), text);
+                            Emo.text(c, have + "/" + o.need[j], X(x - 30), Y(yy + 14), text);
                             text.setTextAlign(Paint.Align.CENTER);
                         }
                         drawCoin(c, x - 40, 580, 20);
                         text.setTextAlign(Paint.Align.LEFT);
                         text.setTextSize(38 * s); text.setColor(Color.rgb(255, 143, 0));
-                        c.drawText(String.valueOf(o.reward), X(x - 12), Y(593), text);
+                        Emo.text(c, String.valueOf(o.reward), X(x - 12), Y(593), text);
                         text.setTextAlign(Paint.Align.CENTER);
                         if (can) emoji(c, "✅", x + 110, 350, 44, 255);
                         c.restore();
@@ -1517,7 +1517,7 @@ public class FarmActivity extends Activity {
                         if (max) emoji(c, "✅", x, 410, 40, 255);
                         else priceTag(c, x, 410, animalPrice(i), afford);
                         text.setTextSize(26 * s); text.setColor(Color.rgb(140, 120, 100));
-                        c.drawText(count(i) + "/" + animalMax(i), X(x + 62), Y(300), text);
+                        Emo.text(c, count(i) + "/" + animalMax(i), X(x + 62), Y(300), text);
                     }
                     for (int i = 0; i < 6; i++) {
                         float x = W / 2 + (i - 2.5f) * 165;
@@ -1542,7 +1542,7 @@ public class FarmActivity extends Activity {
                         tile(c, x + (i == pcol ? shake : 0), 470, i == pcol, n <= 0);
                         emoji(c, ICON[i], x, 430, 64, n > 0 ? 255 : 90);
                         text.setTextSize(34 * s); text.setColor(n > 0 ? Color.rgb(93, 64, 55) : Color.rgb(170, 170, 170));
-                        c.drawText("×" + n, X(x), Y(492), text);
+                        Emo.text(c, "×" + n, X(x), Y(492), text);
                         priceTag(c, x, 530, SELL[i], n > 0);
                         c.restore();
                     }
@@ -1567,7 +1567,7 @@ public class FarmActivity extends Activity {
             drawCoin(c, x - 26, y - 10, 15);
             text.setTextAlign(Paint.Align.LEFT);
             text.setTextSize(32 * s); text.setColor(afford ? Color.rgb(255, 143, 0) : Color.rgb(176, 176, 176));
-            c.drawText(String.valueOf(price), X(x - 6), Y(y + 1), text);
+            Emo.text(c, String.valueOf(price), X(x - 6), Y(y + 1), text);
             text.setTextAlign(Paint.Align.CENTER);
         }
 
@@ -1588,7 +1588,7 @@ public class FarmActivity extends Activity {
             paint.setColor(Color.WHITE); c.drawCircle(X(W / 2), Y(420), 130 * s, paint);
             emoji(c, ICON[newSeed], W / 2, 420, 140, 255);
             text.setTextSize(58 * s); text.setColor(Color.rgb(255, 213, 79));
-            c.drawText("新种子！", X(W / 2), Y(620), text);
+            Emo.text(c, "新种子！", X(W / 2), Y(620), text);
             c.restore();
         }
 

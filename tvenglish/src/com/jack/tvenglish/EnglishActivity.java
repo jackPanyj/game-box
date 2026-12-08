@@ -482,7 +482,7 @@ public class EnglishActivity extends Activity {
             tp.setTextSize(size * s);
             tp.setTextAlign(Paint.Align.CENTER);
             tp.setColor(Color.BLACK);
-            c.drawText(e, ui.X(x), ui.Y(y + size * 0.35f), tp);
+            Emo.text(c, e, ui.X(x), ui.Y(y + size * 0.35f), tp);
         }
 
         private String[] hints(String a) {

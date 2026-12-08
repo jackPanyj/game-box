@@ -609,7 +609,7 @@ public class DressUpActivity extends Activity {
             for (int i = 0; i < NCAT; i++) {
                 boolean on = i == cat;
                 text.setTextSize((on ? 46 : 38) * s * e);
-                c.drawText(CAT_ICONS[i], X(85 - (1 - e) * 80), Y(tabY(i) + (on ? 16 : 13)), text);
+                Emo.text(c, CAT_ICONS[i], X(85 - (1 - e) * 80), Y(tabY(i) + (on ? 16 : 13)), text);
             }
             // 选中分类的名字（小字）
             text.setTextAlign(Paint.Align.LEFT);
@@ -619,7 +619,7 @@ public class DressUpActivity extends Activity {
             rect.set(X(152), Y(hy - 24), X(152) + lw, Y(hy + 24));
             c.drawRoundRect(rect, 24 * s, 24 * s, paint);
             text.setColor(Color.WHITE);
-            c.drawText(CAT_NAMES[cat], X(152) + 15 * s, Y(hy + 11), text);
+            Emo.text(c, CAT_NAMES[cat], X(152) + 15 * s, Y(hy + 11), text);
             text.setTextAlign(Paint.Align.CENTER);
         }
 
@@ -707,7 +707,7 @@ public class DressUpActivity extends Activity {
                 String[] icons = {"📷", "📒", "🎲"};
                 text.setTextSize(size * 0.55f);
                 text.setColor(Color.argb(alpha, 0, 0, 0));
-                c.drawText(icons[i], 0, size * 0.19f, text);
+                Emo.text(c, icons[i], 0, size * 0.19f, text);
                 return;
             }
             if (ct == BG) {
@@ -1781,7 +1781,7 @@ public class DressUpActivity extends Activity {
             text.setTextAlign(Paint.Align.LEFT);
             text.setTextSize(60 * s);
             text.setColor(Color.argb((int) (255 * head), 173, 20, 87));
-            c.drawText("📒 相册", X(80), Y(95 - 30 * (1 - head)), text);
+            Emo.text(c, "📒 相册", X(80), Y(95 - 30 * (1 - head)), text);
             text.setTextAlign(Paint.Align.CENTER);
             int n = album.size();
             if (n == 0) {
@@ -1789,10 +1789,10 @@ public class DressUpActivity extends Activity {
                 c.save();
                 c.scale(k, k, X(W / 2), Y(450));
                 text.setTextSize(150 * s);
-                c.drawText("📷", X(W / 2), Y(470), text);
+                Emo.text(c, "📷", X(W / 2), Y(470), text);
                 text.setTextSize(40 * s);
                 text.setColor(ACCENT);
-                c.drawText("还没有照片，去拍一张吧！", X(W / 2), Y(580), text);
+                Emo.text(c, "还没有照片，去拍一张吧！", X(W / 2), Y(580), text);
                 c.restore();
                 return;
             }
@@ -1822,8 +1822,8 @@ public class DressUpActivity extends Activity {
             drawPolaroid(c, album.get(albumSel), x, 420, k, viewDir * 6 * (1 - e), false);
             text.setTextSize(56 * s);
             text.setColor(Color.argb((int) (220 * e), 255, 255, 255));
-            if (albumSel > 0) c.drawText("◀", X(x - 330), Y(440), text);
-            if (albumSel < album.size() - 1) c.drawText("▶", X(x + 330), Y(440), text);
+            if (albumSel > 0) Emo.text(c, "◀", X(x - 330), Y(440), text);
+            if (albumSel < album.size() - 1) Emo.text(c, "▶", X(x + 330), Y(440), text);
             // OK 再穿上
             float bk = 1 + 0.04f * (float) Math.sin(time * 4);
             c.save();
@@ -1833,7 +1833,7 @@ public class DressUpActivity extends Activity {
             c.drawRoundRect(rect, 35 * s, 35 * s, paint);
             text.setTextSize(34 * s);
             text.setColor(Color.argb((int) (255 * e), 255, 255, 255));
-            c.drawText("OK 👗 穿上", X(W / 2), Y(858), text);
+            Emo.text(c, "OK 👗 穿上", X(W / 2), Y(858), text);
             c.restore();
         }
 

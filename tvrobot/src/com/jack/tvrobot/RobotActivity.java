@@ -849,7 +849,7 @@ public class RobotActivity extends Activity {
                 rect.set(bx - tw / 2, by - 36 * s, bx + tw / 2, by + 26 * s);
                 c.drawRoundRect(rect, 28 * s, 28 * s, paint);
                 text.setColor(Color.rgb(38, 50, 89));
-                c.drawText(msg, bx, by + 6 * s, text);
+                Emo.text(c, msg, bx, by + 6 * s, text);
                 c.restore();
             }
         }
@@ -888,7 +888,7 @@ public class RobotActivity extends Activity {
             text.setTextSize(32 * s);
             text.setColor(ln == line && mode == EDIT ? Color.rgb(255, 241, 118) : Color.argb(200, 255, 255, 255));
             float ly = ln == 0 ? mainTop() - 14 : funcTop() + 32;
-            c.drawText(ln == 0 ? "▶ 主程序" : "★ 函数", X(PX + 20), Y(ly), text);
+            Emo.text(c, ln == 0 ? "▶ 主程序" : "★ 函数", X(PX + 20), Y(ly), text);
             text.setTextAlign(Paint.Align.CENTER);
             RobotLogic.Step cur = (mode == RUN || mode == FAIL) && stepIdx >= 0 && stepIdx < steps.size() ? steps.get(stepIdx) : null;
             for (int i = 0; i < slots; i++) {
@@ -939,7 +939,7 @@ public class RobotActivity extends Activity {
             c.drawRoundRect(rect, 22 * s, 22 * s, paint);
             paint.setStyle(Paint.Style.FILL);
             text.setColor(Color.WHITE);
-            c.drawText(str, x, y + 10 * s, text);
+            Emo.text(c, str, x, y + 10 * s, text);
             c.restore();
         }
 
@@ -1035,7 +1035,7 @@ public class RobotActivity extends Activity {
                 case RobotLogic.FUNC:
                     text.setColor(white);
                     text.setTextSize(z * 1.1f);
-                    c.drawText("★", cx, cy + z * 0.38f, text);
+                    Emo.text(c, "★", cx, cy + z * 0.38f, text);
                     break;
                 case P_RUN:
                     path.moveTo(cx - a * 0.6f, cy - a * 0.8f); path.lineTo(cx + a * 0.85f, cy); path.lineTo(cx - a * 0.6f, cy + a * 0.8f); path.close();
@@ -1050,7 +1050,7 @@ public class RobotActivity extends Activity {
                     c.drawPath(path, paint);
                     text.setColor(white);
                     text.setTextSize(z * 0.48f);
-                    c.drawText("×N", cx + a * 0.05f, cy + z * 0.17f, text);
+                    Emo.text(c, "×N", cx + a * 0.05f, cy + z * 0.17f, text);
                     break;
                 case P_DEL:
                     path.moveTo(cx - a * 0.95f, cy); path.lineTo(cx - a * 0.4f, cy - a * 0.65f); path.lineTo(cx + a * 0.9f, cy - a * 0.65f);
@@ -1100,7 +1100,7 @@ public class RobotActivity extends Activity {
                 String lb = it <= 5 ? OP_NAME[it] : it == P_RUN ? "运行" : it == P_LOOP ? "重复" : it == P_DEL ? "删除" : "提示";
                 text.setTextSize(24 * s);
                 text.setColor(i == palSel && edit ? Color.rgb(255, 241, 118) : Color.argb(210, 255, 255, 255));
-                c.drawText(lb, X(palItemX(i)), Y(PAL_Y + 86), text);
+                Emo.text(c, lb, X(palItemX(i)), Y(PAL_Y + 86), text);
             }
             // 提示：一只小手在按钮上点一点，再飞一块半透明积木到要放的位置
             if (hintT < 3f && hintPal >= 0 && edit) {
@@ -1157,7 +1157,7 @@ public class RobotActivity extends Activity {
                 if (b.star) {
                     text.setTextSize(z * 0.3f);
                     text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", MX(b.x), MY(b.y) + z * 0.1f, text);
+                    Emo.text(c, "★", MX(b.x), MY(b.y) + z * 0.1f, text);
                 } else {
                     paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
                     c.drawCircle(MX(b.x), MY(b.y), b.size * z, paint);
@@ -1175,7 +1175,7 @@ public class RobotActivity extends Activity {
 
         private void drawEmoji(Canvas c, String e, float x, float y, float size) {
             emoji.setTextSize(size);
-            c.drawText(e, x, y + size * 0.36f, emoji);
+            Emo.text(c, e, x, y + size * 0.36f, emoji);
         }
 
         // ---- 卡片
@@ -1245,10 +1245,10 @@ public class RobotActivity extends Activity {
                 if (open) {
                     text.setColor(sel ? Color.WHITE : Ui.INK);
                     text.setTextSize(th * 0.42f);
-                    c.drawText(String.valueOf(i + 1), tx + tw / 2, ty + th * (st > 0 ? 0.5f : 0.64f), text);
+                    Emo.text(c, String.valueOf(i + 1), tx + tw / 2, ty + th * (st > 0 ? 0.5f : 0.64f), text);
                     if (st > 0) {
                         emoji.setTextSize(th * 0.2f);
-                        c.drawText(starStr(st), tx + tw / 2, ty + th * 0.86f, emoji);
+                        Emo.text(c, starStr(st), tx + tw / 2, ty + th * 0.86f, emoji);
                     }
                 } else drawEmoji(c, "🔒", tx + tw / 2, ty + th / 2, th * 0.38f);
             }

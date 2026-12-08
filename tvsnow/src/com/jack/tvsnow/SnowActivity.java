@@ -1156,7 +1156,7 @@ public class SnowActivity extends Activity {
                 if (b.star) {
                     text.setTextSize(b.size * 4 * s);
                     text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", X(b.x), Y(b.y) + b.size * 1.4f * s, text);
+                    Emo.text(c, "★", X(b.x), Y(b.y) + b.size * 1.4f * s, text);
                 } else {
                     paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
                     c.drawCircle(X(b.x), Y(b.y), b.size * s, paint);
@@ -1171,9 +1171,9 @@ public class SnowActivity extends Activity {
                 c.save();
                 c.scale(k, k, X(p.x), Y(y));
                 text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
+                Emo.text(c, p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
                 text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
+                Emo.text(c, p.s, X(p.x), Y(y), text);
                 c.restore();
             }
             drawHud(c, w, h);
@@ -1352,7 +1352,7 @@ public class SnowActivity extends Activity {
             if (two) {   // 两个人一起玩时头顶标 1P / 2P
                 text.setTextSize(24 * s);
                 text.setColor(h.id == 0 ? Color.rgb(129, 212, 250) : Color.rgb(255, 204, 128));
-                c.drawText((h.id + 1) + "P", X(h.x), Y(h.y - 98), text);
+                Emo.text(c, (h.id + 1) + "P", X(h.x), Y(h.y - 98), text);
             }
         }
 

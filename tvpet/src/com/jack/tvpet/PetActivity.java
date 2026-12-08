@@ -1501,7 +1501,7 @@ public class PetActivity extends Activity {
                 paint.setColor(Color.argb(200, 255, 255, 255));
                 rect.set(X(PX - 70), Y(PY + 72), X(PX + 70), Y(PY + 148)); c.drawRoundRect(rect, 38 * s, 38 * s, paint);
                 text.setTextSize(44 * s); text.setColor(Color.rgb(102, 187, 116));
-                c.drawText("OK", X(PX), Y(PY + 126), text);
+                Emo.text(c, "OK", X(PX), Y(PY + 126), text);
                 c.restore();
                 emoji(c, "👆", PX + 120, PY + 90 - 20 * b, 60, 255);
             }
@@ -1581,12 +1581,12 @@ public class PetActivity extends Activity {
             ui.panel(c, W / 2 - 300, 250, W / 2 + 300, 520, 40, Color.WHITE);
             emoji(c, icon, W / 2 - 110, 340, 100, 255);
             text.setTextSize(90 * s); text.setColor(Color.rgb(255, 152, 0));
-            c.drawText("× " + n, X(W / 2 + 70), Y(372), text);
+            Emo.text(c, "× " + n, X(W / 2 + 70), Y(372), text);
             int st = Math.max(1, (icon.equals("⚾") ? (n + 1) / 2 : n));
             for (int i = 0; i < st; i++) {
                 float k = easeOutBack(Math.max(0, Math.min(1, (t - 0.3f - i * 0.12f) / 0.3f)));
                 text.setTextSize(56 * s * k); text.setColor(Color.rgb(255, 193, 7));
-                c.drawText("★", X(W / 2 + (i - (st - 1) / 2f) * 66), Y(480), text);
+                Emo.text(c, "★", X(W / 2 + (i - (st - 1) / 2f) * 66), Y(480), text);
             }
             c.restore();
             okHint(c, W / 2, 600, t);
@@ -1621,7 +1621,7 @@ public class PetActivity extends Activity {
             if (peekPhase == P_CHOOSE) {   // 选择箭头
                 float b = (float) Math.abs(Math.sin(time * 4)) * 18;
                 text.setTextSize(70 * s); text.setColor(Color.rgb(255, 255, 255));
-                c.drawText("▼", X(peekCursorX), Y(floorY - 230 - b), text);
+                Emo.text(c, "▼", X(peekCursorX), Y(floorY - 230 - b), text);
                 paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(8 * s);
                 paint.setColor(Color.argb((int) (160 + 80 * Math.sin(time * 6)), 255, 235, 59));
                 rect.set(X(peekCursorX - 140), Y(floorY - 190), X(peekCursorX + 140), Y(floorY + 14));
@@ -1714,7 +1714,7 @@ public class PetActivity extends Activity {
             for (int i = 0; i < 12; i++) {
                 float tw = 0.5f + 0.5f * (float) Math.sin(time * 2 + i * 1.3f);
                 text.setColor(Color.argb((int) (220 * darkT * tw), 255, 249, 196));
-                c.drawText("★", X(80 + (i * 397) % 1440), Y(80 + (i * 211) % 380), text);
+                Emo.text(c, "★", X(80 + (i * 397) % 1440), Y(80 + (i * 211) % 380), text);
             }
             if (sleepPhase == 1) okHint(c, W - 160, 820, 1);
         }
@@ -1741,7 +1741,7 @@ public class PetActivity extends Activity {
                     case B_STAR: case B_HEART: case B_NOTE:
                         text.setTextSize((b.type == B_STAR ? 34 : 40) * s);
                         text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                        c.drawText(b.type == B_STAR ? "★" : b.type == B_HEART ? "♥" : "♪", X(b.x), Y(b.y) + 12 * s, text);
+                        Emo.text(c, b.type == B_STAR ? "★" : b.type == B_HEART ? "♥" : "♪", X(b.x), Y(b.y) + 12 * s, text);
                         break;
                     case B_DROP:
                         paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
@@ -1764,9 +1764,9 @@ public class PetActivity extends Activity {
                 c.save();
                 c.scale(k, k, X(p.x), Y(y));
                 text.setColor(Color.argb((int) (a * 0.4f), 0, 0, 0));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
+                Emo.text(c, p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
                 text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
+                Emo.text(c, p.s, X(p.x), Y(y), text);
                 c.restore();
             }
         }
@@ -1774,7 +1774,7 @@ public class PetActivity extends Activity {
         private void emoji(Canvas c, String e, float x, float y, float size, int a) {
             text.setTextSize(size * s);
             text.setColor(Color.argb(a, 255, 255, 255));
-            c.drawText(e, X(x), Y(y) + size * 0.36f * s, text);
+            Emo.text(c, e, X(x), Y(y) + size * 0.36f * s, text);
         }
 
         private static int lerpColor(int a, int b, float t) {
@@ -1840,7 +1840,7 @@ public class PetActivity extends Activity {
                 }
                 if (icons != null) {
                     text.setTextSize(70 * s); text.setColor(Color.WHITE);
-                    c.drawText(icons[i], 0, 25 * s, text);
+                    Emo.text(c, icons[i], 0, 25 * s, text);
                     if (mode == M_FEED) {   // 吃饱了就淡一点
                         if (need[FOOD] > 0.93f) { paint.setColor(Color.argb(110, 255, 255, 255)); c.drawCircle(0, 0, 64 * s, paint); }
                     }
@@ -1852,9 +1852,9 @@ public class PetActivity extends Activity {
                     paint.setStyle(Paint.Style.FILL);
                 } else if (locked) {
                     text.setTextSize(44 * s); text.setColor(Color.WHITE);
-                    c.drawText("🔒", 0, -2 * s, text);
+                    Emo.text(c, "🔒", 0, -2 * s, text);
                     text.setTextSize(28 * s); text.setColor(Color.rgb(97, 97, 97));
-                    c.drawText("★" + UNLOCK_AT[dressRow == 0 ? (i - 1) * 2 : i * 2 + 1], 0, 40 * s, text);
+                    Emo.text(c, "★" + UNLOCK_AT[dressRow == 0 ? (i - 1) * 2 : i * 2 + 1], 0, 40 * s, text);
                 } else {
                     c.save();
                     if (dressRow == 0) { c.translate(0, 26 * s); c.scale(s * 0.5f, s * 0.5f); hatOutlined(c, i - 1); }

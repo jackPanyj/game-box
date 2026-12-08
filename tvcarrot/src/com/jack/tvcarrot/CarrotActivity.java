@@ -711,7 +711,7 @@ public class CarrotActivity extends Activity {
                 c.drawArc(rect, -90, 360 * ring, false, stroke);
                 text.setTextSize(58 * pop * s);
                 text.setColor(Color.BLACK);
-                c.drawText("✋", X(hx), Y(hy + 20 * pop), text);
+                Emo.text(c, "✋", X(hx), Y(hy + 20 * pop), text);
                 ui.label(c, "停一下", hx, hy - 66 * pop, 36 * pop, 0xFFE53935, Color.WHITE, Paint.Align.CENTER);
             }
         }

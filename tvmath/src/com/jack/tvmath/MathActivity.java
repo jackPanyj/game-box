@@ -653,9 +653,9 @@ public class MathActivity extends Activity {
                 for (int i = 0; i < 4; i++) {
                     String t = i < 3 ? tok(i) : "=";
                     text.setColor(Color.argb(alpha, 0, 0, 0));
-                    c.drawText(t, X(x) + 4 * s, Y(EXPR_Y + 38) + 4 * s, text);
+                    Emo.text(c, t, X(x) + 4 * s, Y(EXPR_Y + 38) + 4 * s, text);
                     text.setColor(i == 1 || i == 3 ? Color.argb(alpha, 255, 213, 79) : Color.argb(alpha, 255, 255, 255));
-                    c.drawText(t, X(x), Y(EXPR_Y + 38), text);
+                    Emo.text(c, t, X(x), Y(EXPR_Y + 38), text);
                     x += text.measureText(t) / s + gap;
                 }
             }
@@ -696,7 +696,7 @@ public class MathActivity extends Activity {
             c.drawRoundRect(rect, 30 * s, 30 * s, paint);
             text.setColor(fg);
             text.setTextSize((str.length() >= 3 ? 84 : 100) * s);
-            c.drawText(str, 0, 36 * s, text);
+            Emo.text(c, str, 0, 36 * s, text);
             c.restore();
         }
 
@@ -710,7 +710,7 @@ public class MathActivity extends Activity {
                     drawFruits(c, start + wa / 2, cy, qa, 0, alpha);
                     text.setTextSize(90 * s);
                     text.setColor(Color.argb(alpha, 255, 213, 79));
-                    c.drawText("+", X(start + wa + gap / 2), Y(cy + 32), text);
+                    Emo.text(c, "+", X(start + wa + gap / 2), Y(cy + 32), text);
                     drawFruits(c, start + wa + gap + wb / 2, cy, qb, qa, alpha);
                 }
                 return;
@@ -722,7 +722,7 @@ public class MathActivity extends Activity {
                     drawFrames(c, EXPR_X - off, cy, qa, 0, DOT_A, 0, alpha);
                     text.setTextSize(80 * s);
                     text.setColor(Color.argb(alpha, 255, 213, 79));
-                    c.drawText("+", X(EXPR_X), Y(cy + 28), text);
+                    Emo.text(c, "+", X(EXPR_X), Y(cy + 28), text);
                     drawFrames(c, EXPR_X + off, cy, qb, 0, DOT_B, qa, alpha);
                     break;
                 }
@@ -744,7 +744,7 @@ public class MathActivity extends Activity {
                 c.save();
                 c.scale(k, k, X(x), Y(cy));
                 text.setColor(Color.argb(alpha, 255, 255, 255));
-                c.drawText(fruit, X(x), Y(cy + 30 - hop), text);
+                Emo.text(c, fruit, X(x), Y(cy + 30 - hop), text);
                 c.restore();
             }
         }
@@ -861,7 +861,7 @@ public class MathActivity extends Activity {
                 String str = String.valueOf(opts[i]);
                 text.setTextSize((str.length() >= 3 ? 64 : 82) * s);
                 text.setColor(Color.argb(al, 255, 255, 255));
-                c.drawText(str, 0, 29 * s, text);
+                Emo.text(c, str, 0, 29 * s, text);
                 c.restore();
             }
             if (phase == ASK) {
@@ -914,7 +914,7 @@ public class MathActivity extends Activity {
                 }
                 text.setTextSize(54 * s);
                 text.setColor(Color.argb(alpha, 255, 255, 255));
-                c.drawText(PAD[i], 0, 19 * s, text);
+                Emo.text(c, PAD[i], 0, 19 * s, text);
                 c.restore();
             }
         }
@@ -1017,7 +1017,7 @@ public class MathActivity extends Activity {
                 path.reset(); path.moveTo(X(x - 10), Y(by + 30)); path.lineTo(X(x + 24), Y(by + 30)); path.lineTo(X(x), Y(by + 60)); path.close();
                 c.drawPath(path, paint);
                 text.setColor(Color.rgb(69, 39, 160));
-                c.drawText(say, X(bx), Y(by + 13), text);
+                Emo.text(c, say, X(bx), Y(by + 13), text);
                 c.restore();
             }
         }
@@ -1087,14 +1087,14 @@ public class MathActivity extends Activity {
                 text.setColor(Color.argb(a, 255, 255, 255));
                 if (locked) {
                     text.setTextSize(70 * s);
-                    c.drawText("🔒", X(x), Y(cy + 20), text);
+                    Emo.text(c, "🔒", X(x), Y(cy + 20), text);
                 } else {
                     String ic = lvIcon(i);
                     text.setTextSize((ic.length() > 4 ? 46 : 60) * s);
-                    c.drawText(ic, X(x), Y(cy - 8), text);
+                    Emo.text(c, ic, X(x), Y(cy - 8), text);
                     text.setTextSize(28 * s);
                     text.setColor(Color.argb(a, 255, 224, 130));
-                    c.drawText("第 " + (i + 1) + " 关", X(x), Y(cy + 42), text);
+                    Emo.text(c, "第 " + (i + 1) + " 关", X(x), Y(cy + 42), text);
                     for (int st = 0; st < 3; st++)
                         drawStar(c, x - 44 + st * 44, cy + 78, 17, st < lvStars[i] ? Color.argb(a, 255, 213, 79) : Color.argb(a / 2, 255, 255, 255));
                 }
@@ -1103,9 +1103,9 @@ public class MathActivity extends Activity {
             c.restore();
             text.setTextSize(56 * scale * s);
             text.setColor(selLevel > 0 ? 0xFF5C6BC0 : Color.argb(50, 92, 107, 192));
-            c.drawText("◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
             text.setColor(selLevel < unlocked ? 0xFF5C6BC0 : Color.argb(50, 92, 107, 192));
-            c.drawText("▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
         }
 
         private static final int CARD_SUB = 0xFF6D5A63;
@@ -1159,7 +1159,7 @@ public class MathActivity extends Activity {
                     c.drawCircle(X(800), Y(440), 66 * s, paint);
                     text.setTextSize(84 * s);
                     text.setColor(Color.WHITE);
-                    c.drawText(earnedSticker, X(800), Y(470), text);
+                    Emo.text(c, earnedSticker, X(800), Y(470), text);
                     c.restore();
                     int a = (int) (255 * clamp01(sk));
                     ui.center(c, newDay && streak > 1 ? "🎁 新贴纸！　📅 连续 " + streak + " 天" : "🎁 新贴纸！", 800, 540,
@@ -1184,7 +1184,7 @@ public class MathActivity extends Activity {
                 float x = 800 + (i - (n - 1) / 2f) * 64;
                 float bob = (float) Math.sin(time * 2 + i) * 3;
                 text.setColor(Color.WHITE);
-                c.drawText(STICKERS[idx], X(x), Y(cy + 16 + bob), text);
+                Emo.text(c, STICKERS[idx], X(x), Y(cy + 16 + bob), text);
             }
         }
     }

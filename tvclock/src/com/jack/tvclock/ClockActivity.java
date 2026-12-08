@@ -599,11 +599,11 @@ public class ClockActivity extends Activity {
                 double a = i * Math.PI / 6;
                 float sx = (float) Math.sin(a), sy = (float) -Math.cos(a);
                 text.setColor(i % 3 == 0 ? Color.rgb(229, 57, 53) : Color.rgb(69, 90, 100));
-                c.drawText(String.valueOf(i), sx * (R - 66), sy * (R - 66) + 21, text);
+                Emo.text(c, String.valueOf(i), sx * (R - 66), sy * (R - 66) + 21, text);
                 if (minuteNums) {
                     text.setTextSize(24);
                     text.setColor(Color.rgb(255, 255, 255));
-                    c.drawText(String.valueOf(i * 5 % 60 == 0 ? 60 : i * 5), sx * (R + 13), sy * (R + 13) + 8, text);
+                    Emo.text(c, String.valueOf(i * 5 % 60 == 0 ? 60 : i * 5), sx * (R + 13), sy * (R + 13) + 8, text);
                     text.setTextSize(58);
                 }
             }
@@ -651,13 +651,13 @@ public class ClockActivity extends Activity {
             if (routine >= 0) {
                 text.setTextSize(120);
                 text.setColor(Color.WHITE);
-                c.drawText(RT_ICON[routine], 0, -90 + bob, text);
+                Emo.text(c, RT_ICON[routine], 0, -90 + bob, text);
                 text.setTextSize(44);
                 text.setColor(Color.rgb(94, 53, 177));
-                c.drawText(RT_NAME[routine], 0, -10, text);
+                Emo.text(c, RT_NAME[routine], 0, -10, text);
             } else {
                 text.setTextSize(110);
-                c.drawText("⏰", 0, -70 + bob, text);
+                Emo.text(c, "⏰", 0, -70 + bob, text);
             }
             boolean show = phase != WRONG || phaseT < 0.6f;
             float k = phase == RIGHT ? 1 + 0.15f * (float) Math.sin(Math.PI * clamp01(phaseT / 0.4f)) : 1;
@@ -668,11 +668,11 @@ public class ClockActivity extends Activity {
             c.drawRoundRect(rect, 28, 28, paint);
             text.setTextSize(96);
             text.setColor(phase == RIGHT ? Color.WHITE : Color.rgb(69, 39, 160));
-            c.drawText(fmt(target), 0, 126, text);
+            Emo.text(c, fmt(target), 0, 126, text);
             c.restore();
             text.setTextSize(34);
             text.setColor(Color.rgb(121, 134, 203));
-            c.drawText(say(target), 0, 200, text);
+            Emo.text(c, say(target), 0, 200, text);
             c.restore();
             // 操作提示（图标为主）
             if (phase == ASK) {
@@ -680,7 +680,7 @@ public class ClockActivity extends Activity {
                 text.setTextSize(34 * s);
                 text.setColor(Color.argb((int) (255 * a), 69, 39, 160));
                 String hint = step() >= 60 ? "◀ ▶ 🕐　　OK ✓" : "◀ ▶ 分针　▲ ▼ 时针　OK ✓";
-                c.drawText(hint, X(CX), Y(CHOICE_Y + 22), text);
+                Emo.text(c, hint, X(CX), Y(CHOICE_Y + 22), text);
             }
         }
 
@@ -735,7 +735,7 @@ public class ClockActivity extends Activity {
                 }
                 text.setTextSize(70);
                 text.setColor(Color.argb(al, 255, 255, 255));
-                c.drawText(fmt(opts[i]), 0, 25, text);
+                Emo.text(c, fmt(opts[i]), 0, 25, text);
                 c.restore();
             }
             // 作息小图：认一认题也配上
@@ -750,10 +750,10 @@ public class ClockActivity extends Activity {
                 c.drawRoundRect(rect, 40, 40, paint);
                 text.setTextSize(130);
                 text.setColor(Color.WHITE);
-                c.drawText(RT_ICON[routine], 0, 10 + (float) Math.sin(time * 3) * 6, text);
+                Emo.text(c, RT_ICON[routine], 0, 10 + (float) Math.sin(time * 3) * 6, text);
                 text.setTextSize(46);
                 text.setColor(Color.rgb(94, 53, 177));
-                c.drawText(RT_NAME[routine], 0, 110, text);
+                Emo.text(c, RT_NAME[routine], 0, 110, text);
                 c.restore();
             }
             if (phase == ASK) {
@@ -794,7 +794,7 @@ public class ClockActivity extends Activity {
                 c.drawRoundRect(rect, 30 * s, 30 * s, paint);
                 c.drawPath(path, paint);
                 text.setColor(Color.rgb(93, 64, 55));
-                c.drawText(say, X(bx), Y(by + 13), text);
+                Emo.text(c, say, X(bx), Y(by + 13), text);
                 c.restore();
             }
         }
@@ -853,7 +853,7 @@ public class ClockActivity extends Activity {
                 text.setColor(Color.argb(a, 255, 255, 255));
                 if (locked) {
                     text.setTextSize(70 * s);
-                    c.drawText("🔒", X(x), Y(cy + 20), text);
+                    Emo.text(c, "🔒", X(x), Y(cy + 20), text);
                 } else {
                     String ic = baby ? BABY_ICON[i] : LV_ICON[i];
                     ui.label(c, ic, x, cy - 14, 58, Color.argb(a, 255, 255, 255), Color.argb(a, 191, 54, 12), Paint.Align.CENTER);
@@ -865,9 +865,9 @@ public class ClockActivity extends Activity {
             c.restore();
             text.setTextSize(56 * scale * s);
             text.setColor(selLevel > 0 ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("◀", X(370 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "◀", X(370 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
             text.setColor(selLevel < unlocked ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("▶", X(1230 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "▶", X(1230 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
         }
 
         private void drawCard(Canvas c) {
@@ -908,7 +908,7 @@ public class ClockActivity extends Activity {
                     c.drawCircle(X(800), Y(415), 58 * s, paint);
                     text.setTextSize(80 * s);
                     text.setColor(Color.WHITE);
-                    c.drawText(earnedSticker, X(800), Y(443), text);
+                    Emo.text(c, earnedSticker, X(800), Y(443), text);
                     c.restore();
                     int al = (int) (255 * clamp01(sk));
                     ui.center(c, newDay && streak > 1 ? "🎁 新贴纸！　📅 连续 " + streak + " 天" : "🎁 新贴纸！",
@@ -933,7 +933,7 @@ public class ClockActivity extends Activity {
                 float x = 800 + (i - (n - 1) / 2f) * 64;
                 float bob = (float) Math.sin(time * 2 + i) * 3;
                 text.setColor(Color.WHITE);
-                c.drawText(STICKERS[idx], X(x), Y(cy + 16 + bob), text);
+                Emo.text(c, STICKERS[idx], X(x), Y(cy + 16 + bob), text);
             }
         }
     }

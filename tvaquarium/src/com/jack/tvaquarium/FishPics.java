@@ -140,7 +140,7 @@ final class FishPics {
                 if (tl > 0.4f) {
                     star.setTextSize(L * 0.28f);
                     star.setColor(Color.argb((int) (255 * (tl - 0.4f) / 0.6f), 255, 255, 255));
-                    c.drawText("★", -L * 0.05f, -Math.min(h, bodyH * 1.6f) * 0.42f, star);
+                    Emo.text(c, "★", -L * 0.05f, -Math.min(h, bodyH * 1.6f) * 0.42f, star);
                 }
                 return true;
             }

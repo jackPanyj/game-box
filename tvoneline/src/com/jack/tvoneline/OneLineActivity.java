@@ -607,7 +607,7 @@ public class OneLineActivity extends Activity {
                 text.setColor(Color.argb(55, 255, 255, 255));
                 c.save();
                 c.rotate(time * 20 + i * 40, X(bx), Y(by));
-                c.drawText("★", X(bx), Y(by) + 10 * s, text);
+                Emo.text(c, "★", X(bx), Y(by) + 10 * s, text);
                 c.restore();
             }
             if (state == GALLERY) drawGallery(c);
@@ -681,7 +681,7 @@ public class OneLineActivity extends Activity {
             } else {
                 text.setTextSize(40 * s);
                 text.setColor(Color.argb(170, 255, 255, 255));
-                c.drawText("🔒", X(x), Y(y + 14), text);
+                Emo.text(c, "🔒", X(x), Y(y + 14), text);
             }
             // 关卡号
             String ns = String.valueOf(i + 1);
@@ -691,7 +691,7 @@ public class OneLineActivity extends Activity {
             paint.setColor(open ? Color.rgb(67, 160, 71) : Color.rgb(144, 164, 174));
             c.drawCircle(X(x - tw / 2 + 18), Y(y - th / 2 + 18), 15 * s, paint);
             text.setColor(Color.WHITE);
-            c.drawText(ns, X(x - tw / 2 + 18), Y(y - th / 2 + 26), text);
+            Emo.text(c, ns, X(x - tw / 2 + 18), Y(y - th / 2 + 26), text);
             c.restore();
         }
 
@@ -823,7 +823,7 @@ public class OneLineActivity extends Activity {
                 if (babyStart) {
                     text.setTextSize(36 * s);
                     float bob = 6 * (float) Math.sin(time * 5);
-                    c.drawText("👇", X(x), Y(y - 44 + bob), text);
+                    Emo.text(c, "👇", X(x), Y(y - 44 + bob), text);
                 }
             }
             paint.setColor(Color.argb(60, 0, 0, 0));
@@ -856,14 +856,14 @@ public class OneLineActivity extends Activity {
             text.setTextSize(30 * s);
             text.setColor(Color.argb(210, 27, 94, 32));
             if (cur == NONE) {
-                c.drawText("◀ ▲ ▼ ▶  选起点", X(x), Y(y), text);
-                c.drawText("OK  从这里开始", X(x), Y(y + 60), text);
-                if (!baby) c.drawText("Y  哪里能开始？", X(x), Y(y + 120), text);
+                Emo.text(c, "◀ ▲ ▼ ▶  选起点", X(x), Y(y), text);
+                Emo.text(c, "OK  从这里开始", X(x), Y(y + 60), text);
+                if (!baby) Emo.text(c, "Y  哪里能开始？", X(x), Y(y + 120), text);
             } else {
-                c.drawText("◀ ▲ ▼ ▶  沿线走", X(x), Y(y), text);
-                c.drawText("两条线：再按一下换 · OK 走", X(x), Y(y + 60), text);
-                c.drawText("↶  往回走 / X  退一步", X(x), Y(y + 120), text);
-                if (!baby) c.drawText("Y  提示", X(x), Y(y + 180), text);
+                Emo.text(c, "◀ ▲ ▼ ▶  沿线走", X(x), Y(y), text);
+                Emo.text(c, "两条线：再按一下换 · OK 走", X(x), Y(y + 60), text);
+                Emo.text(c, "↶  往回走 / X  退一步", X(x), Y(y + 120), text);
+                if (!baby) Emo.text(c, "Y  提示", X(x), Y(y + 180), text);
             }
         }
 

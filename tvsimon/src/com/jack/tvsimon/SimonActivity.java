@@ -535,7 +535,7 @@ public class SimonActivity extends Activity {
                 int a = (int) (255 * Math.min(1, b.life / b.max * 1.6f));
                 text.setTextSize(b.size * s);
                 text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(b.ch, X(b.x), Y(b.y), text);
+                Emo.text(c, b.ch, X(b.x), Y(b.y), text);
             }
             if (state == PLAY || state == PAUSE) { drawBubble(c); if (!freeMode) drawDots(c); }
             ui.fx.draw(c);
@@ -662,7 +662,7 @@ public class SimonActivity extends Activity {
             ui.panel(c, bx - 170, by - 70, bx + 170, by + 70, 50, Color.WHITE);
             text.setTextSize(64 * s);
             text.setColor(Color.BLACK);
-            c.drawText(icon, X(bx - 100), Y(by + 22), text);
+            Emo.text(c, icon, X(bx - 100), Y(by + 22), text);
             ui.label(c, msg, bx - 50, by + 18, 52, col, 0, Paint.Align.LEFT);
             c.restore();
             if (!freeMode && phase == INPUT) {   // OK 再听一遍 的小提示

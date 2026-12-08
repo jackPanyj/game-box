@@ -727,7 +727,7 @@ public class PianoActivity extends Activity {
             c.drawRoundRect(rect, 4, 4, paint);
             text.setTextSize(26);
             text.setColor(Color.rgb(255, 236, 179));
-            c.drawText("♪ 小小钢琴 ♪", CARD_CX, 456, text);
+            Emo.text(c, "♪ 小小钢琴 ♪", CARD_CX, 456, text);
         }
 
         private void drawWhite(Canvas c, int i) {
@@ -762,13 +762,13 @@ public class PianoActivity extends Activity {
             // 小动物 + 唱名 + 简谱数字（高八度在数字上面加点）
             emoji.setTextSize(44);
             emoji.setAlpha(255);
-            c.drawText(ANIMALS[i], 0, 262, emoji);
+            Emo.text(c, ANIMALS[i], 0, 262, emoji);
             text.setTextSize(28);
             text.setColor(INK);
-            c.drawText(SOLFA[i % 7], 0, 302, text);
+            Emo.text(c, SOLFA[i % 7], 0, 302, text);
             text.setTextSize(20);
             text.setColor(Color.argb(170, 74, 52, 112));
-            c.drawText(String.valueOf(i % 7 + 1), 0, 330, text);
+            Emo.text(c, String.valueOf(i % 7 + 1), 0, 330, text);
             paint.setColor(Color.argb(170, 74, 52, 112));
             int dots = i / 7;
             for (int d = 0; d < dots; d++) c.drawCircle((d - (dots - 1) / 2f) * 7, 309, 2.6f, paint);
@@ -886,9 +886,9 @@ public class PianoActivity extends Activity {
                 c.scale(k, k);
                 text.setTextSize(p.size);
                 text.setColor(Color.argb(a / 3, 255, 255, 255));
-                c.drawText(p.g, 2, 3, text);
+                Emo.text(c, p.g, 2, 3, text);
                 text.setColor(alpha(p.color, a));
-                c.drawText(p.g, 0, 0, text);
+                Emo.text(c, p.g, 0, 0, text);
                 c.restore();
             }
         }
@@ -901,7 +901,7 @@ public class PianoActivity extends Activity {
                 if (b.star) {
                     text.setTextSize(b.size * k);
                     text.setColor(alpha(b.color, a));
-                    c.drawText("★", b.x, b.y + b.size * 0.35f * k, text);
+                    Emo.text(c, "★", b.x, b.y + b.size * 0.35f * k, text);
                 } else {
                     paint.setColor(alpha(b.color, a));
                     c.drawCircle(b.x, b.y, 6 * k, paint);
@@ -972,7 +972,7 @@ public class PianoActivity extends Activity {
                 float ts = hgt < 40 ? 20 : 24;
                 text.setTextSize(ts);
                 text.setColor(alpha(Color.WHITE, a));
-                c.drawText(semiName[semi], cx, (top + bottom) / 2 + ts * 0.36f, text);
+                Emo.text(c, semiName[semi], cx, (top + bottom) / 2 + ts * 0.36f, text);
                 c.restore();
             }
             c.restore();
@@ -984,10 +984,10 @@ public class PianoActivity extends Activity {
                 float bob = 8 * (float) Math.sin(time * 3);
                 emoji.setTextSize(110);
                 emoji.setAlpha(255);
-                c.drawText("🎹", CARD_CX, 290 + bob, emoji);
+                Emo.text(c, "🎹", CARD_CX, 290 + bob, emoji);
                 text.setTextSize(40);
                 text.setColor(PURPLE);
-                c.drawText("按 OK 弹琴吧～", CARD_CX, 370 + bob, text);
+                Emo.text(c, "按 OK 弹琴吧～", CARD_CX, 370 + bob, text);
                 return;
             }
             if (prevNote >= 0 && lastNoteT < 0.25f) {   // 上一个音缩小上浮淡出
@@ -1006,13 +1006,13 @@ public class PianoActivity extends Activity {
             c.drawCircle(CARD_CX, 270, 120, paint);
             emoji.setTextSize(120);
             emoji.setAlpha(a);
-            c.drawText(semiBlack[semi] ? "🎵" : ANIMALS[semiColor[semi]], CARD_CX, 300, emoji);
+            Emo.text(c, semiBlack[semi] ? "🎵" : ANIMALS[semiColor[semi]], CARD_CX, 300, emoji);
             emoji.setAlpha(255);
             text.setTextSize(54);
             text.setColor(alpha(Color.WHITE, a));
-            c.drawText(semiName[semi], CARD_CX + 3, 383, text);
+            Emo.text(c, semiName[semi], CARD_CX + 3, 383, text);
             text.setColor(alpha(col, a));
-            c.drawText(semiName[semi], CARD_CX, 380, text);
+            Emo.text(c, semiName[semi], CARD_CX, 380, text);
             c.restore();
         }
 
@@ -1099,10 +1099,10 @@ public class PianoActivity extends Activity {
             textStroke.setTextSize(size);
             textStroke.setStrokeWidth(size * 0.16f);
             textStroke.setColor(alpha(Color.WHITE, Color.alpha(color)));
-            c.drawText(str, x, y, textStroke);
+            Emo.text(c, str, x, y, textStroke);
             text.setTextSize(size);
             text.setColor(color);
-            c.drawText(str, x, y, text);
+            Emo.text(c, str, x, y, text);
         }
 
         private void drawTitleCard(Canvas c) {
@@ -1119,13 +1119,13 @@ public class PianoActivity extends Activity {
             }
             text.setTextSize(24);
             text.setColor(Color.argb(170, 74, 52, 112));
-            c.drawText("已经学会 " + doneCount + "/" + Songs.count() + " 首歌 ⭐", CARD_CX, 214, text);
+            Emo.text(c, "已经学会 " + doneCount + "/" + Songs.count() + " 首歌 ⭐", CARD_CX, 214, text);
             for (int i = 0; i < 3; i++) drawModeTile(c, i, CARD_CX + (i - 1) * 330, 295);
             float a = ready() ? easeOutCubic(clamp01(readyT / 0.4f)) : 0;
             text.setTextSize(26);
             if (a < 1) {   // 准备中：三个小点依次跳
                 text.setColor(alpha(INK, (int) (220 * (1 - a))));
-                c.drawText("钢琴准备中", CARD_CX - 24, 398, text);
+                Emo.text(c, "钢琴准备中", CARD_CX - 24, 398, text);
                 for (int d = 0; d < 3; d++) {
                     float hop = (float) Math.max(0, Math.sin(time * 6 - d * 0.8f));
                     paint.setColor(alpha(PURPLE, (int) (220 * (1 - a))));
@@ -1134,7 +1134,7 @@ public class PianoActivity extends Activity {
             }
             if (a > 0) {
                 text.setColor(alpha(INK, (int) (220 * a)));
-                c.drawText("◀ ▶ 选玩法 · OK 开始 · 数字键 1~8 直接弹", CARD_CX, 398 + 10 * (1 - a), text);
+                Emo.text(c, "◀ ▶ 选玩法 · OK 开始 · 数字键 1~8 直接弹", CARD_CX, 398 + 10 * (1 - a), text);
             }
         }
 
@@ -1155,13 +1155,13 @@ public class PianoActivity extends Activity {
             float bob = on ? 4 * (float) Math.sin(time * 4) : 0;
             emoji.setTextSize(54);
             emoji.setAlpha(255);
-            c.drawText(MODE_ICONS[i], cx - 95, cy + 20 + bob, emoji);
+            Emo.text(c, MODE_ICONS[i], cx - 95, cy + 20 + bob, emoji);
             text.setTextSize(40);
             text.setColor(INK);
-            c.drawText(MODE_NAMES[i], cx + 32, cy + 2, text);
+            Emo.text(c, MODE_NAMES[i], cx + 32, cy + 2, text);
             text.setTextSize(21);
             text.setColor(Color.argb(170, 74, 52, 112));
-            c.drawText(MODE_DESC[i], cx + 32, cy + 38, text);
+            Emo.text(c, MODE_DESC[i], cx + 32, cy + 38, text);
             c.restore();
         }
 
@@ -1185,13 +1185,13 @@ public class PianoActivity extends Activity {
                 float bob = on ? 4 * (float) Math.sin(time * 4) : 0;
                 emoji.setTextSize(52);
                 emoji.setAlpha(255);
-                c.drawText(Songs.ICONS[i], cx, cy - 12 + bob, emoji);
+                Emo.text(c, Songs.ICONS[i], cx, cy - 12 + bob, emoji);
                 text.setTextSize(24);
                 text.setColor(INK);
-                c.drawText(Songs.NAMES[i], cx, cy + 32, text);
+                Emo.text(c, Songs.NAMES[i], cx, cy + 32, text);
                 text.setTextSize(20);
                 text.setColor(GOLD);
-                c.drawText(Songs.LEVEL[i] == 1 ? "★☆☆" : Songs.LEVEL[i] == 2 ? "★★☆" : "★★★", cx, cy + 62, text);
+                Emo.text(c, Songs.LEVEL[i] == 1 ? "★☆☆" : Songs.LEVEL[i] == 2 ? "★★☆" : "★★★", cx, cy + 62, text);
                 if (done[i]) {   // 学会了的歌：右上角一个小徽章
                     paint.setColor(Toon.OUTLINE);
                     c.drawCircle(cx + tw / 2 - 18, cy - th / 2 + 18, 22, paint);
@@ -1199,17 +1199,17 @@ public class PianoActivity extends Activity {
                     c.drawCircle(cx + tw / 2 - 18, cy - th / 2 + 18, 19, paint);
                     text.setTextSize(22);
                     text.setColor(Color.WHITE);
-                    c.drawText("✓", cx + tw / 2 - 18, cy - th / 2 + 26, text);
+                    Emo.text(c, "✓", cx + tw / 2 - 18, cy - th / 2 + 26, text);
                 }
                 c.restore();
             }
             text.setTextSize(24);
             text.setColor(Color.argb(210, 74, 52, 112));
-            c.drawText("◀ ▶ 选歌 · OK 开始 · 返回 上一步", CARD_CX, mode == LEARN ? 374 : 390, text);
+            Emo.text(c, "◀ ▶ 选歌 · OK 开始 · 返回 上一步", CARD_CX, mode == LEARN ? 374 : 390, text);
             if (mode == LEARN) {
                 text.setTextSize(22);
                 text.setColor(PURPLE);
-                c.drawText("▲ ▼ 自动移到下一个键：" + (guide ? "开" : "关"), CARD_CX, 405, text);
+                Emo.text(c, "▲ ▼ 自动移到下一个键：" + (guide ? "开" : "关"), CARD_CX, 405, text);
             }
         }
 
@@ -1220,11 +1220,11 @@ public class PianoActivity extends Activity {
                     : "《" + Songs.NAMES[song] + "》";
             text.setTextSize(26);
             text.setColor(Color.argb(190, 74, 52, 112));
-            c.drawText(sub, CARD_CX, 220, text);
+            Emo.text(c, sub, CARD_CX, 220, text);
             drawOptions(c, menuItems(), 292, 32);
             text.setTextSize(24);
             text.setColor(Color.argb(200, 74, 52, 112));
-            c.drawText("◀ ▶ 选择 · OK 确定 · 再按 返回 退出", CARD_CX, 386, text);
+            Emo.text(c, "◀ ▶ 选择 · OK 确定 · 再按 返回 退出", CARD_CX, 386, text);
         }
 
         private void drawDoneCard(Canvas c) {
@@ -1246,7 +1246,7 @@ public class PianoActivity extends Activity {
                 c.restore();
                 text.setTextSize(22);
                 text.setColor(Color.argb((int) (200 * oa), 74, 52, 112));
-                c.drawText(mode == LEARN ? "《" + Songs.NAMES[song] + "》学会啦 · ◀ ▶ 选择 · OK 确定" : "◀ ▶ 选择 · OK 确定", CARD_CX, 400, text);
+                Emo.text(c, mode == LEARN ? "《" + Songs.NAMES[song] + "》学会啦 · ◀ ▶ 选择 · OK 确定" : "◀ ▶ 选择 · OK 确定", CARD_CX, 400, text);
             }
         }
 
@@ -1264,7 +1264,7 @@ public class PianoActivity extends Activity {
                 c.scale(k, k, cx, cy);
                 blob(c, cx - pwid / 2, cy - ph / 2, cx + pwid / 2, cy + ph / 2, ph / 2, mix(Color.rgb(237, 231, 246), Color.rgb(126, 87, 194), hl[i]));
                 text.setColor(mix(Color.rgb(94, 53, 177), Color.WHITE, hl[i]));
-                c.drawText(items[i], cx, cy + size * 0.36f, text);
+                Emo.text(c, items[i], cx, cy + size * 0.36f, text);
                 c.restore();
                 x += pwid + gap;
             }

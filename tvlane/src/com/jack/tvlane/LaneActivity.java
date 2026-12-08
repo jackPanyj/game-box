@@ -931,7 +931,7 @@ public class LaneActivity extends Activity {
                 ball(c, X(x), Y(y), r * s, Color.rgb(255, 193, 7), al, ow);
                 text.setTextSize(r * 1.1f * s);
                 text.setColor(a(Color.rgb(230, 81, 0), al));
-                c.drawText("×2", X(x), Y(y + r * 0.38f), text);
+                Emo.text(c, "×2", X(x), Y(y + r * 0.38f), text);
             }
         }
 

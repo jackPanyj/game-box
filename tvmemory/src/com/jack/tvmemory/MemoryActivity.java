@@ -465,7 +465,7 @@ public class MemoryActivity extends Activity {
                 paint.setColor(Color.argb(150, 255, 255, 255));
                 text.setTextAlign(Paint.Align.CENTER);
                 text.setTextSize(ch * 0.22f);
-                c.drawText("?", cx, top + ch * 0.58f, text);
+                Emo.text(c, "?", cx, top + ch * 0.58f, text);
                 paint.setColor(Color.argb(110, 255, 255, 255));        // 小高光
                 c.drawCircle(cx - cw * 0.3f, top + ch * 0.08f, cw * 0.05f, paint);
             } else {
@@ -484,7 +484,7 @@ public class MemoryActivity extends Activity {
                 }
                 emoji.setTextSize(cw * 0.6f);
                 emoji.setAlpha(card.matched ? 200 : 255);
-                c.drawText(card.face, cx, top + ch * 0.5f + cw * 0.22f, emoji);
+                Emo.text(c, card.face, cx, top + ch * 0.5f + cw * 0.22f, emoji);
             }
             c.restore();
         }

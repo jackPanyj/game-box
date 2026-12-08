@@ -614,7 +614,7 @@ public class QuizActivity extends Activity {
                 float ek = Ui.outBack((boardT - 0.1f) / 0.45f);
                 emoji.setTextSize(200 * s * Math.max(0.01f, ek));
                 emoji.setColor(Color.argb((int) (255 * fade), 0, 0, 0));
-                c.drawText(q.prompt, X(800), Y(440 + bob), emoji);
+                Emo.text(c, q.prompt, X(800), Y(440 + bob), emoji);
             } else if (q.promptKind == Bank.P_MATH) {
                 ui.label(c, q.prompt, 800, 360, 112, INK, 0, Paint.Align.CENTER);
                 drawDots(c);

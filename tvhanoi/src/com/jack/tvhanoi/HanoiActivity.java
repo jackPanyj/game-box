@@ -687,8 +687,8 @@ public class HanoiActivity extends Activity {
                 text.setTextSize(44 * s);
                 text.setColor(Color.argb(a, 255, 193, 7));
                 float bob = (float) Math.sin(time * 3) * 4;
-                c.drawText("★", X(x + 140), Y(BASE_Y + 14 + bob), text);
-                c.drawText("★", X(x - 140), Y(BASE_Y + 14 - bob), text);
+                Emo.text(c, "★", X(x + 140), Y(BASE_Y + 14 + bob), text);
+                Emo.text(c, "★", X(x - 140), Y(BASE_Y + 14 - bob), text);
             }
         }
 

@@ -923,9 +923,9 @@ public class ShooterActivity extends Activity {
             c.save();
             c.scale(k, k, X(W / 2), Y(y));
             text.setColor(alpha(Color.BLACK, a * 0.45f));
-            c.drawText(str, X(W / 2) + 4 * s, Y(y) + 5 * s, text);
+            Emo.text(c, str, X(W / 2) + 4 * s, Y(y) + 5 * s, text);
             text.setColor(alpha(color, a));
-            c.drawText(str, X(W / 2), Y(y), text);
+            Emo.text(c, str, X(W / 2), Y(y), text);
             c.restore();
         }
 
@@ -950,9 +950,9 @@ public class ShooterActivity extends Activity {
             c.scale(k, k, X(W / 2), Y(H * 0.40f));
             text.setColor(alpha(Color.rgb(255, 82, 82), a * (0.7f + 0.3f * breath)));
             text.setTextSize(90 * s);
-            c.drawText("警告！", X(W / 2), Y(H * 0.40f), text);
+            Emo.text(c, "警告！", X(W / 2), Y(H * 0.40f), text);
             text.setTextSize(52 * s);
-            c.drawText("大魔王来袭", X(W / 2), Y(H * 0.40f + 80), text);
+            Emo.text(c, "大魔王来袭", X(W / 2), Y(H * 0.40f + 80), text);
             c.restore();
         }
 
@@ -1185,7 +1185,7 @@ public class ShooterActivity extends Activity {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(34 * s * pop);
             text.setColor(Color.WHITE);
-            c.drawText(ITEM_LABEL[i.type], x, y + 12 * s * pop, text);
+            Emo.text(c, ITEM_LABEL[i.type], x, y + 12 * s * pop, text);
         }
 
         private float pb(int i) { return hudPulse[i]; }

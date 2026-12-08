@@ -752,7 +752,7 @@ public class HanziActivity extends Activity {
             if (ca > 0.01f) {
                 hz.setTextSize(size * 0.8f * cs);
                 hz.setColor(alpha(INK, ca));
-                c.drawText(Pics.ch(idx), 0, size * 0.29f * cs, hz);
+                Emo.text(c, Pics.ch(idx), 0, size * 0.29f * cs, hz);
             }
             float sp = (float) Math.sin(pm * Math.PI);
             if (sp > 0.05f && pm < 0.999f) {   // 变身时一圈转着的小亮点
@@ -798,7 +798,7 @@ public class HanziActivity extends Activity {
         private void label(Canvas c, String str, float x, float y, float size, int color) {
             text.setTextSize(size * s);
             text.setColor(color);
-            c.drawText(str, X(x), Y(y), text);
+            Emo.text(c, str, X(x), Y(y), text);
         }
 
         // ---------------------------------------------------- 地图
@@ -856,7 +856,7 @@ public class HanziActivity extends Activity {
                     ui.panel(c, x - 36, y0 - 36, x + 36, y0 + 36, 14, seen[idx] ? CREAM : Color.rgb(236, 239, 241));
                     hz.setTextSize(52 * s);
                     hz.setColor(seen[idx] ? GROUP_COL[mapSel] : Color.rgb(176, 176, 176));
-                    c.drawText(Pics.ch(idx), X(x), Y(y0 + 18), hz);
+                    Emo.text(c, Pics.ch(idx), X(x), Y(y0 + 18), hz);
                     c.restore();
                 }
                 // OK 提示
@@ -899,7 +899,7 @@ public class HanziActivity extends Activity {
             if (open) {
                 hz.setTextSize(96 * s);
                 hz.setColor(Color.WHITE);
-                c.drawText(Pics.ch(g * 10), X(x), Y(y + 34), hz);
+                Emo.text(c, Pics.ch(g * 10), X(x), Y(y + 34), hz);
                 // 这一关拿到的星星（最多 12 颗，用 4 个小星表示每种玩法的最好成绩）
                 int gs = groupStars(g);
                 String st = "★ " + gs;
@@ -910,12 +910,12 @@ public class HanziActivity extends Activity {
                 c.drawRoundRect(rect, 22 * s, 22 * s, paint);
                 text.setColor(Color.rgb(255, 213, 79));
                 text.setTextAlign(Paint.Align.LEFT);
-                c.drawText(st, X(x) - pw / 2 + 15 * s, Y(y + 97), text);
+                Emo.text(c, st, X(x) - pw / 2 + 15 * s, Y(y + 97), text);
                 text.setTextAlign(Paint.Align.CENTER);
             } else {
                 hz.setTextSize(70 * s);
                 hz.setColor(Color.WHITE);
-                c.drawText("🔒", X(x), Y(y + 24), hz);
+                Emo.text(c, "🔒", X(x), Y(y + 24), hz);
             }
             c.restore();
         }
@@ -969,7 +969,7 @@ public class HanziActivity extends Activity {
             label(c, "OK", 800, 822, 30, Color.WHITE);
             hz.setTextSize(40 * s);
             hz.setColor(Color.WHITE);
-            c.drawText("🔊", X(870), Y(826), hz);
+            Emo.text(c, "🔊", X(870), Y(826), hz);
         }
 
         private void arrowHint(Canvas c, float x, float y, int dir) {
@@ -1036,7 +1036,7 @@ public class HanziActivity extends Activity {
                 if (mode == P2C) {
                     hz.setTextSize(170 * s);
                     hz.setColor(INK);
-                    c.drawText(Pics.ch(choices[i]), X(x), Y(y + 60), hz);
+                    Emo.text(c, Pics.ch(choices[i]), X(x), Y(y + 60), hz);
                 } else drawMorph(c, choices[i], x, y, 200, 0, 1);
                 if (a < 0.99f) c.restore();
                 c.restore();
@@ -1095,11 +1095,11 @@ public class HanziActivity extends Activity {
                     label(c, Pics.PY[target], 900, 120, 50, Color.rgb(0, 137, 123));
                     hz.setTextSize(44 * s);
                     hz.setColor(INK);
-                    c.drawText("🔍", X(900), Y(190), hz);
+                    Emo.text(c, "🔍", X(900), Y(190), hz);
                 } else {
                     hz.setTextSize(90 * s);
                     hz.setColor(Color.rgb(255, 179, 0));
-                    c.drawText("★★★", X(800), Y(162), hz);
+                    Emo.text(c, "★★★", X(800), Y(162), hz);
                 }
                 c.restore();
             }
@@ -1125,7 +1125,7 @@ public class HanziActivity extends Activity {
             if (!b.popping) {
                 hz.setTextSize(86);
                 hz.setColor(alpha(INK, a));
-                c.drawText(Pics.ch(b.ch), 0, 30, hz);
+                Emo.text(c, Pics.ch(b.ch), 0, 30, hz);
             }
             c.restore();
         }
@@ -1227,7 +1227,7 @@ public class HanziActivity extends Activity {
                 int idx = group * 10 + i;
                 hz.setTextSize(64 * s);
                 hz.setColor(seen[idx] ? GROUP_COL[group] : Color.rgb(200, 200, 200));
-                c.drawText(Pics.ch(idx), X(x0 + i * step), Y(top + 110), hz);
+                Emo.text(c, Pics.ch(idx), X(x0 + i * step), Y(top + 110), hz);
             }
             int ic = group * 10 + ((int) (time / 2.2f) % 10);   // 图标上轮流换字
             for (int m = 0; m < 4; m++) {
@@ -1265,7 +1265,7 @@ public class HanziActivity extends Activity {
                         paint.setColor(Color.argb(150, 129, 212, 250));
                         c.drawCircle(X(bx), Y(by), 30 * s, paint);
                         hz.setTextSize(34 * s); hz.setColor(INK);
-                        c.drawText(Pics.ch(group * 10 + b), X(bx), Y(by + 12), hz);
+                        Emo.text(c, Pics.ch(group * 10 + b), X(bx), Y(by + 12), hz);
                     }
                     c.save();
                     c.translate(X(x), Y(y + 78));

@@ -762,9 +762,9 @@ public class BakeryActivity extends Activity {
                 c.save();
                 c.scale(k, k, X(p.x), Y(y));
                 text.setColor(Color.argb((int) (a * 0.4f), 80, 30, 40));
-                c.drawText(p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
+                Emo.text(c, p.s, X(p.x) + 3 * s, Y(y) + 3 * s, text);
                 text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, X(p.x), Y(y), text);
+                Emo.text(c, p.s, X(p.x), Y(y), text);
                 c.restore();
             }
             if (state != TITLE && state != PAUSE) drawHud(c);
@@ -880,7 +880,7 @@ public class BakeryActivity extends Activity {
             } else {
                 text.setTextSize(type == 5 ? 70 : 64);
                 text.setColor(type == 5 ? Color.argb(alpha, 240, 60, 100) : Color.argb(alpha, 255, 255, 255));
-                c.drawText(STICKER[type], 0, 22, text);
+                Emo.text(c, STICKER[type], 0, 22, text);
             }
             c.restore();
         }
@@ -933,7 +933,7 @@ public class BakeryActivity extends Activity {
             if (wishType == 0) {
                 text.setTextSize(80);
                 text.setColor(Color.WHITE);
-                c.drawText(FLAVOR_ICON[wishVal], 0, 28, text);
+                Emo.text(c, FLAVOR_ICON[wishVal], 0, 28, text);
             } else if (wishType == 1) {   // 想要这个颜色的奶油
                 paint.setColor(FROST_COL[wishVal]);
                 c.drawCircle(-20, 18, 30, paint);
@@ -965,7 +965,7 @@ public class BakeryActivity extends Activity {
                 c.drawCircle(X(x), Y(y), r * s, paint);
                 text.setTextSize(r * 1.0f * s);
                 text.setColor(i <= cur ? Color.WHITE : Color.argb(140, 255, 255, 255));
-                c.drawText(STEP_ICON[i], X(x), Y(y + r * 0.35f), text);
+                Emo.text(c, STEP_ICON[i], X(x), Y(y + r * 0.35f), text);
             }
         }
 
@@ -991,15 +991,15 @@ public class BakeryActivity extends Activity {
                 if (on) {
                     text.setTextSize(40 * s);
                     text.setColor(Color.rgb(173, 20, 87));
-                    c.drawText(SHAPE_NAME[i], X(x), Y(y + 280 * k + 40), text);
+                    Emo.text(c, SHAPE_NAME[i], X(x), Y(y + 280 * k + 40), text);
                 }
             }
             text.setTextSize(64 * s);
             text.setColor(Color.argb((int) (150 + 100 * Math.sin(time * 4)), 173, 20, 87));
-            c.drawText("◀", X(560), Y(860), text);
-            c.drawText("▶", X(1160), Y(860), text);
+            Emo.text(c, "◀", X(560), Y(860), text);
+            Emo.text(c, "▶", X(1160), Y(860), text);
             text.setTextSize(40 * s);
-            c.drawText("OK", X(860), Y(855), text);
+            Emo.text(c, "OK", X(860), Y(855), text);
         }
 
         private final Cake preview = new Cake();
@@ -1077,7 +1077,7 @@ public class BakeryActivity extends Activity {
                 c.drawCircle(X(ax), Y(cy), 62 * s, paint);
                 text.setTextSize(64 * s);
                 text.setColor(Color.WHITE);
-                c.drawText(side == 0 ? "◀" : "▶", X(ax), Y(cy + 22), text);
+                Emo.text(c, side == 0 ? "◀" : "▶", X(ax), Y(cy + 22), text);
                 c.restore();
             }
             // 口味：▲ ▼ 换
@@ -1089,11 +1089,11 @@ public class BakeryActivity extends Activity {
                 c.drawCircle(X(fx), Y(fy), 48 * s * k, paint);
                 text.setTextSize(56 * s * k);
                 text.setColor(on ? Color.WHITE : Color.argb(140, 255, 255, 255));
-                c.drawText(FLAVOR_ICON[i], X(fx), Y(fy + 20 * k), text);
+                Emo.text(c, FLAVOR_ICON[i], X(fx), Y(fy + 20 * k), text);
             }
             text.setTextSize(36 * s);
             text.setColor(Color.rgb(173, 20, 87));
-            c.drawText("▲▼", X(fx), Y(270), text);
+            Emo.text(c, "▲▼", X(fx), Y(270), text);
         }
 
         private void drawBake(Canvas c) {
@@ -1159,7 +1159,7 @@ public class BakeryActivity extends Activity {
                 float b = (float) Math.abs(Math.sin(time * 4));
                 text.setTextSize(60 * s * (1 + 0.06f * b));
                 text.setColor(Color.rgb(173, 20, 87));
-                c.drawText("叮！OK 拿出来", X(cx), Y(cy + 310), text);
+                Emo.text(c, "叮！OK 拿出来", X(cx), Y(cy + 310), text);
             }
         }
 
@@ -1203,7 +1203,7 @@ public class BakeryActivity extends Activity {
             c.drawCircle(X(BTN_OK_X), Y(BTN_OK_Y), 62 * s * k, paint);
             text.setTextSize(64 * s * k);
             text.setColor(Color.WHITE);
-            c.drawText("✔", X(BTN_OK_X), Y(BTN_OK_Y + 22 * k), text);
+            Emo.text(c, "✔", X(BTN_OK_X), Y(BTN_OK_Y + 22 * k), text);
         }
 
         private void drawPipingBag(Canvas c) {
@@ -1254,7 +1254,7 @@ public class BakeryActivity extends Activity {
             c.drawCircle(X(BTN_UNDO_X), Y(BTN_UNDO_Y), 52 * s * (hu ? 1.15f : 1), paint);
             text.setTextSize(56 * s);
             text.setColor(Color.WHITE);
-            c.drawText("↶", X(BTN_UNDO_X), Y(BTN_UNDO_Y + 20), text);
+            Emo.text(c, "↶", X(BTN_UNDO_X), Y(BTN_UNDO_Y + 20), text);
             drawOkButton(c, cake.st.size() >= 3);
             // 光标：拿着贴纸，或者一只小手
             float k = 1 - 0.15f * (float) Math.sin(handPress * Math.PI);
@@ -1271,9 +1271,9 @@ public class BakeryActivity extends Activity {
             } else {
                 text.setTextSize(70 * s * k);
                 text.setColor(Color.argb(80, 0, 0, 0));
-                c.drawText("👆", X(handX) + 4 * s, Y(handY + 50) + 4 * s, text);
+                Emo.text(c, "👆", X(handX) + 4 * s, Y(handY + 50) + 4 * s, text);
                 text.setColor(Color.WHITE);
-                c.drawText("👆", X(handX), Y(handY + 50), text);
+                Emo.text(c, "👆", X(handX), Y(handY + 50), text);
             }
         }
 
@@ -1294,7 +1294,7 @@ public class BakeryActivity extends Activity {
                 float k = easeOutBack(Math.min(1, (serveT - at) / 0.35f));
                 text.setTextSize(90 * s * k);
                 text.setColor(i < cake.stars ? Color.rgb(255, 193, 7) : Color.argb(110, 255, 255, 255));
-                c.drawText("★", X(690 + i * 110), Y(200), text);
+                Emo.text(c, "★", X(690 + i * 110), Y(200), text);
             }
             if (saved && flash < 0.6f) {   // 拍好的照片，立在旁边
                 float pk = easeOutBack(Math.min(1, (serveT - 2.9f) / 0.5f));
@@ -1317,7 +1317,7 @@ public class BakeryActivity extends Activity {
                     text.setTextSize(30 * s);
                     text.setColor(Color.rgb(255, 193, 7));
                     String st = cake.stars == 3 ? "★★★" : cake.stars == 2 ? "★★" : "★";
-                    c.drawText(st, 0, 125 * s, text);
+                    Emo.text(c, st, 0, 125 * s, text);
                     c.restore();
                 }
             }
@@ -1325,18 +1325,18 @@ public class BakeryActivity extends Activity {
                 float a = Math.min(1, (serveT - 3.2f) / 0.4f);
                 text.setTextSize(46 * s);
                 text.setColor(Color.argb((int) (255 * a), 173, 20, 87));
-                c.drawText("OK 再做一个　　▼ 📖 相册", X(800), Y(850), text);
+                Emo.text(c, "OK 再做一个　　▼ 📖 相册", X(800), Y(850), text);
             }
         }
 
         private void drawAlbum(Canvas c) {
             text.setTextSize(64 * s);
             text.setColor(Color.rgb(173, 20, 87));
-            c.drawText("📖", X(800), Y(120), text);
+            Emo.text(c, "📖", X(800), Y(120), text);
             int n = album.size();
             if (n == 0) {
                 text.setTextSize(48 * s);
-                c.drawText("还没有照片，先去做一个蛋糕吧！", X(800), Y(450), text);
+                Emo.text(c, "还没有照片，先去做一个蛋糕吧！", X(800), Y(450), text);
                 return;
             }
             float cw = 330, chh = 360, gx = 800 - 2 * cw;
@@ -1370,13 +1370,13 @@ public class BakeryActivity extends Activity {
                 Cake k2 = album.get(i);
                 text.setTextSize(34 * s);
                 text.setColor(Color.rgb(255, 193, 7));
-                c.drawText(k2.stars >= 3 ? "★★★" : k2.stars == 2 ? "★★" : "★", 0, 142 * s, text);
+                Emo.text(c, k2.stars >= 3 ? "★★★" : k2.stars == 2 ? "★★" : "★", 0, 142 * s, text);
                 c.restore();
             }
             c.restore();
             text.setTextSize(30 * s);
             text.setColor(Color.argb(200, 173, 20, 87));
-            c.drawText("方向键 看照片　·　返回", X(800), Y(880), text);
+            Emo.text(c, "方向键 看照片　·　返回", X(800), Y(880), text);
         }
 
         private Bitmap thumb(int i) {

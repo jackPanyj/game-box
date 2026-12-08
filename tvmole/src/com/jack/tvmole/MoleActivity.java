@@ -756,9 +756,9 @@ public class MoleActivity extends Activity {
                     double a = time * 7 + i * Math.PI * 2 / 3;
                     float px = x + (float) Math.cos(a) * 58 * k, py = headTop - 6 * k + (float) Math.sin(a) * 12 * k;
                     text.setColor(Toon.OUTLINE);
-                    c.drawText("★", X(px) + 2 * s, Y(py + 10 * k) + 2 * s, text);
+                    Emo.text(c, "★", X(px) + 2 * s, Y(py + 10 * k) + 2 * s, text);
                     text.setColor(Color.rgb(255, 235, 59));
-                    c.drawText("★", X(px), Y(py + 10 * k), text);
+                    Emo.text(c, "★", X(px), Y(py + 10 * k), text);
                 }
             }
         }

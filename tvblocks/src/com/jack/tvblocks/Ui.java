@@ -118,10 +118,10 @@ final class Ui {
             stroke.setTextAlign(align);
             stroke.setStrokeWidth(size * s * 0.16f);
             stroke.setColor(outline);
-            c.drawText(str, X(x), Y(y), stroke);
+            Emo.text(c, str, X(x), Y(y), stroke);
         }
         text.setColor(color);
-        c.drawText(str, X(x), Y(y), text);
+        Emo.text(c, str, X(x), Y(y), text);
     }
 
     /**
@@ -180,7 +180,7 @@ final class Ui {
             text.setTextSize(34 * s);
             text.setTextAlign(Paint.Align.CENTER);
             text.setColor(Color.WHITE);
-            c.drawText(icon, X(x + h / 2), Y(y + h / 2 + 12), text);
+            Emo.text(c, icon, X(x + h / 2), Y(y + h / 2 + 12), text);
             tl = x + h - 8;   // 图标圆的右边
             tr = x + w - 8;
         }
@@ -362,7 +362,7 @@ final class Ui {
                     ui.text.setTextSize(b.size * 2 * k * ui.s);
                     ui.text.setTextAlign(Paint.Align.CENTER);
                     ui.text.setColor(pt.getColor());
-                    c.drawText("❤", ui.X(b.x), ui.Y(b.y), ui.text);
+                    Emo.text(c, "❤", ui.X(b.x), ui.Y(b.y), ui.text);
                 } else {
                     c.drawCircle(ui.X(b.x), ui.Y(b.y), b.size * 0.6f * k * ui.s, pt);
                 }

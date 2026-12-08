@@ -582,7 +582,7 @@ public class DrumActivity extends Activity {
                 float sx = (i * 397) % 1600, sy = 60 + (i * 211) % 300;
                 int a = (int) (60 + 60 * Math.sin(time * 2 + i));
                 text.setColor(Color.argb(a, 255, 255, 255));
-                c.drawText("✦", X(sx), Y(sy), text);
+                Emo.text(c, "✦", X(sx), Y(sy), text);
             }
 
             drawDrummer(c);
@@ -597,7 +597,7 @@ public class DrumActivity extends Activity {
             if (state != PLAY && cardT > 0) drawCard(c);
             if (drums != null && !drums.isReady()) {
                 text.setTextSize(30 * s); text.setColor(Color.argb(200, 255, 255, 255));
-                c.drawText("🥁 …", X(800), Y(880), text);
+                Emo.text(c, "🥁 …", X(800), Y(880), text);
             }
         }
 
@@ -657,7 +657,7 @@ public class DrumActivity extends Activity {
             c.drawCircle(bx, by, br, paint);
             text.setColor(Color.rgb(49, 27, 146));
             text.setTextSize(PKEY[i].length() > 1 ? 24 : 28);
-            c.drawText(PKEY[i], bx, by + 10, text);
+            Emo.text(c, PKEY[i], bx, by + 10, text);
             c.restore();
         }
 
@@ -748,7 +748,7 @@ public class DrumActivity extends Activity {
             c.drawCircle(0, 0, r * 0.8f, paint);
             text.setTextSize(r * 0.9f);
             text.setColor(Color.BLACK);
-            c.drawText("👏", 0, r * 0.32f, text);
+            Emo.text(c, "👏", 0, r * 0.32f, text);
         }
 
         private void star(Canvas c, float x, float y, float ro, float ri) {
@@ -860,7 +860,7 @@ public class DrumActivity extends Activity {
                 float by = PY[d] - PR[d] - 50 - 16 * Math.abs((float) Math.sin(time * 6));
                 text.setTextSize(54 * s);
                 text.setColor(Color.rgb(255, 241, 118));
-                c.drawText("⬇", X(PX[d]), Y(by), text);
+                Emo.text(c, "⬇", X(PX[d]), Y(by), text);
             }
         }
 
@@ -874,7 +874,7 @@ public class DrumActivity extends Activity {
             c.drawCircle(X(x), Y(y), r * 0.72f * s, paint);
             text.setColor((Color.rgb(49, 27, 146) & 0x00FFFFFF) | (alpha << 24));
             text.setTextSize((PKEY[d].length() > 1 ? 22 : 30) * k * s);
-            c.drawText(PKEY[d], X(x), Y(y) + 10 * k * s, text);
+            Emo.text(c, PKEY[d], X(x), Y(y) + 10 * k * s, text);
         }
 
         /** 录音：两小节 32 格的小时间条，录下的鼓点用彩色圆点表示，播放头跟着走。 */
@@ -905,7 +905,7 @@ public class DrumActivity extends Activity {
             c.drawCircle(X(165), Y(y), rr, paint);
             text.setTextSize(32 * s);
             text.setColor(Color.WHITE);
-            c.drawText(recState == REC_PLAY ? "▶" : "●", X(165), Y(y) + 11 * s, text);
+            Emo.text(c, recState == REC_PLAY ? "▶" : "●", X(165), Y(y) + 11 * s, text);
             if (recState != REC_READY) {
                 float ph = ((clock - slotT0) / SIXT) % LOOP;
                 float px = x0 + ph * step;
@@ -916,7 +916,7 @@ public class DrumActivity extends Activity {
                 float b = (float) Math.abs(Math.sin(time * 3));
                 text.setTextSize(34 * s);
                 text.setColor(Color.argb((int) (150 + 100 * b), 255, 255, 255));
-                c.drawText("🥁 → ●", X(800), Y(y) + 12 * s, text);
+                Emo.text(c, "🥁 → ●", X(800), Y(y) + 12 * s, text);
             }
         }
 
@@ -928,7 +928,7 @@ public class DrumActivity extends Activity {
                 text.setColor((b.color & 0x00FFFFFF) | (a << 24));
                 c.save();
                 c.rotate(b.rot, X(b.x), Y(b.y));
-                c.drawText(b.note ? "♪" : "★", X(b.x), Y(b.y) + b.size * 0.35f * s, text);
+                Emo.text(c, b.note ? "♪" : "★", X(b.x), Y(b.y) + b.size * 0.35f * s, text);
                 c.restore();
             }
         }
@@ -961,7 +961,7 @@ public class DrumActivity extends Activity {
                     ui.panel(c, bx - 120, by - 110, bx + 120, by + 110, 34, sel ? 0xFFFFCA28 : 0xFFEDE7F6);
                     text.setTextSize(96 * s);
                     text.setColor(Color.BLACK);
-                    c.drawText(MODE_ICON[i], X(bx), Y(by + 18), text);
+                    Emo.text(c, MODE_ICON[i], X(bx), Y(by + 18), text);
                     ui.center(c, MODE_NAME[i], bx, by + 88, 36, sel ? 0xFF311B92 : 0xFF6D5A63);
                     c.restore();
                 }

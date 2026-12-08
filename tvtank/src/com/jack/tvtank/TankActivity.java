@@ -1209,9 +1209,9 @@ public class TankActivity extends Activity {
                 c.save();
                 c.scale(k, k, X(p.x), Y(y));
                 text.setColor(alpha(Color.BLACK, a * 0.5f));
-                c.drawText(p.s, X(p.x) + T * 0.03f, Y(y) + T * 0.04f, text);
+                Emo.text(c, p.s, X(p.x) + T * 0.03f, Y(y) + T * 0.04f, text);
                 text.setColor(alpha(p.color, a));
-                c.drawText(p.s, X(p.x), Y(y), text);
+                Emo.text(c, p.s, X(p.x), Y(y), text);
                 c.restore();
             }
         }
@@ -1248,7 +1248,7 @@ public class TankActivity extends Activity {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(T * 0.5f);
             text.setColor(alpha(Color.WHITE, a));
-            c.drawText(ITEM_LABEL[i.type], cx, cy + T * 0.18f, text);
+            Emo.text(c, ITEM_LABEL[i.type], cx, cy + T * 0.18f, text);
             c.restore();
         }
 

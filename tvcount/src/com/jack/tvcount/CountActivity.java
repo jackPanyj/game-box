@@ -667,7 +667,7 @@ public class CountActivity extends Activity {
                     float a = 0.6f + 0.4f * (float) Math.sin(time * 3);
                     text.setTextSize(30 * s);
                     text.setColor(Color.argb((int) (220 * a), 121, 85, 72));
-                    c.drawText("▲ 一起数", X(MID_X), Y(qType == COMPARE ? 700 : 868), text);
+                    Emo.text(c, "▲ 一起数", X(MID_X), Y(qType == COMPARE ? 700 : 868), text);
                 }
             }
             ui.fx.draw(c);
@@ -698,7 +698,7 @@ public class CountActivity extends Activity {
             c.scale(sc, sc, X(x), Y(y));
             text.setTextSize(size * s);
             text.setColor(Color.WHITE);
-            c.drawText(emoji, X(x), Y(y + size * 0.35f), text);
+            Emo.text(c, emoji, X(x), Y(y + size * 0.35f), text);
             c.restore();
             if (done) {   // 头上冒出数字：先弹出来，再停住
                 float bk = easeOutBack(clamp01((countT - objOrder[i] * countStep) / 0.3f));
@@ -709,7 +709,7 @@ public class CountActivity extends Activity {
                 c.drawCircle(X(x), Y(by), 25 * s, paint);
                 text.setTextSize(30 * s);
                 text.setColor(Color.WHITE);
-                c.drawText(String.valueOf(objLabel[i]), X(x), Y(by + 11), text);
+                Emo.text(c, String.valueOf(objLabel[i]), X(x), Y(by + 11), text);
                 c.restore();
             }
         }
@@ -767,7 +767,7 @@ public class CountActivity extends Activity {
             c.scale(tk, tk, X(MID_X), Y(165));
             text.setTextSize(60 * s);
             text.setColor(Color.rgb(121, 85, 72));
-            c.drawText(askMore ? "👈 哪边多？ 👉" : "👈 哪边少？ 👉", X(MID_X), Y(185), text);
+            Emo.text(c, askMore ? "👈 哪边多？ 👉" : "👈 哪边少？ 👉", X(MID_X), Y(185), text);
             c.restore();
             if (phase == ASK) {
                 float x = LBOX_X + (RBOX_X - LBOX_X) * selShown;
@@ -859,7 +859,7 @@ public class CountActivity extends Activity {
                 c.save(); c.scale(k, k, 0, 5);
                 text.setTextSize(str.length() >= 3 ? 50 : 64);
                 text.setColor(col);
-                c.drawText(str, 0, 28, text);
+                Emo.text(c, str, 0, 28, text);
                 c.restore();
                 c.restore();
             }
@@ -904,7 +904,7 @@ public class CountActivity extends Activity {
                 int rows = (step + cols - 1) / cols;
                 for (int i = 0; i < step; i++) {
                     float px = (i % cols - (cols - 1) / 2f) * dx, py = (i / cols - (rows - 1) / 2f) * dy;
-                    c.drawText(emo, px, py + (step == 2 ? 20 : 16), text);
+                    Emo.text(c, emo, px, py + (step == 2 ? 20 : 16), text);
                 }
                 c.restore();
                 // 下面的数：2、4、6……最后一组是“?”
@@ -921,7 +921,7 @@ public class CountActivity extends Activity {
                 c.drawRoundRect(rect, 22 * s, 22 * s, paint);
                 text.setTextSize(54 * s);
                 text.setColor(last ? Color.WHITE : Color.rgb(121, 85, 72));
-                c.drawText(str, X(x), Y(ly + 19), text);
+                Emo.text(c, str, X(x), Y(ly + 19), text);
                 c.restore();
             }
         }
@@ -972,7 +972,7 @@ public class CountActivity extends Activity {
                 String str = String.valueOf(opts[i]);
                 text.setTextSize(str.length() >= 3 ? 60 : 78);
                 text.setColor(Color.argb(al, 255, 255, 255));
-                c.drawText(str, 0, 27, text);
+                Emo.text(c, str, 0, 27, text);
                 c.restore();
             }
             if (phase == ASK) {
@@ -1008,7 +1008,7 @@ public class CountActivity extends Activity {
                 paint.setColor(Color.WHITE);
                 c.drawPath(path, paint);
                 text.setColor(Color.rgb(121, 85, 72));
-                c.drawText(say, X(bx), Y(by + 13), text);
+                Emo.text(c, say, X(bx), Y(by + 13), text);
                 c.restore();
             }
         }
@@ -1094,13 +1094,13 @@ public class CountActivity extends Activity {
                 text.setColor(Color.argb(a, 255, 255, 255));
                 if (locked) {
                     text.setTextSize(70 * s);
-                    c.drawText("🔒", X(x), Y(cy + 20), text);
+                    Emo.text(c, "🔒", X(x), Y(cy + 20), text);
                 } else {
                     String ic = baby ? BABY_ICON[i] : LV_ICON[i];
                     text.setTextSize((ic.length() > 5 ? 44 : 54) * s);
-                    c.drawText(ic, X(x), Y(cy - 24), text);
+                    Emo.text(c, ic, X(x), Y(cy - 24), text);
                     text.setTextSize(28 * s);
-                    c.drawText(baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
+                    Emo.text(c, baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
                     for (int st = 0; st < 3; st++)
                         drawStar(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
                 }
@@ -1109,9 +1109,9 @@ public class CountActivity extends Activity {
             c.restore();
             text.setTextSize(56 * scale * s);
             text.setColor(selLevel > 0 ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
             text.setColor(selLevel < unlocked ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
         }
 
         private void drawCard(Canvas c) {
@@ -1155,7 +1155,7 @@ public class CountActivity extends Activity {
                     c.drawCircle(X(778), Y(414), 14 * s, paint);
                     text.setTextSize(84 * s);
                     text.setColor(Color.WHITE);
-                    c.drawText(earnedSticker, X(800), Y(470), text);
+                    Emo.text(c, earnedSticker, X(800), Y(470), text);
                     c.restore();
                     int al = (int) (255 * clamp01(sk));
                     ui.center(c, newDay && streak > 1 ? "🎁 新贴纸！　📅 连续 " + streak + " 天" : "🎁 新贴纸！", 800, 545,
@@ -1179,7 +1179,7 @@ public class CountActivity extends Activity {
                 float x = 800 + (i - (n - 1) / 2f) * 64;
                 float bob = (float) Math.sin(time * 2 + i) * 3;
                 text.setColor(Color.WHITE);
-                c.drawText(STICKERS[idx], X(x), Y(cy + 16 + bob), text);
+                Emo.text(c, STICKERS[idx], X(x), Y(cy + 16 + bob), text);
             }
         }
     }

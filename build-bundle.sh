@@ -50,6 +50,8 @@ done
 mkdir -p "$B/src/tvgames" && cp -R tvgames/src/. "$B/src/tvgames/"
 # 字体：霞鹜文楷（只留游戏里用到的字 + GB2312 一级常用字，见 common/font/README.md），盒子和游戏都从 assets/font/ 读
 mkdir -p "$B/assets/font" && cp common/font/wenkai.ttf "$B/assets/font/"
+# 手绘 emoji：所有游戏和盒子共用一套（assets/emo/<码位>.webp，见 common/emo/ 和 common/Emo.java.tmpl）
+[ -d common/emo ] && mkdir -p "$B/assets/emo" && cp common/emo/*.webp "$B/assets/emo/"
 
 # Manifest：盒子的 Manifest，在 </application> 前插入所有游戏的 Activity
 python3 - "$B/AndroidManifest.xml" "$ACTS" <<'PY'

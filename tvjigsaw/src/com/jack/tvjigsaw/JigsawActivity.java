@@ -709,7 +709,7 @@ public class JigsawActivity extends Activity {
                 c.translate(X(b.x), Y(b.y)); c.rotate(b.rot);
                 text.setTextSize(30 * s);
                 text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                c.drawText("★", 0, 10 * s, text);
+                Emo.text(c, "★", 0, 10 * s, text);
                 c.restore();
             }
             drawHud(c);
@@ -769,7 +769,7 @@ public class JigsawActivity extends Activity {
             }
             text.setTextSize(48 * s * k);
             text.setColor(ghostOn ? Color.WHITE : Color.argb(110, 255, 255, 255));
-            c.drawText("👻", X(GX), Y(GY) + 17 * s * k, text);
+            Emo.text(c, "👻", X(GX), Y(GY) + 17 * s * k, text);
             if (!ghostOn) {
                 paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(6 * s); paint.setStrokeCap(Paint.Cap.ROUND);
                 paint.setColor(Color.rgb(239, 83, 80));

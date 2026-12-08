@@ -1217,7 +1217,7 @@ public class CafeActivity extends Activity {
         private void drawIcon(Canvas c, int id) {
             if (id == UNDO || id == BELL) {
                 text.setTextSize(52 * s); text.setColor(Color.WHITE);
-                c.drawText(id == UNDO ? "↩️" : "🔔", 0, 18 * s, text);
+                Emo.text(c, id == UNDO ? "↩️" : "🔔", 0, 18 * s, text);
                 return;
             }
             float saveOx = ox, saveOy = oy;
@@ -1290,7 +1290,7 @@ public class CafeActivity extends Activity {
             paint.setColor(Color.rgb(255, 138, 101));
             c.drawCircle(X(W / 2), Y(150), 50 * s, paint);
             text.setTextSize(54 * s); text.setColor(Color.WHITE);
-            c.drawText("🏪", X(W / 2), Y(170), text);
+            Emo.text(c, "🏪", X(W / 2), Y(170), text);
             for (int r = 0; r < 3; r++) for (int col2 = 0; col2 < shopLen(r); col2++) {
                 float x = shopTileX(r, col2), y = shopTileY(r);
                 boolean on = r == shopRow && col2 == shopCol;
@@ -1311,13 +1311,13 @@ public class CafeActivity extends Activity {
                 else drawIcon(c, RECIPE_ITEM[r == 0 ? col2 : 6 + col2]);
                 ox = saveOx; oy = saveOy;
                 c.restore();
-                if (!ready) { text.setTextSize(40 * s); text.setColor(Color.WHITE); c.drawText("🔒", X(x), Y(y - 4), text); }
-                if (own) { text.setTextSize(36 * s); text.setColor(Color.WHITE); c.drawText("✅", X(x), Y(y + 62), text); }
+                if (!ready) { text.setTextSize(40 * s); text.setColor(Color.WHITE); Emo.text(c, "🔒", X(x), Y(y - 4), text); }
+                if (own) { text.setTextSize(36 * s); text.setColor(Color.WHITE); Emo.text(c, "✅", X(x), Y(y + 62), text); }
                 else {
                     drawCoin(c, x - 24, y + 48, 14);
                     text.setTextAlign(Paint.Align.LEFT);
                     text.setTextSize(30 * s); text.setColor(afford && ready ? Color.rgb(255, 143, 0) : Color.rgb(176, 176, 176));
-                    c.drawText(String.valueOf(shopCost(r, col2)), X(x - 6), Y(y + 59), text);
+                    Emo.text(c, String.valueOf(shopCost(r, col2)), X(x - 6), Y(y + 59), text);
                     text.setTextAlign(Paint.Align.CENTER);
                 }
                 c.restore();

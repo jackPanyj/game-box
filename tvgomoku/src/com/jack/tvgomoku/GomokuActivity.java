@@ -517,7 +517,7 @@ public class GomokuActivity extends Activity {
                 drawStone(c, cx(hintCell), cy(hintCell), STONE_R * k, g.turn(), (int) (150 * a));
                 text.setTextSize(30 * s);
                 text.setColor(Color.argb((int) (255 * a), 255, 255, 255));
-                c.drawText("★", X(cx(hintCell)), Y(cy(hintCell) - STONE_R * 1.5f), text);
+                Emo.text(c, "★", X(cx(hintCell)), Y(cy(hintCell) - STONE_R * 1.5f), text);
             }
             // 棋子
             int last = g.last();

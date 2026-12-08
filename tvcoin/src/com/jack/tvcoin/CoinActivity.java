@@ -561,9 +561,9 @@ public class CoinActivity extends Activity {
                 String num = CoinData.DNUM[d];
                 st.setTextSize(num.length() > 1 ? 78 : 104); st.setStrokeWidth(14); st.setColor(Toon.dark(col, 0.45f));
                 tx.setTextSize(num.length() > 1 ? 78 : 104); tx.setColor(Color.WHITE);
-                c.drawText(num, 0, 22, st); c.drawText(num, 0, 22, tx);
+                Emo.text(c, num, 0, 22, st); Emo.text(c, num, 0, 22, tx);
                 st.setTextSize(42); st.setStrokeWidth(9); tx.setTextSize(42);
-                c.drawText(CoinData.DUNIT[d], 0, 66, st); c.drawText(CoinData.DUNIT[d], 0, 66, tx);
+                Emo.text(c, CoinData.DUNIT[d], 0, 66, st); Emo.text(c, CoinData.DUNIT[d], 0, 66, tx);
                 paint.setColor(Color.argb(110, 255, 255, 255));
                 rect.set(-62, -78, -20, -66);
                 c.save(); c.rotate(-35, -40, -70); c.drawRoundRect(rect, 6, 6, paint); c.restore();
@@ -605,9 +605,9 @@ public class CoinActivity extends Activity {
                 float ts = num.length() > 2 ? 78 : 92;
                 st.setTextSize(ts); st.setStrokeWidth(15); st.setColor(Toon.dark(col, 0.45f));
                 tx.setTextSize(ts); tx.setColor(Color.WHITE);
-                c.drawText(num, 0, 24, st); c.drawText(num, 0, 24, tx);
+                Emo.text(c, num, 0, 24, st); Emo.text(c, num, 0, 24, tx);
                 st.setTextSize(34); st.setStrokeWidth(10); tx.setTextSize(34);
-                c.drawText("元", 0, 60, st); c.drawText("元", 0, 60, tx);
+                Emo.text(c, "元", 0, 60, st); Emo.text(c, "元", 0, 60, tx);
                 paint.setColor(Color.argb(70, 255, 255, 255));
                 rect.set(-130, -68, 130, -56);
                 c.drawRoundRect(rect, 6, 6, paint);
@@ -1043,7 +1043,7 @@ public class CoinActivity extends Activity {
             paint.setColor(Color.WHITE);
             c.drawPath(path, paint);
             text.setColor(Color.rgb(121, 85, 72));
-            c.drawText(str, X(bx) + ui.inkDx(text, str), Y(by + 14), text);   // 按墨迹居中
+            Emo.text(c, str, X(bx) + ui.inkDx(text, str), Y(by + 14), text);   // 按墨迹居中
             c.restore();
         }
 
@@ -1128,13 +1128,13 @@ public class CoinActivity extends Activity {
                 text.setTextAlign(Paint.Align.CENTER);
                 if (locked) {
                     text.setTextSize(70 * s);
-                    c.drawText("🔒", X(x), Y(cy + 20), text);
+                    Emo.text(c, "🔒", X(x), Y(cy + 20), text);
                 } else {
                     String ic = baby ? BABY_ICON[i] : LV_ICON[i];
                     text.setTextSize((ic.length() > 5 ? 44 : 54) * s);
-                    c.drawText(ic, X(x), Y(cy - 24), text);
+                    Emo.text(c, ic, X(x), Y(cy - 24), text);
                     text.setTextSize(28 * s);
-                    c.drawText(baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
+                    Emo.text(c, baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
                     for (int st = 0; st < 3; st++)
                         drawStar(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
                 }
@@ -1143,9 +1143,9 @@ public class CoinActivity extends Activity {
             c.restore();
             text.setTextSize(56 * scale * s);
             text.setColor(selLevel > 0 ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
             text.setColor(selLevel < unlocked ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
         }
 
         void drawCard(Canvas c) {
@@ -1189,7 +1189,7 @@ public class CoinActivity extends Activity {
                     c.drawCircle(X(778), Y(414), 14 * s, paint);
                     text.setTextSize(84 * s);
                     text.setColor(Color.WHITE);
-                    c.drawText(earnedSticker, X(800), Y(470), text);
+                    Emo.text(c, earnedSticker, X(800), Y(470), text);
                     c.restore();
                     int al = (int) (255 * clamp01(sk));
                     ui.center(c, "🎁 新贴纸！", 800, 545, 30, (ink & 0x00FFFFFF) | (al << 24));
@@ -1213,7 +1213,7 @@ public class CoinActivity extends Activity {
                 float x = 800 + (i - (n - 1) / 2f) * 64;
                 float bob = (float) Math.sin(time * 2 + i) * 3;
                 text.setColor(Color.WHITE);
-                c.drawText(STICKERS[idx], X(x), Y(cy + 16 + bob), text);
+                Emo.text(c, STICKERS[idx], X(x), Y(cy + 16 + bob), text);
             }
         }
 

@@ -492,7 +492,7 @@ public class TenActivity extends Activity {
             text.setTextSize(label.length() > 1 ? 58 : 68);
             text.setTextAlign(Paint.Align.CENTER);
             text.setColor(Color.argb(al, 255, 255, 255));
-            c.drawText(label, 0, 22, text);
+            Emo.text(c, label, 0, 22, text);
             c.restore();
         }
 

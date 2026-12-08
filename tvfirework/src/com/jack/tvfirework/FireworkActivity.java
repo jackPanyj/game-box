@@ -1021,13 +1021,13 @@ public class FireworkActivity extends Activity {
                 if (i == SHOW) {
                     text.setTextSize(42 * s * k);
                     text.setColor(Color.WHITE);
-                    c.drawText("🎵", X(ix), Y(cy + 15 * k), text);
+                    Emo.text(c, "🎵", X(ix), Y(cy + 15 * k), text);
                     continue;
                 }
                 if (i == SURPRISE) {
                     text.setTextSize(50 * s * k);
                     text.setColor(RAINBOW_C[(int) (time * 4) % RAINBOW_C.length]);
-                    c.drawText("?", X(ix), Y(cy + 18 * k), text);
+                    Emo.text(c, "?", X(ix), Y(cy + 18 * k), text);
                     continue;
                 }
                 float[] pts = icons[i];

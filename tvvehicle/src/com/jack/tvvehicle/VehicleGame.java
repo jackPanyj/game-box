@@ -558,7 +558,7 @@ public class VehicleGame extends Shell {
             float tw = text.measureText(nameLabel) / s + 56;
             ui.panel(c, lx - tw / 2, ly - 42, lx + tw / 2, ly + 42, 40, Color.WHITE);
             text.setColor(0xFFEF6C00);
-            c.drawText(nameLabel, X(lx) + ui.inkDx(text, nameLabel), Y(ly + 18), text);
+            Emo.text(c, nameLabel, X(lx) + ui.inkDx(text, nameLabel), Y(ly + 18), text);
             c.restore();
         }
     }
@@ -670,7 +670,7 @@ public class VehicleGame extends Shell {
         float tw = text.measureText(prompt) / s + 90;
         ui.panel(c, 850 - tw / 2, 150, 850 + tw / 2, 280, 60, Color.WHITE);
         text.setColor(0xFFEF6C00);
-        c.drawText(prompt, X(850) + ui.inkDx(text, prompt), Y(243), text);   // 按墨迹居中
+        Emo.text(c, prompt, X(850) + ui.inkDx(text, prompt), Y(243), text);   // 按墨迹居中
         c.restore();
         float cw = q.nOpt >= 4 ? 270 : 300, ch = 300;
         for (int i = 0; i < q.nOpt; i++) drawCard(c, i, 560, cw, ch, false);
@@ -727,7 +727,7 @@ public class VehicleGame extends Shell {
             if (!pics.icon(c, "sit_" + q.id + ".webp", X(800), Y(372 + bob), 270 * s)) {
                 text.setTextSize(210 * s);
                 text.setColor(Color.WHITE);
-                c.drawText(Quiz.SICON[q.id], X(800), Y(440 + bob), text);
+                Emo.text(c, Quiz.SICON[q.id], X(800), Y(440 + bob), text);
             }
             c.restore();
         }
@@ -739,7 +739,7 @@ public class VehicleGame extends Shell {
                 if (!pics.icon(c, "sit_ok.webp", X(800), Y(372), 250 * s)) {
                     text.setTextSize(210 * s);
                     text.setColor(Color.WHITE);
-                    c.drawText("😀", X(800), Y(440), text);
+                    Emo.text(c, "😀", X(800), Y(440), text);
                 }
                 c.restore();
             }

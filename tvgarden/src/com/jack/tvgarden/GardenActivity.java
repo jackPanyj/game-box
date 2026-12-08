@@ -835,7 +835,7 @@ public class GardenActivity extends Activity {
             if (kind != SHOVEL) {
                 text.setTextSize(28 * s);
                 text.setColor(energy >= COST[kind] ? Color.rgb(93, 64, 55) : Color.rgb(229, 57, 53));
-                c.drawText(String.valueOf(COST[kind]), X(x0 + cw / 2), Y(y0 + ch - 12), text);
+                Emo.text(c, String.valueOf(COST[kind]), X(x0 + cw / 2), Y(y0 + ch - 12), text);
             }
             if (!ok) {   // 买不起 / 还在长：灰一层，冷却从上往下退
                 paint.setColor(Color.argb(110, 0, 0, 0));
@@ -862,7 +862,7 @@ public class GardenActivity extends Activity {
                     float tw = text.measureText(PNAME[kind]) / s + 24;
                     rect.set(X(x0 + cw / 2 - tw / 2), Y(y0 + ch + 6), X(x0 + cw / 2 + tw / 2), Y(y0 + ch + 40));
                     c.drawRoundRect(rect, 14 * s, 14 * s, paint);
-                    c.drawText(PNAME[kind], X(x0 + cw / 2), Y(y0 + ch + 32), text);
+                    Emo.text(c, PNAME[kind], X(x0 + cw / 2), Y(y0 + ch + 32), text);
                 }
             }
         }
@@ -935,7 +935,7 @@ public class GardenActivity extends Activity {
                 text.setColor(Color.rgb(225, 245, 254));
                 c.save();
                 c.rotate(time * 360, x, y);
-                c.drawText("❄", x, y + 12 * s * k, text);
+                Emo.text(c, "❄", x, y + 12 * s * k, text);
                 c.restore();
             } else {
                 paint.setColor(Toon.OUTLINE);
@@ -1138,7 +1138,7 @@ public class GardenActivity extends Activity {
                     if (fuse > 0 && !ol) {
                         text.setTextSize(30);
                         text.setColor(Color.rgb(255, 241, 118));
-                        c.drawText("✦", 0, -50, text);
+                        Emo.text(c, "✦", 0, -50, text);
                     }
                     c.restore();
                     break;
@@ -1201,7 +1201,7 @@ public class GardenActivity extends Activity {
                 c.drawCircle(0, -size * 0.36f, size * 0.46f, paint);
                 text.setTextSize(28 * s);
                 text.setColor(Color.rgb(225, 245, 254));
-                c.drawText("❄", size * 0.3f, -size * 0.7f, text);
+                Emo.text(c, "❄", size * 0.3f, -size * 0.7f, text);
             }
             c.restore();
         }

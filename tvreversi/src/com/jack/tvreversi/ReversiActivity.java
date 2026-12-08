@@ -580,7 +580,7 @@ public class ReversiActivity extends Activity {
                     c.drawCircle(X(cx(hintCell)), Y(cy(hintCell)), DISC_R * 1.15f * k * s, paint);
                     text.setTextSize(48 * k * s);
                     text.setColor(Color.argb((int) (255 * a), 255, 241, 118));
-                    c.drawText("★", X(cx(hintCell)), Y(cy(hintCell)) + 16 * k * s, text);
+                    Emo.text(c, "★", X(cx(hintCell)), Y(cy(hintCell)) + 16 * k * s, text);
                 }
             }
             for (int i = 0; i < 64; i++) {
@@ -686,7 +686,7 @@ public class ReversiActivity extends Activity {
             String name = vsCpu() ? (black ? "你" : "电脑") : (black ? "黑棋" : "白棋");
             text.setTextSize(46 * s);
             text.setColor(Color.rgb(27, 94, 32));
-            c.drawText(name, X(px), Y(py + 5), text);
+            Emo.text(c, name, X(px), Y(py + 5), text);
             // 棋子数：数字变化时轻轻弹一下（不超过 1.08 倍）
             float pulse = black ? countPulseB : countPulseW;
             int num = Math.round(black ? shownB : shownW);
@@ -695,7 +695,7 @@ public class ReversiActivity extends Activity {
             c.scale(nk, nk, X(px), Y(py + 95));
             text.setTextSize(96 * s);
             text.setColor(Color.rgb(33, 33, 33));
-            c.drawText(String.valueOf(num), X(px), Y(py + 125), text);
+            Emo.text(c, String.valueOf(num), X(px), Y(py + 125), text);
             c.restore();
             String sub = "";
             if (won) sub = "赢啦！";
@@ -706,7 +706,7 @@ public class ReversiActivity extends Activity {
             } else if (active) sub = "该你啦";
             text.setTextSize(34 * s);
             text.setColor(won ? Color.rgb(230, 81, 0) : Color.rgb(85, 139, 47));
-            c.drawText(sub, X(px), Y(py + 178), text);
+            Emo.text(c, sub, X(px), Y(py + 178), text);
             c.restore();
         }
 
@@ -721,7 +721,7 @@ public class ReversiActivity extends Activity {
             String who = vsCpu() ? (passWho == BLACK ? "你" : "电脑") : (passWho == BLACK ? "黑棋" : "白棋");
             text.setTextSize(44 * s);
             text.setColor(Color.rgb(62, 39, 35));
-            c.drawText(who + "没地方下，跳过一次", X(850), Y(cy + 16), text);
+            Emo.text(c, who + "没地方下，跳过一次", X(850), Y(cy + 16), text);
             c.restore();
         }
 

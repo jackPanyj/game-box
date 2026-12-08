@@ -738,7 +738,7 @@ public class PinballActivity extends Activity {
             paint.setStyle(Paint.Style.FILL);
             text.setTextSize(90);
             text.setColor(Color.argb(45, 255, 255, 255));
-            c.drawText("★", 280, 590, text);
+            Emo.text(c, "★", 280, 590, text);
             // 指向坡道的箭头（亮了就闪）
             float ra = rampLit ? (0.6f + 0.4f * (float) Math.sin(time * 8)) : 0.25f;
             paint.setColor(Color.argb((int) (255 * ra), 129, 212, 250));
@@ -764,7 +764,7 @@ public class PinballActivity extends Activity {
                 c.drawCircle(lx, ly, 20 * k, paint);
                 text.setTextSize(28 * k);
                 text.setColor(on ? Color.rgb(90, 50, 0) : Color.argb(140, 255, 255, 255));
-                c.drawText(LETTERS[i], lx, ly + 10 * k, text);
+                Emo.text(c, LETTERS[i], lx, ly + 10 * k, text);
             }
             // 绕圈的灯
             if (orbitFlash > 0) {
@@ -783,7 +783,7 @@ public class PinballActivity extends Activity {
                 c.drawRoundRect(rect, 8, 8, paint);
                 text.setTextSize(30);
                 text.setColor(Color.argb((int) (230 * a), 255, 255, 255));
-                c.drawText("保护中", 280, 990, text);
+                Emo.text(c, "保护中", 280, 990, text);
             }
             c.restore();
 
@@ -869,7 +869,7 @@ public class PinballActivity extends Activity {
                 c.drawCircle(b.x - b.r * 0.45f, b.y - b.r * 0.55f, b.r * 0.16f, paint);
                 text.setTextSize(28);
                 text.setColor(cols[i]);
-                c.drawText("★", b.x, b.y + 10, text);
+                Emo.text(c, "★", b.x, b.y + 10, text);
                 c.restore();
             }
             // 宝宝挡柱
@@ -906,7 +906,7 @@ public class PinballActivity extends Activity {
                 float bob = (float) Math.abs(Math.sin(time * 4)) * 14;
                 text.setTextSize(34);
                 text.setColor(Color.rgb(255, 213, 79));
-                c.drawText("▼", 560, 860 + bob, text);
+                Emo.text(c, "▼", 560, 860 + bob, text);
             }
             // 挡板
             drawFlipper(c, table.left, flipFlashL);
@@ -932,13 +932,13 @@ public class PinballActivity extends Activity {
             if (rampLit) {
                 text.setTextSize(26);
                 text.setColor(Color.argb((int) (180 + 75 * Math.sin(time * 8)), 255, 255, 255));
-                c.drawText("多球", 450, 488, text);
+                Emo.text(c, "多球", 450, 488, text);
             }
             for (Table.Ball b : table.balls) if (b.live && b.ride) drawBall(c, b);
             if (tiltLockT > 0) {
                 text.setTextSize(64);
                 text.setColor(Color.argb((int) (200 + 55 * Math.sin(time * 10)), 255, 138, 128));
-                c.drawText("挡板休息一下", 280, 640, text);
+                Emo.text(c, "挡板休息一下", 280, 640, text);
             }
         }
 
@@ -1037,7 +1037,7 @@ public class PinballActivity extends Activity {
                 if (on) { paint.setColor(Color.argb(140, 255, 255, 255)); c.drawCircle(lx - 16 * s * k, ly - 20 * s * k, 7 * s * k, paint); }
                 text.setTextSize(56 * s * k);
                 text.setColor(on ? Color.rgb(90, 50, 0) : Color.argb(120, 255, 255, 255));
-                c.drawText(LETTERS[i], lx, ly + 20 * s * k, text);
+                Emo.text(c, LETTERS[i], lx, ly + 20 * s * k, text);
             }
             if (saveT > 0) ui.pill(c, 50, 498, 330, "🛡", "保护 " + (int) Math.ceil(saveT) + " 秒", 0xFF7CB342, 0);
             if (rampLit) ui.pill(c, 50, 568, 330, null, "坡道 → 多球", 0xFF29B6F6, 0.5f + 0.5f * (float) Math.sin(time * 6));
@@ -1077,14 +1077,14 @@ public class PinballActivity extends Activity {
             c.drawCircle(x + r, cy + dy, r, paint);
             text.setTextSize(size * 0.9f);
             text.setColor(Color.rgb(55, 71, 79));
-            c.drawText(k, x + r, cy + dy + size * 0.32f, text);
+            Emo.text(c, k, x + r, cy + dy + size * 0.32f, text);
         }
 
         private void label(Canvas c, float x, float y, String str, float size) {
             text.setTextSize(size);
             text.setTextAlign(Paint.Align.LEFT);
             text.setColor(Color.argb(230, 255, 255, 255));
-            c.drawText(str, x, y, text);
+            Emo.text(c, str, x, y, text);
             text.setTextAlign(Paint.Align.CENTER);
         }
 

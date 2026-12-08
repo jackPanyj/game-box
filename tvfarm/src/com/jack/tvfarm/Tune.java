@@ -142,7 +142,7 @@ final class Tune {
         p.setTextAlign(Paint.Align.CENTER);
         p.setTextSize(46 * s);
         p.setColor(0xFF3B2A2F);
-        c.drawText("🔧 调一调", ox + 800 * s, oy + (top + 92) * s, p);
+        Emo.text(c, "🔧 调一调", ox + 800 * s, oy + (top + 92) * s, p);
         p.setTypeface(KidCare.regular());
         for (int k2 = 0; k2 < n; k2++) {
             float y = top + 140 + k2 * rowH;
@@ -155,7 +155,7 @@ final class Tune {
             p.setTextAlign(Paint.Align.LEFT);
             p.setTextSize(34 * s);
             p.setColor(0xFF3B2A2F);
-            c.drawText(labels[k2], ox + (l + 60) * s, oy + (y + 46) * s, p);
+            Emo.text(c, labels[k2], ox + (l + 60) * s, oy + (y + 46) * s, p);
             // 滑条
             float bx = l + 420, bw = 300, cy = y + 32;
             float f = (val[k2] - lo[k2]) / Math.max(1e-6f, hi[k2] - lo[k2]);
@@ -175,12 +175,12 @@ final class Tune {
             p.setTextAlign(Paint.Align.RIGHT);
             p.setTextSize(32 * s);
             p.setColor(on ? 0xFFD8432B : 0xFF7A6258);
-            c.drawText(fmt(k2), ox + (l + pw - 60) * s, oy + (y + 45) * s, p);
+            Emo.text(c, fmt(k2), ox + (l + pw - 60) * s, oy + (y + 45) * s, p);
         }
         p.setTextAlign(Paint.Align.CENTER);
         p.setTextSize(26 * s);
         p.setColor(0xFF7A6258);
-        c.drawText("▲▼ 选择 · ◀▶ 调整 · OK 恢复默认 · 返回 关闭（竖线是默认值）", ox + 800 * s, oy + (top + ph - 30) * s, p);
+        Emo.text(c, "▲▼ 选择 · ◀▶ 调整 · OK 恢复默认 · 返回 关闭（竖线是默认值）", ox + 800 * s, oy + (top + ph - 30) * s, p);
         c.restore();
     }
 }

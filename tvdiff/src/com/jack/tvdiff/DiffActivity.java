@@ -617,11 +617,11 @@ public class DiffActivity extends Activity {
                     c.drawCircle(X(x), Y(y), 34 * s * e, paint);
                     text.setTextSize(44 * s * e);
                     text.setColor(Color.WHITE);
-                    c.drawText("★", X(x), Y(y) + 15 * s * e, text);
+                    Emo.text(c, "★", X(x), Y(y) + 15 * s * e, text);
                 } else {
                     text.setTextSize(36 * s);
                     text.setColor(Color.argb(90, 120, 60, 30));
-                    c.drawText("?", X(x), Y(y) + 13 * s, text);
+                    Emo.text(c, "?", X(x), Y(y) + 13 * s, text);
                 }
             }
         }

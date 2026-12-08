@@ -424,7 +424,7 @@ public class SpaceActivity extends Activity {
                 paint.setColor(Color.WHITE);
                 c.drawPath(path, paint);
                 text.setColor(Color.rgb(121, 85, 72));
-                c.drawText(say, X(bx), Y(by + 13), text);
+                Emo.text(c, say, X(bx), Y(by + 13), text);
                 c.restore();
             }
         }
@@ -509,13 +509,13 @@ public class SpaceActivity extends Activity {
                 text.setColor(Color.argb(a, 255, 255, 255));
                 if (locked) {
                     text.setTextSize(70 * s);
-                    c.drawText("🔒", X(x), Y(cy + 20), text);
+                    Emo.text(c, "🔒", X(x), Y(cy + 20), text);
                 } else {
                     String ic = baby ? BABY_ICON[i] : LV_ICON[i];
                     text.setTextSize((ic.length() > 5 ? 44 : 54) * s);
-                    c.drawText(ic, X(x), Y(cy - 24), text);
+                    Emo.text(c, ic, X(x), Y(cy - 24), text);
                     text.setTextSize(28 * s);
-                    c.drawText(baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
+                    Emo.text(c, baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
                     for (int st = 0; st < 3; st++)
                         drawStar(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
                 }
@@ -524,9 +524,9 @@ public class SpaceActivity extends Activity {
             c.restore();
             text.setTextSize(56 * scale * s);
             text.setColor(selLevel > 0 ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
             text.setColor(selLevel < unlocked ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
         }
 
         void drawCard(Canvas c) {

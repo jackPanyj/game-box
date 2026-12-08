@@ -927,7 +927,7 @@ public class HoopActivity extends Activity {
             text.setTextSize(28 * s);
             text.setColor(Color.WHITE);
             String ok = two && p.id == 1 ? "就是现在！A" : "就是现在！OK";
-            c.drawText(ready && good ? ok : two ? (p.id == 0 ? "1P 力量" : "2P 力量") : "力量", X(gx), Y(gy + 30), text);
+            Emo.text(c, ready && good ? ok : two ? (p.id == 0 ? "1P 力量" : "2P 力量") : "力量", X(gx), Y(gy + 30), text);
             c.restore();
         }
 

@@ -340,7 +340,7 @@ abstract class LearnBase extends View implements Choreographer.FrameCallback {
         paint.setColor(Color.WHITE);
         c.drawPath(path, paint);
         text.setColor(Color.rgb(121, 85, 72));
-        c.drawText(say, X(bx), Y(by + 13), text);
+        Emo.text(c, say, X(bx), Y(by + 13), text);
         c.restore();
     }
 
@@ -423,13 +423,13 @@ abstract class LearnBase extends View implements Choreographer.FrameCallback {
             text.setTextAlign(Paint.Align.CENTER);
             if (locked) {
                 text.setTextSize(70 * s);
-                c.drawText("🔒", X(x), Y(cy + 20), text);
+                Emo.text(c, "🔒", X(x), Y(cy + 20), text);
             } else {
                 String ic = baby ? bIcons[i] : icons[i];
                 text.setTextSize((ic.length() > 5 ? 44 : 54) * s);
-                c.drawText(ic, X(x), Y(cy - 24), text);
+                Emo.text(c, ic, X(x), Y(cy - 24), text);
                 text.setTextSize(28 * s);
-                c.drawText(baby ? bNames[i] : names[i], X(x), Y(cy + 30), text);
+                Emo.text(c, baby ? bNames[i] : names[i], X(x), Y(cy + 30), text);
                 for (int st = 0; st < 3; st++)
                     drawStar(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
             }
@@ -438,9 +438,9 @@ abstract class LearnBase extends View implements Choreographer.FrameCallback {
         c.restore();
         text.setTextSize(56 * scale * s);
         text.setColor(selLevel > 0 ? Ui.INK : Color.argb(50, 59, 42, 47));
-        c.drawText("◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
+        Emo.text(c, "◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
         text.setColor(selLevel < unlocked ? Ui.INK : Color.argb(50, 59, 42, 47));
-        c.drawText("▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
+        Emo.text(c, "▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
     }
 
     void drawCard(Canvas c) {
@@ -484,7 +484,7 @@ abstract class LearnBase extends View implements Choreographer.FrameCallback {
                 c.drawCircle(X(778), Y(414), 14 * s, paint);
                 text.setTextSize(84 * s);
                 text.setColor(Color.WHITE);
-                c.drawText(earnedSticker, X(800), Y(470), text);
+                Emo.text(c, earnedSticker, X(800), Y(470), text);
                 c.restore();
                 int al = (int) (255 * clamp01(sk));
                 ui.center(c, newDay && streak > 1 ? "🎁 新贴纸！　📅 连续 " + streak + " 天" : "🎁 新贴纸！", 800, 545,
@@ -508,7 +508,7 @@ abstract class LearnBase extends View implements Choreographer.FrameCallback {
             float x = 800 + (i - (n - 1) / 2f) * 64;
             float bob = (float) Math.sin(time * 2 + i) * 3;
             text.setColor(Color.WHITE);
-            c.drawText(STICKERS[idx], X(x), Y(cy + 16 + bob), text);
+            Emo.text(c, STICKERS[idx], X(x), Y(cy + 16 + bob), text);
         }
     }
 
@@ -580,7 +580,7 @@ abstract class LearnBase extends View implements Choreographer.FrameCallback {
         text.setTextSize(size);
         text.setTextAlign(Paint.Align.CENTER);
         text.setColor(Color.argb(al, 255, 255, 255));
-        c.drawText(label, 0, size * 0.35f, text);
+        Emo.text(c, label, 0, size * 0.35f, text);
         c.restore();
     }
 

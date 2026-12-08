@@ -418,7 +418,7 @@ public class NoteActivity extends Activity {
                 paint.setColor(Color.WHITE);
                 c.drawPath(path, paint);
                 text.setColor(Color.rgb(121, 85, 72));
-                c.drawText(say, X(bx), Y(by + 13), text);
+                Emo.text(c, say, X(bx), Y(by + 13), text);
                 c.restore();
             }
         }
@@ -503,13 +503,13 @@ public class NoteActivity extends Activity {
                 text.setColor(Color.argb(a, 255, 255, 255));
                 if (locked) {
                     text.setTextSize(70 * s);
-                    c.drawText("🔒", X(x), Y(cy + 20), text);
+                    Emo.text(c, "🔒", X(x), Y(cy + 20), text);
                 } else {
                     String ic = baby ? BABY_ICON[i] : LV_ICON[i];
                     text.setTextSize((ic.length() > 5 ? 44 : 54) * s);
-                    c.drawText(ic, X(x), Y(cy - 24), text);
+                    Emo.text(c, ic, X(x), Y(cy - 24), text);
                     text.setTextSize(28 * s);
-                    c.drawText(baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
+                    Emo.text(c, baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
                     for (int st = 0; st < 3; st++)
                         drawStar(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
                 }
@@ -518,9 +518,9 @@ public class NoteActivity extends Activity {
             c.restore();
             text.setTextSize(56 * scale * s);
             text.setColor(selLevel > 0 ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
             text.setColor(selLevel < unlocked ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
         }
 
         void drawCard(Canvas c) {
@@ -859,7 +859,7 @@ public class NoteActivity extends Activity {
                 float y = 230 + (i * 97) % 300 + 18 * (float) Math.cos(time * 0.8 + i * 2);
                 text.setTextSize(54 * s);
                 text.setColor(alpha(Color.WHITE, 110));
-                c.drawText(i % 2 == 0 ? "♪" : "♫", X(x), Y(y), text);
+                Emo.text(c, i % 2 == 0 ? "♪" : "♫", X(x), Y(y), text);
             }
             paint.setColor(0xFFB39DDB);
             c.drawRect(0, Y(840), getWidth(), getHeight(), paint);
@@ -958,7 +958,7 @@ public class NoteActivity extends Activity {
                 if (phase != DONE || shown[0] < 0) {
                     c.save(); c.scale(pulse, pulse, X(NOTE_X), Y(400));
                     text.setTextSize(150 * s); text.setColor(Color.WHITE);
-                    c.drawText("🔊", X(NOTE_X), Y(440), text);
+                    Emo.text(c, "🔊", X(NOTE_X), Y(440), text);
                     c.restore();
                     if (evActive) {
                         ui.stroke.setStrokeWidth(8 * s);

@@ -913,7 +913,7 @@ public class ShapesActivity extends Activity {
                 if (sp.filled > 0) {   // 塞进去了：洞里冒个小星星
                     text.setTextSize(44 * s);
                     text.setColor(Color.rgb(255, 213, 79));
-                    c.drawText("★", X(sp.x), Y(sp.y + 16), text);
+                    Emo.text(c, "★", X(sp.x), Y(sp.y + 16), text);
                 }
             }
             c.restore();

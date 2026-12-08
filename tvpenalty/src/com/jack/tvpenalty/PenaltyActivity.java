@@ -762,7 +762,7 @@ public class PenaltyActivity extends Activity {
             text.setTextSize(30 * s);
             for (int i = 0; i < 6; i++) {
                 text.setColor(i % 2 == 0 ? Color.rgb(255, 213, 79) : Color.WHITE);
-                c.drawText(i % 2 == 0 ? "加油 ⚽" : two ? "蓝熊 vs 红狐" : "小熊 vs 企鹅", X(140 + i * 270), Y(446), text);
+                Emo.text(c, i % 2 == 0 ? "加油 ⚽" : two ? "蓝熊 vs 红狐" : "小熊 vs 企鹅", X(140 + i * 270), Y(446), text);
             }
             // 草地 + 条纹
             paint.setColor(Color.WHITE);
@@ -1181,7 +1181,7 @@ public class PenaltyActivity extends Activity {
                 c.drawCircle(X(x - 2), Y(y + bob - 3), 32 * s, paint);
                 text.setTextSize(40 * s);
                 text.setColor(Color.rgb(55, 71, 79));
-                c.drawText(keys[i], X(x), Y(y + bob + 14), text);
+                Emo.text(c, keys[i], X(x), Y(y + bob + 14), text);
                 c.restore();
             }
             c.save();

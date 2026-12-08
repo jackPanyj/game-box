@@ -774,7 +774,7 @@ public class MatchActivity extends Activity {
                 p.setColor(Color.argb(95, 255, 255, 255));   // 上半截的高光
                 r.set(12 * u, 9 * u, 76 * u, 34 * u);
                 c.drawRoundRect(r, 13 * u, 13 * u, p);
-                c.drawText(FRUITS[k], 44 * u, 44 * u - (fm.ascent + fm.descent) / 2, e);
+                Emo.text(c, FRUITS[k], 44 * u, 44 * u - (fm.ascent + fm.descent) / 2, e);
                 tileBmp[k] = b;
             }
             // 彩虹盘：一圈彩虹色，中间白色（转起来画）
@@ -832,7 +832,7 @@ public class MatchActivity extends Activity {
                 float bob = (float) Math.sin(time * 1.3f + i * 1.7f);
                 c.save();
                 c.rotate(bob * 8, X(fx), Y(fy));
-                c.drawText(FRUITS[i], X(fx), Y(fy + bob * 10 + 26), emoji);
+                Emo.text(c, FRUITS[i], X(fx), Y(fy + bob * 10 + 26), emoji);
                 c.restore();
             }
 
@@ -877,7 +877,7 @@ public class MatchActivity extends Activity {
             if (state == PLAY || state == PAUSE) {
                 text.setTextSize(24 * s);
                 text.setColor(Color.argb(170, 70, 40, 90));
-                c.drawText(picked ? "按方向键和旁边的水果交换 · 再按 OK 放下" : "方向键移动 · OK 拿起水果 · 返回 暂停", X(W / 2), Y(BY + BS + 50), text);
+                Emo.text(c, picked ? "按方向键和旁边的水果交换 · 再按 OK 放下" : "方向键移动 · OK 拿起水果 · 返回 暂停", X(W / 2), Y(BY + BS + 50), text);
             }
             drawBanner(c);
             drawHud(c, w, h);

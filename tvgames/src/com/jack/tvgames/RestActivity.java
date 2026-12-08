@@ -28,6 +28,7 @@ public class RestActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Emo.init(this, !getSharedPreferences("hub", Context.MODE_PRIVATE).getBoolean("classic", false));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         view = new RestView(this);
         setContentView(view);
@@ -125,13 +126,13 @@ public class RestActivity extends Activity {
             text.setTextSize(150 * u);
             float bob = (float) Math.sin(el * 2.2f) * 10 * u;
             boolean blink = (el % 3.2f) > 3.0f;   // 偶尔眨一下眼
-            c.drawText(blink ? "😌" : "👀", cx + shake, h * 0.3f + bob, text);
+            Emo.text(c, blink ? "😌" : "👀", cx + shake, h * 0.3f + bob, text);
             text.setColor(Color.rgb(40, 53, 147));
             text.setTextSize(84 * u);
-            c.drawText(fin ? "休息好啦！" : "休息一下吧", cx + shake, h * 0.45f, text);
+            Emo.text(c, fin ? "休息好啦！" : "休息一下吧", cx + shake, h * 0.45f, text);
             text.setTextSize(40 * u);
             text.setColor(Color.argb(220, 40, 53, 147));
-            c.drawText(fin ? "可以接着玩啦" : "看看窗外远处的东西，眨眨眼睛", cx, h * 0.53f, text);
+            Emo.text(c, fin ? "可以接着玩啦" : "看看窗外远处的东西，眨眨眼睛", cx, h * 0.53f, text);
 
             // 倒数圆环
             float left = Math.max(0, REST_MS / 1000f - el);
@@ -147,7 +148,7 @@ public class RestActivity extends Activity {
             paint.setStyle(Paint.Style.FILL);
             text.setTextSize(52 * u);
             text.setColor(Color.rgb(40, 53, 147));
-            c.drawText(fin ? "✓" : String.valueOf((int) Math.ceil(left)), cx, ry + 18 * u, text);
+            Emo.text(c, fin ? "✓" : String.valueOf((int) Math.ceil(left)), cx, ry + 18 * u, text);
             c.restore();
 
             if (fin) {   // 倒数完：提示按 OK，弹出来
@@ -159,12 +160,12 @@ public class RestActivity extends Activity {
                 c.drawRoundRect(rect, 44 * u, 44 * u, paint);
                 text.setTextSize(40 * u);
                 text.setColor(Color.WHITE);
-                c.drawText("按 OK 继续玩", cx, h * 0.9f + 14 * u, text);
+                Emo.text(c, "按 OK 继续玩", cx, h * 0.9f + 14 * u, text);
                 c.restore();
             } else {
                 text.setTextSize(28 * u);
                 text.setColor(Color.argb((int) (150 * easeOutCubic(Math.min(1, el))), 40, 53, 147));
-                c.drawText("时间到了会提醒你哦", cx, h * 0.9f, text);
+                Emo.text(c, "时间到了会提醒你哦", cx, h * 0.9f, text);
             }
         }
     }

@@ -958,7 +958,7 @@ public class AbcActivity extends Activity {
                 float x = ((i * 173 + time * 22 * (1 + i % 3)) % 1900) - 150;
                 float y = 230 + (i * 97 % 520) + (float) Math.sin(time * 1.3f + i) * 22;
                 text.setColor((PAL[i % 8] & 0x00FFFFFF) | 0x66000000);
-                c.drawText(UP[(i * 7) % nL], x, y, text);
+                Emo.text(c, UP[(i * 7) % nL], x, y, text);
             }
         }
 
@@ -994,15 +994,15 @@ public class AbcActivity extends Activity {
                 }
                 text.setTextSize(rad * 1.2f * k);
                 text.setColor(on ? Color.WHITE : Color.rgb(120, 144, 156));
-                c.drawText(UP[i], x, y + rad * 0.42f * k, text);
+                Emo.text(c, UP[i], x, y + rad * 0.42f * k, text);
             }
             // 左右小箭头提示
             float bob = (float) Math.sin(time * 4) * 8;
             text.setTextSize(64);
             text.setColor(Color.argb(idx > 0 ? 200 : 50, 255, 255, 255));
-            c.drawText("◀", 90 - bob, 470, text);
+            Emo.text(c, "◀", 90 - bob, 470, text);
             text.setColor(Color.argb(idx < nL - 1 ? 200 : 50, 255, 255, 255));
-            c.drawText("▶", W - 90 + bob, 470, text);
+            Emo.text(c, "▶", W - 90 + bob, 470, text);
         }
 
         private void drawLetterCard(Canvas c, int i, float cx, float cy, float k, boolean front) {
@@ -1030,9 +1030,9 @@ public class AbcActivity extends Activity {
                 c.scale(1 + sq, 1 - sq, lx, base);
                 text.setTextSize(part == 0 ? 230 : 200);
                 text.setColor(Color.argb(60, 0, 0, 0));
-                c.drawText(part == 0 ? UP[i] : LO[i], lx + 6, base + 6, text);
+                Emo.text(c, part == 0 ? UP[i] : LO[i], lx + 6, base + 6, text);
                 text.setColor(part == 0 ? col : darker(col));
-                c.drawText(part == 0 ? UP[i] : LO[i], lx, base, text);
+                Emo.text(c, part == 0 ? UP[i] : LO[i], lx, base, text);
                 c.restore();
             }
             // 节奏小圆点：跟着哔声一个个跳
@@ -1054,11 +1054,11 @@ public class AbcActivity extends Activity {
             c.restore();
             text.setTextSize(42);
             text.setColor(Color.rgb(84, 110, 122));
-            c.drawText(WL[i], 0, 272, text);
+            Emo.text(c, WL[i], 0, 272, text);
             if ((learned & (1 << i)) != 0) {
                 text.setTextSize(52);
                 text.setColor(Color.rgb(255, 193, 7));
-                c.drawText("★", 228, -236, text);
+                Emo.text(c, "★", 228, -236, text);
             }
             c.restore();
         }
@@ -1101,7 +1101,7 @@ public class AbcActivity extends Activity {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(210);
             text.setColor(Color.WHITE);
-            c.drawText(UP[mUp], bx, by + 75, text);
+            Emo.text(c, UP[mUp], bx, by + 75, text);
             c.restore();
             // 提示图
             float ik = easeOutBack(Math.min(1, Math.max(0, mInT - 0.15f) / 0.45f));
@@ -1154,7 +1154,7 @@ public class AbcActivity extends Activity {
                 float bob = (float) Math.sin(time * 5) * 8;
                 text.setTextSize(70);
                 text.setColor(Color.rgb(255, 152, 0));
-                c.drawText("▲", mCurX, 880 - bob, text);
+                Emo.text(c, "▲", mCurX, 880 - bob, text);
             }
         }
 
@@ -1205,18 +1205,18 @@ public class AbcActivity extends Activity {
             text.setTextAlign(Paint.Align.CENTER);
             if (mChosen >= 0) {
                 text.setColor(Color.argb(60, 0, 0, 0));
-                c.drawText(WF[mUp], fcx + 4, base + 4, text);
+                Emo.text(c, WF[mUp], fcx + 4, base + 4, text);
             }
             text.setColor(mChosen >= 0 ? col : (col & 0x00FFFFFF) | 0x50000000);
-            c.drawText(WF[mUp], fcx, base, text);
+            Emo.text(c, WF[mUp], fcx, base, text);
             c.restore();
             text.setTextAlign(Paint.Align.LEFT);
             text.setColor(Color.rgb(69, 90, 100));
-            c.drawText(WR[mUp], x0 + fw + gap, base, text);
+            Emo.text(c, WR[mUp], x0 + fw + gap, base, text);
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(64);
             text.setColor(Color.rgb(120, 144, 156));
-            c.drawText(Objs.CN[mUp], wcx, base + 95, text);
+            Emo.text(c, Objs.CN[mUp], wcx, base + 95, text);
             c.restore();
             drawChoices(c);
         }
@@ -1242,7 +1242,7 @@ public class AbcActivity extends Activity {
             c.translate(lx + 16 - 0.1f * glyph.height(), base + 4);   // 歪过去以后整体还在中间
             c.skew(-0.2f, 0);
             text.setColor(Color.argb((int) (235 - 120 * easeOutCubic(g)), 55, 46, 66));
-            c.drawText(UP[mUp], 0, 0, text);
+            Emo.text(c, UP[mUp], 0, 0, text);
             c.restore();
             if (mChosen < 0) {   // 一个小问号在旁边晃
                 text.setTextAlign(Paint.Align.CENTER);
@@ -1250,7 +1250,7 @@ public class AbcActivity extends Activity {
                 text.setColor(Color.rgb(255, 152, 0));
                 c.save();
                 c.rotate((float) Math.sin(time * 3) * 12, cx + 260, 200);
-                c.drawText("?", cx + 260, 230, text);
+                Emo.text(c, "?", cx + 260, 230, text);
                 c.restore();
             } else {             // 答对：彩色字母弹出来站在影子前面
                 float e = easeOutBack(g), sq = squash((mFlyT - 0.5f) / 0.5f);
@@ -1262,10 +1262,10 @@ public class AbcActivity extends Activity {
                 text.setStrokeWidth(14);
                 text.setStrokeJoin(Paint.Join.ROUND);
                 text.setColor(Toon.OUTLINE);
-                c.drawText(UP[mUp], 0, 0, text);
+                Emo.text(c, UP[mUp], 0, 0, text);
                 text.setStyle(Paint.Style.FILL);
                 text.setColor(col);
-                c.drawText(UP[mUp], 0, 0, text);
+                Emo.text(c, UP[mUp], 0, 0, text);
                 c.restore();
             }
             text.setTextAlign(Paint.Align.CENTER);
@@ -1312,10 +1312,10 @@ public class AbcActivity extends Activity {
             text.setStrokeWidth(14);
             text.setStrokeJoin(Paint.Join.ROUND);
             text.setColor(Toon.OUTLINE);
-            c.drawText(UP[mUp], 0, 0, text);
+            Emo.text(c, UP[mUp], 0, 0, text);
             text.setStyle(Paint.Style.FILL);
             text.setColor(col);
-            c.drawText(UP[mUp], 0, 0, text);
+            Emo.text(c, UP[mUp], 0, 0, text);
             text.setTextAlign(Paint.Align.CENTER);
             c.restore();
             if (pkVar == 0) drawBush(c, cx, 370, 1);
@@ -1398,7 +1398,7 @@ public class AbcActivity extends Activity {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(mode == MATCH ? 190 : 170);
             text.setColor(mOff[i] ? Color.rgb(176, 190, 197) : good || mode != MATCH ? PAL[mCh[i] % 8] : Color.rgb(55, 71, 79));
-            c.drawText(mode == MATCH ? LO[mCh[i]] : UP[mCh[i]], 0, mode == MATCH ? 62 : 60, text);
+            Emo.text(c, mode == MATCH ? LO[mCh[i]] : UP[mCh[i]], 0, mode == MATCH ? 62 : 60, text);
             c.restore();
         }
 
@@ -1441,7 +1441,7 @@ public class AbcActivity extends Activity {
                 text.setTextAlign(Paint.Align.CENTER);
                 text.setTextSize(70);
                 text.setColor(Color.rgb(255, 152, 0));
-                c.drawText("▼", curPX, curPY + bob, text);
+                Emo.text(c, "▼", curPX, curPY + bob, text);
             }
         }
 
@@ -1501,7 +1501,7 @@ public class AbcActivity extends Activity {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(80);
             text.setColor(col);
-            c.drawText(UP[letter], cx, cy + 12, text);
+            Emo.text(c, UP[letter], cx, cy + 12, text);
             ocirc(c, cx - 46, cy + 54, 20, Color.rgb(55, 71, 79));
             ocirc(c, cx + 46, cy + 54, 20, Color.rgb(55, 71, 79));
             paint.setColor(Color.rgb(176, 190, 197));
@@ -1523,7 +1523,7 @@ public class AbcActivity extends Activity {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(80);
             text.setColor(Color.argb(170, 255, 255, 255));
-            c.drawText("?", cx, cy + 22, text);
+            Emo.text(c, "?", cx, cy + 22, text);
             paint.setColor(Color.argb(90, 55, 71, 79));
             c.drawCircle(cx - 46, cy + 54, 20, paint);
             c.drawCircle(cx + 46, cy + 54, 20, paint);
@@ -1564,7 +1564,7 @@ public class AbcActivity extends Activity {
                 c.drawOval(rect, paint);
                 text.setTextSize(b.r * 1.15f);
                 text.setColor(Color.argb((int) (255 * fade), 255, 255, 255));
-                c.drawText(UP[b.letter], 0, b.r * 0.4f, text);
+                Emo.text(c, UP[b.letter], 0, b.r * 0.4f, text);
                 c.restore();
             }
             // 小星星
@@ -1572,7 +1572,7 @@ public class AbcActivity extends Activity {
                 for (int k = 3; k >= 0; k--) {
                     text.setTextSize(50 - k * 8);
                     text.setColor(Color.argb(255 - k * 55, 255, 213, 79));
-                    c.drawText("★", dartX, dartY + k * 34 + 16, text);
+                    Emo.text(c, "★", dartX, dartY + k * 34 + 16, text);
                 }
             }
             // 瞄准线
@@ -1588,10 +1588,10 @@ public class AbcActivity extends Activity {
             ocirc(c, W / 2 - 110, 175, 56, col);
             text.setTextSize(84);
             text.setColor(Color.WHITE);
-            c.drawText(UP[pTarget], W / 2 - 110, 205, text);
+            Emo.text(c, UP[pTarget], W / 2 - 110, 205, text);
             text.setTextSize(64);
             text.setColor(Color.rgb(120, 144, 156));
-            c.drawText("=", W / 2, 197, text);
+            Emo.text(c, "=", W / 2, 197, text);
             obj(c, pTarget, W / 2 + 110, 175, 56);
             c.restore();
         }
@@ -1636,7 +1636,7 @@ public class AbcActivity extends Activity {
                 if (b.star) {
                     text.setTextSize(b.size * 2.6f);
                     text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", b.x, b.y + b.size, text);
+                    Emo.text(c, "★", b.x, b.y + b.size, text);
                 } else {
                     paint.setColor((b.color & 0x00FFFFFF) | ((int) (a * 0.85f) << 24));
                     c.drawCircle(b.x, b.y, b.size * (b.grav < 0 ? 2 - f : 1), paint);
@@ -1655,9 +1655,9 @@ public class AbcActivity extends Activity {
                 c.save();
                 c.scale(k, k, p.x, y);
                 text.setColor(Color.argb((int) (a * 0.4f), 0, 0, 0));
-                c.drawText(p.s, p.x + 3, y + 3, text);
+                Emo.text(c, p.s, p.x + 3, y + 3, text);
                 text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, p.x, y, text);
+                Emo.text(c, p.s, p.x, y, text);
                 c.restore();
             }
         }
@@ -1759,9 +1759,9 @@ public class AbcActivity extends Activity {
             switch (m) {
                 case LEARN:
                     text.setTextSize(110); text.setColor(PAL[0]);
-                    c.drawText("A", -40, -10, text);
+                    Emo.text(c, "A", -40, -10, text);
                     text.setColor(PAL[1]); text.setTextSize(90);
-                    c.drawText("a", 42, -10, text);
+                    Emo.text(c, "a", 42, -10, text);
                     obj(c, 0, 82, -100, 26);
                     break;
                 case MATCH:
@@ -1770,12 +1770,12 @@ public class AbcActivity extends Activity {
                     paint.setColor(PAL[4]);
                     rect.set(-95, -100, -15, -10); c.drawOval(rect, paint);
                     text.setTextSize(70); text.setColor(Color.WHITE);
-                    c.drawText("B", -55, -32, text);
+                    Emo.text(c, "B", -55, -32, text);
                     orect(c, 15, -95, 95, -15, 16, Color.WHITE);
                     text.setColor(Color.rgb(55, 71, 79));
-                    c.drawText("b", 55, -32, text);
+                    Emo.text(c, "b", 55, -32, text);
                     text.setTextSize(54); text.setColor(Color.rgb(255, 152, 0));
-                    c.drawText("↔", 0, 50, text);
+                    Emo.text(c, "↔", 0, 50, text);
                     break;
                 case TRAIN:
                     c.save(); c.scale(0.42f, 0.42f);
@@ -1788,22 +1788,22 @@ public class AbcActivity extends Activity {
                 case FIRST:
                     obj(c, 0, -52, -48, 40);
                     text.setTextSize(110); text.setColor(PAL[0]);
-                    c.drawText("A", 52, -8, text);
+                    Emo.text(c, "A", 52, -8, text);
                     break;
                 case SHADOW:
                     c.save(); c.translate(-38, -10); c.skew(-0.2f, 0);
                     text.setTextSize(120); text.setColor(Color.rgb(55, 46, 66));
-                    c.drawText("B", 0, 0, text);
+                    Emo.text(c, "B", 0, 0, text);
                     c.restore();
                     text.setTextSize(84); text.setColor(PAL[4]);
-                    c.drawText("B", 60, -22, text);
+                    Emo.text(c, "B", 60, -22, text);
                     break;
                 case PEEK:
                     c.save();
                     rect.set(-120, -150, 120, -30);
                     c.clipRect(rect);
                     text.setTextSize(130); text.setColor(PAL[5]);
-                    c.drawText("C", 0, -2, text);
+                    Emo.text(c, "C", 0, -2, text);
                     c.restore();
                     drawBush(c, 0, -26, 0.32f);
                     break;
@@ -1813,19 +1813,19 @@ public class AbcActivity extends Activity {
                         paint.setColor((PAL[b + 1] & 0x00FFFFFF) | 0xB0000000);
                         c.drawCircle(bx, by, 40, paint);
                         text.setTextSize(48); text.setColor(Color.WHITE);
-                        c.drawText(UP[b], bx, by + 17, text);
+                        Emo.text(c, UP[b], bx, by + 17, text);
                     }
                     break;
             }
             text.setTextSize(MODE_NAME[m].length() > 4 ? 38 : 42);
             text.setColor(Color.rgb(55, 71, 79));
-            c.drawText(MODE_NAME[m], 0, 102, text);
+            Emo.text(c, MODE_NAME[m], 0, 102, text);
             if (m != LEARN) {
                 for (int i = 0; i < 3; i++) ui.star(c, (i - 1) * 36, 130, 15, i < bestRating[m], 0);
             } else {
                 text.setTextSize(26);
                 text.setColor(Color.rgb(120, 144, 156));
-                c.drawText(learnedCount() + "/" + nL, 0, 138, text);
+                Emo.text(c, learnedCount() + "/" + nL, 0, 138, text);
             }
             c.restore();
         }
@@ -1837,7 +1837,7 @@ public class AbcActivity extends Activity {
             c.drawRoundRect(rect, 14, 14, paint);
             text.setTextSize(80);
             text.setColor(PAL[(letter + 1) % 8]);
-            c.drawText(UP[letter], cx, cy + 12, text);
+            Emo.text(c, UP[letter], cx, cy + 12, text);
             ocirc(c, cx - 46, cy + 54, 20, Color.rgb(55, 71, 79));
             ocirc(c, cx + 46, cy + 54, 20, Color.rgb(55, 71, 79));
         }

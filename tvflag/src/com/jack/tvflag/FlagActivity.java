@@ -405,7 +405,7 @@ public class FlagActivity extends Activity {
                 paint.setColor(Color.WHITE);
                 c.drawPath(path, paint);
                 text.setColor(Color.rgb(121, 85, 72));
-                c.drawText(say, X(bx), Y(by + 13), text);
+                Emo.text(c, say, X(bx), Y(by + 13), text);
                 c.restore();
             }
         }
@@ -490,13 +490,13 @@ public class FlagActivity extends Activity {
                 text.setColor(Color.argb(a, 255, 255, 255));
                 if (locked) {
                     text.setTextSize(70 * s);
-                    c.drawText("🔒", X(x), Y(cy + 20), text);
+                    Emo.text(c, "🔒", X(x), Y(cy + 20), text);
                 } else {
                     String ic = baby ? BABY_ICON[i] : LV_ICON[i];
                     text.setTextSize((ic.length() > 5 ? 44 : 54) * s);
-                    c.drawText(ic, X(x), Y(cy - 24), text);
+                    Emo.text(c, ic, X(x), Y(cy - 24), text);
                     text.setTextSize(28 * s);
-                    c.drawText(baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
+                    Emo.text(c, baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
                     for (int st = 0; st < 3; st++)
                         drawStar(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
                 }
@@ -505,9 +505,9 @@ public class FlagActivity extends Activity {
             c.restore();
             text.setTextSize(56 * scale * s);
             text.setColor(selLevel > 0 ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
             text.setColor(selLevel < unlocked ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
         }
 
         void drawCard(Canvas c) {
@@ -767,7 +767,7 @@ public class FlagActivity extends Activity {
                 float hop = Math.abs((float) Math.sin(mascotT * 5)) * 26 * (1 - clamp01(mascotT / 2.2f));
                 c.save(); c.scale(k, k, X(1330), Y(380));
                 text.setTextSize(190 * s); text.setColor(Color.WHITE);
-                c.drawText(Flags.MASCOT[targetId], X(1330), Y(430 - hop), text);
+                Emo.text(c, Flags.MASCOT[targetId], X(1330), Y(430 - hop), text);
                 c.restore();
                 float tk = easeOutBack(clamp01((mascotT - 0.25f) / 0.4f));
                 c.save(); c.scale(tk, tk, X(1130), Y(560));
@@ -818,7 +818,7 @@ public class FlagActivity extends Activity {
                 }
                 String nm = Flags.NAME[opts[i]];
                 text.setTextSize(64); text.setColor(Color.WHITE);
-                c.drawText(Flags.MASCOT[opts[i]], -84, 22, text);
+                Emo.text(c, Flags.MASCOT[opts[i]], -84, 22, text);
                 ui.label(c, nm, 48, 22, nm.length() >= 4 ? 48 : 60, Ui.INK, 0, Paint.Align.CENTER);
                 if (dim) {
                     paint.setColor(alpha(0xFFE3F4FD, 150));
@@ -851,7 +851,7 @@ public class FlagActivity extends Activity {
             String nm = Flags.NAME[targetId];
             float hop = phase == RIGHT ? Math.abs((float) Math.sin(mascotT * 6)) * 22 * (1 - clamp01(mascotT / 2f)) : (float) Math.sin(time * 3) * 4;
             text.setTextSize(112 * s); text.setColor(Color.WHITE);
-            c.drawText(Flags.MASCOT[targetId], X(710), Y(232 - hop), text);
+            Emo.text(c, Flags.MASCOT[targetId], X(710), Y(232 - hop), text);
             ui.label(c, nm, 960, 225, nm.length() >= 4 ? 70 : nm.length() == 3 ? 80 : 92, Ui.INK, 0, Paint.Align.CENTER);
             c.restore();
             if (phase == RIGHT) {

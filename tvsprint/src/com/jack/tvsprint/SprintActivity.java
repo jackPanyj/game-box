@@ -697,7 +697,7 @@ public class SprintActivity extends Activity {
                 if (event == LONG && m > FOUL_LINE) continue;
                 text.setTextSize(24 * s);
                 text.setColor(Color.argb(220, 255, 255, 255));
-                c.drawText(m + "m", X(sx), Y(top + 276), text);
+                Emo.text(c, m + "m", X(sx), Y(top + 276), text);
             }
             if (event == LONG) drawPit(c, r, top, gy);
             else {
@@ -717,7 +717,7 @@ public class SprintActivity extends Activity {
                     c.drawRoundRect(rect, 10 * s, 10 * s, paint);
                     text.setTextSize(28 * s);
                     text.setColor(Color.rgb(183, 28, 28));
-                    c.drawText("终点", X(fx), Y(top + 82), text);
+                    Emo.text(c, "终点", X(fx), Y(top + 82), text);
                 }
                 if (event == HURDLE) for (int k = 0; k < 8; k++) drawHurdle(c, r, k, top, gy);
             }
@@ -729,7 +729,7 @@ public class SprintActivity extends Activity {
                 if (b.lane != i) continue;
                 int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
                 float sx = b.x - r.cam, sy = top + b.y;   // 跑道里的粒子：x 是世界坐标，y 相对跑道顶
-                if (b.star) { text.setTextSize(26 * s); text.setColor((b.color & 0x00FFFFFF) | (a << 24)); c.drawText("★", X(sx), Y(sy), text); }
+                if (b.star) { text.setTextSize(26 * s); text.setColor((b.color & 0x00FFFFFF) | (a << 24)); Emo.text(c, "★", X(sx), Y(sy), text); }
                 else { paint.setColor((b.color & 0x00FFFFFF) | (a << 24)); c.drawCircle(X(sx), Y(sy), 6 * s, paint); }
             }
             // 跑道左上角：名字 + 成绩
@@ -775,7 +775,7 @@ public class SprintActivity extends Activity {
                 if (mx < -40 || mx > W + 40) continue;
                 text.setTextSize(22 * s);
                 text.setColor(Color.argb(230, 255, 255, 255));
-                c.drawText(m + "", X(mx), Y(gy + 66), text);
+                Emo.text(c, m + "", X(mx), Y(gy + 66), text);
             }
             // 落点小旗
             for (int i = 0; i < 2; i++) {
@@ -832,9 +832,9 @@ public class SprintActivity extends Activity {
             c.drawLine(X(x), Y(y), X(x + (float) Math.cos(a) * R), Y(y - (float) Math.sin(a) * R), paint);
             text.setTextSize(28 * s);
             text.setColor(Color.WHITE);
-            c.drawText(Math.round(angle) + "°", X(x + 46), Y(y + 34), text);
+            Emo.text(c, Math.round(angle) + "°", X(x + 46), Y(y + 34), text);
             text.setTextSize(24 * s);
-            c.drawText("按 OK 起跳！", X(x + 20), Y(y - R - 14), text);
+            Emo.text(c, "按 OK 起跳！", X(x + 20), Y(y - R - 14), text);
         }
 
         /** 小运动员（共享角色库 Toon）。(x, y) 是脚底中心的虚拟坐标。 */
@@ -926,7 +926,7 @@ public class SprintActivity extends Activity {
                 c.drawRoundRect(rect, 5 * s, 5 * s, paint);
                 text.setTextSize(80 * s);
                 text.setColor(Color.argb(200, 255, 255, 255));
-                c.drawText(p == 0 || tie ? "1" : "2", X(px[p]), Y(top + 90), text);
+                Emo.text(c, p == 0 || tie ? "1" : "2", X(px[p]), Y(top + 90), text);
                 int who = p == 0 ? first : second;
                 float jump = (p == 0 || tie) ? Math.abs((float) Math.sin(time * 4 + p)) * 14 : 0;
                 drawRunner(c, who, px[p], top - jump, 1.3f, true);
@@ -948,7 +948,7 @@ public class SprintActivity extends Activity {
                     c.drawCircle(X(px[p] - 6), Y(dropY + 8), 6 * s, paint);
                     text.setTextSize(20 * s);
                     text.setColor(Color.argb(200, 120, 80, 0));
-                    c.drawText("★", X(px[p]), Y(dropY + 21), text);
+                    Emo.text(c, "★", X(px[p]), Y(dropY + 21), text);
                 }
             }
             if (state == OVER) return;

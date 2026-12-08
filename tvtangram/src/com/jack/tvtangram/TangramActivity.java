@@ -721,7 +721,7 @@ public class TangramActivity extends Activity {
 
         private void drawEmoji(Canvas c, String e, float x, float y, float size) {
             emoji.setTextSize(size);
-            c.drawText(e, x, y + size * 0.36f, emoji);
+            Emo.text(c, e, x, y + size * 0.36f, emoji);
         }
 
         // ------------------------------------------------------------ HUD 和卡片
@@ -836,10 +836,10 @@ public class TangramActivity extends Activity {
                 if (open) {
                     text.setColor(sel2 ? Ui.INK : 0xFF6D5A63);
                     text.setTextSize(th * 0.42f);
-                    c.drawText(String.valueOf(i + 1), tx + tw / 2, ty + th * (st > 0 ? 0.5f : 0.64f), text);
+                    Emo.text(c, String.valueOf(i + 1), tx + tw / 2, ty + th * (st > 0 ? 0.5f : 0.64f), text);
                     if (st > 0) {
                         emoji.setTextSize(th * 0.2f);
-                        c.drawText(starStr(st), tx + tw / 2, ty + th * 0.86f, emoji);
+                        Emo.text(c, starStr(st), tx + tw / 2, ty + th * 0.86f, emoji);
                     }
                 } else {
                     emoji.setAlpha(110);

@@ -648,12 +648,12 @@ public class Game2048Activity extends Activity {
                 textOl.setTextSize(size * ts);
                 textOl.setStrokeWidth(size * ts * 0.16f);
                 textOl.setColor(withAlpha(Toon.dark(col, 0.55f), a));
-                canvas.drawText(s, tx, ty, textOl);
+                Emo.text(canvas, s, tx, ty, textOl);
             }
             text.setTextSize(size * ts);
             text.setColor(withAlpha(fg, a));
             text.setTextAlign(Paint.Align.CENTER);
-            canvas.drawText(s, tx, ty, text);
+            Emo.text(canvas, s, tx, ty, text);
         }
 
         @Override

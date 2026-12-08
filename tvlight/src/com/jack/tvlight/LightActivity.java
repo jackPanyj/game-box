@@ -1134,7 +1134,7 @@ public class LightActivity extends Activity {
             float bob = (float) Math.abs(Math.sin(idleT * Math.PI * 1.6f));
             text.setTextSize(cs * 0.55f);
             text.setColor(Color.argb((int) (255 * a), 255, 255, 255));
-            c.drawText("👆", x + cs * 0.15f, y + cs * 0.7f + bob * cs * 0.12f, text);
+            Emo.text(c, "👆", x + cs * 0.15f, y + cs * 0.7f + bob * cs * 0.12f, text);
         }
 
         private void drawFx(Canvas c) {
@@ -1246,7 +1246,7 @@ public class LightActivity extends Activity {
                 if (open) {
                     text.setColor(sel ? Color.WHITE : 0xFF4A3B6B);
                     text.setTextSize(th * 0.38f);
-                    c.drawText(String.valueOf(i + 1), x + tw / 2, y + th * 0.52f, text);
+                    Emo.text(c, String.valueOf(i + 1), x + tw / 2, y + th * 0.52f, text);
                     int st = prefs.getInt("stars" + i + sfx_, 0);
                     for (int j = 0; j < 3; j++)
                         drawStar(c, x + tw / 2 + (j - 1) * th * 0.2f, y + th * 0.76f, th * 0.085f,
@@ -1254,7 +1254,7 @@ public class LightActivity extends Activity {
                 } else {
                     text.setTextSize(th * 0.34f);
                     text.setColor(0xFF9E9E9E);
-                    c.drawText("🔒", x + tw / 2, y + th * 0.62f, text);
+                    Emo.text(c, "🔒", x + tw / 2, y + th * 0.62f, text);
                 }
             }
         }
@@ -1286,7 +1286,7 @@ public class LightActivity extends Activity {
                 drawIcon(c, i, x, cy - 22, 40, col);
                 text.setColor(col);
                 text.setTextSize(36);
-                c.drawText(lab[i], x, cy + 66, text);
+                Emo.text(c, lab[i], x, cy + 66, text);
             }
         }
 

@@ -971,7 +971,7 @@ public class HopActivity extends Activity {
                 if (b.star) {
                     text.setTextSize(b.size * 4 * s);
                     text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", WX(b.x), Y(b.y) + b.size * 1.3f * s, text);
+                    Emo.text(c, "★", WX(b.x), Y(b.y) + b.size * 1.3f * s, text);
                 } else {
                     paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
                     c.drawCircle(WX(b.x), Y(b.y), b.size * s, paint);
@@ -985,9 +985,9 @@ public class HopActivity extends Activity {
                 c.save();
                 c.scale(k, k, WX(p.x), Y(y));
                 text.setColor(Color.argb((int) (a * 0.5f), 0, 0, 0));
-                c.drawText(p.s, WX(p.x) + 3 * s, Y(y) + 3 * s, text);
+                Emo.text(c, p.s, WX(p.x) + 3 * s, Y(y) + 3 * s, text);
                 text.setColor((p.color & 0x00FFFFFF) | (a << 24));
-                c.drawText(p.s, WX(p.x), Y(y), text);
+                Emo.text(c, p.s, WX(p.x), Y(y), text);
                 c.restore();
             }
             drawHud(c);
@@ -1176,11 +1176,11 @@ public class HopActivity extends Activity {
                     c.drawPath(path, paint);
                     text.setTextSize(34 * s);
                     text.setColor(Color.WHITE);
-                    c.drawText("★", WX(e.x + 42), Y(fy - 18), text);
+                    Emo.text(c, "★", WX(e.x + 42), Y(fy - 18), text);
                     float k = 1 + 0.12f * (float) Math.sin(time * 4);
                     text.setTextSize(56 * s * k);
                     text.setColor(Color.rgb(255, 213, 79));
-                    c.drawText("★", WX(e.x), Y(e.y - 312), text);
+                    Emo.text(c, "★", WX(e.x), Y(e.y - 312), text);
                     break;
                 }
             }

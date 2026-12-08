@@ -900,7 +900,7 @@ public class AquariumActivity extends Activity {
                 if (b.star) {
                     text.setTextSize(26 * s);
                     text.setColor((b.color & 0x00FFFFFF) | (a << 24));
-                    c.drawText("★", X(b.x), Y(b.y) + 9 * s, text);
+                    Emo.text(c, "★", X(b.x), Y(b.y) + 9 * s, text);
                 } else {
                     paint.setColor((b.color & 0x00FFFFFF) | (a << 24));
                     c.drawCircle(X(b.x), Y(b.y), 6 * s, paint);
@@ -929,7 +929,7 @@ public class AquariumActivity extends Activity {
             if (state == SAVER && uiA < 0.3f) {
                 text.setTextSize(26 * s);
                 text.setColor(Color.argb((int) (90 + 60 * Math.sin(time * 1.2f)), 255, 255, 255));
-                c.drawText("按任意键回来", X(W / 2), Y(H - 26), text);
+                Emo.text(c, "按任意键回来", X(W / 2), Y(H - 26), text);
             }
             if ((state == TITLE || state == PAUSE) && cardT > 0) drawCard(c);
         }
@@ -979,7 +979,7 @@ public class AquariumActivity extends Activity {
                 paint.setColor(Color.rgb(255, 160, 0));
                 text.setTextSize(22);
                 text.setColor(Color.rgb(230, 130, 0));
-                c.drawText("★", 0, 7, text);
+                Emo.text(c, "★", 0, 7, text);
                 paint.setColor(Color.argb(170, 255, 255, 255));
                 c.drawCircle(-7, -8, 4, paint);
             } else {   // 珍珠
@@ -1134,7 +1134,7 @@ public class AquariumActivity extends Activity {
                     if (tl > 0.4f) {
                         text.setTextSize(L * 0.28f);
                         text.setColor(Color.argb((int) (255 * (tl - 0.4f) / 0.6f), 255, 255, 255));
-                        c.drawText("★", -L * 0.05f, -bh * 0.5f, text);
+                        Emo.text(c, "★", -L * 0.05f, -bh * 0.5f, text);
                     }
                 }
                 if (sp == 8) {   // 小灯笼鱼：头上一盏会呼吸的小灯
@@ -1526,9 +1526,9 @@ public class AquariumActivity extends Activity {
             c.drawCircle(X(x), Y(y), (baby ? 70 : 52) * s, paint);
             text.setTextSize(78 * s * k);
             text.setColor(Color.argb(90, 0, 0, 0));
-            c.drawText(state == PLACE ? "👇" : "✋", X(x) + 4 * s, Y(y + 26) + 4 * s, text);
+            Emo.text(c, state == PLACE ? "👇" : "✋", X(x) + 4 * s, Y(y + 26) + 4 * s, text);
             text.setColor(Color.WHITE);
-            c.drawText(state == PLACE ? "👇" : "✋", X(x), Y(y + 26), text);
+            Emo.text(c, state == PLACE ? "👇" : "✋", X(x), Y(y + 26), text);
         }
 
         private void drawHud(Canvas c) {
@@ -1556,7 +1556,7 @@ public class AquariumActivity extends Activity {
                 c.drawCircle(X(bx - r * 0.45f), Y(by - r * 0.45f), r * 0.14f * s, paint);
                 text.setTextSize(r * 0.95f * s);
                 text.setColor(Color.argb(al, 255, 255, 255));
-                if (!DecorPics.drawIcon(c, i, X(bx), Y(by), r * 1.3f * s, al)) c.drawText(BTN_ICON[i], X(bx), Y(by + r * 0.33f), text);
+                if (!DecorPics.drawIcon(c, i, X(bx), Y(by), r * 1.3f * s, al)) Emo.text(c, BTN_ICON[i], X(bx), Y(by + r * 0.33f), text);
             }
             if (state == PLACE) ui.label(c, "◀ ▶  OK 放下", 700, 150, 40, Color.WHITE, Toon.OUTLINE, Paint.Align.CENTER);
         }
@@ -1604,7 +1604,7 @@ public class AquariumActivity extends Activity {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(size * s);
             text.setColor(Color.WHITE);
-            c.drawText(e, X(x), Y(y), text);
+            Emo.text(c, e, X(x), Y(y), text);
         }
 
         private void drawCard(Canvas c) {

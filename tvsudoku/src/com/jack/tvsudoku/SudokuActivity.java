@@ -701,7 +701,7 @@ public class SudokuActivity extends Activity {
                 c.scale(k, k, X(cx + dx), Y(cy));
                 if (isSym()) {
                     emoji.setTextSize(cs * 0.6f * s);
-                    c.drawText(SYMS[preset][val[i] - 1], X(cx + dx), Y(cy + cs * 0.21f), emoji);
+                    Emo.text(c, SYMS[preset][val[i] - 1], X(cx + dx), Y(cy + cs * 0.21f), emoji);
                     if (given[i]) {   // 题目给的图案：下面一道小横线，和自己填的区分开
                         paint.setColor(Color.argb(90, 84, 74, 120));
                         rect.set(X(cx - cs * 0.18f), Y(t + cs * 0.86f), X(cx + cs * 0.18f), Y(t + cs * 0.9f));
@@ -712,7 +712,7 @@ public class SudokuActivity extends Activity {
                     int col = given[i] ? Color.rgb(55, 48, 84) : hinted[i] ? Color.rgb(46, 125, 50)
                             : conflict[i] ? Color.rgb(211, 47, 47) : Color.rgb(30, 110, 220);
                     text.setColor(col);
-                    c.drawText(String.valueOf(val[i]), X(cx + dx), Y(cy + cs * 0.21f), text);
+                    Emo.text(c, String.valueOf(val[i]), X(cx + dx), Y(cy + cs * 0.21f), text);
                 }
                 c.restore();
             } else if (pen[i] != 0) {
@@ -726,11 +726,11 @@ public class SudokuActivity extends Activity {
                     c.scale(pk, pk, X(cx), Y(cy));
                     if (isSym()) {
                         emoji.setTextSize(Math.min(sw, sh) * 0.62f * s);
-                        c.drawText(SYMS[preset][v - 1], X(px), Y(py + Math.min(sw, sh) * 0.22f), emoji);
+                        Emo.text(c, SYMS[preset][v - 1], X(px), Y(py + Math.min(sw, sh) * 0.22f), emoji);
                     } else {
                         text.setTextSize(Math.min(sw, sh) * 0.7f * s);
                         text.setColor(Color.rgb(120, 112, 150));
-                        c.drawText(String.valueOf(v), X(px), Y(py + Math.min(sw, sh) * 0.25f), text);
+                        Emo.text(c, String.valueOf(v), X(px), Y(py + Math.min(sw, sh) * 0.25f), text);
                     }
                     c.restore();
                 }
@@ -753,7 +753,7 @@ public class SudokuActivity extends Activity {
             if (isSym()) {
                 text.setTextSize(30 * s);
                 text.setColor(Color.argb(200, 255, 255, 255));
-                c.drawText("数字键也能填", X(SX + SW / 2), Y(170), text);
+                Emo.text(c, "数字键也能填", X(SX + SW / 2), Y(170), text);
                 for (int v = 1; v <= 4; v++) {
                     float x = SX + (v - 0.5f) * SW / 4;
                     paint.setColor(Color.argb(40, 255, 255, 255));
@@ -761,15 +761,15 @@ public class SudokuActivity extends Activity {
                     c.drawRoundRect(rect, 18 * s, 18 * s, paint);
                     text.setTextSize(26 * s);
                     text.setColor(Color.rgb(255, 213, 79));
-                    c.drawText(String.valueOf(v), X(x - 28), Y(246), text);
+                    Emo.text(c, String.valueOf(v), X(x - 28), Y(246), text);
                     emoji.setTextSize(44 * s);
-                    c.drawText(SYMS[preset][v - 1], X(x + 12), Y(252), emoji);
+                    Emo.text(c, SYMS[preset][v - 1], X(x + 12), Y(252), emoji);
                 }
             } else {
                 text.setTextSize(32 * s);
                 text.setColor(Color.argb(200, 255, 255, 255));
-                c.drawText("同一行、列、宫", X(SX + SW / 2), Y(196), text);
-                c.drawText("1～" + n + " 都只出现一次", X(SX + SW / 2), Y(244), text);
+                Emo.text(c, "同一行、列、宫", X(SX + SW / 2), Y(196), text);
+                Emo.text(c, "1～" + n + " 都只出现一次", X(SX + SW / 2), Y(244), text);
             }
             int sc = sideCount();
             for (int i = 0; i < sc; i++) {
@@ -784,9 +784,9 @@ public class SudokuActivity extends Activity {
             text.setTextSize(26 * s);
             text.setColor(Color.argb(170, 255, 255, 255));
             float y0 = sideY(sc - 1) + 170;
-            c.drawText("方向键 移动　OK 选" + (isSym() ? "图案" : "数字"), X(SX + SW / 2), Y(y0), text);
-            c.drawText("数字键 直接填　0 擦掉", X(SX + SW / 2), Y(y0 + 42), text);
-            if (!baby) c.drawText("往右走到按钮上，OK 按下去", X(SX + SW / 2), Y(y0 + 84), text);
+            Emo.text(c, "方向键 移动　OK 选" + (isSym() ? "图案" : "数字"), X(SX + SW / 2), Y(y0), text);
+            Emo.text(c, "数字键 直接填　0 擦掉", X(SX + SW / 2), Y(y0 + 42), text);
+            if (!baby) Emo.text(c, "往右走到按钮上，OK 按下去", X(SX + SW / 2), Y(y0 + 84), text);
         }
 
         private void pickerRect(float[] out) {
@@ -861,18 +861,18 @@ public class SudokuActivity extends Activity {
                     if (isSym()) {
                         emoji.setTextSize(rect.height() * 0.62f * s);
                         emoji.setAlpha(alpha);
-                        c.drawText(SYMS[preset][i], X(cx), Y(cy + rect.height() * 0.22f), emoji);
+                        Emo.text(c, SYMS[preset][i], X(cx), Y(cy + rect.height() * 0.22f), emoji);
                         emoji.setAlpha(255);
                     } else {
                         text.setTextSize(rect.height() * (pencil ? 0.48f : 0.62f) * s);
                         text.setColor(sel ? Color.argb(alpha, 50, 40, 80) : Color.argb(alpha, 255, 255, 255));
-                        c.drawText(String.valueOf(i + 1), X(cx), Y(cy + rect.height() * 0.22f), text);
+                        Emo.text(c, String.valueOf(i + 1), X(cx), Y(cy + rect.height() * 0.22f), text);
                     }
                 } else {
                     text.setTextSize(34 * s);
                     text.setColor(sel ? Color.argb(alpha, 50, 40, 80) : Color.argb(alpha, 255, 255, 255));
                     String l = i == penItem() ? (pencil ? "✏️ 开" : "✏️ 关") : "✖ 擦掉";
-                    c.drawText(l, X(cx), Y(cy + 12), text);
+                    Emo.text(c, l, X(cx), Y(cy + 12), text);
                 }
             }
             c.restore();
@@ -936,13 +936,13 @@ public class SudokuActivity extends Activity {
                     boolean sel = i == preset;
                     text.setTextSize(34 * s);
                     text.setColor(sel ? Color.WHITE : Ui.INK);
-                    c.drawText(P_TOP[i], X(lx + chipW / 2), Y(cy0 + 50), text);
+                    Emo.text(c, P_TOP[i], X(lx + chipW / 2), Y(cy0 + 50), text);
                     if (i < 2) {
                         emoji.setTextSize(40 * s);
-                        c.drawText(P_SUB[i], X(lx + chipW / 2), Y(cy0 + 108), emoji);
+                        Emo.text(c, P_SUB[i], X(lx + chipW / 2), Y(cy0 + 108), emoji);
                     } else {
                         text.setTextSize(28 * s);
-                        c.drawText(P_SUB[i], X(lx + chipW / 2), Y(cy0 + 104), text);
+                        Emo.text(c, P_SUB[i], X(lx + chipW / 2), Y(cy0 + 104), text);
                     }
                 }
                 String k = preset + modeKey;

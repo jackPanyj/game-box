@@ -886,7 +886,7 @@ public class SafeActivity extends Activity {
             text.setColor(Color.WHITE);
             text.setTextSize(124 * s);
             // 卡片白面是 130~544（下面一截是厚边），三行内容整体上移一点，解释文字不再贴着白面底边
-            c.drawText(SafeData.scene(item), X(910), Y(290), text);
+            Emo.text(c, SafeData.scene(item), X(910), Y(290), text);
             String t = SafeData.text(item);
             float size = 62;
             text.setTextSize(size * s);
@@ -1222,7 +1222,7 @@ public class SafeActivity extends Activity {
             paint.setColor(Color.WHITE);
             c.drawPath(path, paint);
             text.setColor(Color.rgb(121, 85, 72));
-            c.drawText(str, X(bx) + ui.inkDx(text, str), Y(by + 14), text);   // 按墨迹居中（结尾的全角？！不算宽）
+            Emo.text(c, str, X(bx) + ui.inkDx(text, str), Y(by + 14), text);   // 按墨迹居中（结尾的全角？！不算宽）
             c.restore();
         }
 
@@ -1307,13 +1307,13 @@ public class SafeActivity extends Activity {
                 text.setTextAlign(Paint.Align.CENTER);
                 if (locked) {
                     text.setTextSize(70 * s);
-                    c.drawText("🔒", X(x), Y(cy + 20), text);
+                    Emo.text(c, "🔒", X(x), Y(cy + 20), text);
                 } else {
                     String ic = baby ? BABY_ICON[i] : LV_ICON[i];
                     text.setTextSize((ic.length() > 5 ? 44 : 54) * s);
-                    c.drawText(ic, X(x), Y(cy - 24), text);
+                    Emo.text(c, ic, X(x), Y(cy - 24), text);
                     text.setTextSize(28 * s);
-                    c.drawText(baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
+                    Emo.text(c, baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
                     for (int st = 0; st < 3; st++)
                         drawStar(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
                 }
@@ -1322,9 +1322,9 @@ public class SafeActivity extends Activity {
             c.restore();
             text.setTextSize(56 * scale * s);
             text.setColor(selLevel > 0 ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
             text.setColor(selLevel < unlocked ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
         }
 
         void drawCard(Canvas c) {
@@ -1368,7 +1368,7 @@ public class SafeActivity extends Activity {
                     c.drawCircle(X(778), Y(414), 14 * s, paint);
                     text.setTextSize(84 * s);
                     text.setColor(Color.WHITE);
-                    c.drawText(earnedSticker, X(800), Y(470), text);
+                    Emo.text(c, earnedSticker, X(800), Y(470), text);
                     c.restore();
                     int al = (int) (255 * clamp01(sk));
                     ui.center(c, "🎁 新贴纸！", 800, 545, 30, (ink & 0x00FFFFFF) | (al << 24));
@@ -1392,7 +1392,7 @@ public class SafeActivity extends Activity {
                 float x = 800 + (i - (n - 1) / 2f) * 64;
                 float bob = (float) Math.sin(time * 2 + i) * 3;
                 text.setColor(Color.WHITE);
-                c.drawText(STICKERS[idx], X(x), Y(cy + 16 + bob), text);
+                Emo.text(c, STICKERS[idx], X(x), Y(cy + 16 + bob), text);
             }
         }
 

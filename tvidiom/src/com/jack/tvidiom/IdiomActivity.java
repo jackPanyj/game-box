@@ -382,7 +382,7 @@ public class IdiomActivity extends Activity {
             paint.setColor(Color.WHITE);
             c.drawPath(path, paint);
             text.setColor(Color.rgb(121, 85, 72));
-            c.drawText(say, X(bx) + ui.inkDx(text, say), Y(by + 13), text);   // 按墨迹居中
+            Emo.text(c, say, X(bx) + ui.inkDx(text, say), Y(by + 13), text);   // 按墨迹居中
             c.restore();
         }
 
@@ -469,14 +469,14 @@ public class IdiomActivity extends Activity {
                 text.setTextAlign(Paint.Align.CENTER);
                 if (locked) {
                     text.setTextSize(70 * s);
-                    c.drawText("🔒", X(x), Y(cy + 20), text);
+                    Emo.text(c, "🔒", X(x), Y(cy + 20), text);
                 } else {
                     String ic = baby ? BABY_ICON[i] : LV_ICON[i];
                     text.setTextSize((ic.length() > 5 ? 40 : ic.length() > 3 ? 46 : 54) * s);
-                    c.drawText(ic, X(x), Y(cy - 24), text);
+                    Emo.text(c, ic, X(x), Y(cy - 24), text);
                     String nm = baby ? BABY_NAME[i] : LV_NAME[i];
                     text.setTextSize((nm.length() > 5 ? 24 : 28) * s);
-                    c.drawText(nm, X(x), Y(cy + 30), text);
+                    Emo.text(c, nm, X(x), Y(cy + 30), text);
                     for (int st = 0; st < 3; st++)
                         drawStar(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
                 }
@@ -486,9 +486,9 @@ public class IdiomActivity extends Activity {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(56 * scale * s);
             text.setColor(selLevel > 0 ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
             text.setColor(selLevel < unlocked ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
         }
 
         private void drawCard(Canvas c) {
@@ -532,7 +532,7 @@ public class IdiomActivity extends Activity {
                     c.drawCircle(X(778), Y(414), 14 * s, paint);
                     text.setTextSize(84 * s);
                     text.setColor(Color.WHITE);
-                    c.drawText(earnedSticker, X(800), Y(470), text);
+                    Emo.text(c, earnedSticker, X(800), Y(470), text);
                     c.restore();
                     ui.center(c, "🎁 新贴纸！", 800, 545, 30, alpha(ink, sk));
                 }
@@ -555,7 +555,7 @@ public class IdiomActivity extends Activity {
                 float x = 800 + (i - (n - 1) / 2f) * 64;
                 float bob = (float) Math.sin(time * 2 + i) * 3;
                 text.setColor(Color.WHITE);
-                c.drawText(STICKERS[idx], X(x), Y(cy + 16 + bob), text);
+                Emo.text(c, STICKERS[idx], X(x), Y(cy + 16 + bob), text);
             }
         }
 
@@ -783,7 +783,7 @@ public class IdiomActivity extends Activity {
                 c.scale(pk, pk, X(x), Y(y));
                 text.setTextSize(size * s);
                 text.setColor(Color.WHITE);
-                c.drawText(ch[j], X(x), Y(y + bob + size * 0.35f), text);
+                Emo.text(c, ch[j], X(x), Y(y + bob + size * 0.35f), text);
                 c.restore();
             }
             c.restore();
@@ -829,7 +829,7 @@ public class IdiomActivity extends Activity {
                         text.setTextSize(78);
                         text.setColor(alpha(0xFF8D6E63, 0.6f + 0.4f * (float) Math.sin(time * 4)));
                         text.setTextAlign(Paint.Align.CENTER);
-                        c.drawText("？", 0, 27, text);
+                        Emo.text(c, "？", 0, 27, text);
                     }
                 } else {
                     drawBlock(c, SLOT_SIZE, mode == BLANK ? 0xFF90CAF9 : TILE_COLORS[i % 4], word.charAt(i), 1);
@@ -860,9 +860,9 @@ public class IdiomActivity extends Activity {
             ui.stroke.setStrokeWidth(size * 0.07f);
             ui.stroke.setColor(alpha(Toon.dark(color, 0.55f), a));
             tmp[0] = ch;
-            c.drawText(tmp, 0, 1, 0, size * 0.24f, ui.stroke);
+            Emo.text(c, tmp, 0, 1, 0, size * 0.24f, ui.stroke);
             text.setColor(alpha(Color.WHITE, a));
-            c.drawText(tmp, 0, 1, 0, size * 0.24f, text);
+            Emo.text(c, tmp, 0, 1, 0, size * 0.24f, text);
         }
         private final char[] tmp = new char[1];
 

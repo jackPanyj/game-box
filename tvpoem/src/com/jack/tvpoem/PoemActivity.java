@@ -384,7 +384,7 @@ public class PoemActivity extends Activity {
             paint.setColor(Color.WHITE);
             c.drawPath(path, paint);
             text.setColor(Color.rgb(121, 85, 72));
-            c.drawText(say, X(bx), Y(by + 13), text);
+            Emo.text(c, say, X(bx), Y(by + 13), text);
             c.restore();
         }
 
@@ -469,13 +469,13 @@ public class PoemActivity extends Activity {
                 text.setColor(Color.argb(a, 255, 255, 255));
                 if (locked) {
                     text.setTextSize(70 * s);
-                    c.drawText("🔒", X(x), Y(cy + 20), text);
+                    Emo.text(c, "🔒", X(x), Y(cy + 20), text);
                 } else {
                     String ic = baby ? BABY_ICON[i] : LV_ICON[i];
                     text.setTextSize((ic.length() > 5 ? 44 : 54) * s);
-                    c.drawText(ic, X(x), Y(cy - 24), text);
+                    Emo.text(c, ic, X(x), Y(cy - 24), text);
                     text.setTextSize(28 * s);
-                    c.drawText(baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
+                    Emo.text(c, baby ? BABY_NAME[i] : LV_NAME[i], X(x), Y(cy + 30), text);
                     for (int st = 0; st < 3; st++)
                         drawStar(c, x - 44 + st * 44, cy + 60, 15, st < lvStars[i] ? Color.argb(a, 255, 241, 118) : Color.argb(a, 224, 214, 207));
                 }
@@ -484,9 +484,9 @@ public class PoemActivity extends Activity {
             c.restore();
             text.setTextSize(56 * scale * s);
             text.setColor(selLevel > 0 ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "◀", X(360 - (lvNudge < 0 ? -lvNudge * 10 : 0)), Y(cy + 20), text);
             text.setColor(selLevel < unlocked ? Ui.INK : Color.argb(50, 59, 42, 47));
-            c.drawText("▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
+            Emo.text(c, "▶", X(1240 + (lvNudge > 0 ? lvNudge * 10 : 0)), Y(cy + 20), text);
         }
 
         private void drawCard(Canvas c) {
@@ -530,7 +530,7 @@ public class PoemActivity extends Activity {
                     c.drawCircle(X(778), Y(414), 14 * s, paint);
                     text.setTextSize(84 * s);
                     text.setColor(Color.WHITE);
-                    c.drawText(earnedSticker, X(800), Y(470), text);
+                    Emo.text(c, earnedSticker, X(800), Y(470), text);
                     c.restore();
                     int al = (int) (255 * clamp01(sk));
                     ui.center(c, newDay && streak > 1 ? "🎁 新贴纸！　📅 连续 " + streak + " 天" : "🎁 新贴纸！", 800, 545,
@@ -554,7 +554,7 @@ public class PoemActivity extends Activity {
                 float x = 800 + (i - (n - 1) / 2f) * 64;
                 float bob = (float) Math.sin(time * 2 + i) * 3;
                 text.setColor(Color.WHITE);
-                c.drawText(STICKERS[idx], X(x), Y(cy + 16 + bob), text);
+                Emo.text(c, STICKERS[idx], X(x), Y(cy + 16 + bob), text);
             }
         }
 
@@ -881,7 +881,7 @@ public class PoemActivity extends Activity {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(r * 1.25f * s);
             text.setColor(Color.WHITE);
-            c.drawText("？", X(x), Y(y + 0.38f * r), text);
+            Emo.text(c, "？", X(x), Y(y + 0.38f * r), text);
             c.restore();
         }
 
@@ -910,7 +910,7 @@ public class PoemActivity extends Activity {
                 text.setTextAlign(Paint.Align.CENTER);
                 text.setTextSize(70 * s);
                 text.setColor(Color.WHITE);
-                c.drawText(p[3], X(r - 100), Y(titleY + 30), text);
+                Emo.text(c, p[3], X(r - 100), Y(titleY + 30), text);
                 drawCells(c, al);
             }
             c.restore();
@@ -936,7 +936,7 @@ public class PoemActivity extends Activity {
                 if (cellSeq[i] < 0) {   // 标点
                     text.setTextSize(cellSize * 0.8f * s);
                     text.setColor((INK & 0xFFFFFF) | (al << 24));
-                    c.drawText(cellCh[i], X(x), Y(y + cellSize * 0.42f), text);
+                    Emo.text(c, cellCh[i], X(x), Y(y + cellSize * 0.42f), text);
                     continue;
                 }
                 float scale = 1, lift = 0;
@@ -966,7 +966,7 @@ public class PoemActivity extends Activity {
                 c.scale(scale, scale, X(x), Y(y - lift));
                 text.setTextSize(cellSize * 0.9f * s);
                 text.setColor(col);
-                c.drawText(cellCh[i], X(x), Y(y - lift + cellSize * 0.32f), text);
+                Emo.text(c, cellCh[i], X(x), Y(y - lift + cellSize * 0.32f), text);
                 c.restore();
             }
         }
@@ -999,7 +999,7 @@ public class PoemActivity extends Activity {
                 text.setTextAlign(Paint.Align.CENTER);
                 text.setTextSize(w * 0.42f * s);
                 text.setColor(Color.argb((int) (255 * a), 55, 71, 79));
-                c.drawText(cCh[i], X(x), Y(y + w * 0.15f), text);
+                Emo.text(c, cCh[i], X(x), Y(y + w * 0.15f), text);
                 c.restore();
             }
             if (qIndex == 0 && filled == 0 && qT > 1.5f && qT < 14) {

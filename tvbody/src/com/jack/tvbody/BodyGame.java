@@ -406,7 +406,7 @@ public class BodyGame extends Shell {
         ui.panel(c, lx - tw / 2, sy - 40, lx + tw / 2, sy + 40, 40, right ? 0xFFC8E6C9 : 0xFFFFF3E0);
         text.setTextAlign(Paint.Align.CENTER);
         text.setColor(0xFF6D4C41);
-        c.drawText(name, X(lx), Y(sy + 17), text);
+        Emo.text(c, name, X(lx), Y(sy + 17), text);
         drawSay(c, 300, 720, 20);
         ui.center(c, "▲ ▼ ◀ ▶ 移动　OK 就是它", 800, 888, 30, 0xFF8D6E63);
     }
@@ -465,14 +465,14 @@ public class BodyGame extends Shell {
             text.setTextAlign(Paint.Align.CENTER);
             text.setColor(Color.WHITE);
             text.setTextSize(96 * s);
-            c.drawText(emoji, X(cx), Y(cy - 14), text);
+            Emo.text(c, emoji, X(cx), Y(cy - 14), text);
             ui.center(c, txt, cx, cy + h / 2 - 30, txt.length() > 5 ? 36 : 42, dim);
         } else {
             int u = q.opt[i];
             text.setTextAlign(Paint.Align.CENTER);
             text.setColor(Color.WHITE);
             text.setTextSize(64 * s);
-            c.drawText(Quiz.UEMOJI[u], X(cx - w / 2 + 86), Y(cy + 22), text);
+            Emo.text(c, Quiz.UEMOJI[u], X(cx - w / 2 + 86), Y(cy + 22), text);
             ui.center(c, Quiz.USE[u], cx + 40, cy + 20, 56, dim);
         }
         if (out[i]) {
@@ -501,7 +501,7 @@ public class BodyGame extends Shell {
         text.setTextAlign(Paint.Align.CENTER);
         text.setColor(Color.WHITE);
         text.setTextSize(34 * s);
-        c.drawText("💗", X(70), Y(205), text);
+        Emo.text(c, "💗", X(70), Y(205), text);
         for (int i = 0; i < q.nOpt; i++) drawOption(c, i, 960 + (i - (q.nOpt - 1) / 2f) * 330, 780, 300, 200, true);
         drawCaption(c, 960, 636);
     }
@@ -597,7 +597,7 @@ public class BodyGame extends Shell {
             int u = board.left[i];
             text.setColor(Color.WHITE);
             text.setTextSize(62 * s);
-            c.drawText(Quiz.UEMOJI[u], X(cx - w / 2 + 76), Y(cy + 22), text);
+            Emo.text(c, Quiz.UEMOJI[u], X(cx - w / 2 + 76), Y(cy + 22), text);
             ui.center(c, Quiz.UNAME[u], cx + 40, cy + 22, 60, 0xFF6D4C41);
         } else {
             ui.center(c, Quiz.USE[board.right[i]], cx, cy + 20, 58, 0xFF6D4C41);

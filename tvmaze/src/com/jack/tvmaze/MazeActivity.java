@@ -818,7 +818,7 @@ public class MazeActivity extends Activity {
             float cx = MX + (FRUIT_X + 0.5f) * T, cy = MY + (FRUIT_Y + 0.5f) * T + (float) Math.sin(time * 4) * 4;
             text.setTextSize(44 * s * k);
             text.setColor(Color.WHITE);
-            c.drawText(FRUITS[(level - 1) % FRUITS.length], X(cx), Y(cy) + 15 * s * k, text);
+            Emo.text(c, FRUITS[(level - 1) % FRUITS.length], X(cx), Y(cy) + 15 * s * k, text);
         }
 
         private void drawPlayerWrapped(Canvas c) {

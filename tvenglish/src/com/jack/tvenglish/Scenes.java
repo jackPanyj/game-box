@@ -584,7 +584,7 @@ final class Scenes {
             F.setStyle(Paint.Style.FILL);
             F.setColor(((int) (255 * (1 - p)) << 24) | 0xFFFFFF);
             F.setTextSize(22 + i * 6);
-            c.drawText("z", x + i * 16, y - i * 16 - p * 24, F);
+            Emo.text(c, "z", x + i * 16, y - i * 16 - p * 24, F);
         }
     }
 

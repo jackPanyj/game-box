@@ -937,7 +937,7 @@ public class RollActivity extends Activity {
 
         private void drawEmoji(Canvas c, String e, float x, float y, float size) {
             emoji.setTextSize(size);
-            c.drawText(e, x, y + size * 0.36f, emoji);
+            Emo.text(c, e, x, y + size * 0.36f, emoji);
         }
 
         // ------------------------------------------------------------ HUD 和卡片
@@ -1032,7 +1032,7 @@ public class RollActivity extends Activity {
                     ui.center(c, String.valueOf(i + 1), tx + tw / 2, ty + th * (st > 0 ? 0.52f : 0.66f), th * 0.42f, sel ? Color.rgb(74, 35, 90) : Color.rgb(106, 27, 154));
                     if (st > 0) {
                         emoji.setTextSize(th * 0.2f * s);
-                        c.drawText(starStr(st), ui.X(tx + tw / 2), ui.Y(ty + th * 0.86f), emoji);
+                        Emo.text(c, starStr(st), ui.X(tx + tw / 2), ui.Y(ty + th * 0.86f), emoji);
                     }
                 } else drawEmoji(c, "🔒", ui.X(tx + tw / 2), ui.Y(ty + th / 2), th * 0.38f * s);
             }

@@ -894,7 +894,7 @@ public class SeasonGame extends Shell {
         text.setTextSize(size * s);
         text.setColor(0xFF2E7D32);
         text.setTextAlign(Paint.Align.CENTER);
-        c.drawText(prompt, X(cx) + ui.inkDx(text, prompt), Y(hasSub ? 192 : 207), text);   // 按墨迹居中
+        Emo.text(c, prompt, X(cx) + ui.inkDx(text, prompt), Y(hasSub ? 192 : 207), text);   // 按墨迹居中
         if (hasSub) ui.center(c, sub, cx, 243, 36, 0xFF8D6E63);
         c.restore();
     }
@@ -939,7 +939,7 @@ public class SeasonGame extends Shell {
             text.setTextAlign(Paint.Align.CENTER);
             text.setColor(Color.WHITE);
             text.setTextSize(52 * k * s);
-            c.drawText(Quiz.SEASON_ICON[i], X(x), Y(y - 6 * k), text);
+            Emo.text(c, Quiz.SEASON_ICON[i], X(x), Y(y - 6 * k), text);
             ui.label(c, SCH[i], x, y + 40 * k, 36 * k, Color.WHITE, Toon.dark(SEG_COL[i], 0.5f), Paint.Align.CENTER);
         }
         // 中间的圆和当前季节
@@ -1006,7 +1006,7 @@ public class SeasonGame extends Shell {
             text.setTextAlign(Paint.Align.CENTER);
             text.setColor(Color.WHITE);
             text.setTextSize(74 * s);
-            c.drawText(Quiz.WEATHER_ICON[wi], X(x), Y(cy + 8), text);
+            Emo.text(c, Quiz.WEATHER_ICON[wi], X(x), Y(cy + 8), text);
             ui.center(c, Quiz.WEATHER[wi], x, cy + 56, 32, 0xFF6D4C41);
             c.restore();
         }

@@ -556,8 +556,8 @@ public class XiangqiActivity extends Activity {
             text.setTextSize(44 * s);
             text.setColor(Color.argb(150, 120, 70, 30));
             float ry = y0 + 4.5f * CELL + 16;
-            c.drawText("楚  河", X(x0 + 2 * CELL), Y(ry), text);
-            c.drawText("汉  界", X(x0 + 6 * CELL), Y(ry), text);
+            Emo.text(c, "楚  河", X(x0 + 2 * CELL), Y(ry), text);
+            Emo.text(c, "汉  界", X(x0 + 6 * CELL), Y(ry), text);
 
             // 上一步：起点淡淡一圈
             int lm = g.lastMove();
@@ -675,7 +675,7 @@ public class XiangqiActivity extends Activity {
             paint.setStyle(Paint.Style.FILL);
             text.setTextSize(R * 1.12f);
             text.setColor((col & 0x00FFFFFF) | (alpha << 24));
-            c.drawText(Xiangqi.name(p), X, Y - R * 0.06f + R * 0.4f, text);
+            Emo.text(c, Xiangqi.name(p), X, Y - R * 0.06f + R * 0.4f, text);
         }
 
         /** 两边的玩家牌：上面黑方，下面红方；还画出被吃掉的子。 */
@@ -702,7 +702,7 @@ public class XiangqiActivity extends Activity {
             text.setTextAlign(Paint.Align.LEFT);
             text.setTextSize(50 * s);
             text.setColor(Color.rgb(62, 39, 35));
-            c.drawText(name, X(px - 36), Y(py - 62), text);
+            Emo.text(c, name, X(px - 36), Y(py - 62), text);
             String sub;
             if (won) sub = "赢啦！";
             else if (active && !red && vsCpu()) {
@@ -712,7 +712,7 @@ public class XiangqiActivity extends Activity {
             else sub = "";
             text.setTextSize(30 * s);
             text.setColor(won ? Color.rgb(230, 81, 0) : Color.rgb(121, 85, 72));
-            c.drawText(sub, X(px - 36), Y(py - 20), text);
+            Emo.text(c, sub, X(px - 36), Y(py - 20), text);
             text.setTextAlign(Paint.Align.CENTER);
             // 吃掉的对方棋子：一排排小棋子
             int[] init = {0, 1, 2, 2, 2, 2, 2, 5};
@@ -729,7 +729,7 @@ public class XiangqiActivity extends Activity {
             if (n == 0) {
                 text.setTextSize(26 * s);
                 text.setColor(Color.argb(140, 121, 85, 72));
-                c.drawText("吃掉的子放这里", X(px), Y(py + 70), text);
+                Emo.text(c, "吃掉的子放这里", X(px), Y(py + 70), text);
             }
             c.restore();
         }
