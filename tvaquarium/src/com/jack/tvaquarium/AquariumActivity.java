@@ -37,6 +37,7 @@ public class AquariumActivity extends Activity {
         super.onCreate(savedInstanceState);
         KidCare.init(this);
         FishPics.init(this);
+        DecorPics.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game = new GameView(this);
         setContentView(game);
@@ -1264,6 +1265,7 @@ public class AquariumActivity extends Activity {
             c.translate(X(x), Y(baseY));
             c.scale(s * k, s * k);
             int al = (int) (255 * alpha);
+            if (DecorPics.draw(c, type, time, x, open, al)) { c.restore(); return; }
             float sway = (float) Math.sin(time * 1.3f + x * 0.01f);
             switch (type) {
                 case SEAWEED: {
@@ -1582,8 +1584,9 @@ public class AquariumActivity extends Activity {
                     float bob = on ? (float) Math.sin(time * 3) * 5 : 0;
                     drawFish(c, i, x0 + cw / 2, y0 + 80 + bob, 1, 0, sc, i, 0, 0);
                 } else {
-                    float sc = Math.min(0.55f, 120 / Math.max(DEC_W[i], 150)) * k * (i == KELP ? 0.75f : 1);
-                    drawDecor(c, i, x0 + cw / 2, y0 + 140, sc, time, 0, 1);
+                    float fit = DecorPics.fit(i, 118, 100);
+                    float sc = (fit > 0 ? fit : Math.min(0.55f, 120 / Math.max(DEC_W[i], 150)) * (i == KELP ? 0.75f : 1)) * k;
+                    drawDecor(c, i, x0 + cw / 2, y0 + (fit > 0 ? 134 : 140), sc, time, 0, 1);
                 }
                 ui.center(c, shopKind == 0 ? SP_NAME[i] : DEC_NAME[i], x0 + cw / 2, y0 + 162, 24, 0xFF6D5A63);
                 ui.center(c, "🐚 " + price, x0 + cw / 2, y0 + 192, 30, afford ? 0xFFFF8F00 : 0xFFB0A4AA);
