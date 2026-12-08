@@ -528,7 +528,7 @@ public class VehicleGame extends Shell {
         if (ph == PH_ASK) {
             float yOff = qT < 0.8f ? -(1 - Ui.outBounce(qT / 0.8f)) * 460 : 0;
             c.save();
-            c.translate(-50, -66 - 62 * 0.95f + yOff);
+            c.translate(-50, -66 - 62 * 0.95f + yOff + pics.bedSink(q.id) * 0.95f);
             c.scale(0.95f, 0.95f);
             veh.drawLocal(c, q.id);
             c.restore();

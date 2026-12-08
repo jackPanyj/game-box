@@ -122,6 +122,16 @@ final class Pics {
      * 在 Veh 的本地坐标里画第 id 种交通工具（已经 translate/scale 好）；t 是动画秒数。
      * 原来代码里的小动作照旧：船轻轻摇、直升机上下浮、热气球晃、火箭抖、车子开起来一颠一颠，警灯闪。
      */
+    /**
+     * 放在调度车车斗上时要往下挪多少（本地单位）：船类插画的底边比地面 62 高一点（浮在水上），
+     * 放到车斗上就悬空了，补回来。没有插画时代码画的车本来就贴地，返回 0。
+     */
+    float bedSink(int id) {
+        float[] b = BOX[id];
+        if (b[3] != 0 || get(VEH[id] + ".webp") == null) return 0;
+        return Math.max(0, 62 - b[2]);
+    }
+
     boolean vehicle(Canvas c, int id, float t) {
         Bitmap bm = get(VEH[id] + ".webp");
         if (bm == null) return false;
@@ -168,7 +178,7 @@ final class Pics {
      * 调度车图（tow.webp，车头朝右，驾驶室里画着小司机）在 Veh.truckBody 的本地坐标里的位置：
      * 图的左右边、顶边对应的本地 x / y（底边 = 轮子着地 = 0）。车斗的面正好在 y = -66。
      */
-    static float TRUCK_L = -152, TRUCK_R = 150, TRUCK_T = -128;
+    static float TRUCK_L = -150, TRUCK_R = 150, TRUCK_T = -121;   // 车斗上沿（含描边）≈ -69，和原来代码画的一样
 
     boolean truck(Canvas c, float wob) {
         Bitmap bm = get("tow.webp");
