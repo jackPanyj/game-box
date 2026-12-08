@@ -36,6 +36,7 @@ public class AquariumActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         KidCare.init(this);
+        FishPics.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game = new GameView(this);
         setContentView(game);
@@ -1004,6 +1005,7 @@ public class AquariumActivity extends Activity {
             c.scale(s * size * fsx * (1 + squash), s * size * (1 - squash * 0.6f));
             int a1 = SP_C1[sp], a2 = SP_C2[sp];
             float tw = (float) Math.sin(time * (sp == JELLY ? 2.2f : 7) + phase);
+            if (FishPics.draw(c, sp, L, tw, phase, eat, time, tw * 3, SP_TAIL[sp], L * SP_BH[sp])) { c.restore(); return; }
             if (sp == SEAHORSE) drawSeahorse(c, L, a1, a2, tw);
             else if (sp == JELLY) drawJelly(c, L, a1, a2, phase);
             else if (sp == PUFFER) {
