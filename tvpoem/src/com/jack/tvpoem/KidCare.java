@@ -36,6 +36,7 @@ final class KidCare {
         restMs = i.getLongExtra("kid_rest_ms", 0);
         Tune.init(a);   // 调参面板：菜单键 / 手机「选择」键打开
         Emo.init(a, art);   // 手绘 emoji（画面风格选手绘插画、合集包里有图时）
+        ChrArt.init(a, art);   // 手绘角色（Toon / Critter）
         if (face == null) {
             try {
                 face = Typeface.createFromAsset(a.getAssets(), "font/wenkai.ttf");

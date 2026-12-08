@@ -52,6 +52,8 @@ mkdir -p "$B/src/tvgames" && cp -R tvgames/src/. "$B/src/tvgames/"
 mkdir -p "$B/assets/font" && cp common/font/wenkai.ttf "$B/assets/font/"
 # 手绘 emoji：所有游戏和盒子共用一套（assets/emo/<码位>.webp，见 common/emo/ 和 common/Emo.java.tmpl）
 [ -d common/emo ] && mkdir -p "$B/assets/emo" && cp common/emo/*.webp "$B/assets/emo/"
+# 手绘角色：Toon / Critter 每种外观 5 张（assets/chr/，见 common/chr/ 和 common/ChrArt.java.tmpl）
+[ -f common/chr/index.txt ] && mkdir -p "$B/assets/chr" && cp common/chr/index.txt common/chr/*.webp "$B/assets/chr/"
 
 # Manifest：盒子的 Manifest，在 </application> 前插入所有游戏的 Activity
 python3 - "$B/AndroidManifest.xml" "$ACTS" <<'PY'

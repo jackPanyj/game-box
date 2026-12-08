@@ -11,7 +11,7 @@ for d in "$@"; do
   pkg="com.jack.$d"
   dir="$d/src/com/jack/$d"
   [ -d "$dir" ] || { echo "跳过 $d（没有 $dir）"; continue; }
-  for k in Toon Critter Ui Emo; do   # Ui 写字用 Emo.text（手绘 emoji）
+  for k in Toon Critter Ui Emo ChrArt; do   # Ui 写字用 Emo.text（手绘 emoji）
     sed "s/__PKG__/$pkg/" "common/$k.java.tmpl" > "$dir/$k.java"
   done
   echo "已同步 $d"

@@ -1,5 +1,6 @@
 package com.jack.tvshooter;
 
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
@@ -219,6 +220,8 @@ final class Critter {
 
     void draw(Canvas c, float x, float y, float size) {
         if (!viewInit) { sideOn = wantSide(); turn = 1; viewInit = true; }
+        if (ChrArt.dumping()) dumpArt();
+        if (ChrArt.has(artKey()) && drawArt(c, x, y, size)) return;
         syncColors();
         flashK = flash > 0 ? flash * (0.55f + 0.45f * (float) Math.sin(t * 40)) * 0.8f : 0;
         float ease = turn * turn * (3 - 2 * turn), tw = Math.max(0.04f, ease);
@@ -267,6 +270,97 @@ final class Critter {
         }
         if (a255 < 255) c.restore();
         c.restore();
+    }
+
+    // ---- 手绘角色（ChrArt）----
+    private int lookSig = 1;
+    private String lookKey;
+
+    /** 外观 key：颜色、身形、耳朵、尾巴……任何一项变了就是另一套手绘图。 */
+    String artKey() {
+        int h = body;
+        h = h * 31 + belly; h = h * 31 + inner; h = h * 31 + accent; h = h * 31 + eyeColor;
+        h = h * 31 + shape; h = h * 31 + ears; h = h * 31 + tail; h = h * 31 + legs;
+        h = h * 31 + (snout ? 1 : 0) + (whiskers ? 2 : 0) + (beak ? 4 : 0) + (wings ? 8 : 0) + (cyclops ? 16 : 0);
+        if (lookKey == null || h != lookSig) { lookSig = h; lookKey = "c" + String.format("%08x", h); }
+        return lookKey;
+    }
+
+    /** 用手绘图画：动作只剩整体的弹跳、挤压、歪身子和转身，四肢不动。 */
+    private boolean drawArt(Canvas c, float x, float y, float size) {
+        syncColors();
+        int m = currentMood(), g;
+        if (sideOn) g = ChrArt.SIDE;
+        else if (pose == Toon.SLEEP || m == Toon.DOZE) g = ChrArt.SLEEP;
+        else if (m == Toon.JOY || m == Toon.EXCITED || m == Toon.WOW || m == Toon.BRAVE) g = ChrArt.JOY;
+        else if (m == Toon.GLUM || m == Toon.OUCH) g = ChrArt.SAD;
+        else g = ChrArt.CALM;
+        float ease = turn * turn * (3 - 2 * turn);
+        float k = size / 200f * SCALE;
+        c.save();
+        c.translate(x, y);
+        c.scale(k, k);
+        float lift = Math.max(0, -bob - 2) + (sideOn ? sideLift() : 0);
+        if (shadow) {
+            float ss = 1 - Math.min(0.45f, lift / 70f);
+            pf.setColor(Color.argb((int) (Color.alpha(SHADOW) * alpha * (0.6f + 0.4f * ss)), 0x2C, 0x4A, 0x1E));
+            float sw0 = (sideOn ? 70 : 46) * ss * (0.5f + 0.5f * ease);
+            rf.set(-sw0, -6.5f * ss, sw0, 6.5f * ss);
+            c.drawOval(rf, pf);
+        }
+        int a255 = (int) (255 * alpha);
+        boolean layer = flash > 0;
+        if (layer) c.saveLayerAlpha(-170, -300, 170, 30, a255);
+        c.translate(0, bob - (sideOn ? sideLift() : 0));
+        float fa = Math.abs(faceShown);
+        boolean flipping = fa < 0.98f;
+        int fsg = faceShown >= 0 ? 1 : -1;
+        float sxs = 0.8f + 0.2f * ease;
+        if (sideOn && flipping) sxs *= 0.8f + 0.2f * (fa < 0.45f ? 1 - fa / 0.45f : (fa - 0.45f) / 0.55f);
+        float turnP = Math.max(1 - ease, flipping ? 1 - fa : 0);
+        if (turnP > 0) {
+            c.translate(0, -turnP * 9);
+            c.rotate(fsg * 5 * turnP);
+        }
+        c.scale(fsg * sxs, 1);
+        c.scale(1 + sq * 0.4f, 1 - sq * 0.4f);
+        if (walkAmt > 0.05f) c.rotate((runAmt > 0.5f ? 4 : 2.5f) * walkAmt * (float) Math.sin(phase));
+        c.rotate(sideOn ? tilt * 0.5f : tilt);
+        boolean ok = ChrArt.draw(c, artKey(), g, layer ? 255 : a255);
+        if (layer) {
+            fp.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
+            fp.setColor(Color.argb((int) (255 * flashK), 255, 255, 255));
+            c.drawRect(-170, -300, 170, 30, fp);
+            fp.setXfermode(null);
+            c.restore();
+        }
+        c.restore();
+        return ok;
+    }
+
+    /** 导出模式：把这种外观的 5 个姿势用代码画法画成 PNG。 */
+    private void dumpArt() {
+        String key = artKey();
+        if (!ChrArt.claim(key)) return;
+        float sz = 330;
+        for (int g = 0; g < ChrArt.GROUPS; g++) {
+            Critter d = new Critter();
+            d.body = body; d.belly = belly; d.inner = inner; d.accent = accent; d.eyeColor = eyeColor;
+            d.shape = shape; d.ears = ears; d.tail = tail; d.legs = legs;
+            d.snout = snout; d.whiskers = whiskers; d.beak = beak; d.wings = wings; d.cyclops = cyclops;
+            d.rebuild();
+            d.shadow = false;
+            d.lookFront = g != ChrArt.SIDE;
+            d.view = g == ChrArt.SIDE ? VIEW_SIDE : VIEW_FRONT;
+            d.pose = g == ChrArt.JOY ? Toon.HAPPY : g == ChrArt.SAD ? Toon.SAD : g == ChrArt.SLEEP ? Toon.SLEEP : Toon.IDLE;
+            d.mood = g == ChrArt.JOY ? Toon.JOY : g == ChrArt.SAD ? Toon.GLUM : g == ChrArt.SLEEP ? Toon.DOZE : Toon.CALM;
+            for (int i = 0; i < 45; i++) { d.blinkT = 99; d.blink = 1; d.update(1 / 30f); }
+            d.sq = 0; d.sqV = 0; d.bob = 0; d.tilt = 0; d.flash = 0;
+            Bitmap b = Bitmap.createBitmap(ChrArt.DW, ChrArt.DH, Bitmap.Config.ARGB_8888);
+            d.draw(new Canvas(b), ChrArt.DX, ChrArt.DY, sz);
+            ChrArt.save(key + "_" + g, b, sz / 200f * SCALE);
+            b.recycle();
+        }
     }
 
     // ---------------------------------------------------------------------

@@ -146,6 +146,10 @@ public class CoinActivity extends Activity {
             keeper.lookFront = true;
             cust.face = -1;   // 顾客左右走：走路画侧面，站着自动回正面
             cust.snapFace();
+            if (ChrArt.dumping()) {   // 导出手绘角色用：8 套穿搭都画一遍
+                android.graphics.Canvas tmp = new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888));
+                for (int i = 0; i < 8; i++) { dress(i); cust.draw(tmp, 2, 2, 1); }
+            }
             dressCustomer();
         }
 
@@ -169,14 +173,18 @@ public class CoinActivity extends Activity {
             makeQuestion();
         }
 
-        private void dressCustomer() {
-            cust.shirt = SHIRT[random.nextInt(SHIRT.length)];
-            cust.hair = HAIRC[random.nextInt(HAIRC.length)];
-            cust.hairStyle = random.nextInt(5);
-            cust.skirt = random.nextInt(3) == 0;
-            cust.pants = random.nextBoolean() ? 0xFF3F51B5 : 0xFF5D4037;
-            cust.hat = random.nextInt(4) == 0 ? Toon.HAT_CAP : Toon.HAT_NONE;
-            cust.hatColor = SHIRT[random.nextInt(SHIRT.length)];
+        /** 顾客从固定的 8 套穿搭里挑（每套都有手绘图）；同一套每次都一样。 */
+        private void dressCustomer() { dress(random.nextInt(8)); }
+
+        private void dress(int look) {
+            java.util.Random r = new java.util.Random(7001 + look);
+            cust.shirt = SHIRT[r.nextInt(SHIRT.length)];
+            cust.hair = HAIRC[r.nextInt(HAIRC.length)];
+            cust.hairStyle = r.nextInt(5);
+            cust.skirt = r.nextInt(3) == 0;
+            cust.pants = r.nextBoolean() ? 0xFF3F51B5 : 0xFF5D4037;
+            cust.hat = r.nextInt(4) == 0 ? Toon.HAT_CAP : Toon.HAT_NONE;
+            cust.hatColor = SHIRT[r.nextInt(SHIRT.length)];
             cust.rebuild();
         }
 

@@ -1,5 +1,6 @@
 package com.jack.tvbomb;
 
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
@@ -205,7 +206,7 @@ final class Toon {
         float ka = 1 - (float) Math.exp(-14 * dt);
         faceShown += (face - faceShown) * ka;
         boolean center = lookFront || pose == HAPPY || pose == WAVE || pose == SAD || pose == SLEEP || pose == SIT;
-        glance += ((center ? 0 : face) - glance) * ka;
+        glance += ((center ? 0 : face) - glance) * Math.min(1, ka * 1.6f);   // 眼睛先转过去，身体再跟上
         // 挤压回弹：弹簧
         float acc = -380 * sq - 15 * sqV;
         sqV += acc * dt;
@@ -460,6 +461,8 @@ final class Toon {
     // 画
     // ---------------------------------------------------------------------
     void draw(Canvas c, float x, float y, float size) {
+        if (ChrArt.dumping()) dumpArt();
+        if (hand == null && !holding && ChrArt.has(artKey()) && drawArt(c, x, y, size)) return;
         float k = size / REF;
         c.save();
         c.translate(x, y);
@@ -477,27 +480,133 @@ final class Toon {
         boolean layer = a255 < 255 || flash > 0;
         if (layer) c.saveLayerAlpha(-170, -300, 170, 30, a255);
         c.scale(1 + sq * 0.4f, 1 - sq * 0.4f);
-        // 转身：宽度 1 → 0（正面）再 0 → 1（侧面）
+        // 转身要有立体感，不能像一张纸那样压扁再翻过来：
+        // - 正面↔侧面：在中途换画法，宽度最少只缩到 0.8；
+        // - 侧面左右换向：中间先转成正面，再转到另一边的侧面；
+        // - 转的过程中轻轻跳一下，身体朝新方向歪一点。
         float u = sideV;
         float m = Math.abs(2 * u - 1);
-        float sx = u <= 0 || u >= 1 ? 1 : 0.06f + 0.94f * m * m * (3 - 2 * m);
-        if (side) {
-            float fsc = Math.abs(faceShown) > 0.97f ? Math.signum(faceShown) : faceShown;
-            c.scale(sx * fsc, 1);
-            c.translate(-100, -241);
-            drawSide(c);
-        } else {
-            int fs = faceShown >= 0 ? 1 : -1;
-            c.scale(sx * fs, 1);
-            c.translate(-100, -241);
-            drawFront(c, fs);
+        float sm = u <= 0 || u >= 1 ? 1 : m * m * (3 - 2 * m);
+        float fa = Math.abs(faceShown);
+        boolean flipping = fa < 0.98f;
+        int fs = faceShown >= 0 ? 1 : -1;
+        float sx = 0.8f + 0.2f * sm;
+        boolean drawSideNow = side;
+        if (side && flipping) {
+            if (fa < 0.45f) drawSideNow = false;
+            sx *= 0.8f + 0.2f * (fa < 0.45f ? 1 - fa / 0.45f : (fa - 0.45f) / 0.55f);
         }
+        float turnP = Math.max(1 - sm, flipping ? 1 - fa : 0);
+        if (turnP > 0) {
+            c.translate(0, -turnP * 8);
+            c.rotate(fs * 5 * turnP);
+        }
+        c.scale(sx * fs, 1);
+        c.translate(-100, -241);
+        if (drawSideNow) drawSide(c);
+        else drawFront(c, fs);
         if (flash > 0) {
             fx.setColor(Color.argb((int) (170 * flash * (0.55f + 0.45f * sin(t * 40))), 255, 255, 255));
             c.drawRect(-80, -80, 280, 260, fx);
         }
         if (layer) c.restore();
         c.restore();
+    }
+
+    /** 当前的挤压回弹量（插画小人照着它做同样的挤压）。 */
+    float squash() { return sq; }
+
+    // ---- 手绘角色（ChrArt）----
+    private int lookSig = 1;
+    private String lookKey;
+
+    /** 外观 key：颜色、发型、帽子……任何一项变了就是另一套手绘图。 */
+    String artKey() {
+        int h = skin;
+        h = h * 31 + hair; h = h * 31 + shirt; h = h * 31 + pants; h = h * 31 + shoes;
+        h = h * 31 + hatColor; h = h * 31 + eyeColor; h = h * 31 + hairStyle; h = h * 31 + hat;
+        h = h * 31 + (skirt ? 1 : 0); h = h * 31 + (shorts ? 2 : 0); h = h * 31 + (glasses ? 4 : 0);
+        h = h * 31 + (freckles ? 8 : 0); h = h * 31 + (scarf ? 16 : 0); h = h * 31 + scarfColor;
+        h = h * 31 + tieColor; h = h * 31 + tights;
+        if (lookKey == null || h != lookSig) { lookSig = h; lookKey = "t" + String.format("%08x", h); }
+        return lookKey;
+    }
+
+    /** 用手绘图画：动作只剩整体的弹跳、挤压、歪身子和转身，四肢不动。 */
+    private boolean drawArt(Canvas c, float x, float y, float size) {
+        boolean side = sideV >= 0.5f;
+        int m = currentMood(), g;
+        if (side) g = ChrArt.SIDE;
+        else if (pose == SLEEP || m == DOZE) g = ChrArt.SLEEP;
+        else if (m == JOY || m == EXCITED || m == WOW || m == BRAVE) g = ChrArt.JOY;
+        else if (m == GLUM || m == OUCH) g = ChrArt.SAD;
+        else g = ChrArt.CALM;
+        float k = size / REF;
+        float by = side ? cur[SBY] : cur[BY] + cur[CR];
+        c.save();
+        c.translate(x, y);
+        c.scale(k, k);
+        if (shadow) {
+            float ss = 1 - Math.min(0.45f, Math.max(0, -by - 1) / 50f);
+            fill.setShader(null);
+            fill.setColor(Color.argb((int) (52 * alpha), 44, 36, 30));
+            rf.set(-42 * ss, 1 - 7 * ss, 42 * ss, 1 + 7 * ss);
+            c.drawOval(rf, fill);
+        }
+        int a255 = (int) (255 * alpha);
+        boolean layer = flash > 0;
+        if (layer) c.saveLayerAlpha(-170, -300, 170, 30, a255);
+        c.scale(1 + sq * 0.4f, 1 - sq * 0.4f);
+        float u = sideV, mm = Math.abs(2 * u - 1);
+        float sm = u <= 0 || u >= 1 ? 1 : mm * mm * (3 - 2 * mm);
+        float fa = Math.abs(faceShown);
+        int fs = faceShown >= 0 ? 1 : -1;
+        float sx = 0.8f + 0.2f * sm;
+        if (fa < 0.98f) sx *= 0.8f + 0.2f * (fa < 0.45f ? 1 - fa / 0.45f : (fa - 0.45f) / 0.55f);
+        float turnP = Math.max(1 - sm, fa < 0.98f ? 1 - fa : 0);
+        if (turnP > 0) {
+            c.translate(0, -turnP * 8);
+            c.rotate(fs * 5 * turnP);
+        }
+        c.scale(sx * fs, 1);
+        if (pose == WALK || pose == RUN) c.rotate((pose == RUN ? 4 : 2.5f) * sin(phase));
+        c.translate(0, by);
+        c.rotate(side ? cur[STILT] : cur[TILT], 0, -80);
+        boolean ok = ChrArt.draw(c, artKey(), g, layer ? 255 : a255);
+        if (layer) {
+            fx.setColor(Color.argb((int) (170 * flash * (0.55f + 0.45f * sin(t * 40))), 255, 255, 255));
+            c.drawRect(-170, -300, 170, 30, fx);
+            c.restore();
+        }
+        c.restore();
+        return ok;
+    }
+
+    /** 导出模式：把这种外观的 5 个姿势用代码画法画成 PNG。 */
+    private void dumpArt() {
+        String key = artKey();
+        if (!ChrArt.claim(key)) return;
+        float sz = 440;
+        for (int g = 0; g < ChrArt.GROUPS; g++) {
+            Toon d = new Toon();
+            d.skin = skin; d.hair = hair; d.shirt = shirt; d.pants = pants; d.shoes = shoes;
+            d.hatColor = hatColor; d.eyeColor = eyeColor; d.hairStyle = hairStyle; d.hat = hat;
+            d.skirt = skirt; d.shorts = shorts; d.glasses = glasses; d.freckles = freckles; d.scarf = scarf;
+            d.scarfColor = scarfColor; d.tieColor = tieColor; d.tights = tights;
+            d.rebuild();
+            d.shadow = false;
+            d.lookFront = g != ChrArt.SIDE;
+            d.view = g == ChrArt.SIDE ? VIEW_SIDE : VIEW_FRONT;
+            d.pose = g == ChrArt.JOY ? HAPPY : g == ChrArt.SAD ? SAD : g == ChrArt.SLEEP ? SLEEP : IDLE;
+            d.mood = g == ChrArt.JOY ? JOY : g == ChrArt.SAD ? GLUM : g == ChrArt.SLEEP ? DOZE : CALM;
+            for (int i = 0; i < 45; i++) { d.blinkT = 99; d.blink = 1; d.update(1 / 30f); }
+            d.sq = 0; d.sqV = 0;
+            d.cur[BY] = 0; d.cur[SBY] = 0; d.cur[TILT] = 0; d.cur[STILT] = 0; d.cur[CR] = 0;
+            Bitmap b = Bitmap.createBitmap(ChrArt.DW, ChrArt.DH, Bitmap.Config.ARGB_8888);
+            d.draw(new Canvas(b), ChrArt.DX, ChrArt.DY, sz);
+            ChrArt.save(key + "_" + g, b, sz / REF);
+            b.recycle();
+        }
     }
 
     // ---- 形状小工具 ----

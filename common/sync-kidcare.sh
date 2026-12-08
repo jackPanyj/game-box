@@ -10,6 +10,7 @@ for d in tv*/; do
   sed "s/__PKG__/$pkg/" common/KidCare.java.tmpl > "$dir/KidCare.java"
   sed "s/__PKG__/$pkg/" common/Tune.java.tmpl > "$dir/Tune.java"
   sed "s/__PKG__/$pkg/" common/Emo.java.tmpl > "$dir/Emo.java"
+  sed "s/__PKG__/$pkg/" common/ChrArt.java.tmpl > "$dir/ChrArt.java"
 done
 # 手机手柄和 KidCare 配套（KidCare 里会调用它）
 sh common/sync-phonepad.sh
