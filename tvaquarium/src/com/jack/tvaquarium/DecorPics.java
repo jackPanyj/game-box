@@ -14,7 +14,8 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * 手绘插画的水草和装饰（assets/tvaquarium/art/decor_0 … decor_11.webp，下标就是装饰的种类）。
+ * 手绘插画的水草和装饰（assets/tvaquarium/art/decor_0 … decor_11.webp，下标就是装饰的种类），
+ * 还有右边三个泡泡按钮的图标（btn_fish / btn_plant / btn_moon.webp）。
  * 水草、珊瑚、海带、海葵用 drawBitmapMesh 越往上越晃；宝箱和珍珠蚌把图在接缝处切开，上半截绕后边的合页掀开。
  * 缺图、或者画面风格选了简笔卡通（KidCare.art() 为 false）时 draw 返回 false，调用方用原来的代码画法。
  */
@@ -66,6 +67,26 @@ final class DecorPics {
         } finally {
             if (in != null) try { in.close(); } catch (IOException ignored) { }
         }
+    }
+
+    private static final String[] ICON = {"btn_fish", "btn_plant", "btn_moon"};
+    private static final Bitmap[] icon = new Bitmap[ICON.length];
+    private static final boolean[] iconTried = new boolean[ICON.length];
+
+    /** 右边泡泡按钮和商店标题的手绘图标（0 鱼、1 水草、2 月亮），最长边 box、中心在 (cx, cy)，都是屏幕像素；没有图时返回 false。 */
+    static boolean drawIcon(Canvas c, int i, float cx, float cy, float box, int al) {
+        if (!KidCare.art() || i < 0 || i >= ICON.length) return false;
+        if (!iconTried[i]) {
+            iconTried[i] = true;
+            icon[i] = load("tvaquarium/art/" + ICON[i] + ".webp");
+        }
+        Bitmap bm = icon[i];
+        if (bm == null) return false;
+        float k = box / Math.max(bm.getWidth(), bm.getHeight()), w = bm.getWidth() * k, h = bm.getHeight() * k;
+        dst.set(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
+        paint.setAlpha(al);
+        c.drawBitmap(bm, null, dst, paint);
+        return true;
     }
 
     /** 商店格子里：缩放到正好放进 boxW × boxH（装饰坐标里画出来的真实大小）；没有图时返回 -1。 */

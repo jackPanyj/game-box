@@ -1556,7 +1556,7 @@ public class AquariumActivity extends Activity {
                 c.drawCircle(X(bx - r * 0.45f), Y(by - r * 0.45f), r * 0.14f * s, paint);
                 text.setTextSize(r * 0.95f * s);
                 text.setColor(Color.argb(al, 255, 255, 255));
-                c.drawText(BTN_ICON[i], X(bx), Y(by + r * 0.33f), text);
+                if (!DecorPics.drawIcon(c, i, X(bx), Y(by), r * 1.3f * s, al)) c.drawText(BTN_ICON[i], X(bx), Y(by + r * 0.33f), text);
             }
             if (state == PLACE) ui.label(c, "◀ ▶  OK 放下", 700, 150, 40, Color.WHITE, Toon.OUTLINE, Paint.Align.CENTER);
         }
@@ -1565,7 +1565,7 @@ public class AquariumActivity extends Activity {
             final int accent = 0xFF0288D1;
             float pw = 1260, ph = 780, cx = W / 2, cy = H / 2, top = cy - ph / 2;
             ui.beginCard(c, shopT * 0.35f, pw, ph, accent);
-            emojiAt(c, shopKind == 0 ? "🐠" : "🌿", cx - 40, top + 82, 52);
+            if (!DecorPics.drawIcon(c, shopKind, X(cx - 40), Y(top + 64), 66 * s, 255)) emojiAt(c, shopKind == 0 ? "🐠" : "🌿", cx - 40, top + 82, 52);
             ui.label(c, "🐚 " + shells, cx + 10, top + 80, 42, 0xFFFF8F00, 0, Paint.Align.LEFT);
             int n = shopKind == 0 ? SP_NAME.length : DEC_NAME.length, cols = 5;
             float cw = 228, chh = 200, gx = cx - cols * cw / 2, gy = top + 105;
