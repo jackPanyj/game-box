@@ -231,7 +231,7 @@ public class TankActivity extends Activity {
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             twoPlayer = prefs.getBoolean("two", false);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字：分数变化时顶栏不晃
             kid.hat = Toon.HAT_HELMET; kid.hatColor = 0xFF66BB6A; kid.shirt = 0xFFFFCA28; kid.pants = 0xFF5D4037;
             kid.shoes = 0xFF37474F; kid.rebuild();

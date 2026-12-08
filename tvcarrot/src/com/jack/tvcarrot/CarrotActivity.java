@@ -176,7 +176,7 @@ public class CarrotActivity extends Activity {
             musicOn = prefs.getBoolean("music", true);
             mode = Math.max(0, Math.min(2, prefs.getInt("mode", SOLO)));
             coopBest = prefs.getInt("coop_best" + bestSuffix, 0);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             stroke.setStyle(Paint.Style.STROKE);

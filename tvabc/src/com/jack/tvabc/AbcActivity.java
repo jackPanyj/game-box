@@ -208,7 +208,7 @@ public class AbcActivity extends Activity {
             shownStars = stars;
             learned = prefs.getInt("learned" + suf, 0);
             for (int m = 0; m < NM; m++) bestRating[m] = prefs.getInt("best" + m + suf, 0);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字，星星数变化时不晃
             text.setTextAlign(Paint.Align.CENTER);
             for (int i = 0; i < bits.length; i++) bits[i] = new Bit();

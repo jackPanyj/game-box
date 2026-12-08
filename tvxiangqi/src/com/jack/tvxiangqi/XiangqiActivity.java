@@ -140,7 +140,7 @@ public class XiangqiActivity extends Activity {
             buddy.hairStyle = Toon.HAIR_BUN; buddy.hair = Color.rgb(62, 39, 35);
             buddy.shirt = Color.rgb(229, 57, 53); buddy.pants = Color.rgb(255, 202, 40); buddy.skirt = true;
             buddy.rebuild();
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             curX = cx(cur); curY = cy(cur);

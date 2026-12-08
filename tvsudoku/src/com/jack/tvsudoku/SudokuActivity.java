@@ -148,7 +148,7 @@ public class SudokuActivity extends Activity {
             musicOn = prefs.getBoolean("music", true);
             preset = prefs.getInt("preset" + modeKey, 0);
             if (preset < 0 || preset >= presetCount()) preset = 0;
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字，计时变化时不晃
             text.setTextAlign(Paint.Align.CENTER);
             emoji.setTextAlign(Paint.Align.CENTER);

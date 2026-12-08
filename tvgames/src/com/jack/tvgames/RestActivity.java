@@ -69,7 +69,7 @@ public class RestActivity extends Activity {
 
         RestView(Context c) {
             super(c);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(HubActivity.font(c));
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
         }

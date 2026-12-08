@@ -140,7 +140,7 @@ public class PinballActivity extends Activity {
             best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             ol.setColor(Toon.OUTLINE);
             ol.setStrokeJoin(Paint.Join.ROUND);
             kid.shirt = 0xFF7E57C2; kid.pants = 0xFF37474F; kid.hat = Toon.HAT_CAP; kid.hatColor = 0xFFFFCA28; kid.shorts = true;

@@ -204,7 +204,7 @@ public class RacerActivity extends Activity {
             musicOn = prefs.getBoolean("music", true);
             mode = Math.max(0, Math.min(2, prefs.getInt("mode", 0)));
             track = Math.max(0, Math.min(3, prefs.getInt("track", 0)));
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             for (int i = 0; i < 4; i++) tracks[i] = buildTrack(i);

@@ -165,7 +165,7 @@ public class JigsawActivity extends Activity {
             ghostA = ghostOn ? 1 : 0;
             unlocked = Math.max(1, Math.min(PICS.length, prefs.getInt("unlocked" + suffix, 1)));
             pick = unlocked - 1;
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             bmpPaint.setFilterBitmap(true);

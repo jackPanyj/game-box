@@ -144,7 +144,7 @@ public class DiffActivity extends Activity {
             musicOn = prefs.getBoolean("music", true);
             unlocked = Math.max(1, Math.min(Scenes.COUNT, prefs.getInt("unlocked" + suffix, 1)));
             pick = Math.min(unlocked, Scenes.COUNT) - 1;
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             level = pick;

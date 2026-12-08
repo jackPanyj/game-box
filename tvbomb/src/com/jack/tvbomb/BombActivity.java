@@ -181,7 +181,7 @@ public class BombActivity extends Activity {
             twoP = prefs.getBoolean("twoP", false);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             players[0].id = 0; players[1].id = 1;

@@ -70,7 +70,7 @@ abstract class LearnBase extends View implements Choreographer.FrameCallback {
     LearnBase(Context context, String prefName) {
         super(context);
         prefs = context.getSharedPreferences(prefName, Context.MODE_PRIVATE);
-        text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        text.setTypeface(KidCare.bold());
         text.setFontFeatureSettings("tnum");
         text.setTextAlign(Paint.Align.CENTER);
         setFocusable(true);

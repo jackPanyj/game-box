@@ -138,7 +138,7 @@ public class GomokuActivity extends Activity {
             musicOn = prefs.getBoolean("music", true);
             mode = Math.min(prefs.getInt("mode" + sfxKey, 0), modeNames.length - 1);
             for (int i = 0; i < 4; i++) wins[i] = prefs.getInt("win" + i + sfxKey, 0);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             curX = cx(cur); curY = cy(cur);

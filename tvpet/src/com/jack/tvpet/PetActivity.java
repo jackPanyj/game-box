@@ -208,7 +208,7 @@ public class PetActivity extends Activity {
             prefs = context.getSharedPreferences("pet", Context.MODE_PRIVATE);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字
             text.setTextAlign(Paint.Align.CENTER);
             for (int i = 0; i < bits.length; i++) bits[i] = new Bit();

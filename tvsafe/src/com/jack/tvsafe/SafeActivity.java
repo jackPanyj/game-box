@@ -995,7 +995,7 @@ public class SafeActivity extends Activity {
             selLevel = unlocked;
             lvShown = selLevel;
             shownStars = totalStars;
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             setFocusable(true);

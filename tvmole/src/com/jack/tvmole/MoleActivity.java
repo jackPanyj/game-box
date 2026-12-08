@@ -157,7 +157,7 @@ public class MoleActivity extends Activity {
             best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字，分数变化时不晃
             text.setTextAlign(Paint.Align.CENTER);
             ol.setColor(Toon.OUTLINE);

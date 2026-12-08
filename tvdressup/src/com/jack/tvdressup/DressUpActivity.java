@@ -151,7 +151,7 @@ public class DressUpActivity extends Activity {
             prefs = context.getSharedPreferences("dressup", Context.MODE_PRIVATE);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setTextAlign(Paint.Align.CENTER);
             text.setFontFeatureSettings("tnum");
             line.setStyle(Paint.Style.STROKE);

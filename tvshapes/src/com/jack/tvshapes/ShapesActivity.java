@@ -183,7 +183,7 @@ public class ShapesActivity extends Activity {
             for (int m = 0; m < 4; m++) best[m] = prefs.getInt("best" + m + sfxKey, 0);
             totalStars = prefs.getInt("stars" + sfxKey, 0);
             shownStars = totalStars;
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             olp.setColor(Toon.OUTLINE);
             olp.setStyle(Paint.Style.FILL_AND_STROKE);
             olp.setStrokeJoin(Paint.Join.ROUND);

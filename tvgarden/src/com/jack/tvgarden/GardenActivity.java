@@ -165,7 +165,7 @@ public class GardenActivity extends Activity {
             unlocked = Math.max(0, Math.min(LEVELS - 1, prefs.getInt("unlock" + sfxKey, 0)));
             for (int i = 0; i < LEVELS; i++) stars[i] = prefs.getInt("star" + i + sfxKey, 0);
             levelSel = unlocked;
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字，数字变化时不晃
             text.setTextAlign(Paint.Align.CENTER);
             curX = colX(curC); curY = rowY(curR);

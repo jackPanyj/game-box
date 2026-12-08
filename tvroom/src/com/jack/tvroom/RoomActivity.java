@@ -197,7 +197,7 @@ public class RoomActivity extends Activity {
                 if (!load(i)) defaults(i);
             }
             for (int i = 0; i < TABS.length; i++) tabK[i] = 1;
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             stroke.setStyle(Paint.Style.STROKE);

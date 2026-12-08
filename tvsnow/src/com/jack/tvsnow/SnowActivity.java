@@ -215,7 +215,7 @@ public class SnowActivity extends Activity {
             musicOn = prefs.getBoolean("music", true);
             unlocked = Math.max(0, Math.min(LEVELS - 1, prefs.getInt("unlocked", 0)));
             level = unlocked;
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字，HUD 不晃
             text.setTextAlign(Paint.Align.CENTER);
             heroes[0].id = 0; heroes[1].id = 1;

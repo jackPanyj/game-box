@@ -158,7 +158,7 @@ public class FireworkActivity extends Activity {
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             total = prefs.getInt(baby ? "total_baby" : "total", 0);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字，数字变化时不晃
             text.setTextAlign(Paint.Align.CENTER);
             line.setStyle(Paint.Style.STROKE);

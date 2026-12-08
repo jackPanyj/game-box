@@ -27,6 +27,20 @@ import android.view.WindowManager;
  * 各个游戏自己不再出现在桌面上，只从这里进。
  */
 public class HubActivity extends Activity {
+    private static Typeface font;
+
+    /** 盒子和游戏共用的字体：合集包里的霞鹜文楷（assets/font/wenkai.ttf，合成加粗）；没有就用系统粗体。 */
+    static Typeface font(Context c) {
+        if (font == null) {
+            try {
+                font = Typeface.create(Typeface.createFromAsset(c.getAssets(), "font/wenkai.ttf"), Typeface.BOLD);
+            } catch (RuntimeException e) {
+                font = Typeface.create(Typeface.DEFAULT, Typeface.BOLD);
+            }
+        }
+        return font;
+    }
+
     private HubView hub;
 
     @Override
@@ -323,7 +337,7 @@ public class HubActivity extends Activity {
             restIdx = Math.max(0, Math.min(REST_MIN.length - 1, prefs.getInt("rest", 2)));
             grade = Math.max(-1, Math.min(GRADES.length - 1, prefs.getInt("grade", -1)));
             for (String f : prefs.getString("favs", "").split(",")) if (!f.isEmpty() && !favs.contains(f)) favs.add(f);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(font(context));
             setFocusable(true);
             loadBanners();
             Menu m = menus.get(menuSel);

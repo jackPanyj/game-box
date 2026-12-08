@@ -138,12 +138,12 @@ final class Tune {
         p.setColor(0xFF7E8CE0);
         r.set(ox + l * s, oy + top * s, ox + (l + pw) * s, oy + (top + 26) * s);
         c.drawRoundRect(r, 36 * s, 36 * s, p);
-        p.setTypeface(Typeface.DEFAULT_BOLD);
+        p.setTypeface(KidCare.bold());
         p.setTextAlign(Paint.Align.CENTER);
         p.setTextSize(46 * s);
         p.setColor(0xFF3B2A2F);
         c.drawText("🔧 调一调", ox + 800 * s, oy + (top + 92) * s, p);
-        p.setTypeface(Typeface.DEFAULT);
+        p.setTypeface(KidCare.regular());
         for (int k2 = 0; k2 < n; k2++) {
             float y = top + 140 + k2 * rowH;
             boolean on = k2 == sel;

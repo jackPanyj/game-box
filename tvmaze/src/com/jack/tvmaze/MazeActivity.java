@@ -162,7 +162,7 @@ public class MazeActivity extends Activity {
             pickLevel = unlocked;
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             for (int i = 0; i < 4; i++) { chasers[i] = new Chaser(); chasers[i].type = i; clouds[i] = makeCloud(i); }

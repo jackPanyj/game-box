@@ -152,7 +152,7 @@ public class HanoiActivity extends Activity {
             musicOn = prefs.getBoolean("music", true);
             unlocked = Math.min(ringCounts.length - 1, prefs.getInt("unlocked" + suf, 0));
             level = Math.min(unlocked, prefs.getInt("level" + suf, 0));
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字
             text.setTextAlign(Paint.Align.CENTER);
             for (int i = 0; i < falls.length; i++) falls[i] = new Fall();

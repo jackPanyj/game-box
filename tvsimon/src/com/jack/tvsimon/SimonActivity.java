@@ -134,7 +134,7 @@ public class SimonActivity extends Activity {
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
             freeMode = prefs.getBoolean("free", false);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字，HUD 不晃
             text.setTextAlign(Paint.Align.CENTER);
             setFocusable(true);

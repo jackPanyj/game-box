@@ -2,6 +2,7 @@ package com.jack.tvspace;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -11,12 +12,15 @@ import android.os.SystemClock;
  * - 宝宝模式：KidCare.baby() 为 true 时游戏变简单（更慢、命更多、不会一下就输）
  * - 休息提醒：玩到盒子设定的时间，打开盒子里的“休息一下”页面
  * - 画面风格：KidCare.art() 为 true 时，有手绘插画素材的游戏用插画；false（简笔卡通）时都用代码画
+ * - 字体：KidCare.regular() / bold()，合集包里是霞鹜文楷（assets/font/wenkai.ttf，见 common/font/）；
+ *   单独装的游戏没有这个文件，用系统字体
  * 直接启动游戏（不经过盒子）时宝宝模式、休息提醒都关，画面用手绘插画。
  */
 final class KidCare {
     private static boolean baby, art = true;
     private static long restAt, restMs;   // elapsedRealtime 到 restAt 就提醒；0 = 不提醒
     private static Activity current;
+    private static Typeface face, faceBold;
     private static final Handler H = new Handler(Looper.getMainLooper());
     private static final Runnable CHECK = new Runnable() {
         @Override public void run() { check(); }
@@ -31,7 +35,21 @@ final class KidCare {
         restAt = i.getLongExtra("kid_rest_at", 0);
         restMs = i.getLongExtra("kid_rest_ms", 0);
         Tune.init(a);   // 调参面板：菜单键 / 手机「选择」键打开
+        if (face == null) {
+            try {
+                face = Typeface.createFromAsset(a.getAssets(), "font/wenkai.ttf");
+                faceBold = Typeface.create(face, Typeface.BOLD);   // 只有 Medium 一个字重，粗体靠合成加粗
+            } catch (RuntimeException e) {
+                face = null;   // 没打进包（单独装的游戏）：用系统字体
+            }
+        }
     }
+
+    /** 游戏里的字体（常规）：合集包里是霞鹜文楷，缺字时系统自动补字。 */
+    static Typeface regular() { return face != null ? face : Typeface.DEFAULT; }
+
+    /** 游戏里的字体（加粗）。 */
+    static Typeface bold() { return faceBold != null ? faceBold : Typeface.DEFAULT_BOLD; }
 
     static boolean baby() { return baby; }
 

@@ -142,7 +142,7 @@ public class LudoActivity extends Activity {
             int[] def = {HUMAN, CPU, OFF, CPU};
             for (int p = 0; p < 4; p++) seats[p] = prefs.getInt("seat" + p, def[p]);
             wins = prefs.getInt("wins" + key, 0);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             mascot.shirt = 0xFF42A5F5; mascot.pants = 0xFF5C6BC0; mascot.shoes = 0xFFEF5350;

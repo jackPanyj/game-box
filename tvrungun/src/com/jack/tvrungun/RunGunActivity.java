@@ -249,7 +249,7 @@ public class RunGunActivity extends Activity {
             musicOn = prefs.getBoolean("music", true);
             unlocked = Math.min(3, prefs.getInt("unlocked", 0));
             sel = Math.min(unlocked, prefs.getInt("sel", 0));
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             for (int i = 0; i < shots.length; i++) shots[i] = new Shot();

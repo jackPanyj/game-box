@@ -165,7 +165,7 @@ public class DrumActivity extends Activity {
             mode = Math.max(0, Math.min(2, prefs.getInt("mode", 0)));
             pat = Math.max(0, Math.min(PATS.length - 1, prefs.getInt("pat", 0)));
             doneMask = prefs.getInt(baby ? "done_baby" : "done", 0);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             for (int i = 0; i < bits.length; i++) bits[i] = new Bit();

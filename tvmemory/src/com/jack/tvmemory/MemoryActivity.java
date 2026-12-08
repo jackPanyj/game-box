@@ -140,7 +140,7 @@ public class MemoryActivity extends Activity {
             level = Math.min(unlocked, SIZES.length - 1);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             emoji.setTextAlign(Paint.Align.CENTER);
             kid.hairStyle = Toon.HAIR_PIGTAIL; kid.skirt = true;
             kid.shirt = 0xFFFF7FAA; kid.pants = 0xFF8E6CEF; kid.shoes = 0xFFFFFFFF; kid.hair = 0xFF3E2723;

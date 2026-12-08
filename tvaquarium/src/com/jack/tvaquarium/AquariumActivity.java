@@ -182,7 +182,7 @@ public class AquariumActivity extends Activity {
             prefs = context.getSharedPreferences("aquarium", Context.MODE_PRIVATE);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             olP.setStyle(Paint.Style.FILL_AND_STROKE);

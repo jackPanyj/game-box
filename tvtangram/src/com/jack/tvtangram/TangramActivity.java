@@ -161,7 +161,7 @@ public class TangramActivity extends Activity {
             musicOn = prefs.getBoolean("music", true);
             unlocked = Math.min(levelCount - 1, prefs.getInt("unlocked" + sk, 0));
             level = Math.min(unlocked, prefs.getInt("level" + sk, 0));
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字，HUD 不晃
             text.setTextAlign(Paint.Align.CENTER);
             emoji.setTextAlign(Paint.Align.CENTER);

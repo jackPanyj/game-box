@@ -146,7 +146,7 @@ public class PoemActivity extends Activity {
             selLevel = unlocked;
             lvShown = selLevel;
             shownStars = totalStars;
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字，数字变化时不晃
             text.setTextAlign(Paint.Align.CENTER);
             setFocusable(true);

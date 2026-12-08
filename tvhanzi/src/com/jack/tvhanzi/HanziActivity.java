@@ -189,10 +189,10 @@ public class HanziActivity extends Activity {
             ol.setColor(Toon.OUTLINE);
             ol.setStyle(Paint.Style.FILL_AND_STROKE);
             ol.setStrokeJoin(Paint.Join.ROUND);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字，数字变化时 HUD 不晃
             text.setTextAlign(Paint.Align.CENTER);
-            hz.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            hz.setTypeface(KidCare.bold());
             hz.setTextAlign(Paint.Align.CENTER);
             grid.setStyle(Paint.Style.STROKE);
             grid.setColor(Color.argb(110, 229, 115, 115));

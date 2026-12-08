@@ -142,7 +142,7 @@ public class Game2048Activity extends Activity {
             best = prefs.getInt("best", 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字
             textOl.setTypeface(text.getTypeface());
             textOl.setFontFeatureSettings("tnum");

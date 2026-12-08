@@ -151,7 +151,7 @@ public class FarmActivity extends Activity {
             prefs = baby ? context.getSharedPreferences("farm_baby", Context.MODE_PRIVATE) : settings;   // 宝宝模式单独一块农场
             soundOn = settings.getBoolean("sound", true);
             musicOn = settings.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             for (int i = 0; i < NPLOT; i++) plots[i] = new Plot();

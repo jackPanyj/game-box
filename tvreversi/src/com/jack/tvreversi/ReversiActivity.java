@@ -142,7 +142,7 @@ public class ReversiActivity extends Activity {
             mode = Math.min(prefs.getInt("mode" + keySuffix, 0), modeNames.length - 1);
             menuSel = mode;
             for (int i = 0; i < 4; i++) wins[i] = prefs.getInt("win" + i + keySuffix, 0);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             g.reset();

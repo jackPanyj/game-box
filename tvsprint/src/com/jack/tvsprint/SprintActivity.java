@@ -153,7 +153,7 @@ public class SprintActivity extends Activity {
             best[DASH] = prefs.getFloat("dash" + key, 0);
             best[HURDLE] = prefs.getFloat("hurdle" + key, 0);
             best[LONG] = prefs.getFloat("long" + key, 0);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             setFocusable(true);

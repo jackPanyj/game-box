@@ -169,7 +169,7 @@ public class ClockActivity extends Activity {
             ol.setStyle(Paint.Style.FILL_AND_STROKE);
             ol.setStrokeWidth(10);
             ol.setStrokeJoin(Paint.Join.ROUND);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字，数字变化时不晃
             text.setTextAlign(Paint.Align.CENTER);
             setFocusable(true);

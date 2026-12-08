@@ -41,7 +41,7 @@ final class Ui {
     private int skyTop, skyBottom;
 
     Ui() {
-        Typeface tf = Typeface.create(Typeface.DEFAULT, Typeface.BOLD);
+        Typeface tf = KidCare.bold();
         text.setTypeface(tf);
         text.setFontFeatureSettings("tnum");
         stroke.setTypeface(tf);

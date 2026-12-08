@@ -54,7 +54,7 @@ final class Pics {
         F.setStrokeCap(Paint.Cap.ROUND);
         F.setStrokeJoin(Paint.Join.ROUND);
         SH.setStyle(Paint.Style.FILL);
-        TX.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        TX.setTypeface(KidCare.bold());
         TX.setTextAlign(Paint.Align.CENTER);
         G.setColor(WHITE);
         R.set(-92, -82, 92, 82);

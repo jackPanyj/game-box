@@ -170,7 +170,7 @@ public class PianoActivity extends Activity {
             prefs = context.getSharedPreferences("piano", Context.MODE_PRIVATE);
             guide = prefs.getBoolean("guide", true);
             countDone();
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字，进度变化时不晃
             text.setTextAlign(Paint.Align.CENTER);
             emoji.setTextAlign(Paint.Align.CENTER);

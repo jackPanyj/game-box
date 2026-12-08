@@ -394,7 +394,7 @@ public class LightActivity extends Activity {
             level = Math.min(unlocked, prefs.getInt("level" + sfx_, 0));
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字，步数变化时不晃
             text.setTextAlign(Paint.Align.CENTER);
             beam.setStyle(Paint.Style.STROKE);

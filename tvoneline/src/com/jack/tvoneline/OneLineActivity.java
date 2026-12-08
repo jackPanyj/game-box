@@ -140,7 +140,7 @@ public class OneLineActivity extends Activity {
             prefs = context.getSharedPreferences("oneline", Context.MODE_PRIVATE);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             for (int i = 0; i < COUNT; i++) { done[i] = prefs.getBoolean("d" + i + key, false); thumbK[i] = 1; }

@@ -171,7 +171,7 @@ public class BakeryActivity extends Activity {
             musicOn = prefs.getBoolean("music", true);
             made = prefs.getInt(countKey, 0);
             shownMade = made;
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");
             text.setTextAlign(Paint.Align.CENTER);
             buildShapes();

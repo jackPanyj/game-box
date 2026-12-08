@@ -187,7 +187,7 @@ public class MatchActivity extends Activity {
             unlocked = Math.min(LEVELS - 1, prefs.getInt("unlocked", 0));
             for (int i = 0; i < LEVELS; i++) { bestOf[i] = prefs.getInt("best" + i, 0); starsOf[i] = prefs.getInt("stars" + i, 0); }
             selLevel = unlocked;
-            text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            text.setTypeface(KidCare.bold());
             text.setFontFeatureSettings("tnum");   // 等宽数字，分数变化时不晃
             text.setTextAlign(Paint.Align.CENTER);
             emoji.setTextAlign(Paint.Align.CENTER);

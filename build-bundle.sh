@@ -48,6 +48,8 @@ for d in tv*/; do
         <activity android:name=\"com.jack.$d.$act\" android:exported=\"false\" android:screenOrientation=\"landscape\" android:theme=\"@android:style/Theme.NoTitleBar.Fullscreen\" />"
 done
 mkdir -p "$B/src/tvgames" && cp -R tvgames/src/. "$B/src/tvgames/"
+# 字体：霞鹜文楷（只留游戏里用到的字 + GB2312 一级常用字，见 common/font/README.md），盒子和游戏都从 assets/font/ 读
+mkdir -p "$B/assets/font" && cp common/font/wenkai.ttf "$B/assets/font/"
 
 # Manifest：盒子的 Manifest，在 </application> 前插入所有游戏的 Activity
 python3 - "$B/AndroidManifest.xml" "$ACTS" <<'PY'
