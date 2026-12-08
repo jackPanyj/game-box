@@ -105,6 +105,18 @@ final class Pics {
     }
 
     /** 底边中点放在 (x, bottom)，高 h；sx / sy 是以脚底为中心的挤压回弹缩放。 */
+    /** 把图等比缩进以 (cx, cy) 为中心、边长 size 的方框里（屏幕坐标）。没有图返回 false。 */
+    boolean icon(Canvas c, String name, float cx, float cy, float size) {
+        Bitmap bm = get(name);
+        if (bm == null) return false;
+        float k = size / Math.max(bm.getWidth(), bm.getHeight());
+        float w = bm.getWidth() * k, h = bm.getHeight() * k;
+        dst.set(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
+        paint.setAlpha(255);
+        c.drawBitmap(bm, null, dst, paint);
+        return true;
+    }
+
     boolean bottom(Canvas c, String name, float x, float bottom, float h, float sx, float sy, boolean flip) {
         Bitmap bm = get(name);
         if (bm == null) return false;

@@ -723,9 +723,12 @@ public class VehicleGame extends Shell {
             float bob = (float) Math.sin(time * 4) * 8;
             c.save();
             c.scale(ik, ik, X(800), Y(400));
-            text.setTextSize(210 * s);
-            text.setColor(Color.WHITE);
-            c.drawText(Quiz.SICON[q.id], X(800), Y(440 + bob), text);
+            // 插画（sit_<编号>.webp）；没有图或选了简笔卡通时画表情符号
+            if (!pics.icon(c, "sit_" + q.id + ".webp", X(800), Y(372 + bob), 270 * s)) {
+                text.setTextSize(210 * s);
+                text.setColor(Color.WHITE);
+                c.drawText(Quiz.SICON[q.id], X(800), Y(440 + bob), text);
+            }
             c.restore();
         }
         if (solved) {
@@ -733,9 +736,11 @@ public class VehicleGame extends Shell {
             if (sk > 0.01f) {
                 c.save();
                 c.scale(sk, sk, X(800), Y(400));
-                text.setTextSize(210 * s);
-                text.setColor(Color.WHITE);
-                c.drawText("😀", X(800), Y(440), text);
+                if (!pics.icon(c, "sit_ok.webp", X(800), Y(372), 250 * s)) {
+                    text.setTextSize(210 * s);
+                    text.setColor(Color.WHITE);
+                    c.drawText("😀", X(800), Y(440), text);
+                }
                 c.restore();
             }
         }
