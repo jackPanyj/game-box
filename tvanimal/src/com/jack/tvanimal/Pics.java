@@ -12,6 +12,7 @@ import android.graphics.RectF;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.HashMap;
 
 /**
  * 手绘插画素材（assets/tvanimal/art/）：32 只小动物（都是侧身朝右，和代码画的一样）、
@@ -108,6 +109,25 @@ final class Pics {
         c.clipPath(clip);
         c.drawBitmap(bm, src, dst, paint);
         c.restore();
+        return true;
+    }
+
+    private static final HashMap<String, Bitmap> props = new HashMap<>();
+
+    /** 布景插画（躲猫猫的草丛、大树）：用到时才解码；简笔卡通或缺图返回 null。 */
+    static Bitmap prop(String name) {
+        if (!KidCare.art()) return null;
+        if (!props.containsKey(name)) props.put(name, load(name));
+        return props.get(name);
+    }
+
+    /** 底边中点在 (cx, bottom)、宽 w 的布景插画（屏幕像素，高按比例）。缺图返回 false。 */
+    static boolean drawProp(Canvas c, String name, float cx, float bottom, float w) {
+        Bitmap bm = prop(name);
+        if (bm == null) return false;
+        float h = w * bm.getHeight() / bm.getWidth();
+        dst.set(cx - w / 2, bottom - h, cx + w / 2, bottom);
+        c.drawBitmap(bm, null, dst, paint);
         return true;
     }
 

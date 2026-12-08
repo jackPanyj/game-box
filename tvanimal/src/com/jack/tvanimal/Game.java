@@ -554,11 +554,16 @@ final class Game extends Shell {
             Beasts.draw(c, cur, X(ax), Y(ay), size * s, time);
             c.restore();
             drawTree(c, tl, tr, rustle);
-            if (phase == ASK) qMark(c, head ? tl - 70 : tr + 70, 300);
+            // 插画大树的树冠宽 ±206，问号放到树冠外面
+            float qx = Pics.prop("tree.webp") != null ? (head ? treeX(tr) - 206 - 55 : treeX(tr) + 206 + 55) : (head ? tl - 70 : tr + 70);
+            if (phase == ASK) qMark(c, qx, 300);
         }
         drawOptions(c);
         if (state == PLAY && qIndex == 0 && qWrong == 0 && phase == ASK) optionHints(c, "◀ ▶ 猜是谁", "OK 确定");
     }
+
+    /** 插画大树的中心 x：探头（树在左，tr = 800）时树干右边贴 800，露尾巴时树干左边贴 800。 */
+    private static float treeX(float tr) { return tr <= 800.5f ? 800 - 78 : 800 + 83; }
 
     private void qMark(Canvas c, float x, float y) {
         float b = (float) Math.sin(time * 4) * 6;
@@ -574,6 +579,9 @@ final class Game extends Shell {
     private void drawBush(Canvas c, float l, float top, float r, float bottom, float shake) {
         c.save();
         c.translate(shake * s, 0);
+        // 插画草丛：宽 660（比代码画的窄 20），宽高比约 3.4 → 上沿约 435：
+        // 盖得住小动物被裁掉的那条边（top + 40 = 470），小老鼠这种矮的也多露出一点
+        if (Pics.drawProp(c, "bush.webp", X((l + r) / 2), Y(bottom + 6), (r - l - 20) * s)) { c.restore(); return; }
         int nB = 7;
         float step = (r - l - 100) / (nB - 1);
         float o = 5;
@@ -611,6 +619,12 @@ final class Game extends Shell {
         float cx = (tl + tr) / 2;
         c.save();
         c.translate(shake * s, 0);
+        // 插画大树（tree.webp 751×1000，按 0.55 缩放：宽 413、高 550，树根底在 632，树冠顶约 82，不压顶上的进度点）。
+        // 小动物总在 x = 800 这条边探出来：探头时树干右边贴 800，露尾巴时树干左边贴 800。
+        // 树干最窄处（树冠下面）离图中心：右 78、左 83（已按 0.55 换算）。
+        if (painted()) {
+            if (Pics.drawProp(c, "tree.webp", X(treeX(tr)), Y(632), 413 * s)) { c.restore(); return; }
+        }
         // 树干
         float o = 5 * s;
         paint.setColor(Toon.OUTLINE);
