@@ -1572,7 +1572,7 @@ public class AquariumActivity extends Activity {
             // 选中框缓动滑过去
             float shake = (float) Math.sin(shopShake * Math.PI * 6) * 14 * shopShake;
             float sx = gx + selX * cw + shake, sy = gy + selY * chh;
-            ui.panel(c, sx + 8, sy + 8, sx + cw - 8, sy + chh - 8, 26, 0xFFB3E5FC);
+            ui.panel(c, sx + 8, sy + 6, sx + cw - 8, sy + chh + 2, 26, 0xFFB3E5FC);   // 价格那行的贝壳不压边框
             for (int i = 0; i < n; i++) {
                 float x0 = gx + (i % cols) * cw, y0 = gy + (i / cols) * chh;
                 int price = price(shopKind == 0 ? SP_PRICE[i] : DEC_PRICE[i]);
@@ -1580,16 +1580,21 @@ public class AquariumActivity extends Activity {
                 boolean on = i == sel;
                 float k = on ? 1.12f : 1;
                 if (shopKind == 0) {
-                    float sc = Math.min(1.3f, 110 / SP_LEN[i]) * k;
                     float bob = on ? (float) Math.sin(time * 3) * 5 : 0;
-                    drawFish(c, i, x0 + cw / 2, y0 + 80 + bob, 1, 0, sc, i, 0, 0);
+                    if (FishPics.bounds(i, SP_LEN[i], SP_TAIL[i], rect)) {   // 手绘的鱼：按图真实的范围放进格子，不出框、不压名字
+                        float sc = Math.min(165 / rect.width(), 98 / rect.height()) * k;
+                        drawFish(c, i, x0 + cw / 2 - rect.centerX() * sc, y0 + 74 - rect.centerY() * sc + bob, 1, 0, sc, i, 0, 0);
+                    } else {
+                        float sc = Math.min(1.3f, 110 / SP_LEN[i]) * k;
+                        drawFish(c, i, x0 + cw / 2, y0 + 80 + bob, 1, 0, sc, i, 0, 0);
+                    }
                 } else {
-                    float fit = DecorPics.fit(i, 118, 100);
+                    float fit = DecorPics.fit(i, 110, 88);
                     float sc = (fit > 0 ? fit : Math.min(0.55f, 120 / Math.max(DEC_W[i], 150)) * (i == KELP ? 0.75f : 1)) * k;
-                    drawDecor(c, i, x0 + cw / 2, y0 + (fit > 0 ? 134 : 140), sc, time, 0, 1);
+                    drawDecor(c, i, x0 + cw / 2, y0 + (fit > 0 ? 130 : 140), sc, time, 0, 1);
                 }
-                ui.center(c, shopKind == 0 ? SP_NAME[i] : DEC_NAME[i], x0 + cw / 2, y0 + 162, 24, 0xFF6D5A63);
-                ui.center(c, "🐚 " + price, x0 + cw / 2, y0 + 192, 30, afford ? 0xFFFF8F00 : 0xFFB0A4AA);
+                ui.center(c, shopKind == 0 ? SP_NAME[i] : DEC_NAME[i], x0 + cw / 2, y0 + 160, 24, 0xFF6D5A63);
+                ui.center(c, "🐚 " + price, x0 + cw / 2, y0 + 189, 30, afford ? 0xFFFF8F00 : 0xFFB0A4AA);
             }
             ui.hints(c, top + ph - 34, "OK 买", "返回 关上");
             ui.endCard(c);

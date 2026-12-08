@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.RectF;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -57,6 +58,33 @@ final class FishPics {
         } finally {
             if (in != null) try { in.close(); } catch (IOException ignored) { }
         }
+    }
+
+    /**
+     * 这条鱼的图静止时占的范围（鱼自己的坐标，摆尾、飘动的余量也算进去），商店格子用它来缩放和居中；没有图时返回 false。
+     */
+    static boolean bounds(int sp, float L, int tail, RectF out) {
+        Bitmap bm = get(sp);
+        if (bm == null) return false;
+        float bw = bm.getWidth(), bh = bm.getHeight();
+        if (sp == JELLY) {
+            float k = Math.min(1.1f * L / bw, 1.1f * L / bh), w = bw * k, h = bh * k;
+            out.set(-w / 2 - 0.08f * L, -0.58f * L, w / 2 + 0.08f * L, -0.58f * L + h * 1.06f);
+        } else if (sp == SEAHORSE) {
+            float k = Math.min(0.9f * L / bw, 1.45f * L / bh), w = bw * k, h = bh * k;
+            out.set(-w / 2 - 0.05f * L, -h / 2 - 3, w / 2 + 0.05f * L, h / 2 + 3);
+        } else {
+            float l, r, maxH;
+            if (sp == PUFFER) {
+                float rr = L * 0.45f;
+                l = -rr * 1.45f; r = rr * 1.1f; maxH = rr * 2.4f;
+            } else {
+                l = tail == 2 ? -1.02f * L : -0.72f * L; r = 0.52f * L; maxH = 2 * L;
+            }
+            float k = Math.min((r - l) / bw, maxH / bh), w = bw * k, h = bh * k, wag = L * 0.08f;
+            out.set(r - w, -h / 2 - wag, r, h / 2 + wag);
+        }
+        return true;
     }
 
     /**
