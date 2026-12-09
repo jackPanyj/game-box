@@ -72,6 +72,51 @@ class MusicTest(unittest.TestCase):
     def _rms(xs):
         return (sum(x * x for x in xs) / len(xs)) ** 0.5
 
+    @classmethod
+    def _power(cls, start, length, freq):
+        """Goertzel power of the left channel at freq, Hann-windowed."""
+        import math
+
+        i0 = int(start * cls.rate)
+        n = int(length * cls.rate)
+        w = 2 * math.pi * freq / cls.rate
+        coef = 2 * math.cos(w)
+        s1 = s2 = 0.0
+        for k in range(n):
+            x = cls.samples[(i0 + k) * 2] * (0.5 - 0.5 * math.cos(2 * math.pi * k / n))
+            s1, s2 = x + coef * s1 - s2, s1
+        return (s1 * s1 + s2 * s2 - coef * s1 * s2) / n
+
+    def test_end_time_on_beat_grid_near_end_card(self):
+        import music
+
+        t = 0.0
+        for seg in storyboard.TIMELINE:
+            if seg.kind == "end":
+                break
+            t += seg.dur
+        beat = 60.0 / 115
+        self.assertAlmostEqual(music.end_card_start(), t)
+        snapped = music.snapped_end_time()
+        self.assertLessEqual(abs(snapped - t), beat / 2 + 1e-9)
+        self.assertAlmostEqual(snapped / beat, round(snapped / beat), places=6)
+
+    def test_tonic_chord_lands_on_end_card_beat(self):
+        import music
+
+        e = music.snapped_end_time()
+        beat = 60.0 / 115
+        # Last beat before: G chord (B3, D4), not C major (C4, E4).
+        before = lambda f: self._power(e - beat, 0.3, f)
+        after = lambda f: self._power(e + 0.15, 0.3, f)
+        g_tones = before(246.94) + before(293.66)
+        c_tones = before(261.63) + before(329.63)
+        self.assertGreater(g_tones, 20 * c_tones, "G chord before end")
+        # After: sustained C major, not Dm/F/A tones.
+        tonic = sum(after(f) for f in (261.63, 329.63, 392.00))
+        other = sum(after(f) for f in (293.66, 349.23, 440.00))
+        self.assertGreater(tonic, 5 * other, "C major sustained after end")
+
     def test_music_length_matches_timeline(self):
         self.assertEqual((self.channels, self.width), (2, 2))
         dur = self.frames / self.rate

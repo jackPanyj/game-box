@@ -60,6 +60,11 @@ def end_card_start() -> float:
     raise ValueError("timeline has no end segment")
 
 
+def snapped_end_time() -> float:
+    """End-card start snapped to the nearest beat of the 115 BPM grid."""
+    return round(end_card_start() / BEAT) * BEAT
+
+
 class Mix:
     def __init__(self, seconds: float, sr: int):
         self.sr = sr
@@ -140,8 +145,7 @@ def sine(p):
 def render(path: Path, seconds: float, sr: int = 44100) -> None:
     rng = random.Random(7)
     mix = Mix(seconds, sr)
-    end_t = min(end_card_start(), seconds)
-    end_beat = round(end_t / BEAT)
+    end_beat = round(min(end_card_start(), seconds) / BEAT)
     end_t = end_beat * BEAT                       # snap to the nearest beat
     # Shift the loop so its downbeat (C chord) lands on end_beat.
     phase = (-end_beat) % LOOP_BEATS
