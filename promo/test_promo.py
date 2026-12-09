@@ -43,5 +43,49 @@ class StoryboardTest(unittest.TestCase):
                 self.assertLessEqual(y1, storyboard.SAFE_BOTTOM, seg.lines)
 
 
+class MusicTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import array
+        import tempfile
+        import wave
+
+        import music  # noqa: PLC0415
+
+        cls._tmp = tempfile.TemporaryDirectory()
+        path = Path(cls._tmp.name) / "music.wav"
+        music.render(path, storyboard.total_duration())
+        with wave.open(str(path), "rb") as w:
+            cls.channels = w.getnchannels()
+            cls.width = w.getsampwidth()
+            cls.rate = w.getframerate()
+            cls.frames = w.getnframes()
+            raw = w.readframes(w.getnframes())
+        cls.samples = array.array("h")
+        cls.samples.frombytes(raw)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    @staticmethod
+    def _rms(xs):
+        return (sum(x * x for x in xs) / len(xs)) ** 0.5
+
+    def test_music_length_matches_timeline(self):
+        self.assertEqual((self.channels, self.width), (2, 2))
+        dur = self.frames / self.rate
+        self.assertLessEqual(abs(dur - storyboard.total_duration()), 0.05)
+
+    def test_music_not_clipping(self):
+        peak = max(max(self.samples), -min(self.samples))
+        self.assertLessEqual(peak, 0.891 * 32767)
+        self.assertGreater(peak, 0.3 * 32767)  # not silent
+
+    def test_music_ends_quiet(self):
+        n = int(0.2 * self.rate) * self.channels
+        self.assertLess(self._rms(self.samples[-n:]), 0.1 * self._rms(self.samples))
+
+
 if __name__ == "__main__":
     unittest.main()
