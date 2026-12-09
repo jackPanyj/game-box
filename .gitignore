@@ -4,6 +4,6 @@ out/
 .DS_Store
 __pycache__/
 bundle/
-tvenglish/tools/.venv/
-tvenglish/tools/.cache/
-tvenglish/tools/models/
+archive/tvenglish/tools/.venv/
+archive/tvenglish/tools/.cache/
+archive/tvenglish/tools/models/

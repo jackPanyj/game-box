@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 项目概况
 
-给小朋友在 Android TV 上玩的小游戏合集（游戏内文字是中文）。每个游戏是一个独立的纯 Java 小 APK，没有图片和音频资源：画面全用 Canvas 画，音效和音乐都在代码里合成。例外是 `tvenglish` 的离线录音，以及手绘插画风格要用的 `assets/` 素材。用户说明见 `README.md` / `README.zh-CN.md`。**做新游戏或大改游戏前，先读 `docs/GAME_GUIDE.md`**：这是写给 agent 的完整规范，包括目录结构、帧循环、操作、缓动、KidCare、共享角色库、封面、调参面板。
+给小朋友在 Android TV 上玩的小游戏合集（游戏内文字是中文）。每个游戏是一个独立的纯 Java 小 APK，没有图片和音频资源：画面全用 Canvas 画，音效和音乐都在代码里合成。例外是手绘插画风格要用的 `assets/` 素材。用户说明见 `README.md` / `README.zh-CN.md`。**做新游戏或大改游戏前，先读 `docs/GAME_GUIDE.md`**：这是写给 agent 的完整规范，包括目录结构、帧循环、操作、缓动、KidCare、共享角色库、封面、调参面板。
 
 ## 编译
 
@@ -65,7 +65,7 @@ sh build-bundle.sh        # 合集包：盒子 + 所有游戏 → bundle/game-bo
 - `covergen/`：封面生成器 APK。每个游戏的海报画法在 `covergen/src/com/jack/covergen/Covers*.java` 里。在模拟器上生成 PNG 后，缩成 640×360 的 jpg，放进游戏的 `res/drawable-nodpi/banner.jpg`。
 - `kitdemo/`：共享角色库和界面库的示例，效果图在 `docs/kit/`。
 - `aerialsaver/`：给小米电视用的屏保转接小工具，和游戏无关。
-- `docs/`：各个功能的设计文档，例如 `hub-redesign/`、`favorites/`、`grade-filter-design.md`、`update-prompt/`、`english-textbook/`。
+- `docs/`：各个功能的设计文档，例如 `hub-redesign/`、`favorites/`、`grade-filter-design.md`、`update-prompt/`、`english-textbook/`（对应的英语课本 `tvenglish` 已归档）。
 - 顶层的 `Body/`、`Flag/`、`HBBot/`、`太阳系/` 等不是 `tv*` 开头的目录，都是空目录残留，不在 git 里，不用理会。
 
 ## 约定

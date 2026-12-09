@@ -21,7 +21,7 @@
 ## 2. 画面和循环
 
 - 一律用 Canvas 自己画：图形、emoji、文字都行。不放图片和音频文件。
-  - 例外：需要读音的学习类游戏（目前是 tvenglish）可以把音频放在 `tv<id>/assets/tv<id>/` 下，原因是电视没有朗读引擎。
+  - 例外：需要读音的学习类游戏（英语课本 tvenglish 用过，现已归档）可以把音频放在 `tv<id>/assets/tv<id>/` 下，原因是电视没有朗读引擎。
 - emoji 只用 Android 9 也支持的老 emoji，避免 Emoji 12 以后新增的。
 - 坐标用 1600×900 的虚拟画布，按屏幕等比缩放。参考 `tvmole` 里的 `X()` / `Y()` / `s` 写法。
 - 用 `Choreographer` 帧循环，按真实 dt 推进。`onPause` 时调用 `onLeave()`：游戏进入暂停、停掉帧循环和音乐；`onResume` 时调用 `onReturn()`。
