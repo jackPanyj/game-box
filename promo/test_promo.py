@@ -43,6 +43,33 @@ class StoryboardTest(unittest.TestCase):
                 self.assertLessEqual(y1, storyboard.SAFE_BOTTOM, seg.lines)
 
 
+class ClipTest(unittest.TestCase):
+    def test_clips_probe(self):
+        """Recorded clips (promo/record.py) are 1080p, long enough, and not frame-starved."""
+        import json
+        import subprocess
+        from fractions import Fraction
+
+        clips = [s.clip for s in storyboard.TIMELINE if s.kind == "clip"]
+        for c in clips:
+            path = storyboard.OUT / "clips" / f"{c.game}.mp4"
+            with self.subTest(game=c.game):
+                self.assertTrue(path.is_file(), f"missing {path}")
+                out = subprocess.run(
+                    ["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
+                     "-show_entries", "stream=width,height,nb_read_frames:format=duration",
+                     "-of", "json", str(path)],
+                    check=True, capture_output=True, text=True,
+                ).stdout
+                info = json.loads(out)
+                st = info["streams"][0]
+                dur = float(info["format"]["duration"])
+                self.assertEqual((st["width"], st["height"]), (storyboard.W, storyboard.H))
+                self.assertGreaterEqual(dur, c.trim + 3.5 + storyboard.XFADE)
+                fps = Fraction(int(st["nb_read_frames"])) / Fraction(dur)
+                self.assertGreaterEqual(fps, 24, f"average fps {float(fps):.1f}")
+
+
 class MusicTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
