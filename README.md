@@ -4,6 +4,12 @@ English | [简体中文](README.zh-CN.md)
 
 74 small games for kids, made for Android TV. Everything is drawn with Canvas, and all graphics, sound effects and background music are generated in code. There are no image assets, so each game's APK is only 20–30 KB. The in-game text is in Chinese. You play with the TV remote or a gamepad, and every animation is eased.
 
+## Promo video
+
+[![Promo video cover, click to watch](docs/promo/cover.jpg)](docs/promo/promo.mp4)
+
+Click the image to watch the 55-second promo ([docs/promo/promo.mp4](docs/promo/promo.mp4), 720p, Chinese captions). The gameplay was recorded on an emulator and the music is synthesized in code. [`promo/README.md`](promo/README.md) explains how to regenerate it; the Bilibili description is in [`promo/description.md`](promo/description.md).
+
 ## Phone as a gamepad
 
 Put the phone on the same Wi-Fi as the TV. At the top of the game box, pick "📱 手机手柄" (phone gamepad) and press OK. Scan the QR code with the phone, or type the URL shown into a browser. The phone becomes a gamepad with a D-pad, OK and Back, and it works in every game. No app to install. A tablet such as an iPad works the same way.

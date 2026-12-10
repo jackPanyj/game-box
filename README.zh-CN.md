@@ -4,6 +4,12 @@
 
 给家里小朋友在安卓电视上玩的 74 个小游戏。全部用 Canvas 手绘：图案、音效、背景音乐都由代码生成，没有图片素材，每个游戏的安装包只有二三十 KB。界面是中文，用遥控器或手柄操作，动画都带缓动效果。
 
+## 宣传片
+
+[![宣传片封面，点开观看](docs/promo/cover.jpg)](docs/promo/promo.mp4)
+
+点上图观看 55 秒的宣传片（[docs/promo/promo.mp4](docs/promo/promo.mp4)，720p）。游戏画面是在模拟器上实录的，配乐由代码合成。重新生成的方法见 [`promo/README.md`](promo/README.md)，发 B 站用的简介在 [`promo/description.md`](promo/description.md)。
+
 ## 手机当手柄
 
 手机和电视连同一个 Wi-Fi，在游戏盒子顶部选「📱 手机手柄」按 OK，用手机扫二维码（或在浏览器输入网址），就是一个手柄：方向键、OK、返回，所有游戏都能用，不用装 App。
