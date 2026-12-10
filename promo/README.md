@@ -14,7 +14,11 @@ Everything lives in `promo/`; outputs and intermediates go to `promo/out/` (git-
    record only those, e.g. `record.py tvpet`)
 3. Render the final video: `promo/.venv/bin/python promo/render.py`
    (writes `out/promo.mp4`, `out/cover.jpg` 1920x1080 and `out/cover_bili.jpg` 1146x717;
-   `--preview 12.3` writes only the frame at 12.3 s to `out/preview-12.30.png`)
+   `--preview 12.3` writes only the frame at 12.3 s to `out/preview-12.30.png`).
+   Every full render first runs `music.py` again (about 3 s) and writes `out/music.wav`
+   for the current timeline, so edits to `music.py` or to segment durations always reach
+   the video. `promo/.venv/bin/python promo/music.py` writes the same file on its own,
+   for listening to the soundtrack without rendering.
 4. Run the checks: `promo/.venv/bin/python -m unittest promo/test_promo.py -v`
 
 ## Promo AVD
@@ -39,6 +43,7 @@ $SDK/cmdline-tools/latest/bin/avdmanager create avd -n tvgames_promo \
 $SDK/emulator/emulator -avd tvgames_promo -port 5556 -no-window -no-audio -no-snapshot -no-boot-anim &
 $SDK/platform-tools/adb -s emulator-5556 wait-for-device
 $SDK/platform-tools/adb -s emulator-5556 shell wm size   # Physical size: 1920x1128
+$SDK/platform-tools/adb -s emulator-5556 root   # the games' activities are not exported: am start needs a root adbd
 ```
 
 Use a port no other emulator is on (another AVD may already be emulator-5554).
@@ -46,6 +51,12 @@ Use a port no other emulator is on (another AVD may already be emulator-5554).
 Some games keep state between launches, which the clip keys rely on:
 - tvpet needs its egg hatched. Play it once by hand on a fresh AVD.
 - tvcarrot remembers SOLO/DUO. The keys press gamepad A on the title, which enters DUO from either state.
+- tvcarrot's carrots stick at random heights and only free after 0.5 s (game time) with no
+  press; the game's clock also runs slower than real time while screenrecord loads the
+  emulator. `storyboard._mash` therefore sends short bursts of single presses with 1.1 s
+  rests. Where the stuck points land is random, so the moment a carrot pops out moves by
+  about a second from take to take: check the take (a contact sheet of the window) and
+  record again if the pop is not inside the cut.
 
 Each take's real frame rate (screenrecord is variable frame rate) is measured over the
 window the cut uses. A take below 24 fps is recorded again, up to 3 takes. The value is kept in

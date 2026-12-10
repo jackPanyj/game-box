@@ -88,9 +88,28 @@ class RenderSafetyTest(unittest.TestCase):
 
         with mock.patch.object(render, "global_frame", stub), \
                 mock.patch.object(render, "total_duration", lambda: self.FRAMES / storyboard.FPS), \
-                mock.patch.object(render, "ensure_music", lambda: self.wav), \
+                mock.patch.object(render, "write_music", lambda: self.wav), \
                 contextlib.redirect_stderr(io.StringIO()):         # progress lines
             render.render_video(render.Ctx(), path)
+
+    def test_music_regenerated_over_stale_file(self):
+        """A music.wav left from an older timeline or music.py is never reused."""
+        from unittest import mock
+
+        import music
+        import render
+
+        stale = self.wav.read_bytes()
+        calls = []
+
+        def fake(path, seconds):
+            calls.append(seconds)
+            Path(path).write_bytes(b"fresh")
+
+        with mock.patch.object(render, "OUT", self.dir), mock.patch.object(music, "render", fake):
+            self.assertEqual(render.write_music(), self.wav)
+        self.assertEqual(calls, [storyboard.total_duration()])
+        self.assertNotEqual(self.wav.read_bytes(), stale)
 
     def _leftovers(self):
         return sorted(p.name for p in self.dir.iterdir() if p.name != "music.wav")

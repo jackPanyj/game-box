@@ -65,6 +65,10 @@ CARD_WARM = [((255, 228, 170), (255, 170, 120)),
              ((255, 236, 170), (250, 178, 100))]
 PILL = [(242, 107, 58), (46, 155, 218), (59, 170, 92), (232, 93, 154),
         (155, 93, 229), (224, 122, 0), (232, 80, 79)]
+# Category pill: white body, colored rim and text, so it never stacks the same hue under a
+# game's colored HUD capsule. Its top sits ~35 px below the HUD row (which ends near y 186 on
+# screen once the clip is framed), not touching it.
+PILL_TOP = 222
 
 CLIP_RECT = ((W - 1536) // 2, (H - 864) // 2, (W + 1536) // 2, (H + 864) // 2)
 CLIP_CROP = "crop=1888:1062:16:9"   # drop the green focus hairline, keep exactly 16:9
@@ -72,7 +76,7 @@ CHR_SCALE = 1.5                     # px per character design unit
 
 # cheering (_1) poses without the happy-tear marks some of them have
 TITLE_CHRS = ["c36625a41", "tfcee3217", "c5e8e23e1", "t38ad9696", "c79ac8baf", "c064f8c8b"]
-END_CHRS = ["tb4bee0e9", "c2d79d3c1", "t5e857f0d"]
+END_CHRS = ["t512a1e82", "c2d79d3c1", "t5e857f0d"]
 # per card: poster game, character pose (_1 cheering, _4 sleepy), poster on the left?
 CARDS = [("tvpiano", "tce1ee96f_1", True),
          ("tvpet", "c2953f08f_4", False),
@@ -154,7 +158,7 @@ def layout(seg: Segment) -> list[Text]:
     if k == "clip":
         w, h = text_size(L[0], 64, 0)
         px, py = 40, 20
-        return [Text(L[0], 64, 120 + px + w // 2, 196 + py + h // 2, "pill", pad=(px, py))]
+        return [Text(L[0], 64, 120 + px + w // 2, PILL_TOP + py + h // 2, "pill", pad=(px, py))]
     if k == "card":
         _, cx = card_layout(seg)
         return [Text(L[0], 80, cx, 450, "outline", 6),
@@ -609,23 +613,25 @@ def _clip(seg, t, ctx, captions=True):
 
 
 def _pill(ctx, it: Text, color):
-    """Category pill sprite: white rim, colored body, white text, soft shadow.
-    Returns (sprite, offset of the box's top-left inside the sprite)."""
+    """Category pill sprite: colored rim, white body, text in a deeper shade of the color,
+    soft shadow. Returns (sprite, offset of the box's top-left inside the sprite)."""
     x0, y0, x1, y1 = it.box
     w, h = x1 - x0, y1 - y0
     off = 30
     im = Image.new("RGBA", (w + 2 * off, h + 2 * off), (0, 0, 0, 0))
     sh = shadow((w, h), h // 2, 10, 110)
     im.alpha_composite(sh, (off - 20, off - 20 + 6))
-    rim = 5
-    ring = Image.new("RGBA", (w + 2 * rim, h + 2 * rim), (255, 255, 255, 255))
+    rim = 6
+    ring = Image.new("RGBA", (w + 2 * rim, h + 2 * rim), color + (255,))
     ring.putalpha(round_mask(ring.size, (h + 2 * rim) // 2))
     im.alpha_composite(ring, (off - rim, off - rim))
-    body = Image.new("RGBA", (w, h), color + (255,))
+    body = Image.new("RGBA", (w, h), (255, 253, 248, 255))
     body.putalpha(round_mask((w, h), h // 2))
     im.alpha_composite(body, (off, off))
-    sprite = ctx.text(it)
-    im.alpha_composite(sprite, (off + it.pad[0], off + it.pad[1]))
+    deep = tuple(round(c * 0.8) for c in color)      # on the white body: contrast 4.3:1 or more
+    f = font(it.size)
+    l, t, _, _ = f.getbbox(it.text)
+    ImageDraw.Draw(im).text((off + it.pad[0] - l, off + it.pad[1] - t), it.text, font=f, fill=deep)
     return im, off
 
 
@@ -730,11 +736,13 @@ def bili_cover(im: Image.Image, size=(1146, 717)) -> Image.Image:
     return im.crop((x, y, x + cw, y + ch)).resize(size, Image.LANCZOS)
 
 
-def ensure_music() -> Path:
+def write_music() -> Path:
+    """Synthesize out/music.wav for the current timeline. Done on every render (about 3 s):
+    a kept file would silently miss edits to music.py or to segment durations, and with
+    -shortest a longer stale track would cut the video off mid-chord."""
+    import music
     path = OUT / "music.wav"
-    if not path.is_file():
-        import music
-        music.render(path, total_duration())
+    music.render(path, total_duration())
     return path
 
 
@@ -760,7 +768,7 @@ def render_video(ctx: Ctx, path: Path) -> None:
     exited cleanly. If anything fails midway the encoder is killed and the temp file removed:
     otherwise ffmpeg would take the closed pipe as a normal end and finish a shorter, playable
     file over the previous good one."""
-    music_path = ensure_music()
+    music_path = write_music()
     n = round(total_duration() * FPS)
     tmp = _tmp_path(path)
     enc = subprocess.Popen(

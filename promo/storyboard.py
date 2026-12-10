@@ -43,14 +43,25 @@ def _clip(game: str, activity: str, caption: str,
     return Segment("clip", 3.5, [caption], c)
 
 
-def _mash(start: float, end: float, period: float = 1.0) -> list[tuple[float, str]]:
-    """Two players pulling: bursts of 4 presses (1P remote OK, 2P gamepad A) with short
-    pauses, so a stuck carrot (needs 0.5 s without presses) frees itself."""
+def _mash(start: float, end: float, n: int = 4, spacing: float = 0.12, rest: float = 1.1,
+          offset: float = 0.6) -> list[tuple[float, str]]:
+    """Two players pulling (1P remote OK, 2P gamepad A, 2P offset so one of them is always
+    pulling): bursts of n single presses `spacing` apart, then `rest` seconds without one.
+
+    tvcarrot's rule (Race.java): a carrot sticks at two random heights (red, ✋ 停一下); a
+    press while stuck slides it back and restarts the wait, and it only frees after 0.5 s
+    with no press (好啦！拔！). So every burst ends in a rest well over 0.5 s: the game caps
+    its frame step, so under screenrecord its clock runs at about 0.8x real time, and adb
+    adds up to 0.2 s of jitter (a 0.7 s rest still left carrots stuck for seconds). A press
+    is one `input` call each: one call with several keys can take 0.6 s to deliver them and
+    eat the whole rest, which kept the carrots stuck for good."""
     keys = []
     t = start
     while t < end:
-        keys += [(round(t, 2), "23 23 23 23"), (round(t + 0.15, 2), "gamepad 96 96 96 96")]
-        t += period
+        for k in range(n):
+            keys += [(round(t + k * spacing, 2), "23"),
+                     (round(t + offset + k * spacing, 2), "gamepad 96")]
+        t += (n - 1) * spacing + rest
     return keys
 
 
@@ -82,9 +93,11 @@ TIMELINE: list[Segment] = [
     _clip("tvhop", ".HopActivity", "跑跳闯关",
           [(0.6, "23"), (1.4, "--duration 5500 22"), (2.2, "--duration 300 23"),
            (3.2, "--duration 300 23"), (4.6, "--duration 450 23")], trim=1.7),
-    # 2P presses A on the start card -> two-player race, then both pull
+    # 2P presses A on the start card -> two-player race (PLAY from ~3.6 s), then both pull
+    # in bursts; the cut ends the race: both pulling, then a carrot pops out (moves by ~1 s
+    # from take to take, see README)
     _clip("tvcarrot", ".CarrotActivity", "和爸妈一起玩",
-          [(0.6, "gamepad 96")] + _mash(4.2, 9.0), trim=3.9),
+          [(0.6, "gamepad 96")] + _mash(4.2, 20.0), trim=13.4),
     Segment("card", 4.0, ["遥控器就能玩", "手机也能当手柄"]),
     Segment("card", 4.0, ["宝宝模式", "玩久了提醒休息"]),
     Segment("card", 4.0, ["按年级推荐", "免费 没有广告"]),
