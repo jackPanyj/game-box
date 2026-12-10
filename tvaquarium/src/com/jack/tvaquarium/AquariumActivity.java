@@ -3,11 +3,13 @@ package com.jack.tvaquarium;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -26,6 +28,9 @@ import java.util.Random;
 /**
  * 梦幻水族箱：方向键移动小手，OK 在水里撒鱼食；小手碰到沙子上的贝壳 / 金币 / 珍珠就收起来。
  * 右边三个大泡泡按钮：🐠 买鱼、🌿 买装饰、🌙 屏保。鱼吃饱会长大，两条长大的同种鱼有时会生小宝宝。
+ * 2.5D 景深：每条鱼有远近 z（0 近 1 远），远的小、往中间收、被一层层水雾盖得更蓝更淡，近的挡住远的；
+ * 沙上有鱼影；装饰分后排（小、在鱼后面）和前排（在鱼前面）；小手左右移动时远景和前景反向微移（视差）。
+ * 鱼缸住满（FISH_CAP）后还能买鱼：同种最多的那种鱼里送一条游回大海，腾出位置（装饰满了也是最早的让位）。
  * 没有失败，自动存档；离开一会儿回来还会捡到一点贝壳。
  * 宝宝模式（KidCare.baby()）：贝壳来得更快、小手吸东西的范围更大、生宝宝更容易，存档单独一份。
  */
@@ -136,16 +141,18 @@ public class AquariumActivity extends Activity {
         private static final float[] DEC_W = {90, 110, 90, 110, 150, 200, 80, 130, 110, 150, 200, 100};
 
         static final class Fish {
-            int sp; float x, y, vx, vy, tx, ty, face = 1, tilt, size, full, phase, retarget, cooldown, eat, born;
+            int sp; float x, y, vx, vy, tx, ty, face = 1, tilt, size, full, phase, retarget, cooldown, eat, born, leave, z, tz;
         }
         static final class Decor { int type; float x, t, open, born; }
         static final class Flake { float x, y, ph, life; boolean landed; int color; }
         static final class Item { int kind; float x, y, y0, y1, t, fx, fy, ft, rest; int state; }
         static final class Bubble { float x, y, r, vy, ph; }
+        static final class FgBubble { float x, y, r, vy, a; }
         static final class Bit { float x, y, vx, vy, life, max; int color; boolean star; }
         static final class Pop { float x, y, age, life, size; String s; int color; }
 
         private final ArrayList<Fish> fish = new ArrayList<>();
+        private final ArrayList<Fish> leaving = new ArrayList<>();   // 正在游回大海的鱼：已经不算在鱼缸里，也不存档
         private final ArrayList<Decor> decor = new ArrayList<>();
         private final ArrayList<Flake> flakes = new ArrayList<>();
         private final ArrayList<Item> items = new ArrayList<>();
@@ -153,6 +160,10 @@ public class AquariumActivity extends Activity {
         private final ArrayList<Bubble> freeBubbles = new ArrayList<>();
         private final ArrayList<Bit> bits = new ArrayList<>();
         private final ArrayList<Pop> pops = new ArrayList<>();
+        private final ArrayList<FgBubble> fgBubbles = new ArrayList<>();
+        private Fish[] order = new Fish[FISH_CAP + 8];   // 按远近排好的画序，每帧复用
+        private float cam, fgT = 4;                       // cam：视差的镜头偏移（-1 左 … 1 右），跟着小手缓缓过去
+        private Bitmap fgBmp;
         private final Random random = new Random();
         private final SharedPreferences prefs;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -264,6 +275,7 @@ public class AquariumActivity extends Activity {
             f.sp = sp; f.x = x; f.y = y; f.tx = x; f.ty = y; f.size = 0.6f; f.full = 0.5f;
             f.phase = random.nextFloat() * 10; f.cooldown = 40 + random.nextFloat() * 40;
             f.face = random.nextBoolean() ? 1 : -1;
+            f.z = f.tz = random.nextFloat();
             fish.add(f);
             return f;
         }
@@ -406,12 +418,13 @@ public class AquariumActivity extends Activity {
 
         private void buy() {
             if (shopKind == 0) {
-                if (fish.size() >= FISH_CAP) { shopShake = 1; pop(W / 2, 800, "鱼缸住满啦 🐟", Color.WHITE, 46, 1.4f); sound(Sfx.NOPE); return; }
                 int price = price(SP_PRICE[sel]);
                 if (shells < price) { shopShake = 1; pop(W / 2, 800, "🐚 还不够哦", Color.WHITE, 46, 1.4f); sound(Sfx.NOPE); return; }
                 shells -= price; shellPulse = 1; dirty = true;
+                if (fish.size() >= FISH_CAP) releaseOne();
                 Fish f = addFish(sel, 300 + random.nextFloat() * 900, 40);
                 f.vy = 260; f.ty = 300 + random.nextFloat() * 200; f.retarget = 2.5f; f.full = 0.6f;
+                f.z = 0.1f; f.tz = 0.2f;   // 新鱼从近处落下来，看得清楚
                 splash(f.x, 105);
                 pop(f.x, 230, "✨ " + SP_NAME[sel], Color.rgb(255, 241, 118), 46, 1.4f);
                 state = TANK;
@@ -423,6 +436,41 @@ public class AquariumActivity extends Activity {
                 placeType = sel; placeX = handX = Math.max(LEFT + 40, Math.min(RIGHT - 40, handX));
                 state = PLACE;
                 sound(Sfx.CLICK);
+            }
+        }
+
+        /** 住满时让哪种鱼走：数量最多的那种（一样多就挑前面的），这样鱼缸里的种类不会变少。 */
+        private int crowdedSpecies() {
+            int[] cnt = new int[SP_NAME.length];
+            for (Fish f : fish) cnt[f.sp]++;
+            int best = 0;
+            for (int i = 1; i < cnt.length; i++) if (cnt[i] > cnt[best]) best = i;
+            return best;
+        }
+
+        /** 送一条鱼游回大海：从鱼缸里拿出来，往水面游、淡出（updateLeaving）。 */
+        private void releaseOne() {
+            int sp = crowdedSpecies();
+            Fish go = null;
+            for (Fish f : fish) if (f.sp == sp && (go == null || f.size > go.size)) go = f;   // 最大的那条，长大了去大海
+            if (go == null) return;
+            fish.remove(go);
+            go.leave = 0;
+            go.vx = (go.x < W / 2 ? -1 : 1) * 60;
+            leaving.add(go);
+            pop(go.x, Math.max(200, go.y - 70), "👋 " + SP_NAME[sp] + "游回大海啦", Color.WHITE, 40, 2f);
+        }
+
+        private void updateLeaving(float dt) {
+            for (int i = leaving.size() - 1; i >= 0; i--) {
+                Fish f = leaving.get(i);
+                f.leave += dt;
+                f.vy += (-170 - f.vy) * Math.min(1, dt * 2);   // 慢慢加速往上游
+                f.x += f.vx * dt; f.y += f.vy * dt;
+                if (Math.abs(f.vx) > 10) f.face += ((f.vx > 0 ? 1 : -1) - f.face) * Math.min(1, dt * 5);
+                f.tilt += (-18 - f.tilt) * Math.min(1, dt * 3);
+                if (f.y < 105 && f.eat == 0) { f.eat = 0.001f; splash(f.x, 105); sound(Sfx.SPLASH); }   // eat 借来记"溅过水花了"
+                if (f.y < -60 || f.leave > 8) leaving.remove(i);
             }
         }
 
@@ -526,7 +574,9 @@ public class AquariumActivity extends Activity {
             }
             updateFlakes(dt);
             updateFish(dt);
+            updateLeaving(dt);
             updateDecor(dt);
+            updateDepth(dt);
             if (state == TITLE) return;
             updateItems(dt);
 
@@ -590,7 +640,7 @@ public class AquariumActivity extends Activity {
                 f.full = Math.max(0, f.full - dt * 0.01f);
                 f.cooldown -= dt;
                 float L = SP_LEN[f.sp] * f.size;
-                float speed = SP_SPEED[f.sp] * (0.75f + 0.25f * f.size);
+                float speed = SP_SPEED[f.sp] * (0.75f + 0.25f * f.size) * (1 - 0.3f * f.z);   // 远处的鱼在屏幕上走得慢一点
                 // 找吃的
                 Flake food = null;
                 if (f.full < 0.9f && !flakes.isEmpty()) {
@@ -604,6 +654,7 @@ public class AquariumActivity extends Activity {
                 if (food != null) {
                     tx = food.x - (f.sp == JELLY || f.sp == SEAHORSE ? 0 : L * 0.4f * Math.signum(f.face)); ty = food.y;
                     speed *= f.sp == JELLY || f.sp == SEAHORSE ? 2.2f : 1.7f;
+                    f.tz = 0.12f;   // 抢吃的：游到前面来，和鱼食对得上
                     if (Math.hypot(food.x - f.x - L * 0.4f * f.face, food.y - f.y) < 20 + L * 0.3f || Math.hypot(food.x - f.x, food.y - f.y) < 24 + L * 0.25f) {
                         flakes.remove(food);
                         eat(f);
@@ -612,6 +663,7 @@ public class AquariumActivity extends Activity {
                     f.retarget -= dt;
                     if (f.retarget <= 0 || Math.hypot(f.tx - f.x, f.ty - f.y) < 30) {
                         f.retarget = 3 + random.nextFloat() * 5;
+                        if (random.nextFloat() < 0.6f) f.tz = random.nextFloat();   // 有时游远、有时游近
                         f.tx = LEFT + 40 + random.nextFloat() * (RIGHT - LEFT - 80);
                         if (f.sp == JELLY) f.ty = TOP + random.nextFloat() * 300;
                         else if (f.sp == SEAHORSE) f.ty = 450 + random.nextFloat() * (BOTTOM - 450);
@@ -629,6 +681,7 @@ public class AquariumActivity extends Activity {
                         float ddx = o.x - f.x, ddy = o.y - f.y, dd = (float) Math.sqrt(ddx * ddx + ddy * ddy) + 0.01f;
                         if (dd > 380) continue;
                         cx += o.x; cy += o.y; ax += o.vx; ay += o.vy; n++;
+                        f.tz += (o.z - f.tz) * 0.05f;   // 成群的鱼远近也差不多
                         if (dd < 50) { dvx -= ddx / dd * 90; dvy -= ddy / dd * 90; }
                     }
                     if (n > 0) {
@@ -647,6 +700,7 @@ public class AquariumActivity extends Activity {
                 f.vx += (dvx - f.vx) * Math.min(1, dt * acc);
                 f.vy += (dvy - f.vy) * Math.min(1, dt * acc);
                 f.x += f.vx * dt; f.y += f.vy * dt;
+                f.z += (f.tz - f.z) * Math.min(1, dt * (food != null ? 1.4f : 0.3f));   // 远近慢慢变，缓进缓出
                 float minY = f.born < 3 ? -100 : TOP;
                 if (f.x < LEFT) { f.x = LEFT; f.vx = Math.abs(f.vx) * 0.5f; }
                 if (f.x > RIGHT) { f.x = RIGHT; f.vx = -Math.abs(f.vx) * 0.5f; }
@@ -692,6 +746,7 @@ public class AquariumActivity extends Activity {
                 a.cooldown = 90; b.cooldown = 90;
                 Fish k = addFish(sp, (a.x + b.x) / 2, (a.y + b.y) / 2);
                 k.size = 0.4f; k.full = 0.6f; k.born = 9;
+                k.z = k.tz = (a.z + b.z) / 2;
                 for (int i = 0; i < 3; i++) pop(k.x + (i - 1) * 40, k.y - 40 - i * 10, "❤", Color.rgb(255, 128, 171), 40 + i * 4, 1.4f);
                 pop(k.x, k.y - 110, "小宝宝！", Color.WHITE, 48, 1.6f);
                 sparkle(k.x, k.y, 12, Color.rgb(255, 205, 210));
@@ -706,23 +761,124 @@ public class AquariumActivity extends Activity {
                 d.born += dt;
                 d.t += dt;
                 if (d.type == BUBBLER) {
-                    if (random.nextFloat() < dt * 6) { Bubble b = obtainBubble(); b.x = d.x + 10 + (random.nextFloat() - 0.5f) * 8; b.y = SAND - 60; b.r = 4 + random.nextFloat() * 6; b.vy = 90 + random.nextFloat() * 40; }
+                    if (random.nextFloat() < dt * 6) { Bubble b = obtainBubble(); b.x = d.x + rowShift(d.type) + 10 + (random.nextFloat() - 0.5f) * 8; b.y = rowBase(d.type) - 72; b.r = 4 + random.nextFloat() * 6; b.vy = 90 + random.nextFloat() * 40; }
                 } else if (d.type == CHEST) {
                     // 宝箱：每过一阵子掀开盖子吐一串泡泡，偶尔吐金币
                     float cyc = d.t % 14;
                     float o = cyc < 10 ? 0 : cyc < 10.6f ? easeOutBack((cyc - 10) / 0.6f) : cyc < 12.5f ? 1 : 1 - easeInOutCubic(Math.min(1, (cyc - 12.5f) / 0.8f));
                     if (d.open < 0.5f && o >= 0.5f) {
-                        for (int i = 0; i < 8; i++) { Bubble b = obtainBubble(); b.x = d.x + (random.nextFloat() - 0.5f) * 60; b.y = SAND - 50; b.r = 5 + random.nextFloat() * 7; b.vy = 80 + random.nextFloat() * 60; }
-                        if (random.nextFloat() < 0.35f) dropItem(5, d.x, SAND - 70, false);
+                        for (int i = 0; i < 8; i++) { Bubble b = obtainBubble(); b.x = d.x + rowShift(d.type) + (random.nextFloat() - 0.5f) * 60; b.y = rowBase(d.type) - 62; b.r = 5 + random.nextFloat() * 7; b.vy = 80 + random.nextFloat() * 60; }
+                        if (random.nextFloat() < 0.35f) dropItem(5, d.x + rowShift(d.type), rowBase(d.type) - 82, false);
                     }
                     d.open = o;
                 } else if (d.type == CLAM) {
                     float cyc = d.t % 40;
                     float o = cyc < 30 ? 0 : cyc < 31 ? easeOutCubic(cyc - 30) : cyc < 38 ? 1 : 1 - easeInOutCubic(Math.min(1, (cyc - 38) / 1.2f));
-                    if (d.open < 0.9f && o >= 0.9f) dropItem(10, d.x, SAND - 50, true);
+                    if (d.open < 0.9f && o >= 0.9f) dropItem(10, d.x + rowShift(d.type), SAND - 50, true);
                     d.open = o;
                 }
             }
+        }
+
+        // ------------------------------------------------------------ 景深
+
+        private static final float VX = 745, VY = 440;   // 往远处收的消失点（鱼缸中间）
+        private static float depthK(float z) { return 1 - 0.38f * z; }
+        private static float projX(float x, float z) { return VX + (x - VX) * (1 - 0.16f * z); }
+        private static float projY(float y, float z) { return VY + (y - VY) * (1 - 0.2f * z); }
+
+        /** 装饰分两排：高的（水草、珊瑚、城堡…）站后排，矮的（石头、宝箱、贝…）站前排挡在鱼前面。 */
+        private static boolean frontRow(int type) {
+            return type == STONE || type == PILE || type == BUBBLER || type == CHEST || type == CLAM || type == ANEMONE;
+        }
+        private static float rowBase(int type) { return frontRow(type) ? SAND + 40 : SAND + 4; }
+        private static float rowK(int type) { return frontRow(type) ? 1 : 0.8f; }
+        private float rowShift(int type) { return frontRow(type) ? -cam * 26 : cam * 18; }
+
+        private void updateDepth(float dt) {
+            float want = state == SAVER ? (float) Math.sin(time * 0.09f) * 0.7f
+                    : state == TANK || state == PLACE ? Math.max(-1, Math.min(1, (handX - VX) / 700)) : cam;
+            cam += (want - cam) * Math.min(1, dt * 1.8f);
+            // 前景偶尔飘过一个离镜头很近的大泡泡（虚的、淡的）
+            fgT -= dt;
+            if (fgT <= 0 && fgBubbles.size() < 2) {
+                fgT = 7 + random.nextFloat() * 9;
+                FgBubble b = new FgBubble();
+                b.r = 55 + random.nextFloat() * 55; b.x = 150 + random.nextFloat() * 1200; b.y = H + b.r;
+                b.vy = 38 + random.nextFloat() * 22; b.a = 0;
+                fgBubbles.add(b);
+            }
+            for (int i = fgBubbles.size() - 1; i >= 0; i--) {
+                FgBubble b = fgBubbles.get(i);
+                b.y -= b.vy * dt;
+                b.x += (float) Math.sin(time * 0.8f + b.r) * 12 * dt;
+                b.a = Math.min(1, b.a + dt / 1.5f);
+                if (b.y < 60 - b.r) fgBubbles.remove(i);
+            }
+        }
+
+        /** 一层水雾：颜色就是那个高度的水色，越往下到沙子越透明，所以只把后面的东西推远、不把沙子染蓝。 */
+        private Shader fog;
+        private void drawFog(Canvas c, int a) {
+            paint.setShader(fog);
+            paint.setColor(Color.argb(a, 255, 255, 255));
+            c.drawRect(0, Y(80), getWidth(), Y(SAND + 40), paint);
+            paint.setShader(null);
+        }
+
+        private void drawShadow(Canvas c, Fish f) {
+            float k = depthK(f.z), len = SP_LEN[f.sp] * f.size * k;
+            float h = Math.max(0, Math.min(1, (SAND - f.y) / (SAND - TOP)));   // 离沙子越近影子越深、越小
+            int a = (int) (60 * (1 - 0.75f * h) * (1 - 0.4f * f.z));
+            float w = len * (0.75f + 0.5f * h) * 0.5f, cy = SAND + 6 + 38 * (1 - f.z);
+            paint.setColor(Color.argb(a, 90, 70, 40));
+            float x = projX(f.x, f.z);
+            rect.set(X(x - w), Y(cy - w * 0.16f), X(x + w), Y(cy + w * 0.16f));
+            c.drawOval(rect, paint);
+        }
+
+        private void drawDepthFish(Canvas c, Fish f, float squash, float eat) {
+            drawFish(c, f.sp, projX(f.x, f.z), projY(f.y, f.z), f.face, f.tilt, f.size * depthK(f.z), f.phase, squash, eat);
+        }
+
+        private void drawRowDecor(Canvas c, boolean front) {
+            for (Decor d : decor) {
+                if (frontRow(d.type) != front) continue;
+                c.save();
+                c.translate(rowShift(d.type) * s, 0);
+                drawDecor(c, d.type, d.x, rowBase(d.type), rowK(d.type) * (d.born < 0.6f ? easeOutBack(d.born / 0.6f) : 1), d.t, d.open, 1);
+                c.restore();
+            }
+        }
+
+        /** 前景大泡泡的图：开局画一次，之后每帧只贴图（老电视上不卡）。 */
+        private Bitmap fgBubbleBitmap() {
+            if (fgBmp != null) return fgBmp;
+            int n = 160;
+            fgBmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+            Canvas bc = new Canvas(fgBmp);
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            float r = n / 2f;
+            p.setShader(new RadialGradient(r, r, r, new int[]{Color.argb(18, 255, 255, 255), Color.argb(30, 225, 245, 254), Color.argb(130, 225, 245, 254), Color.argb(0, 225, 245, 254)},
+                    new float[]{0, 0.7f, 0.9f, 1}, Shader.TileMode.CLAMP));
+            bc.drawCircle(r, r, r, p);
+            p.setShader(new RadialGradient(r * 0.62f, r * 0.58f, r * 0.3f, Color.argb(150, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP));
+            bc.drawCircle(r * 0.62f, r * 0.58f, r * 0.3f, p);
+            return fgBmp;
+        }
+
+        private void drawFgBubbles(Canvas c) {
+            if (fgBubbles.isEmpty()) return;
+            Bitmap bm = fgBubbleBitmap();
+            paint.setColor(Color.WHITE);
+            for (FgBubble b : fgBubbles) {
+                float x = b.x - cam * 90;
+                float fade = Math.min(b.a, Math.max(0, Math.min(1, (b.y - 60) / 200)));
+                paint.setAlpha((int) (255 * fade));
+                rect.set(X(x - b.r), Y(b.y - b.r), X(x + b.r), Y(b.y + b.r));
+                c.drawBitmap(bm, null, rect, paint);
+            }
+            paint.setAlpha(255);
         }
 
         /** 掉一个可以捡的东西：1 贝壳、5 金币、10 珍珠。 */
@@ -834,6 +990,8 @@ public class AquariumActivity extends Activity {
             if (shaderH != h) {
                 water = new LinearGradient(0, Y(0), 0, Y(SAND), Color.rgb(100, 210, 240), Color.rgb(13, 71, 161), Shader.TileMode.CLAMP);
                 sand = new LinearGradient(0, Y(SAND - 30), 0, Y(H), Color.rgb(255, 236, 179), Color.rgb(215, 180, 120), Shader.TileMode.CLAMP);
+                fog = new LinearGradient(0, Y(0), 0, Y(SAND + 40), new int[]{Color.rgb(100, 210, 240), Color.rgb(30, 100, 185), Color.argb(0, 40, 110, 190)},
+                        new float[]{0, (SAND - 50) / (SAND + 40), 1}, Shader.TileMode.CLAMP);
                 shaderH = h;
             }
             float dim = state == SAVER ? 1 - uiA : 0;   // 屏保：水稍微暗一点
@@ -845,9 +1003,10 @@ public class AquariumActivity extends Activity {
             // 远处的礁石剪影
             paint.setColor(Color.argb(70, 13, 50, 120));
             path.reset();
-            path.moveTo(X(0), Y(SAND));
-            for (float x = 0; x <= W; x += 40) path.lineTo(X(x), Y(SAND - 90 - 60 * (float) Math.abs(Math.sin(x / 210)) - 30 * (float) Math.sin(x / 77)));
-            path.lineTo(X(W), Y(SAND)); path.close();
+            float rs = cam * 45;   // 最远的礁石跟镜头走得最多
+            path.moveTo(X(-80), Y(SAND));
+            for (float x = -80; x <= W + 80; x += 40) path.lineTo(X(x + rs), Y(SAND - 90 - 60 * (float) Math.abs(Math.sin(x / 210)) - 30 * (float) Math.sin(x / 77)));
+            path.lineTo(X(W + 80), Y(SAND)); path.close();
             c.drawPath(path, paint);
             // 水面
             paint.setColor(Color.argb(120, 255, 255, 255));
@@ -868,21 +1027,43 @@ public class AquariumActivity extends Activity {
             paint.setColor(Color.argb(60, 160, 120, 70));
             for (int i = 0; i < 30; i++) c.drawCircle(X((i * 373) % 1580 + 10), Y(SAND + 20 + (i * 97) % 90), 4 * s, paint);
 
-            for (Decor d : decor) drawDecor(c, d.type, d.x, SAND + 12, d.born < 0.6f ? easeOutBack(d.born / 0.6f) : 1, d.t, d.open, 1);
-            for (Flake f : flakes) {
-                int a = (int) (255 * Math.min(1, f.life / 1.5f));
-                paint.setColor((f.color & 0xFFFFFF) | (a << 24));
-                c.save();
-                c.rotate((float) Math.sin(f.ph) * 40, X(f.x), Y(f.y));
-                rect.set(X(f.x - 7), Y(f.y - 4), X(f.x + 7), Y(f.y + 4));
-                c.drawRoundRect(rect, 3 * s, 3 * s, paint);
-                c.restore();
+            drawRowDecor(c, false);   // 后排装饰
+            drawFog(c, 34);
+            for (Fish f : fish) drawShadow(c, f);
+            // 鱼从远到近画；中间隔两层水雾，越远被盖得越多
+            int n = fish.size();
+            if (order.length < n) order = new Fish[n + 8];
+            for (int i = 0; i < n; i++) {
+                Fish f = fish.get(i);
+                int j = i - 1;
+                while (j >= 0 && order[j].z < f.z) { order[j + 1] = order[j]; j--; }
+                order[j + 1] = f;
             }
+            int fogStep = 0;
+            for (int i = 0; i <= n; i++) {
+                float z = i < n ? order[i].z : -1;
+                while (fogStep < 2 && z < (fogStep == 0 ? 0.66f : 0.33f)) {
+                    drawFog(c, 26);
+                    fogStep++;
+                    if (fogStep == 2) drawFlakes(c);   // 鱼食在近处那一层
+                }
+                if (i < n) {
+                    Fish f = order[i];
+                    float sq = f.eat > 0 ? (float) Math.sin(f.eat * Math.PI) * 0.12f : 0;
+                    drawDepthFish(c, f, sq, f.eat);
+                }
+            }
+            for (int i = 0; i < n; i++) order[i] = null;
+            for (Fish f : leaving) {   // 游回大海的鱼：出了水面就慢慢变淡
+                int al = (int) (255 * Math.max(0, Math.min(1, (f.y + 60) / 160)));
+                if (al <= 0) continue;
+                float lx = projX(f.x, f.z), ly = projY(f.y, f.z);
+                if (al < 255) c.saveLayerAlpha(X(lx - 160), Y(ly - 160), X(lx + 160), Y(ly + 160), al);   // 只开鱼周围一小块，老电视上不卡
+                drawDepthFish(c, f, 0, 0);
+                if (al < 255) c.restore();
+            }
+            drawRowDecor(c, true);    // 前排装饰挡在鱼前面
             for (Item it : items) if (it.state < 2) drawItem(c, it.kind, it.x, it.y, 1 + 0.08f * (float) Math.sin(time * 4 + it.x));
-            for (Fish f : fish) {
-                float sq = f.eat > 0 ? (float) Math.sin(f.eat * Math.PI) * 0.12f : 0;
-                drawFish(c, f.sp, f.x, f.y, f.face, f.tilt, f.size, f.phase, sq, f.eat);
-            }
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(2.5f * s);
             for (Bubble b : bubbles) {
@@ -894,6 +1075,7 @@ public class AquariumActivity extends Activity {
                 paint.setColor(Color.argb(170, 255, 255, 255));
                 c.drawCircle(X(b.x - b.r * 0.35f), Y(b.y - b.r * 0.35f), b.r * 0.3f * s, paint);
             }
+            drawFgBubbles(c);
             if (dim > 0.01f) { paint.setColor(Color.argb((int) (70 * dim), 0, 10, 40)); c.drawRect(0, 0, w, h, paint); }
             for (Bit b : bits) {
                 int a = (int) (255 * Math.min(1, b.life / b.max * 1.5f));
@@ -908,9 +1090,12 @@ public class AquariumActivity extends Activity {
             }
             for (Item it : items) if (it.state == 2) drawItem(c, it.kind, it.x, it.y, 1 + 0.3f * (float) Math.sin(it.ft * Math.PI));
             if (state == PLACE) {
-                drawDecor(c, placeType, placeX, SAND + 12, 1 + 0.04f * (float) Math.sin(time * 6), time, 0, 0.6f);
+                float ps = rowShift(placeType);
+                c.save(); c.translate(ps * s, 0);
+                drawDecor(c, placeType, placeX, rowBase(placeType), rowK(placeType) * (1 + 0.04f * (float) Math.sin(time * 6)), time, 0, 0.6f);
+                c.restore();
                 paint.setColor(Color.argb(120, 255, 255, 255));
-                c.drawCircle(X(placeX), Y(SAND + 40), 10 * s, paint);
+                c.drawCircle(X(placeX + ps), Y(rowBase(placeType) + 28), 10 * s, paint);
             }
             for (Pop p : pops) {
                 float t = p.age / p.life, k = easeOutBack(Math.min(1, p.age / 0.25f));
@@ -934,9 +1119,21 @@ public class AquariumActivity extends Activity {
             if ((state == TITLE || state == PAUSE) && cardT > 0) drawCard(c);
         }
 
+        private void drawFlakes(Canvas c) {
+            for (Flake f : flakes) {
+                int a = (int) (255 * Math.min(1, f.life / 1.5f));
+                paint.setColor((f.color & 0xFFFFFF) | (a << 24));
+                c.save();
+                c.rotate((float) Math.sin(f.ph) * 40, X(f.x), Y(f.y));
+                rect.set(X(f.x - 7), Y(f.y - 4), X(f.x + 7), Y(f.y + 4));
+                c.drawRoundRect(rect, 3 * s, 3 * s, paint);
+                c.restore();
+            }
+        }
+
         private void drawRays(Canvas c) {
             for (int i = 0; i < 5; i++) {
-                float x = 150 + i * 330 + (float) Math.sin(time * 0.3f + i) * 60;
+                float x = 150 + i * 330 + (float) Math.sin(time * 0.3f + i) * 60 + cam * 20;
                 int a = (int) (26 + 14 * Math.sin(time * 0.7f + i * 1.7f));
                 paint.setColor(Color.argb(a, 255, 255, 255));
                 path.reset();
@@ -1596,7 +1793,9 @@ public class AquariumActivity extends Activity {
                 ui.center(c, shopKind == 0 ? SP_NAME[i] : DEC_NAME[i], x0 + cw / 2, y0 + 160, 24, 0xFF6D5A63);
                 ui.center(c, "🐚 " + price, x0 + cw / 2, y0 + 189, 30, afford ? 0xFFFF8F00 : 0xFFB0A4AA);
             }
-            ui.hints(c, top + ph - 34, "OK 买", "返回 关上");
+            if (shopKind == 0 && fish.size() >= FISH_CAP)   // 住满了：先说好会送哪种鱼回大海
+                ui.hints(c, top + ph - 34, "鱼缸满啦，会送一条" + SP_NAME[crowdedSpecies()] + "回大海", "OK 买", "返回 关上");
+            else ui.hints(c, top + ph - 34, "OK 买", "返回 关上");
             ui.endCard(c);
         }
 
