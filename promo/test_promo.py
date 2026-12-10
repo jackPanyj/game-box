@@ -68,6 +68,28 @@ class ClipTest(unittest.TestCase):
                 self.assertGreaterEqual(dur, c.trim + 3.5 + storyboard.XFADE)
                 fps = Fraction(int(st["nb_read_frames"])) / Fraction(dur)
                 self.assertGreaterEqual(fps, 24, f"average fps {float(fps):.1f}")
+                # the CFR re-encode duplicates frames, so the real rate is the one record.py
+                # measured on the raw (variable frame rate) take over the window the cut uses
+                meta = path.with_suffix(".json")
+                self.assertTrue(meta.is_file(), f"missing {meta}")
+                src = json.loads(meta.read_text())["source_fps"]
+                self.assertGreaterEqual(src, 24, f"source take ran at {src} fps")
+
+    def test_source_fps_counts_real_frames(self):
+        """record.source_fps sees through a low frame rate (what a starved screenrecord gives)."""
+        import subprocess
+        import tempfile
+        import record
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for rate in (10, 30):
+                raw = Path(tmp) / f"r{rate}.mp4"
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                                f"testsrc=size=320x180:rate={rate}:duration=4",
+                                "-c:v", "libx264", "-pix_fmt", "yuv420p", str(raw)], check=True)
+                with self.subTest(rate=rate):
+                    self.assertAlmostEqual(record.source_fps(raw, 1.0, 3.0), rate, delta=1)
+            self.assertLess(record.source_fps(Path(tmp) / "r10.mp4", 1.0, 3.0), record.MIN_FPS)
 
 
 class MusicTest(unittest.TestCase):

@@ -6,14 +6,19 @@ Without game names every clip in storyboard.TIMELINE is recorded. Output:
 promo/out/clips/<game>.mp4 (1920x1080, constant 30 fps) and <game>.png, a still
 taken from the middle of the window that the final cut uses.
 
-The device is $ANDROID_SERIAL (default emulator-5554). The phone system image draws a
-48 px navigation bar under the app, so a plain 1920x1080 AVD shows it in every clip.
-Use an AVD whose screen is 1920x1128 (hw.lcd.height=1128, density 320): the game then
-gets exactly 1920x1080, the bar falls below it, and only the top 16:9 is kept.
+The device is $ANDROID_SERIAL (default emulator-5554). The system image draws a 48 px
+navigation bar under the app, so the display must be at least 48 px taller than 16:9:
+record.py refuses anything shorter. promo/README.md has the AVD recipe (1920x1128,
+density 320): the game then gets exactly 1920x1080 and only that top 16:9 is kept.
+
+Each take's real frame rate is measured on the raw screenrecord file (variable frame
+rate) over the window the cut uses; a take below MIN_FPS is recorded again, and the
+value is written to promo/out/clips/<game>.json for test_promo.py.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -40,6 +45,9 @@ CAPTURE_W = 1280
 INPUT_SOURCES = {"gamepad", "dpad", "keyboard", "joystick"}
 # screenrecord loses the last ~1 s to encoder latency: record this much past the window
 TAIL = 2.0
+NAV_BAR = 48  # px the system bar takes below the app at density 320
+MIN_FPS = 24  # real frames per second the source take must reach in the cut's window
+ATTEMPTS = 3
 
 
 def sdk() -> Path:
@@ -69,6 +77,18 @@ def display_size() -> tuple[int, int]:
     out = shell("wm size")
     m = re.findall(r"(\d+)x(\d+)", out)[-1]  # "Override size" (last line) wins
     return int(m[0]), int(m[1])
+
+
+def check_display() -> tuple[int, int]:
+    """The display must hold a full 16:9 game area above the navigation bar, otherwise
+    the bar (or a squashed game) ends up in every clip."""
+    w, h = display_size()
+    need = w * 9 // 16 + NAV_BAR
+    if h < need:
+        sys.exit(f"{SERIAL}: display is {w}x{h}, need at least {w}x{need} so the 16:9 game "
+                 f"area sits above the {NAV_BAR} px navigation bar. Start the AVD from "
+                 f"promo/README.md and set ANDROID_SERIAL to it.")
+    return w, h
 
 
 def clips() -> list[Clip]:
@@ -136,14 +156,25 @@ def keyevent_cmd(codes: str) -> str:
     return f"input keyevent {codes}"
 
 
-def record(c: Clip) -> Path:
-    CLIPS.mkdir(parents=True, exist_ok=True)
+def source_fps(raw: Path, start: float, end: float) -> float:
+    """Frames actually encoded per second in [start, end) seconds of a raw take.
+    screenrecord only emits a frame when it gets one, so this is the real rate even
+    though the container says nothing useful about it."""
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                          "-show_entries", "packet=pts_time", "-of", "csv=p=0", str(raw)],
+                         check=True, capture_output=True, text=True).stdout
+    ts = sorted(float(x) for x in out.split() if x.replace(".", "", 1).isdigit())
+    n = sum(1 for t in ts if start <= t - ts[0] < end)
+    return n / (end - start)
+
+
+def take(c: Clip, raw: Path) -> None:
+    """Launch the game, screen-record it while sending the keys, pull the file to raw."""
     remote = f"/sdcard/promo_{c.game}.mp4"
     limit = int(c.trim + SEG + storyboard.XFADE + TAIL + 0.999)
     print(f"{c.game}: recording {limit}s, keys {c.keys}")
     w, h = display_size()
     cap_h = round(h * CAPTURE_W / w / 2) * 2
-    keep_h = CAPTURE_W * 9 // 16  # the game's 16:9 area at the top; the nav bar is below it
     launch(c)
     rec = subprocess.Popen(ADB + ["shell", f"screenrecord --size {CAPTURE_W}x{cap_h} --bit-rate 12000000 "
                                            f"--time-limit {limit} {remote}"])
@@ -163,10 +194,25 @@ def record(c: Clip) -> Path:
         shell(f"rm -f {remote}", check=False)
         raise RuntimeError(f"{c.game}: focus moved to {win} during the take; record it again")
     time.sleep(0.5)  # let screenrecord finalize the file
+    adb("pull", remote, str(raw))
+    shell(f"rm -f {remote}")
+
+
+def record(c: Clip) -> Path:
+    CLIPS.mkdir(parents=True, exist_ok=True)
+    window = (c.trim, c.trim + SEG + storyboard.XFADE)
+    keep_h = CAPTURE_W * 9 // 16  # the game's 16:9 area at the top; the nav bar is below it
     with tempfile.TemporaryDirectory() as tmp:
         raw = Path(tmp) / "raw.mp4"
-        adb("pull", remote, str(raw))
-        shell(f"rm -f {remote}")
+        for attempt in range(1, ATTEMPTS + 1):
+            take(c, raw)
+            fps = source_fps(raw, *window)
+            print(f"  source {fps:.1f} fps in {window[0]:.1f}-{window[1]:.1f}s (take {attempt})")
+            if fps >= MIN_FPS:
+                break
+        else:
+            raise RuntimeError(f"{c.game}: {ATTEMPTS} takes all below {MIN_FPS} fps; "
+                               f"is the emulator busy (other emulators, builds)?")
         out = CLIPS / f"{c.game}.mp4"
         # screenrecord is variable frame rate (static screens drop frames): re-encode to CFR 30
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw),
@@ -174,6 +220,8 @@ def record(c: Clip) -> Path:
                                f"scale={storyboard.W}:{storyboard.H}:flags=lanczos",
                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "14",
                         "-pix_fmt", "yuv420p", "-an", str(out)], check=True)
+    out.with_suffix(".json").write_text(json.dumps(
+        {"source_fps": round(fps, 1), "window": [round(window[0], 2), round(window[1], 2)]}) + "\n")
     still(c, out)
     return out
 
@@ -194,6 +242,7 @@ def main(argv: list[str] | None = None) -> None:
     unknown = [g for g in a.games if g not in by_game]
     if unknown:
         ap.error(f"not in the storyboard: {', '.join(unknown)}")
+    check_display()
     if a.install:
         install()
     for g in a.games or list(by_game):

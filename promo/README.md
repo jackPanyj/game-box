@@ -7,14 +7,53 @@ Everything lives in `promo/`; outputs and intermediates go to `promo/out/` (git-
 
 1. Create the venv (once):
    `python3 -m venv promo/.venv && promo/.venv/bin/pip install pillow`
-2. Record the gameplay clips (needs the emulator with `bundle/game-box.apk` installed;
-   clips are launched with Intent extra `kid_art=true`): `promo/.venv/bin/python promo/record.py`
+2. Record the gameplay clips on the promo AVD (see below; clips are launched with Intent
+   extra `kid_art=true`):
+   `ANDROID_SERIAL=emulator-5556 promo/.venv/bin/python promo/record.py --install`
+   (`--install` builds `bundle/game-box.apk` and installs it if newer; name games to
+   record only those, e.g. `record.py tvpet`)
 3. Render the final video: `promo/.venv/bin/python promo/render.py`
 4. Run the checks: `promo/.venv/bin/python -m unittest promo/test_promo.py -v`
 
-`record.py`, `music.py` and `render.py` are added by later tasks.
+`render.py` is added by a later task.
+
+## Promo AVD
+
+The system image draws a 48 px navigation bar under the app. On a plain 1920x1080 TV
+AVD the bar would sit inside every clip, so the clips come from an AVD whose screen is
+48 px taller: the game gets exactly 1920x1080 at the top and `record.py` keeps only that
+16:9 area. `record.py` refuses a display shorter than 16:9 + 48 px.
+
+```sh
+SDK=~/Library/Android/sdk
+$SDK/cmdline-tools/latest/bin/sdkmanager "system-images;android-36;google_apis;arm64-v8a"
+$SDK/cmdline-tools/latest/bin/avdmanager create avd -n tvgames_promo \
+    -k "system-images;android-36;google_apis;arm64-v8a" -d tv_1080p
+# then in ~/.android/avd/tvgames_promo.avd/config.ini set:
+#   hw.lcd.width=1920
+#   hw.lcd.height=1128
+#   hw.lcd.density=320
+#   hw.dPad=yes
+#   hw.keyboard=yes
+#   hw.initialOrientation=landscape
+$SDK/emulator/emulator -avd tvgames_promo -port 5556 -no-window -no-audio -no-snapshot -no-boot-anim &
+$SDK/platform-tools/adb -s emulator-5556 wait-for-device
+$SDK/platform-tools/adb -s emulator-5556 shell wm size   # Physical size: 1920x1128
+```
+
+Use a port no other emulator is on (another AVD may already be emulator-5554).
+
+Some games keep state between launches, which the clip keys rely on:
+- tvpet needs its egg hatched. Play it once by hand on a fresh AVD.
+- tvcarrot remembers SOLO/DUO. The keys press gamepad A on the title, which enters DUO from either state.
+
+Each take's real frame rate (screenrecord is variable frame rate) is measured over the
+window the cut uses. A take below 24 fps is recorded again, up to 3 takes. The value is kept in
+`out/clips/<game>.json` and checked by `test_clips_probe`. Low rates mean the host is busy,
+for example with several emulators or a build running.
 
 ## Layout
 
 - `storyboard.py`: timeline, captions, safe area, font coverage check (single source of truth)
-- `test_promo.py`: validates duration, caption length, font coverage, clip list, safe area
+- `record.py`: records `out/clips/<game>.mp4` + `.png` still + `.json` (measured source fps)
+- `test_promo.py`: validates duration, caption length, font coverage, clip list, safe area, clips
