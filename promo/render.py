@@ -12,7 +12,9 @@ uses the recording's [trim, trim + lead + dur].
 from __future__ import annotations
 
 import argparse
+import contextlib
 import math
+import os
 import random
 import subprocess
 import sys
@@ -736,25 +738,57 @@ def ensure_music() -> Path:
     return path
 
 
+def _tmp_path(path: Path) -> Path:
+    return path.with_name(f"{path.stem}.tmp{path.suffix}")
+
+
+def save_image(im: Image.Image, path: Path, **kw) -> None:
+    """Write via a temp file, so a failure never leaves a half-written image at path."""
+    tmp = _tmp_path(path)
+    try:
+        im.save(tmp, **kw)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    os.replace(tmp, path)
+
+
 def render_video(ctx: Ctx, path: Path) -> None:
+    """Encode the whole timeline with the music to path.
+
+    ffmpeg writes a temp file that replaces path only once every frame went in and ffmpeg
+    exited cleanly. If anything fails midway the encoder is killed and the temp file removed:
+    otherwise ffmpeg would take the closed pipe as a normal end and finish a shorter, playable
+    file over the previous good one."""
     music_path = ensure_music()
     n = round(total_duration() * FPS)
+    tmp = _tmp_path(path)
     enc = subprocess.Popen(
         ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
          "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", str(music_path),
          "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "medium",
-         "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(path)],
+         "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(tmp)],
         stdin=subprocess.PIPE)
     try:
         for k in range(n):
             enc.stdin.write(global_frame(k / FPS, ctx).tobytes())
             if k % 150 == 0:
                 print(f"frame {k}/{n}", file=sys.stderr, flush=True)
-    finally:
         enc.stdin.close()
+        code = enc.wait()
+    except BaseException:
+        enc.kill()
+        enc.wait()
+        with contextlib.suppress(OSError):      # e.g. BrokenPipeError: keep the real error
+            enc.stdin.close()
+        tmp.unlink(missing_ok=True)
+        raise
+    finally:
         ctx.close()
-    if enc.wait() != 0:
-        raise SystemExit(f"ffmpeg failed ({enc.returncode})")
+    if code != 0:
+        tmp.unlink(missing_ok=True)
+        raise SystemExit(f"ffmpeg failed ({code})")
+    os.replace(tmp, path)
 
 
 def main(argv=None) -> None:
@@ -772,8 +806,8 @@ def main(argv=None) -> None:
         print(out)
         return
     im = cover(ctx)
-    im.save(OUT / "cover.jpg", quality=92)
-    bili_cover(im).save(OUT / "cover_bili.jpg", quality=92)
+    save_image(im, OUT / "cover.jpg", quality=92)
+    save_image(bili_cover(im), OUT / "cover_bili.jpg", quality=92)
     render_video(ctx, OUT / "promo.mp4")
     print(OUT / "promo.mp4")
 

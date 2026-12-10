@@ -47,6 +47,98 @@ class StoryboardTest(unittest.TestCase):
                 self.assertLessEqual(y1, storyboard.SAFE_BOTTOM, seg.lines)
 
 
+class RenderSafetyTest(unittest.TestCase):
+    """A render that fails midway must not leave a shorter but playable promo.mp4 behind."""
+
+    FRAMES = 12
+
+    def setUp(self):
+        import tempfile
+        import wave
+
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.wav = self.dir / "music.wav"
+        with wave.open(str(self.wav), "wb") as w:          # 1 s of silence
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(44100)
+            w.writeframes(b"\0" * 4 * 44100)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _render(self, path, fail_at=None):
+        """render.render_video on a 12-frame timeline, frames from a stub that raises at fail_at."""
+        import contextlib
+        import io
+        from unittest import mock
+
+        from PIL import Image
+
+        import render
+
+        calls = []
+
+        def stub(t, ctx):
+            calls.append(t)
+            if fail_at is not None and len(calls) > fail_at:
+                raise ValueError("boom in frame source")
+            return Image.new("RGB", (storyboard.W, storyboard.H), (200, 120, 60))
+
+        with mock.patch.object(render, "global_frame", stub), \
+                mock.patch.object(render, "total_duration", lambda: self.FRAMES / storyboard.FPS), \
+                mock.patch.object(render, "ensure_music", lambda: self.wav), \
+                contextlib.redirect_stderr(io.StringIO()):         # progress lines
+            render.render_video(render.Ctx(), path)
+
+    def _leftovers(self):
+        return sorted(p.name for p in self.dir.iterdir() if p.name != "music.wav")
+
+    def test_failure_keeps_previous_video(self):
+        path = self.dir / "promo.mp4"
+        path.write_bytes(b"previous good render")
+        with self.assertRaisesRegex(ValueError, "boom in frame source"):
+            self._render(path, fail_at=5)
+        self.assertEqual(path.read_bytes(), b"previous good render")
+        self.assertEqual(self._leftovers(), ["promo.mp4"])
+
+    def test_failure_leaves_no_video(self):
+        path = self.dir / "promo.mp4"
+        with self.assertRaisesRegex(ValueError, "boom in frame source"):
+            self._render(path, fail_at=5)
+        self.assertEqual(self._leftovers(), [])
+
+    def test_failed_cover_save_keeps_previous_cover(self):
+        from PIL import Image
+
+        import render
+
+        path = self.dir / "cover.jpg"
+        path.write_bytes(b"previous cover")
+        with self.assertRaises(OSError):            # JPEG cannot hold RGBA: fails mid-save
+            render.save_image(Image.new("RGBA", (8, 8)), path, quality=92)
+        self.assertEqual(path.read_bytes(), b"previous cover")
+        self.assertEqual(self._leftovers(), ["cover.jpg"])
+        render.save_image(Image.new("RGB", (8, 8)), path, quality=92)
+        with Image.open(path) as im:
+            self.assertEqual((im.format, im.size), ("JPEG", (8, 8)))
+        self.assertEqual(self._leftovers(), ["cover.jpg"])
+
+    def test_success_replaces_video(self):
+        import subprocess
+
+        path = self.dir / "promo.mp4"
+        path.write_bytes(b"previous good render")
+        self._render(path)
+        self.assertEqual(self._leftovers(), ["promo.mp4"])
+        frames = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
+             "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(path)],
+            check=True, capture_output=True, text=True).stdout.strip()
+        self.assertEqual(int(frames), self.FRAMES)
+
+
 class RenderOutputTest(unittest.TestCase):
     """Checks the files `python promo/render.py` writes to promo/out/."""
 
