@@ -13,9 +13,9 @@ Everything lives in `promo/`; outputs and intermediates go to `promo/out/` (git-
    (`--install` builds `bundle/game-box.apk` and installs it if newer; name games to
    record only those, e.g. `record.py tvpet`)
 3. Render the final video: `promo/.venv/bin/python promo/render.py`
+   (writes `out/promo.mp4`, `out/cover.jpg` 1920x1080 and `out/cover_bili.jpg` 1146x717;
+   `--preview 12.3` writes only the frame at 12.3 s to `out/preview-12.30.png`)
 4. Run the checks: `promo/.venv/bin/python -m unittest promo/test_promo.py -v`
-
-`render.py` is added by a later task.
 
 ## Promo AVD
 
@@ -56,4 +56,7 @@ for example with several emulators or a build running.
 
 - `storyboard.py`: timeline, captions, safe area, font coverage check (single source of truth)
 - `record.py`: records `out/clips/<game>.mp4` + `.png` still + `.json` (measured source fps)
-- `test_promo.py`: validates duration, caption length, font coverage, clip list, safe area, clips
+- `render.py`: draws every frame with Pillow (posters, hand-painted characters, clips) and
+  pipes them with `out/music.wav` into ffmpeg; also writes the two covers
+- `test_promo.py`: validates duration, caption length, font coverage, clip list, safe area, clips,
+  the final video's format and the covers

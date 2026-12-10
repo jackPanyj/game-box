@@ -33,14 +33,58 @@ class StoryboardTest(unittest.TestCase):
         self.assertEqual(len(set(games)), len(games))
 
     def test_text_boxes_in_safe_area(self):
-        try:
-            import render
-        except ImportError:
-            self.skipTest("promo/render.py not implemented yet")
+        import render  # a broken render.py (e.g. missing dependency) must fail, not skip
+
         for seg in storyboard.TIMELINE:
-            for (x0, y0, x1, y1) in render.text_boxes(seg):
+            boxes = render.text_boxes(seg)
+            self.assertGreaterEqual(len(boxes), len(seg.lines), seg.lines)
+            for (x0, y0, x1, y1) in boxes:
+                self.assertLess(x0, x1, seg.lines)
+                self.assertLess(y0, y1, seg.lines)
+                self.assertGreaterEqual(x0, 0, seg.lines)
+                self.assertLessEqual(x1, storyboard.W, seg.lines)
                 self.assertGreaterEqual(y0, storyboard.SAFE_TOP, seg.lines)
                 self.assertLessEqual(y1, storyboard.SAFE_BOTTOM, seg.lines)
+
+
+class RenderOutputTest(unittest.TestCase):
+    """Checks the files `python promo/render.py` writes to promo/out/."""
+
+    def test_final_probe(self):
+        import json
+        import subprocess
+
+        path = storyboard.OUT / "promo.mp4"
+        self.assertTrue(path.is_file(), f"missing {path} (run promo/render.py)")
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries",
+             "stream=codec_type,codec_name,pix_fmt,width,height,r_frame_rate:format=duration",
+             "-of", "json", str(path)],
+            check=True, capture_output=True, text=True,
+        ).stdout
+        info = json.loads(out)
+        video = [s for s in info["streams"] if s["codec_type"] == "video"]
+        audio = [s for s in info["streams"] if s["codec_type"] == "audio"]
+        self.assertEqual(len(video), 1)
+        v = video[0]
+        self.assertEqual(v["codec_name"], "h264")
+        self.assertEqual(v["pix_fmt"], "yuv420p")
+        self.assertEqual((v["width"], v["height"]), (storyboard.W, storyboard.H))
+        self.assertEqual(v["r_frame_rate"], f"{storyboard.FPS}/1")
+        self.assertEqual([a["codec_name"] for a in audio], ["aac"])
+        dur = float(info["format"]["duration"])
+        self.assertLessEqual(abs(dur - storyboard.total_duration()), 0.2, dur)
+
+    def test_covers(self):
+        from PIL import Image
+
+        for name, size in (("cover.jpg", (1920, 1080)), ("cover_bili.jpg", (1146, 717))):
+            path = storyboard.OUT / name
+            with self.subTest(name=name):
+                self.assertTrue(path.is_file(), f"missing {path} (run promo/render.py)")
+                with Image.open(path) as im:
+                    self.assertEqual(im.format, "JPEG")
+                    self.assertEqual(im.size, size)
 
 
 class ClipTest(unittest.TestCase):
