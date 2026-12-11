@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="320" viewBox="0 0 256 320">
+  <defs>
+    <radialGradient id="pBody" cx="0.3" cy="0.22" r="0.95">
+      <stop offset="0" stop-color="#6687AB"/>
+      <stop offset="0.45" stop-color="#34507A"/>
+      <stop offset="1" stop-color="#1A2A45"/>
+    </radialGradient>
+    <linearGradient id="pRim" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#BFE9FF" stop-opacity="0.9"/>
+      <stop offset="0.22" stop-color="#BFE9FF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="pRimL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFF3D0" stop-opacity="0.55"/>
+      <stop offset="0.18" stop-color="#FFF3D0" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="pFace" cx="0.4" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.75" stop-color="#F3F8FC"/>
+      <stop offset="1" stop-color="#D3E3F0"/>
+    </radialGradient>
+    <radialGradient id="pBelly" cx="0.4" cy="0.25" r="0.85">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.7" stop-color="#F2F7FB"/>
+      <stop offset="1" stop-color="#C9DCEB"/>
+    </radialGradient>
+    <linearGradient id="beak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD27A"/>
+      <stop offset="1" stop-color="#FF8F2E"/>
+    </linearGradient>
+    <linearGradient id="foot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFC86A"/>
+      <stop offset="1" stop-color="#F07A22"/>
+    </linearGradient>
+    <radialGradient id="cheek" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FF7E9A" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#FF7E9A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="iris" cx="0.4" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#5A3A2E"/>
+      <stop offset="0.6" stop-color="#2B1A16"/>
+      <stop offset="1" stop-color="#140B09"/>
+    </radialGradient>
+    <linearGradient id="scarf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF6B6B"/>
+      <stop offset="1" stop-color="#D93A4F"/>
+    </linearGradient>
+    <linearGradient id="scarfTail" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E5465A"/>
+      <stop offset="1" stop-color="#B8283D"/>
+    </linearGradient>
+    <linearGradient id="mouthIn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9A3A2A"/>
+      <stop offset="1" stop-color="#6B2219"/>
+    </linearGradient>
+    <filter id="brush" filterUnits="userSpaceOnUse" x="-200" y="-440" width="400" height="500">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="inner" x="-15%" y="-15%" width="130%" height="130%">
+      <feOffset dx="-7" dy="-11"/>
+      <feGaussianBlur stdDeviation="9" result="o"/>
+      <feComposite in="SourceAlpha" in2="o" operator="out" result="edge"/>
+      <feFlood flood-color="#0B1830" flood-opacity="0.55"/>
+      <feComposite in2="edge" operator="in" result="shadow"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shadow"/></feMerge>
+    </filter>
+    <filter id="innerW" x="-15%" y="-15%" width="130%" height="130%">
+      <feOffset dx="-5" dy="-8"/>
+      <feGaussianBlur stdDeviation="7" result="o"/>
+      <feComposite in="SourceAlpha" in2="o" operator="out" result="edge"/>
+      <feFlood flood-color="#4F7BA6" flood-opacity="0.38"/>
+      <feComposite in2="edge" operator="in" result="shadow"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shadow"/></feMerge>
+    </filter>
+    <clipPath id="noBeak">
+      <path clip-rule="evenodd" d="M-300 -500 H300 V200 H-300 Z M24 -176 C36 -190 70 -190 104 -172 C76 -164 44 -164 24 -176 Z"/>
+    </clipPath>
+  </defs>
+  <g data-layer="wl" data-pivot="71,140" data-z="back" transform="translate(116 300) scale(0.72) rotate(10)">
+    <!-- far wing, swept back (peeks out behind) -->
+    <g filter="url(#brush)">
+      <path d="M-80 -222 C-108 -236 -140 -246 -160 -240 C-172 -236 -170 -224 -158 -220 C-132 -212 -106 -202 -84 -190 Z" fill="#22365A" filter="url(#inner)"/>
+    </g>
+  </g>
+  <g transform="translate(116 300) scale(0.72)">
+    <g filter="url(#brush)">
+      <path d="M-40 -14 C-56 0 -46 15 -14 15 C20 15 40 10 30 -2 C20 -10 0 -16 -40 -14 Z" fill="#E77A2C"/>
+      <path d="M20 -14 C6 0 16 15 50 15 C90 15 112 8 96 -4 C84 -12 60 -16 20 -14 Z" fill="url(#foot)"/>
+      <path d="M34 6 C52 9 74 9 94 4" fill="none" stroke="#FFE7B0" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+    </g>
+    <g transform="rotate(10)">
+      <!-- scarf tails flying back (behind body) -->
+      <g filter="url(#brush)">
+        <path d="M-94 -138 C-116 -158 -134 -154 -152 -164 C-162 -168 -170 -160 -166 -150 C-156 -128 -132 -130 -108 -110 Z" fill="url(#scarfTail)"/>
+        <path d="M-100 -124 C-120 -128 -134 -122 -152 -126 C-162 -128 -166 -118 -160 -110 C-142 -98 -118 -104 -98 -100 Z" fill="#C93248"/>
+        <path d="M-164 -162 l-8 -5 M-167 -154 l-9 -2 M-163 -121 l-9 -2 M-161 -112 l-9 1" stroke="#B8283D" stroke-width="4.5" stroke-linecap="round"/>
+      </g>
+      <g filter="url(#brush)">
+        <path d="M6 -300 C92 -300 128 -222 128 -140 C128 -56 92 -4 0 0 C-92 -4 -128 -60 -126 -142 C-124 -226 -80 -300 6 -300 Z" fill="url(#pBody)" filter="url(#inner)"/>
+        <path d="M6 -300 C92 -300 128 -222 128 -140 C128 -56 92 -4 0 0 C-92 -4 -128 -60 -126 -142 C-124 -226 -80 -300 6 -300 Z" fill="url(#pRim)"/>
+        <path d="M34 -210 C50 -250 104 -250 110 -202 C114 -164 86 -136 36 -132 C-14 -136 -44 -164 -40 -200 C-36 -246 18 -250 34 -210 Z" fill="url(#pFace)" filter="url(#innerW)"/>
+        <path d="M20 -150 C80 -150 110 -100 108 -62 C106 -24 74 -10 20 -10 C-34 -10 -62 -24 -64 -62 C-66 -100 -40 -150 20 -150 Z" fill="url(#pBelly)" filter="url(#innerW)"/>
+      </g>
+      <path d="M-66 -262 C-42 -290 -4 -296 28 -288" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" opacity="0.5"/>
+      <ellipse cx="-14" cy="-162" rx="16" ry="12" fill="url(#cheek)"/>
+      <ellipse cx="96" cy="-160" rx="20" ry="14" fill="url(#cheek)"/>
+      <!-- open excited beak pointing right -->
+      <path d="M30 -170 C44 -138 74 -136 86 -164 C70 -160 46 -162 30 -170 Z" fill="url(#mouthIn)"/>
+      <path d="M48 -150 C56 -142 66 -142 72 -150 C64 -154 54 -154 48 -150 Z" fill="#FF8FA3"/>
+      <path d="M30 -170 C44 -138 74 -136 86 -164" fill="none" stroke="#E86F2A" stroke-width="5" stroke-linecap="round"/>
+      <path d="M24 -176 C36 -190 70 -190 104 -172 C76 -164 44 -164 24 -176 Z" fill="url(#beak)"/>
+      <path d="M38 -182 Q58 -186 78 -180" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.75"/>
+      <!-- scarf band (3/4) -->
+      <g filter="url(#brush)">
+        <path d="M-104 -134 C-50 -110 40 -108 112 -132 L114 -104 C40 -80 -50 -82 -106 -106 Z" fill="url(#scarf)" filter="url(#innerW)"/>
+        <path d="M-108 -132 C-96 -124 -92 -112 -98 -100 L-112 -104 Z" fill="#C93248"/>
+      </g>
+      <g stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.5">
+        <path d="M-84 -116 l10 -10 M-54 -108 l10 -10 M-24 -104 l10 -10 M6 -103 l10 -10 M36 -105 l10 -10 M66 -110 l10 -10"/>
+      </g>
+      <path d="M-104 -110 C-108 -84 -100 -60 -88 -44" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.2"/>
+    </g>
+  </g>
+  <g data-layer="eyes" transform="translate(116 300) scale(0.72) rotate(10)">
+    <!-- eyes: far eye a bit smaller; clipped so the beak stays in front of the near eye -->
+    <g clip-path="url(#noBeak)">
+      <ellipse cx="6" cy="-198" rx="16" ry="21" fill="url(#iris)"/>
+      <ellipse cx="72" cy="-198" rx="20" ry="24" fill="url(#iris)"/>
+      <ellipse cx="12" cy="-207" rx="6.5" ry="8" fill="#FFFFFF"/>
+      <ellipse cx="80" cy="-208" rx="8" ry="9.5" fill="#FFFFFF"/>
+      <circle cx="0" cy="-188" r="3" fill="#FFFFFF" opacity="0.85"/>
+      <circle cx="65" cy="-186" r="3.8" fill="#FFFFFF" opacity="0.85"/>
+      <path d="M-10 -232 Q4 -242 18 -236" fill="none" stroke="#1A2A45" stroke-width="4.5" stroke-linecap="round" opacity="0.7"/>
+      <path d="M54 -236 Q72 -246 90 -236" fill="none" stroke="#1A2A45" stroke-width="4.5" stroke-linecap="round" opacity="0.7"/>
+    </g>
+  </g>
+  <g data-layer="blink" style="display:none" transform="translate(116 300) scale(0.72) rotate(10)">
+    <g clip-path="url(#noBeak)">
+      <g fill="none" stroke="#2B1A16" stroke-linecap="round">
+        <path d="M-9 -197 Q6 -184 21 -197" stroke-width="6"/>
+        <path d="M53 -199 Q72 -185 91 -199" stroke-width="7"/>
+      </g>
+      <path d="M-10 -232 Q4 -242 18 -236" fill="none" stroke="#1A2A45" stroke-width="4.5" stroke-linecap="round" opacity="0.7"/>
+      <path d="M54 -236 Q72 -246 90 -236" fill="none" stroke="#1A2A45" stroke-width="4.5" stroke-linecap="round" opacity="0.7"/>
+    </g>
+  </g>
+  <g data-layer="wr" data-pivot="106,208" data-z="front" transform="translate(116 300) scale(0.72) rotate(10)">
+    <!-- near wing swept back -->
+    <g filter="url(#brush)">
+      <path d="M-44 -152 C-84 -140 -124 -108 -152 -74 C-162 -62 -154 -50 -140 -56 C-102 -72 -70 -84 -42 -96 C-22 -106 -22 -144 -44 -152 Z" fill="url(#pBody)" filter="url(#inner)"/>
+      <path d="M-62 -138 C-94 -122 -120 -100 -142 -74" fill="none" stroke="#BFE9FF" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+    </g>
+  </g>
+</svg>

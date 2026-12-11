@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="tile" cx="0.5" cy="0.5" r="0.62">
+      <stop offset="0" stop-color="#B4E7FC"/>
+      <stop offset="0.6" stop-color="#7DCDF3"/>
+      <stop offset="1" stop-color="#4FAEE3"/>
+    </radialGradient>
+    <linearGradient id="arrow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2E7BC6"/>
+      <stop offset="1" stop-color="#14458A"/>
+    </linearGradient>
+    <filter id="brush" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="5" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- 四周均匀的内阴影：旋转后光照仍然自然 -->
+    <filter id="innerEven" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="10" result="b"/>
+      <feComposite in="SourceAlpha" in2="b" operator="out" result="edge"/>
+      <feFlood flood-color="#0E3A6A" flood-opacity="0.55"/>
+      <feComposite in2="edge" operator="in" result="shadow"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shadow"/></feMerge>
+    </filter>
+    <filter id="frost" filterUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.05" numOctaves="3" seed="5"/>
+      <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.8 -0.3"/>
+    </filter>
+    <filter id="blur3" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="blur8" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+    <clipPath id="sq"><rect x="20" y="20" width="216" height="216" rx="38"/></clipPath>
+    <path id="arr" d="M128 46 C134 46 138 49 142 54 L198 118 C206 127 201 138 189 138 L158 138 L158 196 C158 206 151 212 142 212 L114 212 C105 212 98 206 98 196 L98 138 L67 138 C55 138 50 127 58 118 L114 54 C118 49 122 46 128 46 Z"/>
+  </defs>
+  <g filter="url(#brush)">
+    <g filter="url(#innerEven)">
+      <rect x="20" y="20" width="216" height="216" rx="38" fill="url(#tile)"/>
+    </g>
+    <g clip-path="url(#sq)">
+      <rect width="256" height="256" filter="url(#frost)" opacity="0.4"/>
+      <!-- 均匀的亮边 -->
+      <rect x="27" y="27" width="202" height="202" rx="32" fill="none" stroke="#FFFFFF" stroke-width="4" opacity="0.55"/>
+    </g>
+    <!-- 箭头：浅色光晕 + 深蓝本体 -->
+    <use href="#arr" fill="#E8F8FF" opacity="0.75" filter="url(#blur8)"/>
+    <use href="#arr" transform="translate(0 4)" fill="#0A2E5C" opacity="0.35" filter="url(#blur3)"/>
+    <use href="#arr" fill="url(#arrow)"/>
+    <!-- 箭头上的光泽（左右对称） -->
+    <path d="M110 76 L128 58 L146 76" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
+    <path d="M128 148 L128 196" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" opacity="0.22"/>
+  </g>
+</svg>

@@ -1,0 +1,10 @@
+dino tail 130 244 back
+dino legfar 146 250 back
+dino armfar 207 183 back
+dino head 196 158 mid
+dino headblink 196 158 mid
+dino headhappy 196 158 mid
+dino headhurt 196 158 mid
+dino headsad 196 158 mid
+dino legnear 170 254 front
+dino arm 200 196 front

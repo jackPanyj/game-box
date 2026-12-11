@@ -329,6 +329,10 @@ public class IceActivity extends Activity {
 
         private final Ui ui = new Ui();
         private final Critter penguin = makePenguin();
+        private final Art art;
+        private float psq, psqV;   // 插画企鹅的压扁回弹（代码画的企鹅由角色库自己管）
+        private float blinkAt = 2;   // 插画企鹅下次眨眼的时间
+        private final RectF pengDst = new RectF();
         private final Random random = new Random();
         private final float[] flakeX = new float[50], flakeY = new float[50], flakeS = new float[50];
 
@@ -349,6 +353,7 @@ public class IceActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("ice", Context.MODE_PRIVATE);
+            art = new Art(context);
             unlocked = Math.min(nLevels - 1, prefs.getInt("unlocked" + sfx_, 0));
             level = Math.min(unlocked, prefs.getInt("level" + sfx_, 0));
             soundOn = prefs.getBoolean("sound", true);
@@ -404,7 +409,7 @@ public class IceActivity extends Activity {
             slideDir = d;
             Logic.Move m = lg.move(st, d);
             if (!m.moved && !m.won) {
-                bumpAt = time; tumbleDir = d; penguin.poke();
+                bumpAt = time; tumbleDir = d; penguin.poke(); psqV += 4;
                 if (m.bumpIgloo) { iglooBumpAt = time; pop(cellX(lg.nb(st.p, d)), cellY(lg.nb(st.p, d)) - cs * 0.7f, "先吃小鱼", Color.rgb(255, 138, 101), 40); }
                 sound(Sfx.BUMP);
                 return;
@@ -625,7 +630,7 @@ public class IceActivity extends Activity {
                     }
                     if (time - fallAt > 0.7f) {   // 掉进冰窟窿：弹回原地，这步不算
                         fallAt = -9;
-                        popAt = time; penguin.jump(1);
+                        popAt = time; penguin.jump(1); psqV -= 7;
                         mv = null;
                         vpx = st.p % lg.w; vpy = st.p / lg.w;
                         for (int i = 0; i < fishGoneAt.length; i++) if (((st.fish >> i) & 1) == 0) fishGoneAt[i] = -1;
@@ -638,7 +643,7 @@ public class IceActivity extends Activity {
                     if (mv.won) { winT = 0; }
                     else {
                         tumbleAt = time; tumbleDir = mv.lastDir;
-                        if (L > 0) penguin.land(1);
+                        if (L > 0) penguin.land(1); psqV += 9;
                         if (L > 0) sound(Sfx.STOP);
                         if (mv.blockPath != null) sound(Sfx.PUSH);
                     }
@@ -716,10 +721,12 @@ public class IceActivity extends Activity {
                 bg = new LinearGradient(0, 0, 0, h, new int[]{Color.rgb(100, 181, 246), Color.rgb(179, 229, 252), Color.rgb(225, 245, 254)}, null, Shader.TileMode.CLAMP);
                 bgH = h;
             }
-            paint.setColor(Color.WHITE);   // 先设白色再上渐变，免得残留透明度把背景压暗
-            paint.setShader(bg);
-            c.drawRect(0, 0, w, h, paint);
-            paint.setShader(null);
+            if (!art.fill(c, "bg.jpg", 0, 0, w, h)) {
+                paint.setColor(Color.WHITE);   // 先设白色再上渐变，免得残留透明度把背景压暗
+                paint.setShader(bg);
+                c.drawRect(0, 0, w, h, paint);
+                paint.setShader(null);
+            }
             c.save();
             c.translate(ui.ox, ui.oy);
             c.scale(ui.s, ui.s);
@@ -803,14 +810,18 @@ public class IceActivity extends Activity {
             char ch = lg.t[i];
             boolean filled = ch == 'O' && !lg.holeOpen(st, i) && !(mv != null && mv.filledHole == lg.holeIdx(i) && !holeSplashed);
             // 冰面
-            paint.setColor(((i % lg.w) + (i / lg.w)) % 2 == 0 ? Color.rgb(207, 236, 252) : Color.rgb(196, 230, 250));
-            c.drawRect(l, t, l + cs + 0.5f, t + cs + 0.5f, paint);
-            paint.setColor(Color.argb(110, 255, 255, 255));
-            path.reset();
-            path.moveTo(l + cs * 0.15f, t + cs * 0.55f); path.lineTo(l + cs * 0.55f, t + cs * 0.15f);
-            path.lineTo(l + cs * 0.65f, t + cs * 0.15f); path.lineTo(l + cs * 0.15f, t + cs * 0.65f); path.close();
-            c.drawPath(path, paint);
+            boolean even = ((i % lg.w) + (i / lg.w)) % 2 == 0;
+            if (!art.fill(c, even ? "ice1.webp" : "ice2.webp", l, t, l + cs + 0.5f, t + cs + 0.5f)) {
+                paint.setColor(even ? Color.rgb(207, 236, 252) : Color.rgb(196, 230, 250));
+                c.drawRect(l, t, l + cs + 0.5f, t + cs + 0.5f, paint);
+                paint.setColor(Color.argb(110, 255, 255, 255));
+                path.reset();
+                path.moveTo(l + cs * 0.15f, t + cs * 0.55f); path.lineTo(l + cs * 0.55f, t + cs * 0.15f);
+                path.lineTo(l + cs * 0.65f, t + cs * 0.15f); path.lineTo(l + cs * 0.15f, t + cs * 0.65f); path.close();
+                c.drawPath(path, paint);
+            }
             if (ch == '#') {   // 石头
+                if (art.fill(c, "rock.webp", l, t, l + cs, t + cs)) return;
                 paint.setColor(Color.argb(50, 0, 40, 80));
                 rect.set(l + cs * 0.1f, t + cs * 0.62f, l + cs * 0.92f, t + cs * 0.95f);
                 c.drawOval(rect, paint);
@@ -829,6 +840,7 @@ public class IceActivity extends Activity {
                 rect.set(l + cs * 0.22f, t + cs * 0.1f, l + cs * 0.7f, t + cs * 0.3f);
                 c.drawOval(rect, paint);
             } else if (ch == 'S') {   // 雪地
+                if (art.fill(c, "snow.webp", l, t, l + cs, t + cs)) return;
                 paint.setColor(Color.WHITE);
                 rect.set(l + cs * 0.04f, t + cs * 0.04f, l + cs * 0.96f, t + cs * 0.96f);
                 c.drawRoundRect(rect, cs * 0.3f, cs * 0.3f, paint);
@@ -838,6 +850,7 @@ public class IceActivity extends Activity {
                 c.drawCircle(cx + cs * 0.1f, cy + cs * 0.22f, cs * 0.04f, paint);
             } else if (ch == 'O') {   // 冰窟窿（被冰块填平后变成有裂纹的冰）
                 if (filled) {
+                    if (art.fill(c, "crack.webp", l, t, l + cs, t + cs)) return;
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setStrokeWidth(cs * 0.03f);
                     paint.setColor(Color.argb(150, 120, 170, 210));
@@ -846,12 +859,14 @@ public class IceActivity extends Activity {
                     c.drawLine(cx + cs * 0.05f, cy + cs * 0.05f, cx, cy + cs * 0.3f, paint);
                     paint.setStyle(Paint.Style.FILL);
                 } else {
-                    paint.setColor(Color.rgb(236, 247, 255));
-                    rect.set(l + cs * 0.06f, t + cs * 0.12f, l + cs * 0.94f, t + cs * 0.9f);
-                    c.drawOval(rect, paint);
-                    paint.setColor(Color.rgb(21, 101, 192));
-                    rect.set(l + cs * 0.12f, t + cs * 0.18f, l + cs * 0.88f, t + cs * 0.84f);
-                    c.drawOval(rect, paint);
+                    if (!art.fill(c, "hole.webp", l, t, l + cs, t + cs)) {
+                        paint.setColor(Color.rgb(236, 247, 255));
+                        rect.set(l + cs * 0.06f, t + cs * 0.12f, l + cs * 0.94f, t + cs * 0.9f);
+                        c.drawOval(rect, paint);
+                        paint.setColor(Color.rgb(21, 101, 192));
+                        rect.set(l + cs * 0.12f, t + cs * 0.18f, l + cs * 0.88f, t + cs * 0.84f);
+                        c.drawOval(rect, paint);
+                    }
                     float rp = (time * 0.6f + i * 0.37f) % 1f;   // 水波一圈圈散开
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setStrokeWidth(cs * 0.025f);
@@ -863,6 +878,15 @@ public class IceActivity extends Activity {
                 }
             } else if (Logic.arrowDir(ch) >= 0) {   // 箭头冰
                 int d = Logic.arrowDir(ch);
+                if (art.has("arrow.webp")) {   // 插画：整块箭头冰转过去，轻轻一鼓一鼓
+                    float pk = 1 + 0.03f * (float) Math.sin(time * 4);
+                    c.save();
+                    c.rotate(d * 90, cx, cy);
+                    c.scale(pk, pk, cx, cy);
+                    art.fill(c, "arrow.webp", l, t, l + cs, t + cs);
+                    c.restore();
+                    return;
+                }
                 paint.setColor(Color.rgb(144, 202, 249));
                 rect.set(l + cs * 0.08f, t + cs * 0.08f, l + cs * 0.92f, t + cs * 0.92f);
                 c.drawRoundRect(rect, cs * 0.2f, cs * 0.2f, paint);
@@ -894,6 +918,8 @@ public class IceActivity extends Activity {
             paint.setColor(Color.argb(50, 0, 40, 80));
             rect.set(-cs * 0.46f, -cs * 0.06f, cs * 0.46f, cs * 0.12f);
             c.drawOval(rect, paint);
+            float isc = cs * 1.06f / 230;   // 插画雪屋：256×256 的图，屋底在 y=236，宽约 230
+            if (!art.fill(c, open ? "igloo_open.webp" : "igloo.webp", -128 * isc, cs * 0.02f - 236 * isc, 128 * isc, cs * 0.02f + 20 * isc)) {
             rect.set(-cs * 0.44f, -cs * 0.7f, cs * 0.44f, cs * 0.18f);
             ol(cs * 0.04f);
             c.drawArc(rect, 180, 180, true, paint);
@@ -917,6 +943,7 @@ public class IceActivity extends Activity {
             rect.set(-cs * 0.15f, -cs * 0.3f, cs * 0.15f, cs * 0.06f);
             c.drawArc(rect, 180, 180, true, paint);
             c.drawRect(-cs * 0.15f, -cs * 0.12f, cs * 0.15f, 0, paint);
+            }
             if (open) {   // 小旗子
                 float wv = (float) Math.sin(time * 6) * cs * 0.03f;
                 paint.setColor(Color.rgb(96, 125, 139));
@@ -953,6 +980,7 @@ public class IceActivity extends Activity {
 
         private void drawFish(Canvas c, float x, float y, float k, int alpha) {
             float r = cs * 0.22f * k;
+            if (art.center(c, "fish.webp", x + r * 0.075f, y, r * 2.6f, false, alpha)) return;
             path.reset();
             rect.set(x - r, y - r * 0.6f, x + r * 0.7f, y + r * 0.6f);
             path.addOval(rect, Path.Direction.CW);
@@ -982,6 +1010,8 @@ public class IceActivity extends Activity {
             paint.setColor(Color.argb(60, 0, 40, 80));
             rect.set(x - r, y - r + cs * 0.08f, x + r, y + r + cs * 0.08f);
             c.drawRoundRect(rect, r * 0.25f, r * 0.25f, paint);
+            float hb = r / 0.84f;   // 插画冰块占图的 8%~92%
+            if (art.fill(c, "block.webp", x - hb, y - hb, x + hb, y + hb)) return;
             rect.set(x - r, y - r, x + r, y + r);
             ol(cs * 0.04f);
             c.drawRoundRect(rect, r * 0.25f, r * 0.25f, paint);
@@ -1026,6 +1056,10 @@ public class IceActivity extends Activity {
             // 左右滑用侧面，上下滑（朝镜头/背离）和掉进洞里用正面
             penguin.lookFront = state != PLAY || pose == Toon.FALL || (pose == Toon.RUN && (slideDir == 0 || slideDir == 2));
             penguin.update(dt);
+            psqV += (-380 * psq - 15 * psqV) * dt;
+            psq += psqV * dt;
+            if (blinkAt > time + 8) blinkAt = time + 1.5f;   // time 归零过
+            if (time > blinkAt + BLINK) blinkAt = time + (random.nextFloat() < 0.25f ? 0.2f : 2 + random.nextFloat() * 3.5f);   // 偶尔连眨两下
         }
 
         private void drawPenguin(Canvas c) {
@@ -1060,10 +1094,75 @@ public class IceActivity extends Activity {
             c.save();
             c.rotate(rot, fx, fy - cs * 0.4f);
             penguin.alpha = alpha;
-            penguin.draw(c, fx, fy, cs * 1.15f * k);
+            drawPeng(c, fx, fy, cs * 1.15f * k, alpha);
             penguin.alpha = 1;
             c.restore();
         }
+        /** 插画企鹅的高度是角色库 size 的多少倍（让两种画法一样大）。 */
+        private static final float PENG_H = 1.05f;
+
+        private String pengSprite() {
+            int p = penguin.pose;
+            if (p == Toon.HAPPY) return "peng_happy.webp";
+            if (p == Toon.SLEEP) return "peng_sleep.webp";
+            if (p == Toon.THINK) return "peng_think.webp";
+            if (p == Toon.RUN && !penguin.lookFront) return "peng_slide.webp";
+            return "peng_idle.webp";
+        }
+
+        /** 画小企鹅：有插画就用插画（脚底在 (x, y)），否则交给角色库。 */
+        private void drawPeng(Canvas c, float x, float y, float size, float a) {
+            String n = pengSprite();
+            if (!art.has(n)) { penguin.draw(c, x, y, size); return; }
+            float h = size * PENG_H;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.argb((int) (55 * a), 20, 60, 110));
+            rect.set(x - h * 0.26f, y - h * 0.03f, x + h * 0.26f, y + h * 0.03f);
+            c.drawOval(rect, paint);
+            float br = (float) Math.sin(time * 2.6f) * 0.012f;   // 轻轻呼吸
+            boolean flip = n.equals("peng_slide.webp") && facing < 0;
+            c.save();
+            c.scale(1 + psq * 0.4f - br * 0.5f, 1 - psq * 0.4f + br, x, y);
+            String key = n.substring(0, n.length() - 5);
+            java.util.ArrayList<Art.Layer> ls = art.layers(key);
+            if (ls == null) {
+                art.bottom(c, n, x, y + h * 10 / 320f, h, flip, (int) (255 * a));
+            } else {   // 分层：后面的翅膀 → 身体 → 眼睛（眨眼时换闭眼）→ 前面的翅膀
+                if (flip) c.scale(-1, 1, x, y);
+                float w = h * 256 / 320f, bottom = y + h * 10 / 320f;
+                pengDst.set(x - w / 2, bottom - h, x + w / 2, bottom);
+                float sx = w / 256, sy = h / 320;
+                boolean shut = time >= blinkAt && time < blinkAt + BLINK;
+                int al = (int) (255 * a);
+                for (int z = -1; z <= 1; z++) {
+                    if (z == 0) art.drawRot(c, key + "_base.webp", pengDst, 0, 0, 0, al);
+                    for (Art.Layer l : ls) {
+                        if (l.z != z) continue;
+                        if (l.name.equals("eyes") && shut || l.name.equals("blink") && !shut) continue;
+                        float ang = l.name.equals("wl") || l.name.equals("wr") ? wingAngle(key, l.name) : 0;
+                        art.drawRot(c, key + "_" + l.name + ".webp", pengDst, ang, pengDst.left + l.px * sx, pengDst.top + l.py * sy, al);
+                    }
+                }
+            }
+            c.restore();
+        }
+
+        private static final float BLINK = 0.13f;
+
+        /** 翅膀摆的角度（度）：站着轻轻晃，开心时用力挥，滑的时候后面那只扑扑扇，睡觉几乎不动。两边对称。 */
+        private float wingAngle(String key, String wing) {
+            float a;
+            switch (key) {
+                case "peng_happy": a = 16 * (float) Math.sin(time * 8); break;
+                case "peng_slide": a = 9 * (float) Math.sin(time * 16); break;
+                case "peng_sleep": a = 2.5f * (float) Math.sin(time * 1.6f); break;
+                case "peng_think": a = 5 * (float) Math.sin(time * 2.4f); break;
+                default: a = 6 * (float) Math.sin(time * 2.2f);
+            }
+            if (key.equals("peng_slide")) return a;   // 侧面两只翅膀都朝后，一起扇
+            return wing.equals("wl") ? -a : a;
+        }
+
         /** 宝宝模式：停 2.5 秒后，一串小脚印沿着下一步要滑的路线亮过去。 */
         private void drawHintPath(Canvas c) {
             if (!baby || state != PLAY || busy() || idleT < 2.5f) return;
@@ -1154,7 +1253,7 @@ public class IceActivity extends Activity {
             String mu = "▲ 音乐 " + (musicOn ? "开" : "关"), so = "▼ 音效 " + (soundOn ? "开" : "关");
             if (state == TITLE) {
                 ui.title(c, "冰上滑滑", cx, top + 104, 78, 0xFF1E88E5);
-                penguin.draw(c, ui.X(cx - 310), ui.Y(top + 125), 100 * ui.s);   // 标题两边：小企鹅和小鱼
+                drawPeng(c, ui.X(cx - 310), ui.Y(top + 125), 100 * ui.s, 1);   // 标题两边：小企鹅和小鱼
                 float sv = cs; cs = 70;
                 virt(c);
                 drawFish(c, cx + 300, top + 80 + (float) Math.sin(time * 3) * 5, 1.2f, 255);
@@ -1166,12 +1265,12 @@ public class IceActivity extends Activity {
             } else if (state == PAUSE) {
                 ui.title(c, "休息一下", cx, top + 110, 74, 0xFF1E88E5);
                 drawMenu(c, cx, top + 300);
-                penguin.draw(c, ui.X(cx + 420), ui.Y(top + 140), 90 * ui.s);
+                drawPeng(c, ui.X(cx + 420), ui.Y(top + 140), 90 * ui.s, 1);
                 ui.hints(c, top + ch - 50, "◀ ▶ 选择", "OK 确定", mu, so, "再按返回 退出");
             } else {
                 ui.title(c, level + 1 < nLevels ? "真棒！" : "全部通关啦！", cx, top + 110, 80, 0xFFFF7043);
                 ui.stars(c, cx, top + 235, winStars, 3, cardAge);
-                penguin.draw(c, ui.X(cx - 380), ui.Y(top + 300), 140 * ui.s);
+                drawPeng(c, ui.X(cx - 380), ui.Y(top + 300), 140 * ui.s, 1);
                 float sv = cs; cs = 90;
                 virt(c);
                 drawFish(c, cx + 380, top + 250 + (float) Math.sin(time * 3) * 6, 1.3f, 255);

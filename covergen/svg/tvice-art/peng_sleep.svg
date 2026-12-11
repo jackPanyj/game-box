@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="320" viewBox="0 0 256 320">
+  <defs>
+    <radialGradient id="pBody" cx="0.3" cy="0.22" r="0.95">
+      <stop offset="0" stop-color="#6687AB"/>
+      <stop offset="0.45" stop-color="#34507A"/>
+      <stop offset="1" stop-color="#1A2A45"/>
+    </radialGradient>
+    <linearGradient id="pRim" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#BFE9FF" stop-opacity="0.9"/>
+      <stop offset="0.22" stop-color="#BFE9FF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="pRimL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFF3D0" stop-opacity="0.55"/>
+      <stop offset="0.18" stop-color="#FFF3D0" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="pFace" cx="0.4" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.75" stop-color="#F3F8FC"/>
+      <stop offset="1" stop-color="#D3E3F0"/>
+    </radialGradient>
+    <radialGradient id="pBelly" cx="0.4" cy="0.25" r="0.85">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.7" stop-color="#F2F7FB"/>
+      <stop offset="1" stop-color="#C9DCEB"/>
+    </radialGradient>
+    <linearGradient id="beak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD27A"/>
+      <stop offset="1" stop-color="#FF8F2E"/>
+    </linearGradient>
+    <linearGradient id="foot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFC86A"/>
+      <stop offset="1" stop-color="#F07A22"/>
+    </linearGradient>
+    <radialGradient id="cheek" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FF7E9A" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#FF7E9A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="iris" cx="0.4" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#5A3A2E"/>
+      <stop offset="0.6" stop-color="#2B1A16"/>
+      <stop offset="1" stop-color="#140B09"/>
+    </radialGradient>
+    <linearGradient id="scarf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF6B6B"/>
+      <stop offset="1" stop-color="#D93A4F"/>
+    </linearGradient>
+    <linearGradient id="scarfTail" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E5465A"/>
+      <stop offset="1" stop-color="#B8283D"/>
+    </linearGradient>
+    <linearGradient id="mouthIn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9A3A2A"/>
+      <stop offset="1" stop-color="#6B2219"/>
+    </linearGradient>
+    <filter id="brush" filterUnits="userSpaceOnUse" x="-200" y="-440" width="400" height="500">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="inner" x="-15%" y="-15%" width="130%" height="130%">
+      <feOffset dx="-7" dy="-11"/>
+      <feGaussianBlur stdDeviation="9" result="o"/>
+      <feComposite in="SourceAlpha" in2="o" operator="out" result="edge"/>
+      <feFlood flood-color="#0B1830" flood-opacity="0.55"/>
+      <feComposite in2="edge" operator="in" result="shadow"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shadow"/></feMerge>
+    </filter>
+    <filter id="innerW" x="-15%" y="-15%" width="130%" height="130%">
+      <feOffset dx="-5" dy="-8"/>
+      <feGaussianBlur stdDeviation="7" result="o"/>
+      <feComposite in="SourceAlpha" in2="o" operator="out" result="edge"/>
+      <feFlood flood-color="#4F7BA6" flood-opacity="0.38"/>
+      <feComposite in2="edge" operator="in" result="shadow"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shadow"/></feMerge>
+    </filter>
+  </defs>
+  <g data-layer="wl" data-pivot="46,153" data-z="back" transform="translate(128 300) scale(0.72)">
+    <g filter="url(#brush)">
+      <path d="M-106 -222 C-146 -210 -166 -146 -162 -100 C-160 -74 -142 -70 -130 -92 C-124 -114 -114 -138 -106 -160 Z" fill="url(#pBody)" filter="url(#inner)"/>
+      <path d="M-148 -176 C-156 -156 -160 -130 -158 -110" fill="none" stroke="#DDF2FF" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+    </g>
+  </g>
+  <g data-layer="wr" data-pivot="210,153" data-z="back" transform="translate(128 300) scale(0.72)">
+    <g filter="url(#brush)">
+      <path d="M106 -222 C146 -210 166 -146 162 -100 C160 -74 142 -70 130 -92 C124 -114 114 -138 106 -160 Z" fill="url(#pBody)" filter="url(#inner)"/>
+      <path d="M150 -172 C158 -152 162 -128 160 -106" fill="none" stroke="#BFE9FF" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
+    </g>
+  </g>
+  <g transform="translate(128 300) scale(0.72)">
+    <g filter="url(#brush)">
+      <path d="M-72 -10 C-100 4 -84 16 -50 15 C-24 14 -18 2 -28 -12 Z" fill="url(#foot)"/>
+      <path d="M28 -12 C18 2 24 14 50 15 C84 16 100 4 72 -10 Z" fill="url(#foot)"/>
+      <path d="M-74 4 C-64 8 -50 8 -38 6" fill="none" stroke="#FFE7B0" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+      <path d="M38 6 C50 8 64 8 74 4" fill="none" stroke="#FFE7B0" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+    </g>
+    <g filter="url(#brush)">
+      <path d="M0 -304 C90 -304 130 -226 132 -142 C134 -58 98 -4 0 0 C-98 -4 -134 -58 -132 -142 C-130 -226 -90 -304 0 -304 Z" fill="url(#pBody)" filter="url(#inner)"/>
+      <path d="M0 -304 C90 -304 130 -226 132 -142 C134 -58 98 -4 0 0 C-98 -4 -134 -58 -132 -142 C-130 -226 -90 -304 0 -304 Z" fill="url(#pRim)"/>
+      <path d="M0 -206 C18 -248 82 -252 88 -200 C94 -160 60 -132 0 -128 C-60 -132 -94 -160 -88 -200 C-82 -252 -18 -248 0 -206 Z" fill="url(#pFace)" filter="url(#innerW)"/>
+      <path d="M0 -150 C66 -150 98 -100 96 -60 C94 -22 60 -10 0 -10 C-60 -10 -94 -22 -96 -60 C-98 -100 -66 -150 0 -150 Z" fill="url(#pBelly)" filter="url(#innerW)"/>
+    </g>
+    <path d="M-72 -262 C-48 -292 -8 -298 24 -290" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" opacity="0.5"/>
+    <path d="M-114 -124 C-118 -92 -112 -62 -98 -42" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.22"/>
+    <path d="M-62 -128 C-40 -140 -10 -144 14 -142" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.0"/>
+    <g fill="none" stroke="#2B1A16" stroke-width="7" stroke-linecap="round">
+      <path d="M-56 -198 Q-38 -182 -20 -198"/>
+      <path d="M20 -198 Q38 -182 56 -198"/>
+    </g>
+    <g fill="none" stroke="#2B1A16" stroke-width="3.5" stroke-linecap="round" opacity="0.8">
+      <path d="M-55 -196 l-6 5 M20 -196 l-0 0 M55 -196 l6 5"/>
+    </g>
+    <path d="M-54 -220 Q-40 -224 -24 -220" fill="none" stroke="#1A2A45" stroke-width="4.5" stroke-linecap="round" opacity="0.55"/>
+    <path d="M24 -220 Q40 -224 54 -220" fill="none" stroke="#1A2A45" stroke-width="4.5" stroke-linecap="round" opacity="0.55"/>
+    <ellipse cx="-63" cy="-156" rx="22" ry="14" fill="url(#cheek)" opacity="1.0"/>
+    <ellipse cx="63" cy="-156" rx="22" ry="14" fill="url(#cheek)" opacity="1.0"/>
+    <path d="M-22 -173 C-11 -184 11 -184 22 -173 C13 -165 -13 -165 -22 -173 Z" fill="url(#beak)"/>
+    <path d="M-14 -168 C-6 -160 6 -160 14 -168 C6 -165 -6 -165 -14 -168 Z" fill="#E8742C"/>
+    <path d="M-12 -178 Q0 -181 12 -178" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+    <g filter="url(#brush)">
+      <path d="M-106 -134 C-40 -110 40 -110 106 -134 L110 -106 C40 -80 -40 -80 -110 -106 Z" fill="url(#scarf)" filter="url(#innerW)"/>
+      <path d="M44 -112 C60 -90 78 -70 94 -46 L66 -36 C54 -60 40 -86 28 -104 Z" fill="url(#scarfTail)"/>
+      <path d="M68 -38 L62 -24 M79 -42 L75 -28 M90 -46 L88 -32" stroke="#B8283D" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <g stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.5">
+      <path d="M-92 -118 l10 -10 M-62 -110 l10 -10 M-32 -106 l10 -10 M-2 -104 l10 -10 M28 -106 l10 -10 M58 -110 l10 -10"/>
+    </g>
+    <path d="M-84 -124 C-40 -110 10 -108 50 -114" fill="none" stroke="#FFC2C2" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+  </g>
+</svg>

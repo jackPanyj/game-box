@@ -1,0 +1,704 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1600 900">
+  <defs>
+    <!-- ───── 颜色 ───── -->
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3E9FE0"/>
+      <stop offset="0.4" stop-color="#86CCF3"/>
+      <stop offset="0.75" stop-color="#D4F0FB"/>
+      <stop offset="1" stop-color="#FFF3D6"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.12" stop-color="#FFF6CC"/>
+      <stop offset="0.4" stop-color="#FFE9A0" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#FFE9A0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hillFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C7E6D8"/>
+      <stop offset="1" stop-color="#A3D3BE"/>
+    </linearGradient>
+    <linearGradient id="hillMid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#A9DC86"/>
+      <stop offset="1" stop-color="#7EC468"/>
+    </linearGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#A6DE72"/>
+      <stop offset="0.45" stop-color="#7FC65A"/>
+      <stop offset="1" stop-color="#4E9E44"/>
+    </linearGradient>
+    <radialGradient id="grassSun" cx="0.85" cy="0" r="0.75">
+      <stop offset="0" stop-color="#FFF6C8" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#FFF6C8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="path" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBEBC4"/>
+      <stop offset="0.5" stop-color="#F1D49A"/>
+      <stop offset="1" stop-color="#DDB377"/>
+    </linearGradient>
+    <linearGradient id="treeG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9AD877"/>
+      <stop offset="1" stop-color="#4E9E50"/>
+    </linearGradient>
+    <!-- 房子 -->
+    <linearGradient id="wall" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#E9CFA6"/>
+      <stop offset="0.6" stop-color="#FFF0D4"/>
+      <stop offset="1" stop-color="#FFF8E8"/>
+    </linearGradient>
+    <linearGradient id="wallB" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#BFD9EC"/>
+      <stop offset="1" stop-color="#EAF6FF"/>
+    </linearGradient>
+    <linearGradient id="roofR" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF9A85"/>
+      <stop offset="1" stop-color="#D9514A"/>
+    </linearGradient>
+    <linearGradient id="roofB" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8FA8F0"/>
+      <stop offset="1" stop-color="#5468C4"/>
+    </linearGradient>
+    <radialGradient id="winLit" cx="0.5" cy="0.6" r="0.7">
+      <stop offset="0" stop-color="#FFF6C2"/>
+      <stop offset="1" stop-color="#FFC85A"/>
+    </radialGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C98A55"/>
+      <stop offset="1" stop-color="#8E5A35"/>
+    </linearGradient>
+    <!-- 灌木 -->
+    <radialGradient id="bush" cx="0.62" cy="0.18" r="0.95">
+      <stop offset="0" stop-color="#B6EA7E"/>
+      <stop offset="0.5" stop-color="#6EBE4E"/>
+      <stop offset="1" stop-color="#2F7A3A"/>
+    </radialGradient>
+    <radialGradient id="bushD" cx="0.6" cy="0.2" r="0.95">
+      <stop offset="0" stop-color="#8FD465"/>
+      <stop offset="0.6" stop-color="#4F9E45"/>
+      <stop offset="1" stop-color="#245F30"/>
+    </radialGradient>
+    <!-- 男孩 -->
+    <radialGradient id="skin" cx="0.62" cy="0.3" r="0.85">
+      <stop offset="0" stop-color="#FFEBD6"/>
+      <stop offset="0.6" stop-color="#FFD3AE"/>
+      <stop offset="1" stop-color="#EDA97F"/>
+    </radialGradient>
+    <linearGradient id="skinArm" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F1B48A"/>
+      <stop offset="1" stop-color="#FFDDBD"/>
+    </linearGradient>
+    <radialGradient id="capG" cx="0.65" cy="0.2" r="0.9">
+      <stop offset="0" stop-color="#FF8A7A"/>
+      <stop offset="0.5" stop-color="#EE4444"/>
+      <stop offset="1" stop-color="#B42634"/>
+    </radialGradient>
+    <linearGradient id="brimG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F25454"/>
+      <stop offset="1" stop-color="#B42634"/>
+    </linearGradient>
+    <radialGradient id="shirt" cx="0.68" cy="0.15" r="0.95">
+      <stop offset="0" stop-color="#FFF1A0"/>
+      <stop offset="0.5" stop-color="#FFD23F"/>
+      <stop offset="1" stop-color="#E8A317"/>
+    </radialGradient>
+    <linearGradient id="pants" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2D64B8"/>
+      <stop offset="0.65" stop-color="#4A8BE0"/>
+      <stop offset="1" stop-color="#7FB4F2"/>
+    </linearGradient>
+    <linearGradient id="shoe" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF6B6B"/>
+      <stop offset="1" stop-color="#C9303F"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8A5636"/>
+      <stop offset="1" stop-color="#5A3320"/>
+    </linearGradient>
+    <!-- 轮廓光（太阳在右上）-->
+    <linearGradient id="rim" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#FFF4C4" stop-opacity="0.75"/>
+      <stop offset="0.16" stop-color="#FFF4C4" stop-opacity="0"/>
+    </linearGradient>
+    <!-- 紫色独眼 -->
+    <radialGradient id="purple" cx="0.64" cy="0.22" r="0.95">
+      <stop offset="0" stop-color="#D7B2FF"/>
+      <stop offset="0.5" stop-color="#9C6BE6"/>
+      <stop offset="1" stop-color="#5B3AA6"/>
+    </radialGradient>
+    <radialGradient id="purpleBelly" cx="0.55" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#F6ECFF"/>
+      <stop offset="1" stop-color="#C9AEF2"/>
+    </radialGradient>
+    <linearGradient id="horn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF6D2"/>
+      <stop offset="1" stop-color="#F2C46A"/>
+    </linearGradient>
+    <radialGradient id="sclera" cx="0.6" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.8" stop-color="#F4F0FA"/>
+      <stop offset="1" stop-color="#D6CCE8"/>
+    </radialGradient>
+    <radialGradient id="irisP" cx="0.4" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#7A4BC4"/>
+      <stop offset="0.6" stop-color="#3B2170"/>
+      <stop offset="1" stop-color="#1E0F3A"/>
+    </radialGradient>
+    <!-- 蓝色软糖 -->
+    <radialGradient id="jelly" cx="0.64" cy="0.25" r="0.95">
+      <stop offset="0" stop-color="#C9F1FF"/>
+      <stop offset="0.45" stop-color="#5FBDF2"/>
+      <stop offset="1" stop-color="#2C78C9"/>
+    </radialGradient>
+    <radialGradient id="jellyCore" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#E8FAFF" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#E8FAFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bulb" cx="0.4" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#FFFBE0"/>
+      <stop offset="0.6" stop-color="#FFE066"/>
+      <stop offset="1" stop-color="#F5B21E"/>
+    </radialGradient>
+    <!-- 橙色害羞小怪 -->
+    <radialGradient id="orange" cx="0.62" cy="0.25" r="0.95">
+      <stop offset="0" stop-color="#FFD9A0"/>
+      <stop offset="0.5" stop-color="#FFA347"/>
+      <stop offset="1" stop-color="#DD6A1E"/>
+    </radialGradient>
+    <!-- 通用 -->
+    <radialGradient id="iris" cx="0.4" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#5A3A2E"/>
+      <stop offset="0.6" stop-color="#2B1A16"/>
+      <stop offset="1" stop-color="#140B09"/>
+    </radialGradient>
+    <radialGradient id="cheek" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FF6F91" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#FF6F91" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="apple" cx="0.62" cy="0.3" r="0.85">
+      <stop offset="0" stop-color="#FF8F80"/>
+      <stop offset="0.5" stop-color="#F0383E"/>
+      <stop offset="1" stop-color="#A81E2E"/>
+    </radialGradient>
+    <radialGradient id="mouthIn" cx="0.5" cy="0.2" r="0.9">
+      <stop offset="0" stop-color="#B8434F"/>
+      <stop offset="1" stop-color="#6E1F2C"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="0.5" cy="0.45" r="0.75">
+      <stop offset="0.6" stop-color="#1B3A2A" stop-opacity="0"/>
+      <stop offset="1" stop-color="#1B3A2A" stop-opacity="0.3"/>
+    </radialGradient>
+
+    <!-- ───── 滤镜 ───── -->
+    <filter id="brush" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="leafy" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="12" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="paper" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="11" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+      <feComponentTransfer in="g"><feFuncA type="table" tableValues="0 0.10"/></feComponentTransfer>
+    </filter>
+    <filter id="grassTex" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.08" numOctaves="3" seed="4"/>
+      <feColorMatrix values="0 0 0 0 0.95  0 0 0 0 1  0 0 0 0 0.75  0 0 0 0.6 -0.22"/>
+    </filter>
+    <filter id="fluffy" x="-20%" y="-30%" width="140%" height="160%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="3" seed="8" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="22" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="1.5"/>
+    </filter>
+    <filter id="blur2"><feGaussianBlur stdDeviation="2"/></filter>
+    <filter id="blur6" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="blur10" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="blur14" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+    <filter id="far" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.8"/></filter>
+    <filter id="mid" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="0.9"/></filter>
+    <!-- 内阴影：光从右上来，暗面在左下 -->
+    <filter id="inner" x="-10%" y="-10%" width="120%" height="120%">
+      <feOffset dx="8" dy="-10"/>
+      <feGaussianBlur stdDeviation="8" result="o"/>
+      <feComposite in="SourceAlpha" in2="o" operator="out" result="edge"/>
+      <feFlood flood-color="#2A1E4A" flood-opacity="0.4"/>
+      <feComposite in2="edge" operator="in" result="shadow"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shadow"/></feMerge>
+    </filter>
+    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+
+    <symbol id="sparkle" viewBox="-20 -20 40 40" overflow="visible">
+      <path d="M0 -20 Q2.5 -2.5 20 0 Q2.5 2.5 0 20 Q-2.5 2.5 -20 0 Q-2.5 -2.5 0 -20 Z" fill="#FFFFFF"/>
+    </symbol>
+    <!-- 小花：花瓣颜色由 use 的 fill 决定 -->
+    <g id="flower">
+      <circle cx="0" cy="-9" r="8"/><circle cx="8.6" cy="-2.8" r="8"/><circle cx="5.3" cy="7.3" r="8"/>
+      <circle cx="-5.3" cy="7.3" r="8"/><circle cx="-8.6" cy="-2.8" r="8"/>
+      <circle cx="0" cy="0" r="5.5" fill="#FFC531"/>
+      <circle cx="1.5" cy="-1.5" r="2" fill="#FFF3B0"/>
+    </g>
+    <g id="tuft">
+      <path d="M-14 0 Q-16 -18 -24 -30 Q-8 -20 -4 0 Z M-4 0 Q-2 -26 2 -40 Q8 -22 6 0 Z M6 0 Q12 -16 24 -26 Q16 -12 14 0 Z"/>
+    </g>
+    <path id="heart" d="M0 8 C-14 -2 -18 -10 -12 -16 C-7 -20 -2 -18 0 -13 C2 -18 7 -20 12 -16 C18 -10 14 -2 0 8 Z"/>
+  </defs>
+
+  <!-- ═════ 天空 ═════ -->
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="1390" cy="120" r="340" fill="url(#sunGlow)"/>
+  <circle cx="1390" cy="120" r="56" fill="#FFFDF2" filter="url(#glow)"/>
+  <g opacity="0.1" fill="#FFFFFF">
+    <path d="M1390 120 L940 900 L1060 900 Z"/>
+    <path d="M1390 120 L1240 900 L1320 900 Z"/>
+    <path d="M1390 120 L1560 900 L1600 900 L1600 820 Z"/>
+  </g>
+
+  <!-- 云 -->
+  <g filter="url(#fluffy)">
+    <g transform="translate(250 150)">
+      <path d="M-170 30 Q-175 -10 -125 -18 Q-115 -80 -40 -74 Q0 -122 70 -84 Q150 -92 156 -20 Q190 0 170 34 Z" fill="#FFFFFF"/>
+      <path d="M-165 30 Q-60 6 170 34 Q160 48 -150 48 Z" fill="#B5D8F0" opacity="0.8"/>
+    </g>
+    <g transform="translate(820 110) scale(0.6)">
+      <path d="M-170 30 Q-175 -10 -125 -18 Q-115 -80 -40 -74 Q0 -122 70 -84 Q150 -92 156 -20 Q190 0 170 34 Z" fill="#FFFFFF" opacity="0.92"/>
+      <path d="M-165 30 Q-60 6 170 34 Q160 48 -150 48 Z" fill="#B5D8F0" opacity="0.7"/>
+    </g>
+    <g transform="translate(560 280) scale(0.38)">
+      <path d="M-170 30 Q-175 -10 -125 -18 Q-115 -80 -40 -74 Q0 -122 70 -84 Q150 -92 156 -20 Q190 0 170 34 Z" fill="#FFFFFF" opacity="0.8"/>
+    </g>
+  </g>
+
+  <!-- ═════ 远山（景深）═════ -->
+  <g filter="url(#far)">
+    <path d="M-20 470 Q120 380 280 420 Q420 450 560 400 Q720 350 880 410 Q1040 460 1180 400 Q1320 350 1460 395 Q1540 420 1620 400 L1620 560 L-20 560 Z" fill="url(#hillFar)"/>
+    <!-- 远处的小树 -->
+    <g fill="#8CC6A4">
+      <circle cx="210" cy="418" r="18"/><circle cx="236" cy="424" r="13"/>
+      <circle cx="640" cy="388" r="16"/><circle cx="1020" cy="430" r="15"/><circle cx="1046" cy="436" r="11"/>
+    </g>
+  </g>
+  <g filter="url(#mid)">
+    <path d="M-20 520 Q160 450 360 480 Q560 510 760 470 Q960 430 1140 470 Q1340 510 1620 460 L1620 600 L-20 600 Z" fill="url(#hillMid)"/>
+    <path d="M-20 520 Q160 450 360 480 Q560 510 760 470" fill="none" stroke="#D8F5B8" stroke-width="5" opacity="0.7"/>
+    <!-- 中景树 -->
+    <g transform="translate(470 488)">
+      <rect x="-5" y="-10" width="10" height="26" rx="4" fill="#8E5A35"/>
+      <circle cx="0" cy="-36" r="32" fill="url(#treeG)"/>
+      <circle cx="10" cy="-46" r="14" fill="#C2EC98" opacity="0.6"/>
+    </g>
+    <g transform="translate(540 496) scale(0.7)">
+      <rect x="-5" y="-10" width="10" height="26" rx="4" fill="#8E5A35"/>
+      <circle cx="0" cy="-36" r="32" fill="url(#treeG)"/>
+      <circle cx="10" cy="-46" r="14" fill="#C2EC98" opacity="0.6"/>
+    </g>
+  </g>
+
+  <!-- ═════ 草地 ═════ -->
+  <path d="M-20 560 Q300 520 620 545 Q900 565 1160 530 Q1400 500 1620 525 L1620 940 L-20 940 Z" fill="url(#grass)" filter="url(#brush)"/>
+  <rect x="0" y="520" width="1600" height="380" fill="url(#grassSun)"/>
+  <path d="M-20 560 Q300 520 620 545 Q900 565 1160 530 Q1400 500 1620 525 L1620 900 L-20 900 Z" filter="url(#grassTex)" opacity="0.5"/>
+
+  <!-- ═════ 房子（中景，略虚）═════ -->
+  <g filter="url(#mid)">
+    <!-- 篱笆 -->
+    <g fill="#FFF8EA" opacity="0.95">
+      <rect x="1124" y="532" width="90" height="7" rx="3"/>
+      <rect x="1124" y="546" width="90" height="7" rx="3"/>
+      <rect x="1440" y="524" width="90" height="7" rx="3"/>
+      <rect x="1440" y="538" width="90" height="7" rx="3"/>
+      <g>
+        <path d="M1130 562 L1130 528 L1137 520 L1144 528 L1144 562 Z"/><path d="M1162 560 L1162 526 L1169 518 L1176 526 L1176 560 Z"/>
+        <path d="M1194 558 L1194 524 L1201 516 L1208 524 L1208 558 Z"/><path d="M1446 552 L1446 518 L1453 510 L1460 518 L1460 552 Z"/>
+        <path d="M1478 552 L1478 518 L1485 510 L1492 518 L1492 552 Z"/><path d="M1510 552 L1510 518 L1517 510 L1524 518 L1524 552 Z"/>
+      </g>
+    </g>
+    <!-- 蓝顶小屋（后）-->
+    <g transform="translate(1490 506) scale(0.72)">
+      <ellipse cx="0" cy="6" rx="140" ry="16" fill="#2E6B3A" opacity="0.3" filter="url(#blur6)"/>
+      <g filter="url(#inner)"><rect x="-100" y="-150" width="200" height="150" rx="10" fill="url(#wallB)"/></g>
+      <path d="M-128 -138 Q-124 -150 -112 -158 L-10 -238 Q0 -246 10 -238 L112 -158 Q124 -150 128 -138 Q130 -128 118 -130 L-118 -130 Q-130 -128 -128 -138 Z" fill="url(#roofB)"/>
+      <path d="M-90 -160 L-6 -226" stroke="#C2D0FF" stroke-width="7" stroke-linecap="round" opacity="0.7"/>
+      <rect x="-70" y="-100" width="44" height="44" rx="8" fill="url(#winLit)"/>
+      <path d="M-48 -100 V-56 M-70 -78 H-26" stroke="#E8F1FA" stroke-width="5"/>
+      <path d="M22 0 V-70 Q22 -96 46 -96 Q70 -96 70 -70 V0 Z" fill="url(#wood)"/>
+      <circle cx="60" cy="-40" r="4" fill="#FFD66B"/>
+    </g>
+    <!-- 圆树 -->
+    <g transform="translate(1385 512)">
+      <ellipse cx="0" cy="4" rx="60" ry="10" fill="#2E6B3A" opacity="0.3" filter="url(#blur6)"/>
+      <rect x="-8" y="-50" width="16" height="54" rx="6" fill="url(#wood)"/>
+      <circle cx="-26" cy="-80" r="40" fill="url(#treeG)"/>
+      <circle cx="22" cy="-92" r="46" fill="url(#treeG)"/>
+      <circle cx="-2" cy="-126" r="38" fill="url(#treeG)"/>
+      <circle cx="30" cy="-120" r="18" fill="#D2F2A8" opacity="0.55"/>
+      <circle cx="-30" cy="-90" r="6" fill="#FF7E7E"/><circle cx="12" cy="-70" r="6" fill="#FF7E7E"/><circle cx="34" cy="-104" r="5.5" fill="#FF9A7E"/>
+    </g>
+    <!-- 红顶房子（前）-->
+    <g transform="translate(1250 528)">
+      <ellipse cx="0" cy="8" rx="160" ry="18" fill="#2E6B3A" opacity="0.32" filter="url(#blur6)"/>
+      <!-- 烟囱和炊烟 -->
+      <rect x="54" y="-260" width="34" height="70" rx="4" fill="#C9705A"/>
+      <rect x="50" y="-268" width="42" height="14" rx="4" fill="#B25A48"/>
+      <g fill="#FFFFFF" opacity="0.5" filter="url(#blur2)">
+        <circle cx="68" cy="-290" r="13"/><circle cx="52" cy="-318" r="17" opacity="0.8"/><circle cx="26" cy="-346" r="20" opacity="0.55"/>
+      </g>
+      <g filter="url(#inner)"><rect x="-112" y="-170" width="224" height="170" rx="12" fill="url(#wall)"/></g>
+      <path d="M-146 -156 Q-142 -170 -128 -178 L-12 -270 Q0 -278 12 -270 L128 -178 Q142 -170 146 -156 Q148 -144 134 -146 L-134 -146 Q-148 -144 -146 -156 Z" fill="url(#roofR)"/>
+      <path d="M-104 -180 L-8 -258" stroke="#FFC4B4" stroke-width="8" stroke-linecap="round" opacity="0.7"/>
+      <path d="M-134 -146 L134 -146 L128 -132 L-128 -132 Z" fill="#7A3A2E" opacity="0.25"/>
+      <!-- 圆窗 -->
+      <circle cx="0" cy="-206" r="22" fill="url(#winLit)"/>
+      <path d="M0 -228 V-184 M-22 -206 H22" stroke="#FFF3E0" stroke-width="4"/>
+      <!-- 窗户 + 花箱 -->
+      <rect x="-90" y="-122" width="56" height="54" rx="10" fill="url(#winLit)"/>
+      <path d="M-62 -122 V-68 M-90 -95 H-34" stroke="#FFF3E0" stroke-width="5"/>
+      <rect x="-96" y="-68" width="68" height="14" rx="5" fill="#B9774A"/>
+      <g fill="#FF7E9A"><circle cx="-86" cy="-72" r="7"/><circle cx="-62" cy="-74" r="7"/><circle cx="-40" cy="-72" r="7"/></g>
+      <!-- 门 -->
+      <path d="M14 0 V-84 Q14 -118 48 -118 Q82 -118 82 -84 V0 Z" fill="url(#wood)"/>
+      <path d="M30 -12 V-84 M48 -12 V-110 M66 -12 V-84" stroke="#7A4A2A" stroke-width="3" opacity="0.4"/>
+      <circle cx="70" cy="-52" r="5" fill="#FFD66B"/>
+      <ellipse cx="48" cy="2" rx="46" ry="8" fill="#FFE6A8" opacity="0.6"/>
+    </g>
+  </g>
+
+  <!-- ═════ 弯弯小路 ═════ -->
+  <g filter="url(#brush)">
+    <path d="M500 940 L520 900 C540 820 560 770 590 740 C650 680 740 640 820 620 C900 600 980 580 1065 565 C1150 550 1220 538 1275 530
+             L1300 534 C1240 545 1180 556 1135 565 C1070 578 1010 596 980 620 C950 644 930 690 930 740 C930 800 1040 860 1120 900 L1150 940 Z" fill="url(#path)"/>
+    <!-- 路边的亮边和暗边 -->
+    <path d="M1300 534 C1240 545 1180 556 1135 565 C1070 578 1010 596 980 620 C950 644 930 690 930 740 C930 800 1040 860 1120 900" fill="none" stroke="#FFF6DA" stroke-width="7" opacity="0.75"/>
+    <path d="M520 900 C540 820 560 770 590 740 C650 680 740 640 820 620" fill="none" stroke="#B98A52" stroke-width="7" opacity="0.35"/>
+  </g>
+  <!-- 小石子 -->
+  <g fill="#E3C38E">
+    <ellipse cx="640" cy="862" rx="14" ry="7"/><ellipse cx="880" cy="790" rx="10" ry="5"/><ellipse cx="990" cy="862" rx="12" ry="6"/>
+    <ellipse cx="900" cy="630" rx="7" ry="3.5"/><ellipse cx="1110" cy="566" rx="6" ry="3"/>
+  </g>
+  <g fill="#FFF7E0" opacity="0.8">
+    <ellipse cx="636" cy="859" rx="6" ry="2.5"/><ellipse cx="986" cy="859" rx="5" ry="2"/>
+  </g>
+
+  <!-- ═════ 草地上的花和草丛 ═════ -->
+  <g opacity="0.75" filter="url(#mid)">
+    <use href="#flower" fill="#FFFFFF" transform="translate(300 590) scale(0.55)"/>
+    <use href="#flower" fill="#FFB3C7" transform="translate(360 604) scale(0.55)"/>
+    <use href="#flower" fill="#FFFFFF" transform="translate(690 580) scale(0.5)"/>
+    <use href="#flower" fill="#C8B4FF" transform="translate(1110 600) scale(0.55)"/>
+    <use href="#flower" fill="#FFFFFF" transform="translate(1330 590) scale(0.6)"/>
+    <use href="#flower" fill="#FFB3C7" transform="translate(1480 610) scale(0.6)"/>
+    <use href="#flower" fill="#FFFFFF" transform="translate(1550 640) scale(0.65)"/>
+  </g>
+  <g fill="#5FAE48">
+    <use href="#tuft" transform="translate(410 640) scale(0.8)"/>
+    <use href="#tuft" transform="translate(1250 650) scale(0.9)"/>
+    <use href="#tuft" transform="translate(1440 720)"/>
+    <use href="#tuft" transform="translate(1150 780) scale(1.1)"/>
+    <use href="#tuft" transform="translate(360 820) scale(1.1)"/>
+  </g>
+  <g>
+    <use href="#flower" fill="#FFFFFF" transform="translate(1210 680) scale(0.9)"/>
+    <use href="#flower" fill="#FF9EB8" transform="translate(1290 720) scale(1)"/>
+    <use href="#flower" fill="#FFFFFF" transform="translate(1380 660) scale(0.8)"/>
+    <use href="#flower" fill="#B9A2FF" transform="translate(1500 780) scale(1.1)"/>
+    <use href="#flower" fill="#FFFFFF" transform="translate(1420 840) scale(1.2)"/>
+    <use href="#flower" fill="#FFD4E0" transform="translate(1180 860) scale(1.1)"/>
+    <use href="#flower" fill="#FFFFFF" transform="translate(420 700) scale(0.9)"/>
+    <use href="#flower" fill="#FF9EB8" transform="translate(330 760) scale(1)"/>
+    <use href="#flower" fill="#FFFFFF" transform="translate(260 860) scale(1.15)"/>
+    <use href="#flower" fill="#B9A2FF" transform="translate(470 880) scale(1)"/>
+    <use href="#flower" fill="#FFFFFF" transform="translate(620 640) scale(0.7)"/>
+  </g>
+
+  <!-- ═════ 灌木 + 害羞的橙色小怪 ═════ -->
+  <g transform="translate(170 720)">
+    <ellipse cx="-10" cy="40" rx="230" ry="30" fill="#1E5A2C" opacity="0.35" filter="url(#blur10)"/>
+    <!-- 后排叶团 -->
+    <g filter="url(#leafy)">
+      <circle cx="-120" cy="-30" r="80" fill="url(#bushD)"/>
+      <circle cx="-30" cy="-90" r="92" fill="url(#bushD)"/>
+      <circle cx="120" cy="-40" r="78" fill="url(#bushD)"/>
+    </g>
+    <!-- 小怪（藏在叶子后面）-->
+    <g transform="translate(70 -128)">
+      <!-- 耳朵 -->
+      <ellipse cx="-58" cy="-58" rx="22" ry="28" transform="rotate(-28 -58 -58)" fill="url(#orange)"/>
+      <ellipse cx="-58" cy="-56" rx="10" ry="15" transform="rotate(-28 -58 -56)" fill="#FFC6A8"/>
+      <ellipse cx="58" cy="-58" rx="22" ry="28" transform="rotate(28 58 -58)" fill="url(#orange)"/>
+      <ellipse cx="58" cy="-56" rx="10" ry="15" transform="rotate(28 58 -56)" fill="#FFC6A8"/>
+      <g filter="url(#inner)">
+        <path d="M-82 40 C-90 -30 -52 -84 0 -84 C52 -84 90 -30 82 40 Z" fill="url(#orange)"/>
+      </g>
+      <path d="M-82 40 C-90 -30 -52 -84 0 -84 C52 -84 90 -30 82 40 Z" fill="url(#rim)"/>
+      <!-- 头顶的小卷毛 -->
+      <path d="M-6 -82 C-12 -100 2 -112 14 -104 C22 -98 16 -88 8 -92" fill="none" stroke="#F08A33" stroke-width="7" stroke-linecap="round"/>
+      <path d="M-50 -50 C-36 -70 -12 -76 8 -74" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" opacity="0.45"/>
+      <!-- 害羞地偷看：大眼睛朝向男孩 -->
+      <ellipse cx="-26" cy="-14" rx="17" ry="20" fill="url(#iris)"/>
+      <ellipse cx="30" cy="-14" rx="17" ry="20" fill="url(#iris)"/>
+      <ellipse cx="-19" cy="-22" rx="7" ry="8" fill="#FFFFFF"/>
+      <ellipse cx="37" cy="-22" rx="7" ry="8" fill="#FFFFFF"/>
+      <circle cx="-31" cy="-5" r="3.2" fill="#FFFFFF" opacity="0.85"/>
+      <circle cx="25" cy="-5" r="3.2" fill="#FFFFFF" opacity="0.85"/>
+      <ellipse cx="-50" cy="14" rx="18" ry="11" fill="url(#cheek)"/>
+      <ellipse cx="54" cy="14" rx="18" ry="11" fill="url(#cheek)"/>
+      <path d="M-6 14 Q2 22 10 14" fill="none" stroke="#7A2E1E" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <!-- 前排叶团 -->
+    <g filter="url(#leafy)">
+      <circle cx="-170" cy="10" r="64" fill="url(#bush)"/>
+      <circle cx="-70" cy="-10" r="82" fill="url(#bush)"/>
+      <circle cx="50" cy="-40" r="66" fill="url(#bush)"/>
+      <circle cx="150" cy="0" r="70" fill="url(#bush)"/>
+      <circle cx="40" cy="20" r="70" fill="url(#bush)"/>
+    </g>
+    <!-- 叶子高光 -->
+    <g fill="#D6F7A6" opacity="0.55">
+      <ellipse cx="-50" cy="-72" rx="26" ry="10" transform="rotate(-20 -50 -72)"/>
+      <ellipse cx="74" cy="-90" rx="20" ry="8" transform="rotate(-25 74 -90)"/>
+      <ellipse cx="176" cy="-50" rx="20" ry="8" transform="rotate(-30 176 -50)"/>
+      <ellipse cx="-150" cy="-36" rx="18" ry="7" transform="rotate(-20 -150 -36)"/>
+    </g>
+    <!-- 小怪的两只小手扒着叶子 -->
+    <g>
+      <ellipse cx="22" cy="-96" rx="17" ry="13" fill="url(#orange)"/>
+      <ellipse cx="118" cy="-96" rx="17" ry="13" fill="url(#orange)"/>
+      <path d="M14 -104 v6 M22 -106 v6 M30 -104 v6 M110 -104 v6 M118 -106 v6 M126 -104 v6" stroke="#C85E1A" stroke-width="2.5" stroke-linecap="round" opacity="0.6"/>
+    </g>
+    <!-- 灌木上的小花和果子 -->
+    <use href="#flower" fill="#FFFFFF" transform="translate(-120 -40) scale(0.8)"/>
+    <use href="#flower" fill="#FFB3C7" transform="translate(-10 0) scale(0.85)"/>
+    <use href="#flower" fill="#FFFFFF" transform="translate(170 -20) scale(0.75)"/>
+    <use href="#flower" fill="#FFB3C7" transform="translate(-190 30) scale(0.7)"/>
+    <g fill="#E8394A"><circle cx="100" cy="10" r="9"/><circle cx="114" cy="18" r="8"/><circle cx="-90" cy="30" r="8"/></g>
+    <g fill="#FFFFFF" opacity="0.8"><circle cx="103" cy="7" r="2.5"/><circle cx="117" cy="15" r="2.2"/><circle cx="-87" cy="27" r="2.2"/></g>
+  </g>
+
+  <!-- ═════ 蓝色软糖小怪 ═════ -->
+  <g transform="translate(522 836)">
+    <ellipse cx="-14" cy="4" rx="118" ry="18" fill="#1E5A2C" opacity="0.38" filter="url(#blur6)"/>
+    <!-- 天线 -->
+    <path d="M8 -150 C14 -186 40 -200 36 -232" fill="none" stroke="#3E95DC" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="36" cy="-240" r="28" fill="#FFE066" opacity="0.35" filter="url(#blur6)"/>
+    <circle cx="36" cy="-240" r="15" fill="url(#bulb)"/>
+    <circle cx="40" cy="-245" r="4.5" fill="#FFFFFF"/>
+    <!-- 小手（举起来打招呼）-->
+    <ellipse cx="-96" cy="-96" rx="18" ry="26" transform="rotate(-35 -96 -96)" fill="url(#jelly)"/>
+    <ellipse cx="98" cy="-100" rx="18" ry="26" transform="rotate(35 98 -100)" fill="url(#jelly)"/>
+    <!-- 身体：圆圆的麻薯 -->
+    <g filter="url(#inner)">
+      <path d="M-104 -6 C-118 -80 -76 -158 0 -158 C76 -158 118 -80 104 -6 C96 6 -96 6 -104 -6 Z" fill="url(#jelly)"/>
+    </g>
+    <path d="M-104 -6 C-118 -80 -76 -158 0 -158 C76 -158 118 -80 104 -6 C96 6 -96 6 -104 -6 Z" fill="url(#rim)"/>
+    <ellipse cx="0" cy="-60" rx="70" ry="44" fill="url(#jellyCore)"/>
+    <!-- 果冻的高光 -->
+    <path d="M30 -140 C64 -132 88 -104 92 -72" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" opacity="0.75"/>
+    <circle cx="94" cy="-50" r="5" fill="#FFFFFF" opacity="0.7"/>
+    <path d="M-70 -110 C-58 -128 -40 -138 -22 -142" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.4"/>
+    <!-- 小脚 -->
+    <ellipse cx="-44" cy="0" rx="26" ry="11" fill="#2C78C9"/>
+    <ellipse cx="44" cy="0" rx="26" ry="11" fill="#2C78C9"/>
+    <!-- 脸 -->
+    <ellipse cx="-30" cy="-84" rx="18" ry="22" fill="url(#iris)"/>
+    <ellipse cx="34" cy="-84" rx="18" ry="22" fill="url(#iris)"/>
+    <ellipse cx="-23" cy="-93" rx="7.5" ry="8.5" fill="#FFFFFF"/>
+    <ellipse cx="41" cy="-93" rx="7.5" ry="8.5" fill="#FFFFFF"/>
+    <circle cx="-36" cy="-74" r="3.4" fill="#FFFFFF" opacity="0.85"/>
+    <circle cx="28" cy="-74" r="3.4" fill="#FFFFFF" opacity="0.85"/>
+    <ellipse cx="-62" cy="-56" rx="20" ry="12" fill="url(#cheek)"/>
+    <ellipse cx="66" cy="-56" rx="20" ry="12" fill="url(#cheek)"/>
+    <path d="M-16 -58 C-10 -36 18 -36 24 -58 Q4 -52 -16 -58 Z" fill="url(#mouthIn)"/>
+    <path d="M-6 -44 C0 -38 10 -38 16 -44 C10 -48 0 -48 -6 -44 Z" fill="#FF8FA3"/>
+  </g>
+
+  <!-- ═════ 男孩 ═════ -->
+  <g transform="translate(770 818)">
+    <ellipse cx="-24" cy="4" rx="140" ry="20" fill="#1E5A2C" opacity="0.38" filter="url(#blur6)"/>
+    <!-- 裤子 -->
+    <g filter="url(#brush)">
+      <path d="M-62 -196 L62 -196 L62 -150 L58 -40 C54 -33 12 -33 8 -40 L4 -140 L-4 -140 L-8 -40 C-12 -33 -54 -33 -58 -40 L-62 -150 Z" fill="url(#pants)"/>
+      <path d="M-59 -58 L-8 -58 L-8 -40 C-12 -33 -54 -33 -58 -40 Z M8 -58 L59 -58 L58 -40 C54 -33 12 -33 8 -40 Z" fill="#9CC8F7"/>
+      <path d="M0 -190 V-150" stroke="#2A5AA6" stroke-width="3" opacity="0.5"/>
+    </g>
+    <!-- 鞋 -->
+    <g filter="url(#brush)">
+      <path d="M-78 -6 C-82 -30 -60 -44 -36 -44 C-16 -44 -8 -30 -8 -6 Z" fill="url(#shoe)"/>
+      <path d="M8 -6 C8 -30 16 -44 36 -44 C60 -44 82 -30 78 -6 Z" fill="url(#shoe)"/>
+      <rect x="-82" y="-10" width="76" height="14" rx="7" fill="#FFFFFF"/>
+      <rect x="6" y="-10" width="76" height="14" rx="7" fill="#FFFFFF"/>
+      <path d="M-50 -34 l14 -4 M-48 -26 l14 -4 M50 -34 l-14 -4 M48 -26 l-14 -4" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+    <path d="M30 -38 Q50 -42 66 -30" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.5"/>
+
+    <!-- 举起来挥手的手臂（左）-->
+    <path d="M-66 -306 Q-138 -318 -164 -404" fill="none" stroke="url(#skinArm)" stroke-width="32" stroke-linecap="round"/>
+    <!-- 拿苹果的手臂（右）-->
+    <path d="M66 -306 Q118 -268 176 -250" fill="none" stroke="url(#skinArm)" stroke-width="32" stroke-linecap="round"/>
+
+    <!-- 上衣 -->
+    <g filter="url(#brush)">
+      <g filter="url(#inner)">
+        <path d="M-68 -334 C-78 -284 -84 -224 -86 -168 C-40 -156 40 -156 86 -168 C84 -224 78 -284 68 -334 C30 -348 -30 -348 -68 -334 Z" fill="url(#shirt)"/>
+      </g>
+      <path d="M-68 -334 C-78 -284 -84 -224 -86 -168 C-40 -156 40 -156 86 -168 C84 -224 78 -284 68 -334 C30 -348 -30 -348 -68 -334 Z" fill="url(#rim)"/>
+      <!-- 袖子 -->
+      <path d="M-58 -338 C-86 -342 -112 -334 -122 -320 C-126 -300 -112 -284 -96 -280 C-84 -290 -72 -296 -62 -296 Z" fill="url(#shirt)"/>
+      <path d="M58 -338 C86 -338 108 -322 112 -304 C110 -288 96 -276 82 -272 C76 -284 70 -294 62 -298 Z" fill="url(#shirt)"/>
+      <!-- 下摆 -->
+      <path d="M-86 -168 C-40 -156 40 -156 86 -168 L86 -186 C40 -174 -40 -174 -86 -186 Z" fill="#F2B526"/>
+      <!-- 胸前的小叶子图案 -->
+      <path d="M-4 -250 C-30 -258 -40 -236 -30 -222 C-14 -220 0 -232 -4 -250 Z" fill="#7FC65A"/>
+      <path d="M4 -250 C30 -260 42 -236 32 -222 C14 -220 0 -232 4 -250 Z" fill="#5FAE48"/>
+      <path d="M0 -252 V-214" stroke="#4E9E44" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <path d="M40 -326 C60 -300 70 -260 72 -210" fill="none" stroke="#FFFBE0" stroke-width="7" stroke-linecap="round" opacity="0.55"/>
+
+    <!-- 挥手的手 -->
+    <g transform="translate(-168 -424) rotate(-12)">
+      <g stroke="#FFD3AE" stroke-width="12" stroke-linecap="round">
+        <path d="M-14 -8 L-19 -32"/><path d="M-4 -12 L-6 -40"/><path d="M7 -12 L8 -39"/><path d="M16 -8 L21 -30"/><path d="M16 8 L33 -4"/>
+      </g>
+      <ellipse cx="0" cy="4" rx="23" ry="22" fill="url(#skin)"/>
+      <path d="M-10 14 Q0 18 12 12" fill="none" stroke="#E09A72" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+    </g>
+    <!-- 挥手的动作弧线 -->
+    <g fill="none" stroke="#FFFFFF" stroke-linecap="round" opacity="0.85">
+      <path d="M-218 -470 Q-232 -432 -222 -394" stroke-width="7"/>
+      <path d="M-242 -488 Q-262 -432 -248 -380" stroke-width="5" opacity="0.6"/>
+    </g>
+
+    <!-- 头 -->
+    <!-- 耳朵 -->
+    <circle cx="-108" cy="-412" r="22" fill="url(#skin)"/>
+    <circle cx="108" cy="-412" r="22" fill="url(#skin)"/>
+    <circle cx="-108" cy="-412" r="10" fill="#EDA97F" opacity="0.5"/>
+    <circle cx="108" cy="-412" r="10" fill="#EDA97F" opacity="0.5"/>
+    <g filter="url(#inner)">
+      <circle cx="0" cy="-440" r="112" fill="url(#skin)"/>
+    </g>
+    <circle cx="0" cy="-440" r="112" fill="url(#rim)"/>
+    <!-- 鬓角头发 -->
+    <path d="M-114 -462 C-122 -436 -116 -414 -100 -402 C-98 -430 -96 -450 -88 -466 Z" fill="url(#hair)"/>
+    <path d="M114 -462 C122 -436 116 -414 100 -402 C98 -430 96 -450 88 -466 Z" fill="url(#hair)"/>
+    <!-- 帽檐投在额头上的影子 -->
+    <ellipse cx="10" cy="-430" rx="96" ry="18" fill="#B5604A" opacity="0.35" filter="url(#blur6)"/>
+    <!-- 帽子 -->
+    <g filter="url(#brush)">
+      <path d="M-120 -452 C-124 -540 -66 -584 0 -584 C66 -584 124 -540 120 -452 C60 -468 -60 -468 -120 -452 Z" fill="url(#capG)"/>
+      <path d="M0 -584 C-22 -540 -28 -500 -26 -462 M0 -584 C22 -540 28 -500 26 -462" fill="none" stroke="#B42634" stroke-width="3" opacity="0.5"/>
+      <path d="M-116 -460 C-60 -478 60 -478 116 -460 C146 -454 176 -444 182 -432 C130 -420 60 -424 0 -428 C-56 -430 -96 -440 -116 -450 Z" fill="url(#brimG)"/>
+      <path d="M-100 -454 C-50 -466 50 -466 110 -452" fill="none" stroke="#FF9A8A" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+    </g>
+    <circle cx="0" cy="-584" r="11" fill="#E33B3B"/>
+    <circle cx="3" cy="-587" r="4" fill="#FFB0A0"/>
+    <path d="M20 -566 C56 -560 88 -534 100 -500" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" opacity="0.5"/>
+    <!-- 眼睛 -->
+    <ellipse cx="-40" cy="-398" rx="18" ry="22" fill="url(#iris)"/>
+    <ellipse cx="40" cy="-398" rx="18" ry="22" fill="url(#iris)"/>
+    <ellipse cx="-33" cy="-407" rx="7.5" ry="8.5" fill="#FFFFFF"/>
+    <ellipse cx="47" cy="-407" rx="7.5" ry="8.5" fill="#FFFFFF"/>
+    <circle cx="-46" cy="-388" r="3.5" fill="#FFFFFF" opacity="0.85"/>
+    <circle cx="34" cy="-388" r="3.5" fill="#FFFFFF" opacity="0.85"/>
+    <!-- 腮红 -->
+    <ellipse cx="-70" cy="-364" rx="24" ry="14" fill="url(#cheek)"/>
+    <ellipse cx="70" cy="-364" rx="24" ry="14" fill="url(#cheek)"/>
+    <!-- 笑嘴 -->
+    <path d="M-24 -370 C-20 -340 20 -340 24 -370 Q0 -362 -24 -370 Z" fill="url(#mouthIn)"/>
+    <path d="M-12 -350 C-6 -342 6 -342 12 -350 C6 -355 -6 -355 -12 -350 Z" fill="#FF8FA3"/>
+    <path d="M-3 -384 Q0 -380 3 -384" fill="none" stroke="#D88A66" stroke-width="3" stroke-linecap="round"/>
+
+    <!-- 手里的苹果 -->
+    <g transform="translate(212 -290) scale(1.3)">
+      <circle cx="0" cy="0" r="46" fill="#FFE9A0" opacity="0.5" filter="url(#blur10)"/>
+      <path d="M0 -24 C-12 -34 -38 -32 -38 -4 C-38 22 -18 38 0 32 C18 38 38 22 38 -4 C38 -32 12 -34 0 -24 Z" fill="url(#apple)"/>
+      <path d="M0 -24 C1 -34 4 -40 8 -44" fill="none" stroke="#7A4A2A" stroke-width="4" stroke-linecap="round"/>
+      <path d="M6 -36 C16 -48 32 -46 36 -40 C28 -32 14 -32 6 -36 Z" fill="#6CC04A"/>
+      <path d="M14 -20 C24 -18 30 -10 30 0" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.8"/>
+      <circle cx="28" cy="10" r="3" fill="#FFFFFF" opacity="0.7"/>
+    </g>
+    <!-- 托着苹果的手 -->
+    <g transform="translate(192 -248)">
+      <ellipse cx="0" cy="0" rx="26" ry="20" fill="url(#skin)"/>
+      <path d="M-8 -14 Q4 -18 16 -12" fill="none" stroke="#E09A72" stroke-width="2.5" stroke-linecap="round" opacity="0.6"/>
+    </g>
+  </g>
+
+  <!-- ═════ 紫色独眼小怪 ═════ -->
+  <g transform="translate(1062 838)">
+    <ellipse cx="-16" cy="4" rx="120" ry="18" fill="#1E5A2C" opacity="0.38" filter="url(#blur6)"/>
+    <!-- 小角 -->
+    <path d="M-62 -168 C-76 -196 -78 -220 -64 -236 C-56 -214 -42 -198 -30 -186 Z" fill="url(#horn)"/>
+    <path d="M62 -168 C76 -196 78 -220 64 -236 C56 -214 42 -198 30 -186 Z" fill="url(#horn)"/>
+    <!-- 伸向苹果的小手 -->
+    <path d="M-70 -110 Q-110 -140 -124 -178" fill="none" stroke="#8D5BDA" stroke-width="26" stroke-linecap="round"/>
+    <circle cx="-126" cy="-184" r="17" fill="url(#purple)"/>
+    <!-- 身体 -->
+    <g filter="url(#inner)">
+      <path d="M-98 -8 C-112 -90 -76 -204 0 -204 C76 -204 112 -90 98 -8 C88 4 -88 4 -98 -8 Z" fill="url(#purple)"/>
+    </g>
+    <path d="M-98 -8 C-112 -90 -76 -204 0 -204 C76 -204 112 -90 98 -8 C88 4 -88 4 -98 -8 Z" fill="url(#rim)"/>
+    <!-- 肚皮和小斑点 -->
+    <path d="M0 -84 C40 -84 62 -54 60 -26 C58 -8 30 -2 0 -2 C-30 -2 -58 -8 -60 -26 C-62 -54 -40 -84 0 -84 Z" fill="url(#purpleBelly)" opacity="0.9"/>
+    <g fill="#B98BF2" opacity="0.8">
+      <circle cx="70" cy="-120" r="9"/><circle cx="82" cy="-94" r="6"/><circle cx="-78" cy="-70" r="7"/>
+    </g>
+    <path d="M24 -190 C56 -182 80 -156 88 -122" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" opacity="0.45"/>
+    <!-- 另一只小手 -->
+    <ellipse cx="96" cy="-70" rx="16" ry="22" transform="rotate(25 96 -70)" fill="url(#purple)"/>
+    <!-- 小脚 -->
+    <ellipse cx="-46" cy="-2" rx="30" ry="13" fill="#5B3AA6"/>
+    <ellipse cx="46" cy="-2" rx="30" ry="13" fill="#6B47B8"/>
+    <!-- 大独眼，看着苹果 -->
+    <circle cx="-2" cy="-130" r="46" fill="url(#sclera)"/>
+    <circle cx="-14" cy="-140" r="29" fill="url(#irisP)"/>
+    <circle cx="-14" cy="-140" r="13" fill="#140A26"/>
+    <ellipse cx="-4" cy="-152" rx="10" ry="11" fill="#FFFFFF"/>
+    <circle cx="-24" cy="-128" r="4.5" fill="#FFFFFF" opacity="0.85"/>
+    <path d="M-40 -186 Q-4 -198 32 -184" fill="none" stroke="#4A2C8A" stroke-width="5" stroke-linecap="round" opacity="0.6"/>
+    <!-- 腮红和嘴 -->
+    <ellipse cx="-60" cy="-86" rx="20" ry="12" fill="url(#cheek)"/>
+    <ellipse cx="58" cy="-86" rx="20" ry="12" fill="url(#cheek)"/>
+    <path d="M-20 -72 C-14 -52 14 -52 20 -72 Q0 -66 -20 -72 Z" fill="url(#mouthIn)"/>
+    <path d="M6 -70 L10 -61 L14 -71 Z" fill="#FFFFFF"/>
+    <path d="M-8 -60 C-3 -55 5 -55 10 -60 C5 -63 -3 -63 -8 -60 Z" fill="#FF8FA3"/>
+  </g>
+
+  <!-- 友谊的小爱心 -->
+  <g filter="url(#glow)">
+    <use href="#heart" fill="#FF7FA6" transform="translate(1062 560) scale(1.3) rotate(10)"/>
+    <use href="#heart" fill="#FFA5C2" transform="translate(1110 512) scale(0.9) rotate(-8)"/>
+  </g>
+
+  <!-- ═════ 前景（景深：近处大而模糊）═════ -->
+  <g filter="url(#blur6)">
+    <g transform="translate(40 900)" fill="#3E8E3C">
+      <path d="M-60 0 Q-40 -120 -10 -170 Q0 -90 20 0 Z"/>
+      <path d="M0 0 Q30 -100 90 -140 Q60 -70 60 0 Z" fill="#4FA247"/>
+      <path d="M40 0 Q60 -60 120 -80 Q100 -30 100 0 Z" fill="#5DB34E"/>
+    </g>
+    <use href="#flower" fill="#FFFFFF" transform="translate(130 840) scale(2.6)"/>
+    <g transform="translate(1590 900)" fill="#3E8E3C">
+      <path d="M40 0 Q20 -140 -20 -190 Q-24 -100 -50 0 Z"/>
+      <path d="M-20 0 Q-60 -90 -120 -120 Q-90 -60 -90 0 Z" fill="#4FA247"/>
+    </g>
+    <use href="#flower" fill="#FFB3C7" transform="translate(1500 870) scale(2.3)"/>
+  </g>
+  <g fill="#FFFFFF" filter="url(#blur6)">
+    <circle cx="70" cy="380" r="16" opacity="0.5"/><circle cx="1560" cy="470" r="20" opacity="0.5"/>
+    <circle cx="960" cy="40" r="14" opacity="0.45"/><circle cx="700" cy="870" r="18" opacity="0.4"/>
+  </g>
+  <g fill="#FFF3B0" filter="url(#blur10)">
+    <circle cx="420" cy="200" r="18" opacity="0.45"/><circle cx="1240" cy="300" r="22" opacity="0.4"/>
+  </g>
+  <use href="#sparkle" x="610" y="250" width="40" height="40" filter="url(#glow)"/>
+  <use href="#sparkle" x="1130" y="420" width="30" height="30" filter="url(#glow)"/>
+  <use href="#sparkle" x="380" y="440" width="26" height="26" filter="url(#glow)"/>
+  <use href="#sparkle" x="1010" y="246" width="22" height="22" filter="url(#glow)"/>
+
+  <!-- ═════ 整体：暗角 + 纸纹 ═════ -->
+  <rect width="1600" height="900" fill="url(#vignette)"/>
+  <rect width="1600" height="900" filter="url(#paper)" style="mix-blend-mode:multiply"/>
+</svg>

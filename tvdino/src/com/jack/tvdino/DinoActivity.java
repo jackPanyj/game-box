@@ -119,6 +119,9 @@ public class DinoActivity extends Activity {
         private boolean soundOn, musicOn;
         private final Ui ui = new Ui();
         private final Critter dino = makeDino(), mascot = makeDino();
+        // 插画风格：SVG 画的分层小恐龙（没有素材、或选了简笔卡通时用上面代码画的那只）
+        private final Art art;
+        private final Rig rig = new Rig(), mascotRig = new Rig();
 
         // 宝宝模式：这几个数在构造时按模式定好，普通模式和原来完全一样
         private final boolean baby = KidCare.baby();
@@ -144,6 +147,7 @@ public class DinoActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("dino", Context.MODE_PRIVATE);
+            art = new Art(context);
             best = prefs.getInt(bestKey, 0);
             soundOn = prefs.getBoolean("sound", true);
             musicOn = prefs.getBoolean("music", true);
@@ -263,11 +267,13 @@ public class DinoActivity extends Activity {
             if (onGround) {
                 vy = -JUMP_V * (float) Math.sqrt(tuneJump()); onGround = false; jumps = 1;
                 dino.jump(1);                      // 起跳：身体拉长
+                rig.jump(1);
                 dust(DINO_X, GROUND, 6);
                 sound(Sfx.JUMP);
             } else if (jumps < 2) {
                 vy = -DJUMP_V * (float) Math.sqrt(tuneJump()); jumps = 2; flipT = 0;   // 二段跳：空中翻个跟头
                 dino.jump(0.8f);
+                rig.jump(0.8f);
                 sound(Sfx.DJUMP);
             }
         }
@@ -275,6 +281,7 @@ public class DinoActivity extends Activity {
         private void land(float impact) {
             onGround = true; jumps = 0; flipT = 9;
             dino.land(Math.min(1.4f, 0.5f + impact / 1800f));   // 落地：压扁再弹回
+            rig.land(Math.min(1.4f, 0.5f + impact / 1800f));
             dust(DINO_X, GROUND, 8);
             if (impact > 700) sound(Sfx.LAND);
         }
@@ -334,8 +341,10 @@ public class DinoActivity extends Activity {
             else dino.pose = Toon.IDLE;
             dino.lookFront = state == TITLE;   // 开始画面里原地踏步：保持正面（藏在卡片后面）
             dino.update(dt);
+            rig.update(dt, state == TITLE ? Toon.RUN : dino.pose, state == TITLE ? 0.4f : dino.walkSpeed);
             mascot.pose = state == TITLE ? Toon.HAPPY : state == PAUSE ? Toon.SIT : newRecord ? Toon.HAPPY : Toon.SAD;
             mascot.update(dt);
+            mascotRig.update(dt, mascot.pose, 0);
             shownScore += (score() - shownScore) * Math.min(1, dt * 10);
             if (Math.abs(score() - shownScore) < 0.5f) shownScore = score();
             for (Cloud cl : clouds) {
@@ -439,6 +448,7 @@ public class DinoActivity extends Activity {
             lives--;
             heartPulse = 1; invuln = baby ? 2.6f : 1.6f; shake = 0.4f; flash = 1;
             dino.hurt();
+            rig.hurt();
             pop(DINO_X, dy - 150, "-1 ❤", Color.rgb(255, 82, 82));
             sound(Sfx.HIT);
             if (lives <= 0) { gameOver(); return; }
@@ -698,8 +708,10 @@ public class DinoActivity extends Activity {
 
             c.save();
             if (rot != 0) c.rotate(rot, X(DINO_X), Y(dy - (state == OVER ? 0 : 60)));
-            dino.shadow = false;
-            dino.draw(c, X(DINO_X), Y(dy), DINO_SIZE * s);
+            if (!rig.draw(c, art, X(DINO_X), Y(dy), DINO_SIZE * s, 255, false)) {
+                dino.shadow = false;
+                dino.draw(c, X(DINO_X), Y(dy), DINO_SIZE * s);
+            }
             c.restore();
         }
 
@@ -753,7 +765,7 @@ public class DinoActivity extends Activity {
             String btn = state == TITLE ? "OK 开始" : state == PAUSE ? "OK 继续" : "OK 再跑一次";
             ui.button(c, 800, 520, 360, 86, btn, 0xFF4CAF50, btnFocus * (0.85f + 0.15f * (float) Math.sin(t * 4)));
             ui.hints(c, 650, "▲ 音乐 " + (musicOn ? "开" : "关"), "▼ 音效 " + (soundOn ? "开" : "关"), state == TITLE ? "返回 退出" : state == PAUSE ? "再按 返回 退出" : "返回 回首页");
-            mascot.draw(c, ui.X(395), ui.Y(612), 150 * s);
+            if (!mascotRig.draw(c, art, ui.X(415), ui.Y(612), 150 * s, 255, true)) mascot.draw(c, ui.X(395), ui.Y(612), 150 * s);
             ui.endCard(c);
         }
     }

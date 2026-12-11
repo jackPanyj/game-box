@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="patch" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="brush" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="21" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <!-- 重新冻上的一块：比四周稍亮 -->
+  <ellipse cx="128" cy="130" rx="92" ry="76" fill="url(#patch)"/>
+  <g filter="url(#brush)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 蓝色暗线在下，白色亮线在上，像冰里的裂缝 -->
+    <g stroke="#3E86BB" stroke-opacity="0.32" stroke-width="3" transform="translate(1.5 2.5)">
+      <path d="M62 112 L98 124 L124 110 L150 132 L192 120"/>
+      <path d="M124 110 L118 78"/>
+      <path d="M150 132 L144 170 L168 188"/>
+      <path d="M98 124 L86 156"/>
+    </g>
+    <g stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="3.5">
+      <path d="M62 112 L98 124 L124 110 L150 132 L192 120"/>
+      <path d="M124 110 L118 78"/>
+      <path d="M150 132 L144 170 L168 188"/>
+    </g>
+    <g stroke="#E6F6FF" stroke-opacity="0.7" stroke-width="2.2">
+      <path d="M98 124 L86 156"/>
+      <path d="M192 120 L204 108"/>
+      <path d="M144 170 L126 182"/>
+    </g>
+  </g>
+</svg>

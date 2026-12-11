@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="igloo" cx="0.3" cy="0.22" r="0.95">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.55" stop-color="#EEF7FD"/>
+      <stop offset="1" stop-color="#A9CDE6"/>
+    </radialGradient>
+    <linearGradient id="iRim" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#CDEBFF" stop-opacity="0.8"/>
+      <stop offset="0.15" stop-color="#CDEBFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="porch" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.6" stop-color="#E6F2FB"/>
+      <stop offset="1" stop-color="#AFD0E8"/>
+    </linearGradient>
+    <radialGradient id="doorDark" cx="0.5" cy="0.15" r="1">
+      <stop offset="0" stop-color="#1F2A44"/>
+      <stop offset="0.7" stop-color="#2E3D5E"/>
+      <stop offset="1" stop-color="#4A5E84"/>
+    </radialGradient>
+    <radialGradient id="doorLit" cx="0.5" cy="1" r="1">
+      <stop offset="0" stop-color="#FFF2B8"/>
+      <stop offset="0.3" stop-color="#FFC970"/>
+      <stop offset="0.7" stop-color="#E08A3C"/>
+      <stop offset="1" stop-color="#8A4A3A"/>
+    </radialGradient>
+    <radialGradient id="spill" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFD98A" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#FFD98A" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="iBrush" filterUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="iInner" x="-10%" y="-10%" width="120%" height="120%">
+      <feOffset dx="-4" dy="-7"/>
+      <feGaussianBlur stdDeviation="6" result="o"/>
+      <feComposite in="SourceAlpha" in2="o" operator="out" result="edge"/>
+      <feFlood flood-color="#0E2240" flood-opacity="0.38"/>
+      <feComposite in2="edge" operator="in" result="shadow"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shadow"/></feMerge>
+    </filter>
+    <filter id="iBlur" filterUnits="userSpaceOnUse" x="0" y="0" width="256" height="256"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="iBlur2" filterUnits="userSpaceOnUse" x="0" y="0" width="256" height="256"><feGaussianBlur stdDeviation="2.5"/></filter>
+  </defs>
+  <g filter="url(#iBrush)">
+    <path d="M14 236 C12 130 58 68 128 68 C198 68 244 130 242 236 Z" fill="url(#igloo)" filter="url(#iInner)"/>
+    <path d="M14 236 C12 130 58 68 128 68 C198 68 244 130 242 236 Z" fill="url(#iRim)"/>
+  </g>
+  <g fill="none" stroke="#98BEDB" stroke-width="2.6" stroke-linecap="round" filter="url(#iBrush)">
+    <path d="M18 196 Q128 182 238 196"/>
+    <path d="M26 156 Q128 140 230 156"/>
+    <path d="M46 118 Q128 102 210 118"/>
+    <path d="M78 88 Q128 78 178 88"/>
+    <path d="M40 194 l-3 38 M206 192 l4 40"/>
+    <path d="M60 152 l-4 40 M110 145 l-1 40 M160 146 l2 40 M206 154 l4 38"/>
+    <path d="M44 120 l-6 34 M88 110 l-3 38 M136 106 l0 38 M184 112 l4 38"/>
+    <path d="M70 92 l-5 26 M112 82 l-2 26 M152 83 l2 26 M190 94 l5 24"/>
+  </g>
+  <path d="M38 150 C46 118 66 96 92 84" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.7"/>
+  <!-- entrance porch -->
+  <g filter="url(#iBrush)">
+    <path d="M76 236 L76 190 C76 146 180 146 180 190 L180 236 Z" fill="url(#porch)" filter="url(#iInner)"/>
+  </g>
+  <path d="M84 196 C84 168 104 156 128 155" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
+  <path d="M88 170 Q128 160 168 170" fill="none" stroke="#9CC2DE" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+  <path d="M93 236 L93 192 C93 160 163 160 163 192 L163 236 Z" fill="url(#doorDark)"/>
+  <path d="M100 236 L100 200 C100 178 120 170 134 170" fill="none" stroke="#6F86AE" stroke-width="3" stroke-linecap="round" opacity="0.35"/>
+  <!-- snow cap -->
+  <path d="M62 100 C84 86 104 81 128 81 C152 81 172 86 194 100" fill="none" stroke="#9CC2DE" stroke-width="4" stroke-linecap="round" opacity="0.7" filter="url(#iBlur2)"/>
+  <g filter="url(#iBrush)">
+    <path d="M60 96 C84 58 172 58 196 96 C176 82 156 76 128 76 C100 76 80 82 60 96 Z" fill="#FFFFFF"/>
+    <path d="M76 236 C80 232 90 230 96 236 Z M160 236 C166 230 176 232 180 236 Z" fill="#FFFFFF"/>
+  </g>
+  <path d="M74 86 Q96 70 124 68" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+  <g fill="#E3F4FF" stroke="#9CC9E6" stroke-width="1.6">
+    <path d="M88 152 L92 166 L96 152 Z"/><path d="M118 147 L121 158 L124 147 Z"/><path d="M158 150 L162 164 L166 150 Z"/>
+  </g>
+</svg>

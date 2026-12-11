@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <!-- 霜纹：stitchTiles 让噪声以 256 为周期，四边无缝；ice1/ice2 用同一噪声，棋盘拼接处也连续 -->
+    <filter id="frost" filterUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <feTurbulence type="fractalNoise" baseFrequency="0.0078125 0.0390625" numOctaves="4" seed="5" stitchTiles="stitch"/>
+      <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 -0.42"/>
+    </filter>
+    <filter id="specks" filterUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <feTurbulence type="fractalNoise" baseFrequency="0.0625" numOctaves="2" seed="9" stitchTiles="stitch"/>
+      <feColorMatrix values="0 0 0 0 0.45  0 0 0 0 0.66  0 0 0 0 0.84  0 0 0 1.4 -0.78"/>
+    </filter>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="#C3E5F9"/>
+  <rect width="256" height="256" filter="url(#specks)" opacity="0.35"/>
+  <rect width="256" height="256" filter="url(#frost)" opacity="0.55"/>
+  <!-- 一道柔和的斜向反光，两端在格子内部淡出，不碰边 -->
+  <g transform="rotate(-38 128 128)" filter="url(#soft)">
+    <ellipse cx="128" cy="122" rx="78" ry="13" fill="url(#sheen)" opacity="0.6"/>
+    <ellipse cx="136" cy="150" rx="46" ry="5" fill="url(#sheen)" opacity="0.4"/>
+  </g>
+</svg>

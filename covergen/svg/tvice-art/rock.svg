@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="rock" cx="0.34" cy="0.22" r="0.95">
+      <stop offset="0" stop-color="#D3DAE2"/>
+      <stop offset="0.5" stop-color="#97A3B1"/>
+      <stop offset="1" stop-color="#55606E"/>
+    </radialGradient>
+    <linearGradient id="snowCap" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.75" stop-color="#F4FAFE"/>
+      <stop offset="1" stop-color="#C9E2F4"/>
+    </linearGradient>
+    <filter id="brush" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="inner" x="-10%" y="-10%" width="120%" height="120%">
+      <feOffset dx="-5" dy="-9"/>
+      <feGaussianBlur stdDeviation="7" result="o"/>
+      <feComposite in="SourceAlpha" in2="o" operator="out" result="edge"/>
+      <feFlood flood-color="#0E2240" flood-opacity="0.5"/>
+      <feComposite in2="edge" operator="in" result="shadow"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shadow"/></feMerge>
+    </filter>
+    <filter id="speck" filterUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <feTurbulence type="fractalNoise" baseFrequency="0.22" numOctaves="2" seed="17"/>
+      <feColorMatrix values="0 0 0 0 0.2  0 0 0 0 0.24  0 0 0 0 0.3  0 0 0 2.2 -1.25"/>
+    </filter>
+    <filter id="speckL" filterUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <feTurbulence type="fractalNoise" baseFrequency="0.18" numOctaves="2" seed="31"/>
+      <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 2.2 -1.3"/>
+    </filter>
+    <filter id="blur6" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="blur1" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.2"/></filter>
+    <filter id="blur3" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+    <clipPath id="body"><path d="M26 200 C16 172 22 138 42 114 C50 86 72 62 104 54 C122 40 154 36 174 48 C204 62 224 88 230 120 C240 152 238 186 226 206 C212 226 172 231 128 231 C80 231 32 224 26 200 Z"/></clipPath>
+  </defs>
+  <!-- 落在冰面上的影子 -->
+  <ellipse cx="132" cy="222" rx="106" ry="15" fill="#1F4A73" opacity="0.38" filter="url(#blur6)"/>
+  <ellipse cx="130" cy="224" rx="84" ry="7" fill="#163A5E" opacity="0.35" filter="url(#blur3)"/>
+  <g filter="url(#brush)">
+    <g filter="url(#inner)">
+      <path d="M26 200 C16 172 22 138 42 114 C50 86 72 62 104 54 C122 40 154 36 174 48 C204 62 224 88 230 120 C240 152 238 186 226 206 C212 226 172 231 128 231 C80 231 32 224 26 200 Z" fill="url(#rock)"/>
+    </g>
+    <g clip-path="url(#body)">
+      <!-- 花岗岩小斑点 -->
+      <rect width="256" height="256" filter="url(#speck)" opacity="0.45"/>
+      <rect width="256" height="256" filter="url(#speckL)" opacity="0.35"/>
+      <!-- 一道浅浅的石缝 -->
+      <path d="M160 104 C172 132 172 168 186 222" fill="none" stroke="#3E4957" stroke-width="5" stroke-linecap="round" opacity="0.4" filter="url(#blur1)"/>
+      <path d="M155 106 C166 134 166 168 179 220" fill="none" stroke="#E4EAF0" stroke-width="2.5" stroke-linecap="round" opacity="0.3"/>
+      <!-- 右侧背光面：柔和过渡，不画硬线 -->
+      <ellipse cx="226" cy="150" rx="58" ry="100" fill="#3A4553" opacity="0.32" filter="url(#blur6)"/>
+      <!-- 左前方一块受光的平面 -->
+      <path d="M58 118 C78 104 112 104 128 118 C120 150 104 176 70 184 C54 164 50 138 58 118 Z" fill="#E3E9EF" opacity="0.22" filter="url(#blur3)"/>
+      <!-- 冰面反上来的一点蓝光 -->
+      <path d="M34 200 C60 216 110 222 150 220" fill="none" stroke="#9FD3F2" stroke-width="6" stroke-linecap="round" opacity="0.45" filter="url(#blur3)"/>
+      <!-- 底部暗带 -->
+      <path d="M20 196 C70 178 180 176 240 192 L240 240 L20 240 Z" fill="#3B4654" opacity="0.38"/>
+      <!-- 小坑 -->
+      <ellipse cx="96" cy="160" rx="10" ry="6" fill="#4B5767" opacity="0.35"/>
+      <ellipse cx="94" cy="157" rx="9" ry="4" fill="#E8EEF3" opacity="0.25"/>
+      <ellipse cx="142" cy="190" rx="7" ry="4" fill="#4B5767" opacity="0.3"/>
+    </g>
+    <!-- 高光 -->
+    <path d="M48 160 C44 132 56 108 74 94" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" opacity="0.6"/>
+    <circle cx="54" cy="178" r="4" fill="#FFFFFF" opacity="0.45"/>
+    <!-- 顶上的积雪帽 -->
+    <path d="M58 86 C74 52 136 26 186 52 C204 62 214 76 214 90 C204 86 196 98 184 92 C174 104 160 96 150 102 C138 94 126 106 112 98 C100 108 86 98 78 102 C70 98 60 98 58 86 Z" fill="url(#snowCap)"/>
+    <path d="M78 70 C98 50 136 40 166 46" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
+    <path d="M150 102 C152 110 150 116 146 118 C142 114 142 108 146 102 Z" fill="#F4FAFE"/>
+  </g>
+</svg>

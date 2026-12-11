@@ -1,0 +1,15 @@
+peng_happy wl 46 172 back
+peng_happy wr 210 172 back
+peng_idle wl 46 153 back
+peng_idle wr 210 153 back
+peng_idle eyes 0 0 mid
+peng_idle blink 0 0 mid
+peng_sleep wl 46 153 back
+peng_sleep wr 210 153 back
+peng_slide wl 71 140 back
+peng_slide eyes 0 0 mid
+peng_slide blink 0 0 mid
+peng_slide wr 106 208 front
+peng_think wl 46 153 back
+peng_think eyes 0 0 mid
+peng_think blink 0 0 mid

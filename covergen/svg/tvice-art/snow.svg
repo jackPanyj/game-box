@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="snow" cx="0.42" cy="0.32" r="0.78">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.6" stop-color="#F8FCFF"/>
+      <stop offset="0.9" stop-color="#E4F1FB"/>
+      <stop offset="1" stop-color="#D2E7F6"/>
+    </radialGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C6DFF2"/>
+      <stop offset="0.6" stop-color="#A3C8E6"/>
+      <stop offset="1" stop-color="#8DB8DD"/>
+    </linearGradient>
+    <linearGradient id="mound" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.7" stop-color="#F8FCFF"/>
+      <stop offset="1" stop-color="#E2EFFA"/>
+    </linearGradient>
+    <filter id="brush" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="2" seed="4"/>
+      <feColorMatrix values="0 0 0 0 0.62  0 0 0 0 0.78  0 0 0 0 0.92  0 0 0 1.6 -0.95"/>
+    </filter>
+    <filter id="blur3" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="blur6" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="2.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <!-- 雪面（顶面）轮廓：几个中等大小的圆润起伏 -->
+    <path id="patch" d="M16 128 C6 98 24 66 54 60 C62 30 98 14 128 24 C156 10 196 22 206 50 C236 56 252 86 240 114 C252 138 246 172 224 182 C234 210 200 230 130 230 C66 230 34 214 32 190 C10 180 4 150 16 128 Z"/>
+    <clipPath id="clip"><use href="#patch"/></clipPath>
+    <symbol id="sparkle" viewBox="-20 -20 40 40" overflow="visible">
+      <path d="M0 -20 Q2.5 -2.5 20 0 Q2.5 2.5 0 20 Q-2.5 2.5 -20 0 Q-2.5 -2.5 0 -20 Z" fill="#FFFFFF"/>
+    </symbol>
+  </defs>
+  <!-- 落在冰上的影子 -->
+  <use href="#patch" transform="translate(3 20)" fill="#2F6B9E" opacity="0.32" filter="url(#blur6)"/>
+  <g filter="url(#brush)">
+    <!-- 雪层的厚度：顶面往下错开一点，露出蓝灰色的侧面 -->
+    <use href="#patch" transform="translate(0 14)" fill="url(#side)"/>
+    <use href="#patch" transform="translate(0 7)" fill="#B7D5EC"/>
+    <use href="#patch" fill="url(#snow)"/>
+    <g clip-path="url(#clip)">
+      <rect width="256" height="256" filter="url(#grain)" opacity="0.45"/>
+      <!-- 一个软软的雪包 -->
+      <ellipse cx="116" cy="140" rx="62" ry="14" fill="#9CC4E4" opacity="0.4" filter="url(#blur6)"/>
+      <path d="M52 136 C56 98 88 76 120 80 C150 84 172 108 172 136 C142 146 84 146 52 136 Z" fill="url(#mound)"/>
+      <path d="M72 106 C84 92 102 86 122 88" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
+      <!-- 顶面边缘一圈柔光 -->
+      <use href="#patch" fill="none" stroke="#FFFFFF" stroke-width="6" opacity="0.6" filter="url(#blur3)"/>
+    </g>
+  </g>
+  <!-- 闪光小点 -->
+  <g fill="#FFFFFF">
+    <circle cx="192" cy="64" r="3"/><circle cx="210" cy="132" r="2.6"/><circle cx="120" cy="196" r="2.8"/><circle cx="150" cy="46" r="2.2"/><circle cx="48" cy="150" r="2.2"/>
+  </g>
+  <g fill="#7FB6DE" opacity="0.6">
+    <circle cx="196" cy="110" r="1.8"/><circle cx="84" cy="196" r="1.7"/><circle cx="70" cy="72" r="1.6"/><circle cx="222" cy="96" r="1.6"/><circle cx="186" cy="196" r="1.6"/>
+  </g>
+  <use href="#sparkle" x="164" y="74" width="22" height="22" filter="url(#glow)"/>
+  <use href="#sparkle" x="36" y="96" width="14" height="14" filter="url(#glow)"/>
+  <use href="#sparkle" x="200" y="150" width="12" height="12" filter="url(#glow)"/>
+</svg>
