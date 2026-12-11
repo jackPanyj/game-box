@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="140" viewBox="0 0 260 140">
+  <defs>
+    <linearGradient id="glass" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#F1FBFF"/>
+      <stop offset="0.45" stop-color="#B7E5FA"/>
+      <stop offset="1" stop-color="#6CBDE8"/>
+    </linearGradient>
+    <radialGradient id="tyre" cx="0.4" cy="0.32" r="0.75">
+      <stop offset="0" stop-color="#6E7584"/>
+      <stop offset="0.55" stop-color="#424957"/>
+      <stop offset="1" stop-color="#242832"/>
+    </radialGradient>
+    <radialGradient id="hub" cx="0.36" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.55" stop-color="#E4E9EF"/>
+      <stop offset="1" stop-color="#A3AFBC"/>
+    </radialGradient>
+    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.5" stop-color="#E2E7ED"/>
+      <stop offset="1" stop-color="#9FAAB6"/>
+    </linearGradient>
+    <radialGradient id="lamp" cx="0.38" cy="0.32" r="0.7">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.45" stop-color="#FFF6C2"/>
+      <stop offset="1" stop-color="#FFC93C"/>
+    </radialGradient>
+    <radialGradient id="lampGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFF4B0" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#FFF4B0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tail" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF8A80"/>
+      <stop offset="0.55" stop-color="#E53935"/>
+      <stop offset="1" stop-color="#A3171B"/>
+    </linearGradient>
+    <radialGradient id="gloss" cx="0.3" cy="0.18" r="0.62">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="50" x2="0" y2="122">
+      <stop offset="0" stop-color="#D5A3DE"/>
+      <stop offset="0.3" stop-color="#AB47BC"/>
+      <stop offset="0.78" stop-color="#9D41AD"/>
+      <stop offset="1" stop-color="#7B3387"/>
+    </linearGradient>
+    <linearGradient id="cab" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="62">
+      <stop offset="0" stop-color="#D5A3DE"/>
+      <stop offset="0.5" stop-color="#AB47BC"/>
+      <stop offset="1" stop-color="#9D41AD"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#EDD7F0" stop-opacity="0.75"/>
+      <stop offset="0.12" stop-color="#EDD7F0" stop-opacity="0"/>
+    </linearGradient>
+
+    <filter id="brush" filterUnits="userSpaceOnUse" x="0" y="0" width="260" height="140">
+      <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="inner" x="-10%" y="-10%" width="120%" height="120%">
+      <feOffset dx="-4" dy="-7"/>
+      <feGaussianBlur stdDeviation="5.5" result="o"/>
+      <feComposite in="SourceAlpha" in2="o" operator="out" result="edge"/>
+      <feFlood flood-color="#351840" flood-opacity="0.5"/>
+      <feComposite in2="edge" operator="in" result="shadow"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shadow"/></feMerge>
+    </filter>
+    <filter id="soft" filterUnits="userSpaceOnUse" x="0" y="0" width="260" height="140"><feGaussianBlur stdDeviation="2.5"/></filter>
+
+    <path id="bodyP" d="M36 60 C100 55 170 55 206 60 C230 64 247 70 251 84 C255 96 254 108 247 115 C242 119 234 121 224 121 L36 121 C18 121 8 114 6.5 100 C5 86 10 70 20 64 C25 61 30 60 36 60 Z"/>
+    <path id="cabP" d="M46 66 C44 30 66 10 104 10 L140 10 C172 10 192 30 208 66 Z"/>
+    <clipPath id="bodyClip"><use href="#bodyP"/></clipPath>
+    <clipPath id="winClip"><path d="M68 57 L68 42 C68 29 78 21 93 21 L120 21 L120 57 Z"/><path d="M131 21 L141 21 C160 21 176 34 190 57 L131 57 Z"/></clipPath>
+  </defs>
+  <g filter="url(#brush)">
+    <!-- 车顶舱 -->
+    <use href="#cabP" fill="url(#cab)" filter="url(#inner)"/>
+    <use href="#cabP" fill="url(#gloss)"/>
+    <!-- 车窗 -->
+    <g stroke="url(#glass)" stroke-width="7" stroke-linejoin="round" fill="url(#glass)">
+      <path d="M68 57 L68 42 C68 29 78 21 93 21 L120 21 L120 57 Z"/><path d="M131 21 L141 21 C160 21 176 34 190 57 L131 57 Z"/>
+    </g>
+    <g clip-path="url(#winClip)">
+      <path d="M70 70 L112 10 L124 10 L82 70 Z M96 70 L138 10 L144 10 L102 70 Z" fill="#FFFFFF" opacity="0.6" transform="translate(-6 0)"/>
+      <path d="M130 70 L172 10 L186 10 L144 70 Z M156 70 L198 10 L204 10 L162 70 Z" fill="#FFFFFF" opacity="0.55"/>
+      <path d="M60 54 L200 54 L200 66 L60 66 Z" fill="#3F8FC4" opacity="0.25"/>
+    </g>
+    <!-- 车身 -->
+    <use href="#bodyP" fill="url(#body)" filter="url(#inner)"/>
+    <g clip-path="url(#bodyClip)">
+      <use href="#bodyP" fill="url(#rim)"/>
+      <path d="M0 104 C80 100 180 100 260 104 L260 140 L0 140 Z" fill="#351840" opacity="0.22"/>
+      <!-- 轮拱 -->
+      <circle cx="66" cy="112" r="28.5" fill="#351840" opacity="0.6"/>
+      <circle cx="194" cy="112" r="28.5" fill="#351840" opacity="0.6"/>
+      <path d="M38 108 A28.5 28.5 0 0 1 94 108" fill="none" stroke="#EDD7F0" stroke-width="2.5" opacity="0.55"/>
+      <path d="M166 108 A28.5 28.5 0 0 1 222 108" fill="none" stroke="#EDD7F0" stroke-width="2.5" opacity="0.55"/>
+    </g>
+    <!-- 车门缝和把手 -->
+    <path d="M126 66 C124 78 124 90 128 102" fill="none" stroke="#7B3387" stroke-width="2.6" stroke-linecap="round" opacity="0.55"/>
+    <path d="M127.5 66 C125.5 78 125.5 90 129.5 102" fill="none" stroke="#EDD7F0" stroke-width="1.6" stroke-linecap="round" opacity="0.45" transform="translate(2 0)"/>
+    <rect x="102" y="75" width="16" height="6" rx="3" fill="#7B3387" opacity="0.5"/>
+    <rect x="102" y="74" width="16" height="5" rx="2.5" fill="#EDD7F0" opacity="0.8"/>
+    <!-- 保险杠 -->
+    <rect x="226" y="107" width="28" height="12" rx="6" fill="url(#chrome)"/>
+    <rect x="6" y="107" width="26" height="12" rx="6" fill="url(#chrome)"/>
+    <path d="M231 110 L246 110 M11 110 L24 110" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" opacity="0.9"/>
+    <!-- 尾灯 -->
+    <rect x="7" y="76" width="10" height="17" rx="5" fill="url(#tail)"/>
+    <ellipse cx="10.5" cy="81" rx="2" ry="3" fill="#FFFFFF" opacity="0.75"/>
+  </g>
+  <!-- 前大灯 -->
+  <circle cx="239" cy="89" r="18" fill="url(#lampGlow)"/>
+  <g filter="url(#brush)">
+    <circle cx="239" cy="90.5" r="12.5" fill="#351840" opacity="0.45"/>
+    <circle cx="239" cy="89" r="12" fill="url(#chrome)"/>
+    <circle cx="239" cy="89" r="10" fill="url(#lamp)"/>
+    <circle cx="235.5" cy="85.5" r="3.2" fill="#FFFFFF"/>
+  </g>
+  <!-- 高光 -->
+  <path d="M60 38 C63 23 80 15 100 14" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" opacity="0.85"/>
+  <path d="M110 15.5 L120 15.5" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" opacity="0.7"/>
+  <path d="M40 66 C90 61 150 60 200 65" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" opacity="0.6"/>
+  <path d="M17 82 C17 74 21 68 29 65" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+  <path d="M216 69 C231 72 243 77 247 88" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="0.5"/>
+  <!-- 车轮 -->
+  
+    <g>
+      <circle cx="66" cy="110" r="22" fill="url(#tyre)"/>
+      <path d="M51 101 A17 17 0 0 1 70 93" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.28"/>
+      <circle cx="66" cy="110" r="11.5" fill="url(#hub)"/>
+      <circle cx="66" cy="110" r="4.6" fill="#AB47BC"/>
+      <circle cx="64.4" cy="108.2" r="1.6" fill="#FFFFFF" opacity="0.85"/>
+      <circle cx="61.5" cy="105" r="2.3" fill="#FFFFFF" opacity="0.9"/>
+    </g>
+  
+    <g>
+      <circle cx="194" cy="110" r="22" fill="url(#tyre)"/>
+      <path d="M179 101 A17 17 0 0 1 198 93" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.28"/>
+      <circle cx="194" cy="110" r="11.5" fill="url(#hub)"/>
+      <circle cx="194" cy="110" r="4.6" fill="#AB47BC"/>
+      <circle cx="192.4" cy="108.2" r="1.6" fill="#FFFFFF" opacity="0.85"/>
+      <circle cx="189.5" cy="105" r="2.3" fill="#FFFFFF" opacity="0.9"/>
+    </g>
+</svg>

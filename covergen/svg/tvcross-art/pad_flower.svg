@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <defs>
+    <radialGradient id="leaf" cx="0.36" cy="0.3" r="0.78">
+      <stop offset="0" stop-color="#BDEE95"/>
+      <stop offset="0.45" stop-color="#7FCF5E"/>
+      <stop offset="0.85" stop-color="#4FAE45"/>
+      <stop offset="1" stop-color="#3D963B"/>
+    </radialGradient>
+    <linearGradient id="under" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2F7D32"/>
+      <stop offset="1" stop-color="#1B5A22"/>
+    </linearGradient>
+    <linearGradient id="rimL" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#E4FFC8" stop-opacity="0.6"/>
+      <stop offset="0.14" stop-color="#E4FFC8" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="gloss" cx="0.3" cy="0.22" r="0.5">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="petalB" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#F8BBD0"/>
+      <stop offset="1" stop-color="#D94A80"/>
+    </linearGradient>
+    <linearGradient id="petalF" x1="0" y1="1" x2="0.2" y2="0">
+      <stop offset="0" stop-color="#FFF5F8"/>
+      <stop offset="0.55" stop-color="#FFC3D8"/>
+      <stop offset="1" stop-color="#F06292"/>
+    </linearGradient>
+    <radialGradient id="pollen" cx="0.4" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#FFF6B0"/>
+      <stop offset="1" stop-color="#FFC107"/>
+    </radialGradient>
+    <radialGradient id="drop" cx="0.35" cy="0.3" r="0.7">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.5" stop-color="#D8F6FF"/>
+      <stop offset="1" stop-color="#8ED8F0"/>
+    </radialGradient>
+    <filter id="brush" filterUnits="userSpaceOnUse" x="0" y="0" width="192" height="192">
+      <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="6" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="inner" x="-10%" y="-10%" width="120%" height="120%">
+      <feOffset dx="-4" dy="-7"/>
+      <feGaussianBlur stdDeviation="6" result="o"/>
+      <feComposite in="SourceAlpha" in2="o" operator="out" result="edge"/>
+      <feFlood flood-color="#145018" flood-opacity="0.45"/>
+      <feComposite in2="edge" operator="in" result="shadow"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shadow"/></feMerge>
+    </filter>
+    <filter id="petalIn" x="-30%" y="-30%" width="160%" height="160%">
+      <feOffset dx="-1.5" dy="-3"/>
+      <feGaussianBlur stdDeviation="2.5" result="o"/>
+      <feComposite in="SourceAlpha" in2="o" operator="out" result="edge"/>
+      <feFlood flood-color="#B0306A" flood-opacity="0.4"/>
+      <feComposite in2="edge" operator="in" result="shadow"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shadow"/></feMerge>
+    </filter>
+    <filter id="soft" filterUnits="userSpaceOnUse" x="0" y="0" width="192" height="192"><feGaussianBlur stdDeviation="3"/></filter>
+    <clipPath id="topClip"><path d="M104.0 88.0 L145.9 33.0 A87 72 0 1 1 124.3 23.9 Z"/></clipPath>
+  </defs>
+  <g filter="url(#brush)">
+    <!-- 叶子底面（露出的厚度） -->
+    <path d="M104.0 95.0 L146.5 41.2 A88 73 0 1 1 124.6 32.0 Z" fill="url(#under)"/>
+    <!-- 叶面 -->
+    <path d="M104.0 88.0 L145.9 33.0 A87 72 0 1 1 124.3 23.9 Z" fill="url(#leaf)" filter="url(#inner)"/>
+    <g clip-path="url(#topClip)">
+      <path d="M104.0 88.0 L145.9 33.0 A87 72 0 1 1 124.3 23.9 Z" fill="url(#rimL)"/>
+      <path d="M104.0 88.0 L145.9 33.0 A87 72 0 1 1 124.3 23.9 Z" fill="url(#gloss)"/>
+      <g fill="none" stroke-linecap="round">
+        <path d="M104.0 88.0 Q134.0 84.2 164.7 71.3" stroke="#3E9A3A" stroke-width="3.6" opacity="0.35" transform="translate(1.5 2)"/><path d="M104.0 88.0 Q133.2 102.0 167.5 104.6" stroke="#3E9A3A" stroke-width="3.6" opacity="0.35" transform="translate(1.5 2)"/><path d="M104.0 88.0 Q121.2 116.8 148.6 134.0" stroke="#3E9A3A" stroke-width="3.6" opacity="0.35" transform="translate(1.5 2)"/><path d="M104.0 88.0 Q101.4 124.1 113.7 150.7" stroke="#3E9A3A" stroke-width="3.6" opacity="0.35" transform="translate(1.5 2)"/><path d="M104.0 88.0 Q80.1 121.6 73.4 149.5" stroke="#3E9A3A" stroke-width="3.6" opacity="0.35" transform="translate(1.5 2)"/><path d="M104.0 88.0 Q63.5 110.1 40.0 130.9" stroke="#3E9A3A" stroke-width="3.6" opacity="0.35" transform="translate(1.5 2)"/><path d="M104.0 88.0 Q56.9 93.1 23.6 100.4" stroke="#3E9A3A" stroke-width="3.6" opacity="0.35" transform="translate(1.5 2)"/><path d="M104.0 88.0 Q62.1 75.8 29.2 67.4" stroke="#3E9A3A" stroke-width="3.6" opacity="0.35" transform="translate(1.5 2)"/><path d="M104.0 88.0 Q77.6 63.4 55.1 41.9" stroke="#3E9A3A" stroke-width="3.6" opacity="0.35" transform="translate(1.5 2)"/>
+        <path d="M104.0 88.0 Q134.0 84.2 164.7 71.3" stroke="#D9F7BC" stroke-width="2.6" opacity="0.55"/><path d="M104.0 88.0 Q133.2 102.0 167.5 104.6" stroke="#D9F7BC" stroke-width="2.6" opacity="0.55"/><path d="M104.0 88.0 Q121.2 116.8 148.6 134.0" stroke="#D9F7BC" stroke-width="2.6" opacity="0.55"/><path d="M104.0 88.0 Q101.4 124.1 113.7 150.7" stroke="#D9F7BC" stroke-width="2.6" opacity="0.55"/><path d="M104.0 88.0 Q80.1 121.6 73.4 149.5" stroke="#D9F7BC" stroke-width="2.6" opacity="0.55"/><path d="M104.0 88.0 Q63.5 110.1 40.0 130.9" stroke="#D9F7BC" stroke-width="2.6" opacity="0.55"/><path d="M104.0 88.0 Q56.9 93.1 23.6 100.4" stroke="#D9F7BC" stroke-width="2.6" opacity="0.55"/><path d="M104.0 88.0 Q62.1 75.8 29.2 67.4" stroke="#D9F7BC" stroke-width="2.6" opacity="0.55"/><path d="M104.0 88.0 Q77.6 63.4 55.1 41.9" stroke="#D9F7BC" stroke-width="2.6" opacity="0.55"/>
+      </g>
+      <ellipse cx="104" cy="88" rx="5" ry="4" fill="#D9F7BC" opacity="0.7"/>
+    </g>
+    <!-- 叶缘一圈亮边 -->
+    <path d="M177.8 116.6 A87 72 0 0 1 14.2 116.6" fill="none" stroke="#A8E07E" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/>
+  </g>
+  <!-- 高光 -->
+  <path d="M24.1 74.9 A74.8 61.9 0 0 1 63.2 36.3" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.75"/>
+  <path d="M72.9 33.1 A74.8 61.9 0 0 1 85.6 30.7" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.6"/>
+  
+  
+  <!-- 睡莲 -->
+  <ellipse cx="130" cy="130" rx="34" ry="11" fill="#1E5E22" opacity="0.35" filter="url(#soft)"/>
+  <g filter="url(#brush)">
+    <path d="M0 0 C9 -7 11 -25 0 -41 C-11 -25 -9 -7 0 0 Z" transform="translate(130 122) scale(1 0.62) rotate(20)" fill="url(#petalB)"/><path d="M0 0 C9 -7 11 -25 0 -41 C-11 -25 -9 -7 0 0 Z" transform="translate(130 122) scale(1 0.62) rotate(60)" fill="url(#petalB)"/><path d="M0 0 C9 -7 11 -25 0 -41 C-11 -25 -9 -7 0 0 Z" transform="translate(130 122) scale(1 0.62) rotate(100)" fill="url(#petalB)"/><path d="M0 0 C9 -7 11 -25 0 -41 C-11 -25 -9 -7 0 0 Z" transform="translate(130 122) scale(1 0.62) rotate(140)" fill="url(#petalB)"/><path d="M0 0 C9 -7 11 -25 0 -41 C-11 -25 -9 -7 0 0 Z" transform="translate(130 122) scale(1 0.62) rotate(180)" fill="url(#petalB)"/><path d="M0 0 C9 -7 11 -25 0 -41 C-11 -25 -9 -7 0 0 Z" transform="translate(130 122) scale(1 0.62) rotate(220)" fill="url(#petalB)"/><path d="M0 0 C9 -7 11 -25 0 -41 C-11 -25 -9 -7 0 0 Z" transform="translate(130 122) scale(1 0.62) rotate(260)" fill="url(#petalB)"/><path d="M0 0 C9 -7 11 -25 0 -41 C-11 -25 -9 -7 0 0 Z" transform="translate(130 122) scale(1 0.62) rotate(300)" fill="url(#petalB)"/><path d="M0 0 C9 -7 11 -25 0 -41 C-11 -25 -9 -7 0 0 Z" transform="translate(130 122) scale(1 0.62) rotate(340)" fill="url(#petalB)"/>
+    <path d="M0 0 C9 -7 11 -25 0 -41 C-11 -25 -9 -7 0 0 Z" transform="translate(130 120) rotate(-62) scale(0.7912 0.86)" fill="url(#petalF)" filter="url(#petalIn)"/><path d="M0 -4 L0 -24" transform="translate(130 120) rotate(-62) scale(0.7912 0.86)" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.55"/><path d="M0 0 C9 -7 11 -25 0 -41 C-11 -25 -9 -7 0 0 Z" transform="translate(130 120) rotate(-28) scale(0.7912 0.86)" fill="url(#petalF)" filter="url(#petalIn)"/><path d="M0 -4 L0 -24" transform="translate(130 120) rotate(-28) scale(0.7912 0.86)" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.55"/><path d="M0 0 C9 -7 11 -25 0 -41 C-11 -25 -9 -7 0 0 Z" transform="translate(130 120) rotate(0) scale(0.874 0.95)" fill="url(#petalF)" filter="url(#petalIn)"/><path d="M0 -4 L0 -24" transform="translate(130 120) rotate(0) scale(0.874 0.95)" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.55"/><path d="M0 0 C9 -7 11 -25 0 -41 C-11 -25 -9 -7 0 0 Z" transform="translate(130 120) rotate(28) scale(0.7912 0.86)" fill="url(#petalF)" filter="url(#petalIn)"/><path d="M0 -4 L0 -24" transform="translate(130 120) rotate(28) scale(0.7912 0.86)" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.55"/><path d="M0 0 C9 -7 11 -25 0 -41 C-11 -25 -9 -7 0 0 Z" transform="translate(130 120) rotate(62) scale(0.7912 0.86)" fill="url(#petalF)" filter="url(#petalIn)"/><path d="M0 -4 L0 -24" transform="translate(130 120) rotate(62) scale(0.7912 0.86)" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+    <ellipse cx="130" cy="118" rx="11" ry="8" fill="url(#pollen)"/>
+    <g fill="#FFB300">
+      <circle cx="125" cy="115" r="1.8"/><circle cx="130" cy="113" r="1.8"/><circle cx="135" cy="115" r="1.8"/>
+      <circle cx="127" cy="119" r="1.6"/><circle cx="133" cy="119" r="1.6"/>
+    </g>
+    <circle cx="127" cy="116" r="2" fill="#FFFFFF" opacity="0.8"/>
+  </g>
+</svg>

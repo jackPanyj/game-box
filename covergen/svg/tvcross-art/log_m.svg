@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="128" viewBox="0 0 256 128">
+  <defs>
+    <linearGradient id="bark" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="112">
+      <stop offset="0" stop-color="#E7B987"/>
+      <stop offset="0.07" stop-color="#D0925A"/>
+      <stop offset="0.3" stop-color="#B47442"/>
+      <stop offset="0.62" stop-color="#94592E"/>
+      <stop offset="0.86" stop-color="#6B3F21"/>
+      <stop offset="1" stop-color="#4E2D17"/>
+    </linearGradient>
+    <filter id="brush" filterUnits="userSpaceOnUse" x="-60" y="0" width="400" height="128">
+      <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+
+    <clipPath id="body"><rect x="-40" y="16" width="336" height="96"/></clipPath>
+  </defs>
+  <rect x="-40" y="16" width="336" height="96" fill="url(#bark)"/>
+  <g clip-path="url(#body)">
+    <rect x="-40" y="17" width="336" height="2.5" fill="#F7D6A8" opacity="0.7"/>
+    <rect x="-40" y="23" width="336" height="7" fill="#FFFFFF" opacity="0.22"/>
+    <rect x="-40" y="25" width="336" height="2.5" fill="#FFFFFF" opacity="0.3"/>
+    <rect x="-40" y="104" width="336" height="8" fill="#3A1F0E" opacity="0.25"/>
+    <rect x="-40" y="99" width="336" height="2" fill="#D9A170" opacity="0.18"/>
+    <g fill="none" stroke-linecap="round" filter="url(#brush)"><path d="M16 40 C50 38 80 42 118 40" transform="translate(0 -2.6)" stroke="#EDBE8A" stroke-width="3" opacity="0.5"/><path d="M16 40 C50 38 80 42 118 40" stroke="#56321A" stroke-width="4.6" opacity="0.6"/><path d="M140 38 C170 36 200 40 238 38" transform="translate(0 -2.6)" stroke="#EDBE8A" stroke-width="3" opacity="0.5"/><path d="M140 38 C170 36 200 40 238 38" stroke="#56321A" stroke-width="4.6" opacity="0.6"/><path d="M30 57 C70 59 96 55 136 57 C160 58 178 56 200 57" transform="translate(0 -2.6)" stroke="#EDBE8A" stroke-width="3" opacity="0.5"/><path d="M30 57 C70 59 96 55 136 57 C160 58 178 56 200 57" stroke="#56321A" stroke-width="4.6" opacity="0.6"/><path d="M218 59 L240 58" stroke="#5E381E" stroke-width="3" opacity="0.4"/><path d="M14 76 C40 74 60 78 92 76" transform="translate(0 -2.6)" stroke="#EDBE8A" stroke-width="3" opacity="0.5"/><path d="M14 76 C40 74 60 78 92 76" stroke="#56321A" stroke-width="4.6" opacity="0.6"/><path d="M110 75 C150 73 186 78 232 75" transform="translate(0 -2.6)" stroke="#EDBE8A" stroke-width="3" opacity="0.5"/><path d="M110 75 C150 73 186 78 232 75" stroke="#56321A" stroke-width="4.6" opacity="0.6"/><path d="M40 92 C80 94 120 90 160 92" stroke="#5E381E" stroke-width="3" opacity="0.4"/><path d="M178 91 L226 92" stroke="#5E381E" stroke-width="3" opacity="0.4"/><path d="M62 47 L96 47" stroke="#5E381E" stroke-width="3" opacity="0.4"/><path d="M150 66 L190 66" stroke="#5E381E" stroke-width="3" opacity="0.4"/><path d="M20 66 L44 66" stroke="#5E381E" stroke-width="3" opacity="0.4"/></g>
+  </g>
+</svg>

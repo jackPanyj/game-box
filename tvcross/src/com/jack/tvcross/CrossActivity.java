@@ -129,6 +129,10 @@ public class CrossActivity extends Activity {
         /** 主角小鸭子，和住进鸭窝的小鸭子们。 */
         private final Critter duck = makeDuck();
         private final Critter[] homeDucks = new Critter[5];
+        // 插画风格：SVG 画的场景和分层小鸭子（没有素材、或选了简笔卡通时用代码画法）
+        private final Art art;
+        private final DuckRig rig = new DuckRig();
+        private final DuckRig[] homeRigs = {new DuckRig(), new DuckRig(), new DuckRig(), new DuckRig(), new DuckRig()};
         private final RectF rect = new RectF();
         private final Path path = new Path();
         private Sfx sfx = new Sfx();
@@ -155,6 +159,14 @@ public class CrossActivity extends Activity {
         private float dx = START_X, fromX, toX, hopT = -1, hopDur = HOP_T, hopArc = 28, spawnT, deadT, faceFlipTarget = 1;
         private boolean hopping, bouncing, dead;
         private int nestTarget = -1;
+        // 脚底相对行中心的高度：草地马路上站在格子下半截；木头站在顶面（深色侧面之上）；荷叶站在叶子中间
+        private static final float LAND_FOOT = 27, LOG_FOOT = 4, PAD_FOOT = 8, WATER_FOOT = 16;
+        private int fromJ = -1, fromP;   // 起跳时脚下的木头 / 荷叶（-1 = 不在河里的东西上）
+        private float deadFoot, shownFoot = rowY(START_ROW) + LAND_FOOT;
+        // 落到木头 / 荷叶上：那块往下一沉再弹回来，周围的水荡开一圈
+        private Lane dipLane;
+        private int dipJ, dipP;
+        private float dipT = 9;
         private Shader bg;
         private int shaderH = -1;
         private Bitmap bgBmp;
@@ -163,6 +175,7 @@ public class CrossActivity extends Activity {
         GameView(Context context) {
             super(context);
             prefs = context.getSharedPreferences("cross", Context.MODE_PRIVATE);
+            art = new Art(context);
             best = prefs.getInt("best" + keySuffix, 0);
             unlocked = Math.max(1, Math.min(MAX_LEVEL, prefs.getInt("unlocked" + keySuffix, 1)));
             pickLevel = unlocked;
@@ -214,6 +227,7 @@ public class CrossActivity extends Activity {
 
         private void respawnDuck() {
             row = START_ROW; dx = START_X; face = 0; hopping = false; bouncing = false; dead = false; deadKind = D_NONE;
+            dipLane = null; dipT = 9;
             spawnT = 0; furthest = 0;
         }
 
@@ -340,12 +354,12 @@ public class CrossActivity extends Activity {
             else if (d == 2) tr = row + 1;
             else tx = dx + (d == 1 ? COL : -COL);
             if (tr > START_ROW) return;
-            if (tx < 50 - 1 || tx > W - 50 + 1) { tx = Math.max(50, Math.min(W - 50, tx)); if (Math.abs(tx - dx) < 5) { duck.land(1); sound(Sfx.BUMP); return; } }
+            if (tx < 50 - 1 || tx > W - 50 + 1) { tx = Math.max(50, Math.min(W - 50, tx)); if (Math.abs(tx - dx) < 5) { duck.land(1); rig.land(1); sound(Sfx.BUMP); return; } }
             nestTarget = -1;
             if (tr == NEST_ROW) {   // 只能跳进空着的鸭窝，草丛那里跳不上去
                 int bestI = -1; float bestD = 75;
                 for (int i = 0; i < 5; i++) if (!nests[i] && Math.abs(NEST_X[i] - dx) < bestD) { bestD = Math.abs(NEST_X[i] - dx); bestI = i; }
-                if (bestI < 0) { duck.land(1); sound(Sfx.BUMP); return; }
+                if (bestI < 0) { duck.land(1); rig.land(1); sound(Sfx.BUMP); return; }
                 nestTarget = bestI; tx = NEST_X[bestI];
             } else if (!isRiver(tr)) tx = colSnap(tx);   // 落在路上或草地上：对齐到格子
             startHop(tr, tx, HOP_T, 28, false);
@@ -355,8 +369,15 @@ public class CrossActivity extends Activity {
 
         private void startHop(int tr, float tx, float dur, float arc, boolean bounce) {
             fromRow = row; toRow = tr; fromX = dx; toX = tx;
+            fromJ = -1; fromP = 0;
+            Lane fl = laneByRow[row];
+            if (fl != null && fl.river && !dead) {
+                fromJ = platformAt(fl, dx);
+                if (fromJ >= 0 && fl.kind == K_PADS) fromP = padAt(fl, fromJ, dx);
+            }
             hopT = 0; hopDur = dur; hopArc = arc; hopping = true; bouncing = bounce;
             duck.jump(1);
+            rig.jump(1);
         }
 
         private boolean isRiver(int r) { return r >= 1 && r <= 4; }
@@ -404,6 +425,7 @@ public class CrossActivity extends Activity {
             if (Math.abs(score - shownScore) < 0.5f) shownScore = score;
             if (state == PAUSE || state == CLEAR || state == OVER) return;
             moveLanes(dt);
+            dipT += dt;
             if (state != PLAY) return;
             spawnT += dt;
 
@@ -423,7 +445,7 @@ public class CrossActivity extends Activity {
                 dx = fromX + (toX - fromX) * e;
                 if (t >= 0.5f) row = toRow;   // 过半就算到了下一行
                 if (t >= 1) {
-                    hopping = false; row = toRow; dx = toX; duck.land(1);
+                    hopping = false; row = toRow; dx = toX; duck.land(1); rig.land(1);
                     landed();
                     if (!hopping) bouncing = false;
                     if (dead || state != PLAY) return;
@@ -433,7 +455,12 @@ public class CrossActivity extends Activity {
             if (!hopping && isRiver(row)) {
                 Lane l = laneByRow[row];
                 dx += l.dir * l.speed * tuneSpeed() * l.k * dt;
-                if (platformAt(l, dx) < 0) { fall(); return; }
+                int pj = platformAt(l, dx);
+                if (pj < 0) { fall(); return; }
+                if (l.kind == K_PADS) {   // 荷叶：慢慢挪到脚下那片叶子的正中间，别跨在两片叶子的缝上（只会更靠里，不会更危险）
+                    float pc = l.x[pj] - l.len[pj] / 2 + 45 + padAt(l, pj, dx) * 90;
+                    dx += (pc - dx) * Math.min(1, dt * 8);
+                }
                 if (dx < 30 || dx > W - 30) {
                     if (baby) { dx = Math.max(30, Math.min(W - 30, dx)); if (platformAt(l, dx) < 0) { fall(); return; } }
                     else { die(D_SWEPT); return; }
@@ -465,13 +492,58 @@ public class CrossActivity extends Activity {
             if (prog > furthest) { score += 10 * (prog - furthest); furthest = prog; scorePulse = 1; }
             if (isRiver(row)) {
                 Lane l = laneByRow[row];
-                if (platformAt(l, dx) < 0) fall();
+                int j = platformAt(l, dx);
+                if (j < 0) fall();
+                else {   // 稳稳落上去：脚下那块往下一沉、再弹回来
+                    dipLane = l; dipJ = j; dipP = l.kind == K_PADS ? padAt(l, j, dx) : 0; dipT = 0;
+                }
             }
         }
 
         private int platformAt(Lane l, float x) {
             for (int j = 0; j < l.n; j++) if (Math.abs(x - l.x[j]) <= l.len[j] / 2 - 4) return j;
             return -1;
+        }
+
+        /** 一串荷叶里，x 落在第几片上。 */
+        private static int padAt(Lane l, int j, float x) {
+            int m = Math.max(1, Math.round(l.len[j] / 90));
+            int p = (int) Math.floor((x - (l.x[j] - l.len[j] / 2)) / 90);
+            return Math.max(0, Math.min(m - 1, p));
+        }
+
+        private float logBob(Lane l, int j) { return (float) Math.sin(time * 2 + j + l.row) * 2; }
+
+        private float padBob(int j, int p) { return (float) Math.sin(time * 2.4f + p + j) * 2.5f; }
+
+        /** 落脚的下沉回弹：先沉下去约 5 像素，再轻轻往上弹一点，0.8 秒内停稳。 */
+        private float dipNow() {
+            if (dipT >= 0.8f) return 0;
+            return 8 * (float) (Math.exp(-4.5 * dipT) * Math.sin(13 * dipT));
+        }
+
+        /** 第 j 根木头 / 第 j 串荷叶里第 p 片现在被踩得沉下去多少；同一串里旁边的荷叶跟着轻轻动。 */
+        private float dipOf(Lane l, int j, int p) {
+            if (dipLane != l || dipJ != j) return 0;
+            float d = dipNow();
+            return l.kind == K_PADS && p != dipP ? d * 0.3f : d;
+        }
+
+        /** 站在第 r 行、x 处时脚底的 y：河里会跟着木头 / 荷叶一起上下浮动。j、p 是脚下那块（j 小于 0 = 水里）。 */
+        private float footY(int r, int j, int p) {
+            float cy = rowY(r);
+            Lane l = laneByRow[r];
+            if (l == null || !l.river) return cy + LAND_FOOT;
+            if (j < 0 || j >= l.n) return cy + WATER_FOOT;
+            if (l.kind == K_LOG) return cy + LOG_FOOT + logBob(l, j) + dipOf(l, j, 0);
+            return cy + PAD_FOOT + padBob(j, p) + dipOf(l, j, p);
+        }
+
+        private float footYAt(int r, float x) {
+            Lane l = laneByRow[r];
+            if (l == null || !l.river) return rowY(r) + LAND_FOOT;
+            int j = platformAt(l, x);
+            return footY(r, j, j >= 0 && l.kind == K_PADS ? padAt(l, j, x) : 0);
         }
 
         /** 掉进水里：普通模式少一条命；宝宝模式扑通一下弹回安全的地方。 */
@@ -490,7 +562,8 @@ public class CrossActivity extends Activity {
 
         private void die(int kind) {
             dead = true; deadT = 0; deadKind = kind; hopping = false;
-            if (kind == D_CAR) duck.hurt();
+            deadFoot = shownFoot;   // 倒下时留在刚才画的位置，别跳一下
+            if (kind == D_CAR) { duck.hurt(); rig.hurt(); }
             if (kind == D_WATER || kind == D_SWEPT) sound(Sfx.SPLASH);
             else { sound(Sfx.OUCH); sparks(dx, rowY(row), 10, Color.rgb(255, 235, 59)); }
             pop(dx, rowY(row) - 40, kind == D_CAR ? "哎呀，小心车车！" : kind == D_SWEPT ? "漂走啦～" : "扑通！", kind == D_CAR ? 0xFFE53935 : 0xFF0288D1, 40);
@@ -601,6 +674,7 @@ public class CrossActivity extends Activity {
                 bgBmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
                 Canvas bc = new Canvas(bgBmp);
                 bc.scale(s, s);
+                if (art.fill(bc, "bg.jpg", 0, 0, W, ROWS * RH)) { bgS = s; c.drawBitmap(bgBmp, X(0), Y(TOP), null); return; }
                 for (int r = 0; r < ROWS; r++) {
                     float t = r * RH;
                     if (r == NEST_ROW) {
@@ -664,6 +738,7 @@ public class CrossActivity extends Activity {
         private void drawNests(Canvas c) {
             for (int i = 0; i < 5; i++) {
                 float cx = NEST_X[i], cy = rowY(NEST_ROW) + 6;
+                if (art.has("nest_back.webp")) { drawNestArt(c, i, cx, cy); continue; }
                 rect.set(X(cx - 46), Y(cy - 20), X(cx + 46), Y(cy + 26));
                 ol(5 * s);
                 c.drawOval(rect, paint);
@@ -694,16 +769,73 @@ public class CrossActivity extends Activity {
             }
         }
 
+        private static final float DUCK_ART = 92;   // 插画小鸭子整张画布的高（设计像素），身高约 84
+
+        /** 插画鸭窝：后半圈 → 住进去的小鸭子 → 前半圈挡住它的下半身。 */
+        private void drawNestArt(Canvas c, int i, float cx, float cy) {
+            float sc = 100f / 220, l = cx - 120 * sc, t = cy + 26 - 150 * sc;
+            art.fill(c, "nest_back.webp", X(l), Y(t), X(l + 240 * sc), Y(t + 160 * sc));
+            if (nests[i]) {
+                float k = easeOutBack(Math.min(1, nestT[i] / 0.4f));
+                c.save();
+                c.rotate((float) Math.sin(time * 3 + i) * 6, X(cx), Y(cy + 8));
+                homeRigs[i].draw(c, art, X(cx), Y(cy + 8), DUCK_ART * 0.8f * s * Math.max(0.01f, k), 255);
+                c.restore();
+            }
+            art.fill(c, "nest_front.webp", X(l), Y(t), X(l + 240 * sc), Y(t + 160 * sc));
+            if (!nests[i] && state == PLAY) {
+                float a = 0.4f + 0.4f * (float) Math.sin(time * 4 + i);
+                paint.setColor(Color.argb((int) (255 * a), 255, 241, 118));
+                ui.starRaw(c, X(cx), Y(cy - 32), 13 * s, 0, paint);
+            }
+        }
+
+        /** 插画木头：三截拼起来（后端、中间按长度拉伸、带年轮的前端），年轮朝前进方向。 */
+        private boolean drawLogArt(Canvas c, Lane l, float x, float len, float cy, float bob) {
+            if (!art.has("log_m.webp")) return false;
+            float sc = 0.5f, t = cy - 24 + bob - 16 * sc, b = t + 128 * sc, cap = 64 * sc;
+            float L = x - len / 2, R = x + len / 2;
+            c.save();
+            if (l.dir < 0) c.scale(-1, 1, X(x), 0);
+            art.fill(c, "log_l.webp", X(L), Y(t), X(L + cap), Y(b));
+            art.fill(c, "log_m.webp", X(L + cap - 1), Y(t), X(R - cap + 1), Y(b));
+            art.fill(c, "log_r.webp", X(R - cap), Y(t), X(R), Y(b));
+            c.restore();
+            return true;
+        }
+
+        private static String colorName(int col) {
+            for (int i = 0; i < CAR_COLORS.length; i++) if (CAR_COLORS[i] == col) return Art.COLORS[i];
+            return Art.COLORS[0];
+        }
+
         private void drawRiverLane(Canvas c, Lane l) {
             float cy = rowY(l.row);
+            if (dipLane == l && dipT < 0.6f && dipJ < l.n) {   // 落脚时水面荡开的一圈波纹（画在木头 / 荷叶下面）
+                float t = dipT / 0.6f, e = easeOutCubic(t), x = l.x[dipJ], len = l.len[dipJ];
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth((5 - 3 * t) * s);
+                paint.setColor(Color.argb((int) (170 * (1 - t)), 255, 255, 255));
+                if (l.kind == K_LOG) {
+                    float g = 4 + 18 * e;
+                    rect.set(X(x - len / 2 - g), Y(cy - 24 - g * 0.6f), X(x + len / 2 + g), Y(cy + 26 + g * 0.6f));
+                    c.drawRoundRect(rect, (24 + g) * s, (24 + g * 0.6f) * s, paint);
+                } else {
+                    float px = x - len / 2 + 45 + dipP * 90, rr = 42 + 26 * e;
+                    rect.set(X(px - rr), Y(cy + 3 - rr * 0.8f), X(px + rr), Y(cy + 3 + rr * 0.8f));
+                    c.drawOval(rect, paint);
+                }
+                paint.setStyle(Paint.Style.FILL);
+            }
             for (int j = 0; j < l.n; j++) {
                 float x = l.x[j], len = l.len[j];
                 if (x + len / 2 < -20 || x - len / 2 > W + 20) continue;
-                float bob = (float) Math.sin(time * 2 + j + l.row) * 2;
+                float bob = logBob(l, j) + dipOf(l, j, 0);   // 小鸭子站在上面时跟着同一个起伏走
                 if (l.kind == K_LOG) {
                     paint.setColor(Color.argb(60, 0, 0, 0));
                     rect.set(X(x - len / 2 + 4), Y(cy - 20 + 8), X(x + len / 2 + 4), Y(cy + 24 + 8));
                     c.drawRoundRect(rect, 22 * s, 22 * s, paint);
+                    if (drawLogArt(c, l, x, len, cy, bob)) continue;
                     rect.set(X(x - len / 2), Y(cy - 24 + bob), X(x + len / 2), Y(cy + 24 + bob));
                     ol(5 * s);
                     c.drawRoundRect(rect, 24 * s, 24 * s, paint);
@@ -736,7 +868,12 @@ public class CrossActivity extends Activity {
                 } else {
                     int m = Math.round(len / 90);
                     for (int p = 0; p < m; p++) {
-                        float px = x - len / 2 + 45 + p * 90, pb = (float) Math.sin(time * 2.4f + p + j) * 2.5f;
+                        float px = x - len / 2 + 45 + p * 90, pb = padBob(j, p) + dipOf(l, j, p);
+                        if (art.has("pad.webp")) {   // 插画荷叶：盘面约 76 宽，正好盖住原来那片圆叶子
+                            float hw = 192 * 76f / 176 / 2;
+                            art.fill(c, (j + p) % 4 == 1 ? "pad_flower.webp" : "pad.webp", X(px - hw), Y(cy + pb + 3 - hw), X(px + hw), Y(cy + pb + 3 + hw));
+                            continue;
+                        }
                         ol(5 * s);
                         c.drawCircle(X(px), Y(cy + pb + 3), 38 * s, paint);
                         fill(Color.rgb(56, 142, 60));
@@ -774,6 +911,13 @@ public class CrossActivity extends Activity {
                 paint.setColor(Color.argb(60, 0, 0, 0));
                 rect.set(-hl + 4, 14, hl + 4, 30);
                 c.drawRoundRect(rect, 10, 10, paint);
+                String an = (l.kind == K_TRUCK ? "truck_" : "car_") + colorName(l.color[j]) + ".webp";
+                if (art.has(an)) {   // 插画车：车身左右正好是 len，轮子底贴在原来轮子底的位置
+                    float cw = l.kind == K_TRUCK ? 480 : 260, sc = len / (cw - 12);
+                    art.fill(c, an, -hl - 6 * sc, 29 - 132 * sc, hl + 6 * sc, 29 + 8 * sc);
+                    c.restore();
+                    continue;
+                }
                 // 先把轮子和车身整体描一圈深色边
                 ol(9);
                 c.drawCircle(-hl + 26, 18, wr, paint);
@@ -849,13 +993,17 @@ public class CrossActivity extends Activity {
         }
 
         private void drawDuck(Canvas c) {
-            float y = rowY(row), x = dx, arcY = 0, k = 1, rot = 0;
-            if (hopping) {   // 跳：位置用 easeOutCubic，高度是一道弧线；起跳拉长、落地压扁交给角色库
-                float t = Math.min(1, hopT / hopDur);
-                float fy = rowY(fromRow), ty = rowY(toRow);
-                y = fy + (ty - fy) * easeOutCubic(t);
+            float foot, x = dx, arcY = 0, k = 1, rot = 0;
+            if (dead) foot = deadFoot;
+            else if (hopping) {   // 跳：位置用 easeOutCubic，高度是一道弧线；起跳拉长、落地压扁交给角色库
+                float t = Math.min(1, hopT / hopDur), e = easeOutCubic(t);
+                // 脚底从起跳那块（草地 / 木头顶面 / 荷叶中间）平滑过渡到要落的那块，落地时正好踩在上面
+                float f0 = footY(fromRow, fromJ, fromP), f1 = footYAt(toRow, toX);
+                foot = f0 + (f1 - f0) * e;
                 arcY = -(float) Math.sin(Math.PI * t) * hopArc;
-            }
+            } else foot = footYAt(row, dx);   // 站着：跟着脚下的木头 / 荷叶一起浮、一起被踩得往下沉
+            if (!dead) shownFoot = foot;
+            float y = foot - LAND_FOOT;
             if (state == PLAY && spawnT < 0.4f && !dead) k = easeOutBack(Math.min(1, spawnT / 0.4f));
             float alpha = 1;
             if (dead) {
@@ -871,9 +1019,11 @@ public class CrossActivity extends Activity {
             float fx = X(x), fy = Y(y + arcY + 27);
             c.save();
             c.rotate(rot, fx, Y(y + arcY - 4));
-            duck.alpha = alpha;
-            duck.draw(c, fx, fy, 84 * s * Math.max(0.01f, k));
-            duck.alpha = 1;
+            if (!rig.draw(c, art, fx, fy, DUCK_ART * s * Math.max(0.01f, k), (int) (255 * alpha))) {
+                duck.alpha = alpha;
+                duck.draw(c, fx, fy, 84 * s * Math.max(0.01f, k));
+                duck.alpha = 1;
+            }
             c.restore();
             if (dead && deadKind == D_CAR && deadT > 0.25f) {
                 paint.setColor(Color.rgb(255, 235, 59));
@@ -896,7 +1046,8 @@ public class CrossActivity extends Activity {
             duck.face = faceFlipTarget;
             duck.lookFront = state != PLAY || !hopSide;
             duck.update(dt);
-            for (int i = 0; i < 5; i++) if (nests[i]) homeDucks[i].update(dt);
+            rig.update(dt, pose, state == PLAY && hopSide && !dead ? (int) faceFlipTarget : 0);   // 和代码画的那只一样：左右跳后保持侧面，前后跳转回正面
+            for (int i = 0; i < 5; i++) if (nests[i]) { homeDucks[i].update(dt); homeRigs[i].update(dt, Toon.HAPPY, 0); }
         }
 
         // ------------------------------------------------------------ HUD
@@ -959,7 +1110,7 @@ public class CrossActivity extends Activity {
             ui.center(c, sub, cx, top + 170, 42, Toon.OUTLINE);
             c.restore();
             duck.alpha = 1;
-            duck.draw(c, ui.X(cx), ui.Y(top + 305), 120 * s);
+            if (!rig.draw(c, art, ui.X(cx), ui.Y(top + 305), 120 * s * DUCK_ART / 84, 255)) duck.draw(c, ui.X(cx), ui.Y(top + 305), 120 * s);
             if (l1.length() > 0) ui.center(c, l1, cx, top + 350, 28, CARD_INK);
             ui.text.setTextSize(38);
             float bw = Math.max(300, ui.text.measureText(hint) + 90);

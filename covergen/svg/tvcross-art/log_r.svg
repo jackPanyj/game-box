@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="128" viewBox="0 0 64 128">
+  <defs>
+    <linearGradient id="bark" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="112">
+      <stop offset="0" stop-color="#E7B987"/>
+      <stop offset="0.07" stop-color="#D0925A"/>
+      <stop offset="0.3" stop-color="#B47442"/>
+      <stop offset="0.62" stop-color="#94592E"/>
+      <stop offset="0.86" stop-color="#6B3F21"/>
+      <stop offset="1" stop-color="#4E2D17"/>
+    </linearGradient>
+    <filter id="brush" filterUnits="userSpaceOnUse" x="-60" y="0" width="400" height="128">
+      <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+
+    <radialGradient id="wood" cx="0.38" cy="0.32" r="0.8">
+      <stop offset="0" stop-color="#FFF1CF"/>
+      <stop offset="0.5" stop-color="#F6D69B"/>
+      <stop offset="1" stop-color="#DDAA68"/>
+    </radialGradient>
+    <linearGradient id="barkRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#A86C40"/>
+      <stop offset="0.5" stop-color="#7C4A28"/>
+      <stop offset="1" stop-color="#4E2D17"/>
+    </linearGradient>
+    <filter id="faceIn" x="-20%" y="-10%" width="140%" height="120%">
+      <feOffset dx="3" dy="5"/>
+      <feGaussianBlur stdDeviation="3" result="o"/>
+      <feComposite in="SourceAlpha" in2="o" operator="out" result="edge"/>
+      <feFlood flood-color="#8A5A2A" flood-opacity="0.45"/>
+      <feComposite in2="edge" operator="in" result="shadow"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shadow"/></feMerge>
+    </filter>
+    <clipPath id="body"><rect x="-40" y="16" width="82" height="96"/></clipPath>
+  </defs>
+  <rect x="-40" y="16" width="82" height="96" fill="url(#bark)"/>
+  <g clip-path="url(#body)">
+    <rect x="-40" y="17" width="82" height="2.5" fill="#F7D6A8" opacity="0.7"/>
+    <rect x="-40" y="23" width="82" height="7" fill="#FFFFFF" opacity="0.22"/>
+    <rect x="-40" y="25" width="82" height="2.5" fill="#FFFFFF" opacity="0.3"/>
+    <rect x="-40" y="104" width="82" height="8" fill="#3A1F0E" opacity="0.25"/>
+    <rect x="-40" y="99" width="82" height="2" fill="#D9A170" opacity="0.18"/>
+    <g fill="none" stroke-linecap="round" filter="url(#brush)"><path d="M4 40 C14 40 22 39 28 39" transform="translate(0 -2.6)" stroke="#EDBE8A" stroke-width="3" opacity="0.5"/><path d="M4 40 C14 40 22 39 28 39" stroke="#56321A" stroke-width="4.6" opacity="0.6"/><path d="M2 57 L22 57" transform="translate(0 -2.6)" stroke="#EDBE8A" stroke-width="3" opacity="0.5"/><path d="M2 57 L22 57" stroke="#56321A" stroke-width="4.6" opacity="0.6"/><path d="M6 76 C14 76 20 75 26 75" transform="translate(0 -2.6)" stroke="#EDBE8A" stroke-width="3" opacity="0.5"/><path d="M6 76 C14 76 20 75 26 75" stroke="#56321A" stroke-width="4.6" opacity="0.6"/></g>
+  </g>
+  <!-- 截面：一圈树皮 + 浅色木头 + 年轮 -->
+  <g filter="url(#brush)">
+    <ellipse cx="42" cy="64" rx="20.5" ry="50" fill="url(#barkRim)"/>
+    <ellipse cx="43.5" cy="64" rx="16.5" ry="45" fill="url(#wood)" filter="url(#faceIn)"/>
+    <g fill="none" stroke="#C88E50" stroke-linecap="round">
+      <ellipse cx="44" cy="65" rx="12" ry="33" stroke-width="2.4" opacity="0.7"/>
+      <ellipse cx="44.5" cy="65.5" rx="7.5" ry="21" stroke-width="2.2" opacity="0.75"/>
+      <ellipse cx="45" cy="66" rx="3.4" ry="9.5" stroke-width="2" opacity="0.8"/>
+    </g>
+    <ellipse cx="45" cy="66" rx="1.4" ry="3" fill="#B97E44"/>
+    <path d="M47 58 L52 36 L51 30" fill="none" stroke="#A86C3A" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>
+  </g>
+  <path d="M33 34 C35 26 38 22 41 21" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="0.8"/>
+  <path d="M31 46 L31 56" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+  <path d="M22.5 50 C22 40 24 26 30 18" fill="none" stroke="#F2C48E" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+</svg>

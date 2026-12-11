@@ -1,0 +1,17 @@
+duck footl 107 222 back
+duck footr 149 222 back
+duck head 128 152 mid
+duck headblink 128 152 mid
+duck headhappy 128 152 mid
+duck headhurt 128 152 mid
+duck headsad 128 152 mid
+duck wl 86 170 front
+duck wr 170 170 front
+duckside footf 114 220 back
+duckside head 144 150 mid
+duckside headblink 144 150 mid
+duckside headhappy 144 150 mid
+duckside headhurt 144 150 mid
+duckside headsad 144 150 mid
+duckside footn 142 226 front
+duckside wing 146 171 front
