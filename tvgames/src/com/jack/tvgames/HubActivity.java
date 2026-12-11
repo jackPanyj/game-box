@@ -280,7 +280,11 @@ public class HubActivity extends Activity {
         };
 
         // ------------------------------------------------------------ 左侧菜单
-        private static final int REC = 0, CAT = 1, PHONE = 2, SET = 3, FAV = 4;
+        private static final int REC = 0, CAT = 1, PHONE = 2, SET = 3, FAV = 4, NEW = 5;
+        // 新游戏：刚上架（或从 archive 恢复）的游戏，按这里的顺序列在「🆕 新游戏」里，卡片左上角贴「新」。
+        // 每个玩过一次就不再标「新」（prefs 的 seen_new 记着）；全都玩过以后这一栏自动收起。以后上新就往这里加。
+        private static final String[] NEW_PKGS = {
+                "com.jack.tvice", "com.jack.tvpattern", "com.jack.tvwho", "com.jack.tvcompare", "com.jack.tvmeasure", "com.jack.tvmonster"};
 
         static final class Menu {
             final int kind, row;
@@ -290,8 +294,8 @@ public class HubActivity extends Activity {
             float scroll, scrollT;   // 网格纵向滚动（缓动跟随）
             float k = 1;             // 菜单项缩放
             Menu(int kind, int row, String name) { this.kind = kind; this.row = row; this.name = name; }
-            String key() { return kind == CAT ? "cat" + row : kind == REC ? "rec" : kind == FAV ? "fav" : kind == PHONE ? "phone" : "set"; }
-            boolean grid() { return kind == REC || kind == CAT || kind == FAV; }
+            String key() { return kind == CAT ? "cat" + row : kind == REC ? "rec" : kind == FAV ? "fav" : kind == NEW ? "new" : kind == PHONE ? "phone" : "set"; }
+            boolean grid() { return kind == REC || kind == CAT || kind == FAV || kind == NEW; }
         }
 
         private final java.util.ArrayList<Menu> menus = new java.util.ArrayList<>();
@@ -323,6 +327,8 @@ public class HubActivity extends Activity {
         // 我的收藏：包名，新收藏的在前（存在 prefs 的 favs 里，逗号分隔）
         private final java.util.ArrayList<String> favs = new java.util.ArrayList<>();
         private final java.util.HashMap<String, Float> favPop = new java.util.HashMap<>();   // 心形弹一下的进度 1→0
+        // 新游戏里已经玩过的（包名，存在 prefs 的 seen_new 里，逗号分隔）
+        private final java.util.HashSet<String> seenNew = new java.util.HashSet<>();
         private String toast;
         private float toastT = -9;
         private boolean okHeld, okLong;   // 网格里按着 OK：长按半秒收藏，短按松开进游戏
@@ -344,6 +350,7 @@ public class HubActivity extends Activity {
             restIdx = Math.max(0, Math.min(REST_MIN.length - 1, prefs.getInt("rest", 2)));
             grade = Math.max(-1, Math.min(GRADES.length - 1, prefs.getInt("grade", -1)));
             for (String f : prefs.getString("favs", "").split(",")) if (!f.isEmpty() && !favs.contains(f)) favs.add(f);
+            for (String f : prefs.getString("seen_new", "").split(",")) if (!f.isEmpty()) seenNew.add(f);
             text.setTypeface(font(context));
             setFocusable(true);
             loadBanners();
@@ -406,6 +413,17 @@ public class HubActivity extends Activity {
                 fav.games = fg.toArray(new Game[0]);
                 menus.add(fav);
             }
+            java.util.ArrayList<Game> ng = new java.util.ArrayList<>();
+            boolean unplayed = false;
+            for (String pkg : NEW_PKGS) {
+                Game g = findGame(pkg);
+                if (g != null && g.installed) { ng.add(g); if (!seenNew.contains(pkg)) unplayed = true; }
+            }
+            if (unplayed) {   // 还有没玩过的才显示；列表里放全部新游戏，玩过的也留着方便再找
+                Menu nm = new Menu(NEW, -1, "🆕 新游戏");
+                nm.games = ng.toArray(new Game[0]);
+                menus.add(nm);
+            }
             for (int r = 0; r < ROW_NAMES.length; r++) {
                 java.util.ArrayList<Game> gs = new java.util.ArrayList<>();
                 for (Game g : ALL[r]) if (g.installed) gs.add(g);
@@ -431,6 +449,27 @@ public class HubActivity extends Activity {
         }
 
         private boolean hasFav() { return menus.size() > 1 && menus.get(1).kind == FAV; }
+
+        /** 还没玩过的新游戏：卡片上贴「新」。 */
+        private boolean isNew(Game g) {
+            if (seenNew.contains(g.pkg)) return false;
+            for (String p : NEW_PKGS) if (p.equals(g.pkg)) return true;
+            return false;
+        }
+
+        /** 菜单最上面那几项（推荐、收藏、新游戏）有几个，分隔线画在它们下面。 */
+        private int topCount() {
+            int n = 0;
+            for (Menu m : menus) if (m.kind == REC || m.kind == FAV || m.kind == NEW) n++;
+            return n;
+        }
+
+        /** 菜单项的间距：项多了就收紧一点，免得分类最后一项压到手机手柄上。 */
+        private float menuStep() {
+            int n = menus.size() - 2;   // 去掉手机手柄和家长设置
+            float avail = (H - 30 - MH * 2 - 4 - 12) - 112 - 21 - MH;
+            return n > 1 ? Math.min(MH + 4, avail / (n - 1)) : MH + 4;
+        }
 
         /** 收藏 / 取消收藏网格里选中的游戏。 */
         private void toggleFav() {
@@ -502,6 +541,7 @@ public class HubActivity extends Activity {
             loadBanners();
             time = 0;   // 每次回来都重新播放出场动画
             switchT = 0;
+            toastT = -9;   // time 归零了，离开前的提示别再弹一次
             popMode = true;
             for (Game[] r : ALL) for (Game g : r) g.k = 1;
             lastFrame = 0;
@@ -632,6 +672,12 @@ public class HubActivity extends Activity {
         void closePhoneCard() { phoneCard = false; sound(Sfx.ROW); kick(); }
 
         private void launch(Game g) {
+            if (isNew(g)) {   // 玩过一次就不再标「新」；回到盒子时 rebuild，全都玩过「新游戏」这一栏就收起
+                seenNew.add(g.pkg);
+                StringBuilder sb = new StringBuilder();
+                for (String f : seenNew) { if (sb.length() > 0) sb.append(','); sb.append(f); }
+                prefs.edit().putString("seen_new", sb.toString()).apply();
+            }
             try {
                 Intent i = new Intent(Intent.ACTION_MAIN);
                 if (g.inside) {
@@ -751,10 +797,9 @@ public class HubActivity extends Activity {
             Menu m = menus.get(i);
             if (m.kind == SET) return H - 30 - MH;
             if (m.kind == PHONE) return H - 30 - MH * 2 - 4;
-            if (m.kind == REC) return 112;
-            if (m.kind == FAV) return 112 + MH + 4;
-            int first = hasFav() ? 2 : 1;   // 分类：在推荐（和收藏）下面隔一条分隔线
-            return 112 + MH + 25 + (first - 1) * (MH + 4) + (i - first) * (MH + 4);
+            int top = topCount();   // 推荐、收藏、新游戏在上面；分类在下面，中间隔一条分隔线
+            float step = menuStep();
+            return i < top ? 112 + i * step : 112 + top * step + 21 + (i - top) * step;
         }
         private float cardX(int i) { return GX + (i % COLS) * (CW + GAP); }
         private float cardY(Menu m, int i) { return GY + (i / COLS) * PITCH - m.scroll; }
@@ -830,6 +875,11 @@ public class HubActivity extends Activity {
             } else if (m.kind == FAV) {
                 title = "我的收藏";
                 sub = m.games.length + " 个游戏 · 长按 OK 或按菜单键可以取消收藏";
+            } else if (m.kind == NEW) {
+                title = "新游戏";
+                int left = 0;
+                for (Game g : m.games) if (isNew(g)) left++;
+                sub = left + " 个还没玩过 · 每个都玩过一次，这一栏就收起来";
             } else if (m.kind == CAT) {
                 title = m.name.substring(m.name.indexOf(' ') + 1);
                 sub = m.games.length + " 个游戏 · " + ROW_SUBS[m.row];
@@ -924,11 +974,31 @@ public class HubActivity extends Activity {
                 float hk = fav ? 1 + 0.6f * (float) Math.sin(p * Math.PI) : p;   // 取消时缩没
                 if (hk > 0.01f) drawHeart(c, x + CW - 24, y + 24, 15 * hk, a);
             }
+            if (isNew(g)) drawNewTag(c, x + 12, y + 12, a);
             // 名字
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize((focus ? 25 : 23) * s);
             text.setColor(focus ? white(a) : Color.argb((int) (205 * a), 235, 235, 245));
             Emo.text(c, g.name, X(cx), Y(y + CH + 38), text);
+            c.restore();
+        }
+
+        /** 卡片左上角的「新」角标：橙红胶囊白字，轻轻呼吸一样放大缩小。(l, t) 是左上角（虚拟坐标）。 */
+        private void drawNewTag(Canvas c, float l, float t, float a) {
+            float k = 1 + 0.06f * (float) Math.sin(time * 3);
+            float w = 52, h = 30, cx = l + w / 2, cy = t + h / 2;
+            c.save();
+            c.scale(k, k, X(cx), Y(cy));
+            paint.setColor(Color.argb((int) (90 * a), 0, 0, 0));
+            rect.set(X(l + 1), Y(t + 3), X(l + w + 1), Y(t + h + 3));
+            c.drawRoundRect(rect, h / 2 * s, h / 2 * s, paint);
+            paint.setColor(Color.argb((int) (255 * a), 255, 94, 58));
+            rect.set(X(l), Y(t), X(l + w), Y(t + h));
+            c.drawRoundRect(rect, h / 2 * s, h / 2 * s, paint);
+            text.setTextAlign(Paint.Align.CENTER);
+            text.setTextSize(19 * s);
+            text.setColor(white(a));
+            c.drawText("新", X(cx), Y(cy + 7), text);
             c.restore();
         }
 
@@ -979,7 +1049,8 @@ public class HubActivity extends Activity {
             Emo.text(c, "🎮 小游戏", X(38), Y(78), text);
             // 推荐和分类之间的分隔线
             paint.setColor(Color.argb((int) (115 * head), 84, 84, 88));
-            float sy = 112 + MH + 12 + (hasFav() ? MH + 4 : 0);
+            int top = topCount();
+            float sy = (112 + (top - 1) * menuStep() + MH + menuY(Math.min(top, menus.size() - 1))) / 2;
             c.drawRect(X(36), Y(sy), X(SIDE - 36), Y(sy) + Math.max(1, s), paint);
 
             for (int i = 0; i < menus.size(); i++) {
