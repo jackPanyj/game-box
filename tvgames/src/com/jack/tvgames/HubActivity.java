@@ -128,7 +128,8 @@ public class HubActivity extends Activity {
             + "abc 1-3,hanzi 1-3,note 1-4,word 2-5,flag 2-5,space 2-5,ten 2-3,clock 2-4,calendar 2-4,coin 3-5,"
             + "pinyin 2-3,stroke 3-4,math 3-5,times 4-5,poem 3-5,idiom 3-5,"
             + "firework 0-5,drum 0-5,piano 0-5,dressup 0-3,room 1-5,"
-            + "bomb 2-5,racer 1-5,sprint 1-5,pinball 1-5,2048 3-5,sudoku 4-5,hanoi 2-5,light 2-5,reversi 3-5,xiangqi 4-5";
+            + "bomb 2-5,racer 1-5,sprint 1-5,pinball 1-5,2048 3-5,sudoku 4-5,hanoi 2-5,light 2-5,reversi 3-5,xiangqi 4-5,"
+            + "monster 3-5,ice 1-5,pattern 1-5,who 2-5,compare 0-3,measure 2-4";
     private static final java.util.HashMap<String, int[]> GRADE_RANGE = new java.util.HashMap<>();
     static {
         for (String item : GRADE_TABLE.split(",")) {
@@ -175,6 +176,7 @@ public class HubActivity extends Activity {
                         new Game("com.jack.tvbomb", ".BombActivity", "炸弹小子", "放炸弹炸开箱子，找到出口"),
                         new Game("com.jack.tvracer", ".RacerActivity", "小车大赛", "开着小车比赛，抢道具冲第一"),
                         new Game("com.jack.tvsprint", ".SprintActivity", "运动会", "赛跑、跨栏、跳远，拿金牌"),
+                        new Game("com.jack.tvmonster", ".MonsterActivity", "小怪物伙伴", "在小镇里走一走，和小怪物交朋友一起冒险"),
                 },
                 {
                         new Game("com.jack.tvcarrot", ".CarrotActivity", "拔萝卜比赛", "狂按拔萝卜，比谁先拔出来，也能一起拔"),
@@ -217,6 +219,9 @@ public class HubActivity extends Activity {
                         new Game("com.jack.tvsort", ".SortActivity", "颜色排排队", "把同色的球放进同一根试管"),
                         new Game("com.jack.tvtangram", ".TangramActivity", "七巧板", "用七块板拼出小动物和房子"),
                         new Game("com.jack.tvroll", ".RollActivity", "滚滚球闯关", "推箱子、踩开关，让小球滚到饼干那里"),
+                        new Game("com.jack.tvice", ".IceActivity", "冰上滑滑", "小企鹅一滑到底，想好路线吃到鱼"),
+                        new Game("com.jack.tvpattern", ".PatternActivity", "找规律", "看看下一个应该是什么"),
+                        new Game("com.jack.tvwho", ".WhoActivity", "小动物住哪里", "看线索推理，帮小动物找到家"),
                         new Game("com.jack.tvoneline", ".OneLineActivity", "一笔画", "一笔画完所有线，不能走回头路"),
                         new Game("com.jack.tvrobot", ".RobotActivity", "小机器人编程", "排好指令，让小机器人走到终点"),
                         new Game("com.jack.tvsudoku", ".SudokuActivity", "数独", "每行每列每宫都不重复"),
@@ -239,6 +244,7 @@ public class HubActivity extends Activity {
                 {
                         new Game("com.jack.tvshapes", ".ShapesActivity", "形状颜色", "把形状放进对的洞里"),
                         new Game("com.jack.tvcount", ".CountActivity", "数一数", "数一数有几个，比一比谁多"),
+                        new Game("com.jack.tvcompare", ".CompareActivity", "比一比", "比大小、长短、多少、轻重"),
                         new Game("com.jack.tvanimal", ".AnimalActivity", "动物朋友", "送小动物回家，猜猜谁的影子"),
                         new Game("com.jack.tvvehicle", ".VehicleActivity", "交通工具", "认识陆海空的各种车船飞机"),
                         new Game("com.jack.tvbody", ".BodyActivity", "认识身体", "认识五官和身体，养成好习惯"),
@@ -248,6 +254,7 @@ public class HubActivity extends Activity {
                         new Game("com.jack.tvsafe", ".SafeActivity", "安全小卫士", "红绿灯、过马路，做安全小卫士"),
                         new Game("com.jack.tvabc", ".AbcActivity", "字母乐园", "认识 26 个英文字母"),
                         new Game("com.jack.tvhanzi", ".HanziActivity", "认字卡片", "看图认汉字"),
+                        new Game("com.jack.tvmeasure", ".MeasureActivity", "量词和反义词", "一只猫、一条鱼，找朋友配对"),
                         new Game("com.jack.tvnote", ".NoteActivity", "认识音符", "do re mi，在钢琴上弹出来"),
                         new Game("com.jack.tvword", ".WordActivity", "单词乐园", "戳破气球，认识英语单词"),
                         new Game("com.jack.tvflag", ".FlagActivity", "认识国旗", "升起国旗，认识世界各国"),

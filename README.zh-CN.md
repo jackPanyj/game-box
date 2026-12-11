@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-给家里小朋友在安卓电视上玩的 74 个小游戏。全部用 Canvas 手绘：图案、音效、背景音乐都由代码生成，没有图片素材，每个游戏的安装包只有二三十 KB。界面是中文，用遥控器或手柄操作，动画都带缓动效果。
+给家里小朋友在安卓电视上玩的 80 个小游戏。全部用 Canvas 手绘：图案、音效、背景音乐都由代码生成，没有图片素材，每个游戏的安装包只有二三十 KB。界面是中文，用遥控器或手柄操作，动画都带缓动效果。
 
 ## 宣传片
 
@@ -16,22 +16,22 @@
 
 ## 归档的游戏
 
-2026-11-29 精简：59 个玩法重复、不太适合或太难的游戏挪进了 `archive/`，不再编译、不在盒子里显示，代码保留。想恢复就 `git mv archive/tv<id> .`，再把它加回 `tvgames` 的游戏列表。2026-12-07 恢复了其中已有海报封面的 10 个：2048、数独、中国象棋、黑白棋、搬塔游戏、反射光线、炸弹小子、弹珠台、小车大赛、运动会（见 `docs/favorites/design.md`）。2026-12-10 英语课本 `tvenglish` 也挪进了 `archive/`，免得它 2.7 MB 的录音占合集包的空间。
+2026-11-29 精简：59 个玩法重复、不太适合或太难的游戏挪进了 `archive/`，不再编译、不在盒子里显示，代码保留。想恢复就 `git mv archive/tv<id> .`，再把它加回 `tvgames` 的游戏列表。2026-12-07 恢复了其中已有海报封面的 10 个：2048、数独、中国象棋、黑白棋、搬塔游戏、反射光线、炸弹小子、弹珠台、小车大赛、运动会（见 `docs/favorites/design.md`）。2026-12-10 英语课本 `tvenglish` 也挪进了 `archive/`，免得它 2.7 MB 的录音占合集包的空间。2026-12-11 又恢复了 6 个和孩子最爱玩的「一格一格走」「选择题」口味接近的：冰上滑滑、找规律、小动物住哪里、比一比、量词和反义词、小怪物伙伴，封面是新画的。
 
 ## 游戏盒子
 
-`tvgames`（小游戏）是唯一会出现在电视桌面上的入口。其他 74 个游戏都不在桌面上显示，从盒子里进入。盒子是 Apple TV 风格的左侧菜单：⭐ 为你推荐、❤️ 我的收藏（收藏了游戏才出现）、9 个分类、📱 手机手柄、⚙️ 家长设置，右边按 4 列网格显示选中的那一组。分类如下：
+`tvgames`（小游戏）是唯一会出现在电视桌面上的入口。其他 80 个游戏都不在桌面上显示，从盒子里进入。盒子是 Apple TV 风格的左侧菜单：⭐ 为你推荐、❤️ 我的收藏（收藏了游戏才出现）、9 个分类、📱 手机手柄、⚙️ 家长设置，右边按 4 列网格显示选中的那一组。分类如下：
 
 | 分类 | 数量 | 游戏 |
 | --- | --- | --- |
-| 🏃 跑跳冒险 | 10 | 小恐龙快跑 `tvdino`、跳跳冒险 `tvhop`、雪球小勇士 `tvsnow`、扑扑小鸟 `tvflap`、三道快跑 `tvlane`、小鸭过马路 `tvcross`、迷宫吃豆豆 `tvmaze`、炸弹小子 `tvbomb`、小车大赛 `tvracer`、运动会 `tvsprint` |
+| 🏃 跑跳冒险 | 11 | 小恐龙快跑 `tvdino`、跳跳冒险 `tvhop`、雪球小勇士 `tvsnow`、扑扑小鸟 `tvflap`、三道快跑 `tvlane`、小鸭过马路 `tvcross`、迷宫吃豆豆 `tvmaze`、炸弹小子 `tvbomb`、小车大赛 `tvracer`、运动会 `tvsprint`、小怪物伙伴 `tvmonster` |
 | 👫 两个人玩 | 16 | 新做的抢答小擂台 `tvquiz`、拔萝卜比赛 `tvcarrot`，以及能两人一起玩的点球大战、投篮高手、打地鼠、跳跳冒险、泡泡突击队、雪球小勇士、小坦克保卫战、五子棋、飞行棋、炸弹小子、小车大赛、运动会、黑白棋、中国象棋（这几个在各自分类里也有） |
 | 🎯 瞄准射击 | 8 | 泡泡突击队 `tvrungun`、星空战机 `tvshooter`、小坦克保卫战 `tvtank`、花园保卫战 `tvgarden`、打地鼠 `tvmole`、点球大战 `tvpenalty`、投篮高手 `tvhoop`、弹珠台 `tvpinball` |
 | 🧩 消除益智 | 5 | 消消乐 `tvmatch`、泡泡射击 `tvbubble`、落方块 `tvblocks`、贪吃蛇 `tvsnake`、2048 `tv2048` |
-| 🧠 动脑解谜 | 10 | 滚滚球闯关 `tvroll`、小机器人编程 `tvrobot`、七巧板 `tvtangram`、一笔画 `tvoneline`、颜色排排队 `tvsort`、跟我学 `tvsimon`、记忆翻牌 `tvmemory`、数独 `tvsudoku`、搬塔游戏 `tvhanoi`、反射光线 `tvlight` |
+| 🧠 动脑解谜 | 13 | 滚滚球闯关 `tvroll`、小机器人编程 `tvrobot`、七巧板 `tvtangram`、一笔画 `tvoneline`、颜色排排队 `tvsort`、跟我学 `tvsimon`、记忆翻牌 `tvmemory`、数独 `tvsudoku`、搬塔游戏 `tvhanoi`、反射光线 `tvlight`、冰上滑滑 `tvice`、找规律 `tvpattern`、小动物住哪里 `tvwho` |
 | ♟ 棋牌 | 4 | 五子棋 `tvgomoku`、飞行棋 `tvludo`、黑白棋 `tvreversi`、中国象棋 `tvxiangqi` |
 | 🏡 经营养成 | 5 | 我的小宠物 `tvpet`、开心小农场 `tvfarm`、小小餐厅 `tvcafe`、蛋糕小屋 `tvbakery`、梦幻水族箱 `tvaquarium` |
-| 📚 学习启蒙 | 25 | 口算小达人 `tvmath`、数一数 `tvcount`、认识时钟 `tvclock`、认字卡片 `tvhanzi`、字母乐园 `tvabc`、形状颜色 `tvshapes`、找不同 `tvdiff`、拼拼图 `tvjigsaw`、拼音拼读 `tvpinyin`、笔画笔顺 `tvstroke`、古诗填空 `tvpoem`、乘法口诀 `tvtimes`、凑十和加减 `tvten`、单词乐园 `tvword`、动物朋友 `tvanimal`、交通工具 `tvvehicle`、四季天气 `tvseason`、认识身体 `tvbody`、认识钱币 `tvcoin`、日历星期 `tvcalendar`、安全小卫士 `tvsafe`、认识音符 `tvnote`、认识国旗 `tvflag`、太阳系 `tvspace`、成语小课堂 `tvidiom` |
+| 📚 学习启蒙 | 27 | 口算小达人 `tvmath`、数一数 `tvcount`、认识时钟 `tvclock`、认字卡片 `tvhanzi`、字母乐园 `tvabc`、形状颜色 `tvshapes`、找不同 `tvdiff`、拼拼图 `tvjigsaw`、拼音拼读 `tvpinyin`、笔画笔顺 `tvstroke`、古诗填空 `tvpoem`、乘法口诀 `tvtimes`、凑十和加减 `tvten`、单词乐园 `tvword`、动物朋友 `tvanimal`、交通工具 `tvvehicle`、四季天气 `tvseason`、认识身体 `tvbody`、认识钱币 `tvcoin`、日历星期 `tvcalendar`、安全小卫士 `tvsafe`、认识音符 `tvnote`、认识国旗 `tvflag`、太阳系 `tvspace`、成语小课堂 `tvidiom`、比一比 `tvcompare`、量词和反义词 `tvmeasure` |
 | 🎵 音乐和创意 | 5 | 小熊换装 `tvdressup`、我的小房间 `tvroom`、小小钢琴 `tvpiano`、架子鼓 `tvdrum`、放烟花 `tvfirework` |
 
 为你推荐和年级：在“家长设置”里选年级（全部年级 / 小班 / 中班 / 大班 / 一年级 / 二年级 / 三年级+），“为你推荐”就只显示适合这个年级的游戏（去掉重复）；分类里照常显示全部游戏。家长设置里还有宝宝模式（游戏变简单）、休息提醒和「画面风格」：手绘插画（默认）或简笔卡通（原来的画法）。有手绘图的游戏（目前是安全小卫士 `tvsafe`、四季天气 `tvseason`（包括穿衣服环节）、动物朋友 `tvanimal`（包括躲猫猫的草丛和大树），以及交通工具 `tvvehicle` 里的车辆、场景、小司机、小女孩、调度车和“谁来帮忙”里的情况图，还有梦幻水族箱 `tvaquarium` 里的 14 种鱼和全部 12 种水草、装饰，以及商店按钮）封面和游戏画面都会跟着切换，其他游戏两种风格下都还是卡通画。手绘插画风格下，各游戏和盒子菜单里用到的 emoji（共 370 个：图标、按钮、水果、动物、表情）也换成了手绘图。图只在 `common/emo/` 放一份，只打进合集包；所有文字绘制都经过 `Emo.text`，选简笔卡通或单独安装某个游戏时，显示系统自带的 emoji。各游戏共用的小朋友（`Toon`）和小动物（`Critter`）也是手绘的：106 种外形每种画了 5 个姿势（站着、欢呼、难过、侧身、犯困），放在 `common/chr/`，由 `ChrArt` 加载。手绘角色的大小和位置跟原来代码画的一样，动画改成整体上下弹、挤压、歪头和转身；手里拿着东西的角色，以及简笔卡通风格，仍然用代码画。手绘图放在各游戏的 `assets/<游戏>/art/`，旧封面保存为 `banner_classic.jpg`；选了简笔卡通或图片缺失时，游戏退回到代码画的图。在右边网格里按返回先回到左侧菜单，在菜单上再按返回才退出盒子。各游戏的年级范围见 `docs/grade-filter-design.md`，布局设计见 `docs/hub-redesign/design.md`。
